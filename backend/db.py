@@ -789,7 +789,7 @@ def get_l3_score_candidates(threshold: float | None = None,
     """
     from backend.config import DEMO_L3_SCORE_THRESHOLD_MIN
     from backend.gate.freshness import NO_SESSION, NOT_IN_UNIVERSE, session_for, stale_reason
-    from backend.ticker_config import get_sectors
+    from backend.ticker_config import tradable_tickers
     fallback = threshold if threshold is not None else DEMO_L3_SCORE_THRESHOLD_MIN
     conn = get_db()
     try:
@@ -831,7 +831,7 @@ def get_l3_score_candidates(threshold: float | None = None,
             refuse(c, NO_SESSION)
         return []
     session_date, open_utc = session
-    universe = {t for cfg in get_sectors().values() for t in cfg["tickers"]}
+    universe = tradable_tickers()            # excluded sectors are not candidates at all (2026-11-28, Niclas 11-20)
 
     fresh = []
     for c in candidates:
@@ -2542,8 +2542,8 @@ def get_latest_sector_scores(as_of: str | None = None) -> dict[str, float]:
     finally:
         conn.close()
     try:
-        from backend.ticker_config import get_sectors
-        missing = sorted(set(get_sectors()) - set(EXCLUDED_SECTORS) - set(scores))
+        from backend.ticker_config import tradable_sectors
+        missing = sorted(set(tradable_sectors()) - set(scores))
     except Exception:
         missing = []
     if missing:

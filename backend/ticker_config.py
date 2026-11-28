@@ -32,6 +32,21 @@ def get_sectors() -> dict:
     return dict(SECTORS)
 
 
+
+def tradable_sectors() -> dict:
+    """The sectors the system may trade: get_sectors() minus config.EXCLUDED_SECTORS, the one definition (2026-11-28,
+    vault raw/notes/2026-11/2026-11-28-apex-one-tradable-universe-build-scope.md; Niclas 2026-11-20: "en enda definition
+    som både pollen, kandidatfrågan och CHECK 87 läser, så att en exkluderad ticker aldrig blir kandidat alls").
+    get_sectors() stays for the readers that observe every sector (held positions' exposure, RegimeBayes, the PCR
+    collector, the audit, the engines)."""
+    from backend.config import EXCLUDED_SECTORS
+    return {s: cfg for s, cfg in get_sectors().items() if s not in EXCLUDED_SECTORS}
+
+
+def tradable_tickers() -> set[str]:
+    """Every ticker of tradable_sectors()."""
+    return {t for cfg in tradable_sectors().values() for t in cfg["tickers"]}
+
 def set_sector_tickers(sector: str, tickers: list[str]) -> dict:
     """
     Replace the ticker list for a sector. ETF is preserved.

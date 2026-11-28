@@ -16,12 +16,11 @@ from backend.db import (
     latest_signals,
 )
 from backend.ticker_config import add_ticker, remove_ticker
-from backend.config import EXCLUDED_SECTORS
-from backend.ticker_config import get_sectors as _get_sectors
 
 
 def _active_sectors() -> dict:
-    return {k: v for k, v in _get_sectors().items() if k not in EXCLUDED_SECTORS}
+    from backend.ticker_config import tradable_sectors
+    return tradable_sectors()                                   # the one definition (2026-11-28)
 
 # ── Backfill job tracking ──────────────────────────────────────────────────────
 # Simple in-memory store — only one backfill should run at a time.

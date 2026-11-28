@@ -101,9 +101,8 @@ PCR_MODES     = ("pooled_scalar", "per_ticker_p25")
 
 def _build_sector_etf() -> dict[str, str]:
     try:
-        from backend.config import EXCLUDED_SECTORS
-        from backend.ticker_config import get_sectors
-        return {s: cfg["etf"] for s, cfg in get_sectors().items() if s not in EXCLUDED_SECTORS}
+        from backend.ticker_config import tradable_sectors
+        return {s: cfg["etf"] for s, cfg in tradable_sectors().items()}        # the one definition (2026-11-28)
     except Exception:
         logger.warning("l5_positioning: ticker_config load failed — using hardcoded fallback ETF map")
         return {

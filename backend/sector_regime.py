@@ -125,7 +125,6 @@ def compute_ticker_signals() -> dict[str, dict]:
     """
     try:
         from backend.db import get_ticker_daily_scores
-        from backend.ticker_config import get_sectors
         rows = get_ticker_daily_scores(days=180)
     except Exception:
         return {}
@@ -133,13 +132,8 @@ def compute_ticker_signals() -> dict[str, dict]:
     if not rows:
         return {}
 
-    from backend.config import EXCLUDED_SECTORS
-    active_tickers: set[str] = {
-        t
-        for sector, cfg in get_sectors().items()
-        if sector not in EXCLUDED_SECTORS
-        for t in cfg["tickers"]
-    }
+    from backend.ticker_config import tradable_tickers
+    active_tickers: set[str] = tradable_tickers()                # the one definition (2026-11-28)
 
     by_ticker: dict[str, list] = defaultdict(list)
     for row in rows:

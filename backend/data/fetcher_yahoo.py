@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 import yfinance as yf
 from loguru import logger
 
-from backend.config import EXCLUDED_SECTORS, SPY_TICKER
+from backend.config import SPY_TICKER
 from backend.db import get_rolling_win_rate
 from backend.regime.regime_bayes import load_regime_state
 from backend.signals import (
@@ -19,7 +19,7 @@ from backend.signals import (
     trend,
     volume,
 )
-from backend.ticker_config import get_sectors
+from backend.ticker_config import tradable_sectors
 
 # --------------------------------------------------------------------------- #
 #  Consecutive data-gap tracker (process-lifetime; resets on success)          #
@@ -206,9 +206,7 @@ def fetch_all_sectors() -> list[dict]:
     regime_state     = load_regime_state()
 
     all_signals = []
-    for sector_name, cfg in get_sectors().items():
-        if sector_name in EXCLUDED_SECTORS:
-            continue
+    for sector_name, cfg in tradable_sectors().items():          # the one definition (2026-11-28)
         etf_mult = _etf_regime(cfg["etf"])
         for symbol in cfg["tickers"]:
             row = _score_ticker(

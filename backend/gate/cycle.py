@@ -89,9 +89,12 @@ def run_recorded(job: str, trigger: str, run: Callable[..., list]) -> list:
 
 
 def record_stale(cycle: GateCycle, stale: list[dict], runner: str, start: int = 0) -> None:
-    """Count the cycle's refused tickers and log stale[start:] with their reasons.
-    A refusal for staleness logs its own label, never silence (Finding 1)."""
-    cycle.stale_excluded = len({s["ticker"] for s in stale})
+    """Count the cycle's tickers refused by the session bound and log stale[start:] with their reasons.
+    A refusal for staleness logs its own label, never silence (Finding 1). NOT_IN_UNIVERSE (a ticker outside the
+    tradable universe, an excluded sector's included since 2026-11-28) is logged with its label and not counted:
+    stale_excluded is the session bound's count, as the module docstring defines it, and CHECK 87 reads it so."""
+    from backend.gate.freshness import NOT_IN_UNIVERSE
+    cycle.stale_excluded = len({s["ticker"] for s in stale if s.get("reason") != NOT_IN_UNIVERSE})
     new = stale[start:]
     if not new:
         return

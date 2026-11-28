@@ -262,20 +262,11 @@ def _sync_watchlist() -> None:
     """
     from backend.db import prune_watchlist_auto, upsert_watchlist
     from backend.sector_regime import compute_ticker_signals
-    from backend.ticker_config import get_sectors
-    from backend.config import EXCLUDED_SECTORS
+    from backend.ticker_config import tradable_sectors
 
-    ticker_sector = {
-        ticker: sector
-        for sector, cfg in get_sectors().items()
-        for ticker in cfg["tickers"]
-    }
-
+    ticker_sector = {t: s for s, cfg in tradable_sectors().items() for t in cfg["tickers"]}   # one definition (11-28)
     signals = compute_ticker_signals()
-    recovering = {
-        t for t, v in signals.items()
-        if v["signal"] == "recovering" and ticker_sector.get(t) not in EXCLUDED_SECTORS
-    }
+    recovering = {t for t, v in signals.items() if v["signal"] == "recovering" and t in ticker_sector}
 
     for ticker in recovering:
         sector = ticker_sector.get(ticker, "Unknown")

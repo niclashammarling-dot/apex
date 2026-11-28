@@ -513,8 +513,9 @@ def _run(cycle: GateCycle) -> list[dict]:
         _persist_multiplier_stats({}, None, [], runner="live")
         return []
 
-    from backend.config import EXCLUDED_SECTORS
-    candidates = [c for c in candidates if c.get("sector", "") not in EXCLUDED_SECTORS]
+    from backend.ticker_config import tradable_sectors
+    tradable = tradable_sectors()            # the one definition's sectors (2026-11-28); the query checks the ticker
+    candidates = [c for c in candidates if c.get("sector", "") in tradable]
     if not candidates:
         logger.info("Live gate runner: all candidates in excluded sectors")
         cycle.reason = "all_excluded"
