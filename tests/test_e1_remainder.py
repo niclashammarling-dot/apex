@@ -188,3 +188,18 @@ def test_the_ops_card_counts_the_open_ones():
     _unknown_row("EQP")
     _unknown_row("EQQ", reread="not placed")
     assert _order_integrity("2026-07-07")["broker_unknown_open"] == before + 1
+
+
+def test_the_two_mails_say_what_happened_and_what_to_do():
+    """The mail functions run here unpatched (only the dispatch is caught): every test above patches them, which is how
+    CI 394 found alert_broker_holds never ran (the function ratchet)."""
+    from backend import alerts
+    sent = []
+    with patch.object(alerts, "_dispatch", lambda title, body: sent.append((title, body))):
+        alerts.alert_broker_unknown_reread("EQZ", 7, CYCLE, "found", "o1 new")
+        alerts.alert_broker_unknown_reread("EQZ", 7, CYCLE, "failed", "reset")
+        alerts.alert_entry_unfilled("EQZ", 9, "new", 12.0, "o2")
+    (t1, b1), (t2, b2), (t3, b3) = sent
+    assert "gate halted" in t1 and "resolve_broker_unknown(7, 'CANCELED_AT_BROKER' or 'CLOSED_AT_BROKER'" in b1
+    assert "still unread" in t2 and "reset" in b2 and "stays cooled" in b2
+    assert "12 min" in t3 and "o2" in b3 and "median 1 s" in b3

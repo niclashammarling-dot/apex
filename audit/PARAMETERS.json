@@ -1562,6 +1562,15 @@
       "tier": "money",
       "date": "2026-11-28",
       "source": "L2 RISK's chain lock number (backend/gate/lock_codes.LOCKS), set on the earnings step's LockResult since phase 4a M2 (2026-11-28); an identifier, not a tuned value. The other locks' LOCK_ID are pinned unregistered (audit/PARAMETERS_UNREGISTERED.txt)."
+    },
+    "backend/live_trades_tracker.py::UNFILLED_BOUND_MINUTES": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Niclas 2026-11-27 (riktning): an entry still unfilled 10 minutes after the later of its submit and the session's open is a WARNING, accepted against fills' p95 61 s and max 104 s since 07-07 (measured, vault raw/notes/2026-11/2026-11-27-apex-saturday-11-28-core-probes-prep.md item 5); built in the E1 remainder (raw/notes/2026-11/2026-11-28-apex-e1-remainder-reread-and-unfilled-bound-scope.md item 5). Alert only: no gate, size or exit reads it.",
+      "engine": "none (the live exit pass, no backtest engine)",
+      "commit": "6f958de",
+      "date": "2026-11-28"
     }
   }
 }
