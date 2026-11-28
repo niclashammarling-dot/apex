@@ -82,3 +82,39 @@ def test_no_reader_rebuilds_the_tradable_set_inline():
                "            continue\n")
     assert _inline_tradable_sets(planted, "x.py") == [("x.py", "poll")]                 # control
     assert _inline_tradable_sets("def poll():\n    return tradable_sectors()\n", "x.py") == []
+
+
+UNIVERSE = {"Technology": {"etf": "XLK", "tickers": ["TUA", "TUB"]}, EXCLUDED: {"etf": "XLX", "tickers": ["TUX"]}}
+
+
+def test_the_poll_scores_only_the_tradable_tickers(monkeypatch):
+    from backend.data import fetcher_yahoo as fy
+    monkeypatch.setattr("backend.ticker_config.get_sectors", lambda: UNIVERSE)
+    monkeypatch.setattr(fy, "_spy_data", lambda: {"regime": "neutral", "return_20d": 0.0})
+    monkeypatch.setattr(fy, "get_rolling_win_rate", lambda: 0.5)
+    monkeypatch.setattr(fy, "load_regime_state", lambda: None)
+    etfs, scored = [], []
+    monkeypatch.setattr(fy, "_etf_regime", lambda etf: etfs.append(etf) or 1.0)
+    monkeypatch.setattr(fy, "_score_ticker", lambda symbol, sector, *a, **k: scored.append((symbol, sector)) or {"ticker": symbol})
+    rows = fy.fetch_all_sectors()
+    assert etfs == ["XLK"] and scored == [("TUA", "Technology"), ("TUB", "Technology")]
+    assert [r["ticker"] for r in rows] == ["TUA", "TUB"]                       # TUX's excluded sector is not polled
+
+
+def test_the_settings_list_the_tradable_sectors(monkeypatch):
+    from backend.routers import signals_router as sr
+    monkeypatch.setattr("backend.ticker_config.get_sectors", lambda: UNIVERSE)
+    assert sr._active_sectors() == {"Technology": UNIVERSE["Technology"]}
+
+
+def test_the_watchlist_takes_only_tradable_recovering_tickers_with_their_sector(monkeypatch):
+    from backend import scheduler
+    monkeypatch.setattr("backend.ticker_config.get_sectors", lambda: UNIVERSE)
+    monkeypatch.setattr("backend.sector_regime.compute_ticker_signals", lambda: {
+        "TUA": {"signal": "recovering"}, "TUB": {"signal": "rising"}, "TUX": {"signal": "recovering"},
+        "GONE": {"signal": "recovering"}})                                          # GONE: in no sector
+    upserted, kept = [], []
+    monkeypatch.setattr("backend.db.upsert_watchlist", lambda t, s, source: upserted.append((t, s, source)))
+    monkeypatch.setattr("backend.db.prune_watchlist_auto", lambda keep_tickers: kept.append(set(keep_tickers)) or 0)
+    scheduler._sync_watchlist()
+    assert upserted == [("TUA", "Technology", "auto")] and kept == [{"TUA"}]

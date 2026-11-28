@@ -409,7 +409,6 @@ backend/data/fetcher_sentiment.py::fetch_market_signals	money
 backend/data/fetcher_yahoo.py::_etf_regime	money
 backend/data/fetcher_yahoo.py::_score_ticker	money
 backend/data/fetcher_yahoo.py::_spy_data	money
-backend/data/fetcher_yahoo.py::fetch_all_sectors	money
 backend/data/l5_positioning_pcr_collector.py::_fetch_pcr	money
 backend/data/l5_positioning_pcr_collector.py::_fetch_vix	money
 backend/db.py::acknowledge_drift_alert	money
@@ -476,7 +475,6 @@ backend/routers/live_router.py::live_positions	money
 backend/routers/live_router.py::live_status	money
 backend/routers/live_router.py::live_trades	money
 backend/routers/signals_router.py::BacktestRequest.tsl_range	money
-backend/routers/signals_router.py::_active_sectors	money
 backend/routers/signals_router.py::_validate_ticker	money
 backend/routers/signals_router.py::acknowledge_drift_alert	money
 backend/routers/signals_router.py::add_ticker_to_sector	money
@@ -518,7 +516,6 @@ backend/scheduler.py::_check_missed_weekly_report	money
 backend/scheduler.py::_get_regime_bayes	money
 backend/scheduler.py::_record_ticker_history	money
 backend/scheduler.py::_snapshot_sectors	money
-backend/scheduler.py::_sync_watchlist	money
 backend/scheduler.py::check_exit_conditions	money
 backend/scheduler.py::poll_all_sectors	money
 backend/scheduler.py::recalibrate_thresholds	money
