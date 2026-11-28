@@ -211,6 +211,54 @@ def alert_broker_holds(ticker: str, orders: list[dict]) -> None:
     _dispatch(title, body)
 
 
+def alert_broker_unknown_reread(ticker: str, row_id: int, cycle: str, outcome: str, detail: str) -> None:
+    """
+    The exit pass re-read a broker_unknown entry by its client order id (E1 remainder, 2026-11-28; R102 d, R152 b).
+    outcome "found": the order stands at Alpaca with no live_trades row, and the live gate halts (halt_unreconciled)
+    until it is cancelled or closed at the broker and resolve_broker_unknown records it, the HON procedure's
+    counterpart. outcome "failed": the second failure to read it (the submit's readback was the first); the ticker stays
+    cooled and the re-read continues each pass. Sent once per row (DB latch).
+    """
+    mode = _mode_label()
+    if outcome == "found":
+        title = f"[APEX {mode}] Order at the broker with no row — {ticker} (gate halted)"
+        body = (
+            f"A {ticker} entry at the {cycle} cycle recorded broker_unknown (the submit and its readback both failed). "
+            f"The re-read found the order standing at Alpaca: {detail}.\n"
+            "The live gate refuses new entries until it is resolved:\n"
+            "  1. At Alpaca, cancel the open order, or close the position it filled into.\n"
+            f"  2. backend.db.resolve_broker_unknown({row_id}, 'CANCELED_AT_BROKER' or 'CLOSED_AT_BROKER', "
+            "'<order id and what was done>')\n"
+            "Its bracket legs protect it at the broker meanwhile; the DB-driven exits (time stop, ratchet) do not."
+        )
+    else:
+        title = f"[APEX {mode}] broker_unknown entry still unread — {ticker}"
+        body = (
+            f"A {ticker} entry at the {cycle} cycle recorded broker_unknown, and the re-read by its client order id "
+            f"failed again: {detail}.\n"
+            "Whether the order stands is unknown. The ticker stays cooled and the exit pass reads it again each pass; "
+            "check Alpaca's orders for the ticker by hand if this persists."
+        )
+    _dispatch(title, body)
+
+
+def alert_entry_unfilled(ticker: str, trade_id: int, status: str, minutes: float, order_id: str) -> None:
+    """
+    A booked live entry whose buy order is still unfilled past the 10-minute bound after the later of its submit and the
+    session's open (E1 remainder, 2026-11-28; Niclas 2026-11-27: the bound accepted against fills' p95 61 s since
+    07-07). Until now the exit pass waited on it at debug level with no age bound. Sent once per trade (DB latch),
+    cleared when the order fills or the trade closes.
+    """
+    mode  = _mode_label()
+    title = f"[APEX {mode}] Entry unfilled after {minutes:.0f} min — {ticker}"
+    body  = (
+        f"Live trade {trade_id} ({ticker}): the entry order {order_id} reads {status} at Alpaca {minutes:.0f} minutes "
+        "after it could first have filled (fills since 07-07: median 1 s, max 104 s).\n"
+        "Check the order at Alpaca: an entry that never fills is booked as OPEN until the tracker reconciles it."
+    )
+    _dispatch(title, body)
+
+
 def alert_data_quality_divergence(broker_day_pnl: float, apex_day_pnl: float | None,
                                    missing_from_broker: list[str],
                                    fill_evidence: dict[str, str] | None = None) -> None:

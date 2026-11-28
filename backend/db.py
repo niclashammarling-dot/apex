@@ -601,6 +601,11 @@ def init_db() -> None:
         # right after the submit ("accepted", "new", "filled", ...), or "unread: <error>" when that read failed. NULL on
         # rows before the build. CHECK 89 counts the unread and the terminal-unfilled ones.
         _add_column_if_missing(conn, "live_trades", "entry_order_status", "TEXT")
+        # E1 remainder (2026-11-28, R102 d, R152 b): what the exit pass's re-read of a broker_unknown entry found, by its
+        # client order id: "not placed", "not placed: <terminal status>", "failed <n>: <error>", "found <id> <status>"
+        # (standing at Alpaca with no row: the gate halts until resolve_broker_unknown), "resolved <how>: <evidence>".
+        # NULL on rows that were never broker_unknown, and on a broker_unknown row not yet re-read.
+        _add_column_if_missing(conn, "live_gate_history", "broker_reread", "TEXT")
         conn.execute("""
             UPDATE live_trades SET exit_confidence = 'unverified'
             WHERE exit_reason = 'RECONCILIATION'
@@ -1179,7 +1184,8 @@ def get_recently_failed_live_tickers(hours: float) -> set[str]:
     """Tickers the live gate cooled within the last N hours: a stop by a rule marked cooloff in lock_codes.RULES
     (COOLOFF_STOPS: every L4 and L6 decision and the L0 drawdown guard, not a broker error). That is the set
     {FILTERED_L2, FILTERED_L3} held before lock labels phase 2 (ruling 6, 2026-10-24), the same row ids on the
-    migrated history (identity check)."""
+    migrated history (identity check). A broker_unknown entry stays cooled with no hour bound until its re-read says
+    not placed or a found order is resolved (E1 remainder, R102 d: "the ticker stays cooled", 2026-11-28)."""
     from backend.gate.lock_codes import COOLOFF_STOPS, sql_in
     from datetime import datetime, timedelta, timezone
     cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
@@ -1187,10 +1193,64 @@ def get_recently_failed_live_tickers(hours: float) -> set[str]:
     try:
         rows = conn.execute(f"""
             SELECT DISTINCT ticker FROM live_gate_history
-            WHERE stop_code IN ({sql_in(COOLOFF_STOPS)})
-            AND timestamp > ?
+            WHERE (stop_code IN ({sql_in(COOLOFF_STOPS)}) AND timestamp > ?)
+               OR ({BROKER_UNKNOWN_OPEN})
         """, (cutoff,)).fetchall()
         return {r[0] for r in rows}
+    finally:
+        conn.close()
+
+
+# A broker_unknown entry stays open until its re-read says not placed or a human resolves a found order (R152 b).
+BROKER_UNKNOWN_OPEN = ("outcome_reason LIKE 'broker_unknown%' AND (broker_reread IS NULL OR broker_reread LIKE 'failed%' "
+                       "OR broker_reread LIKE 'found%')")
+BROKER_REREAD_RESOLUTIONS = ("CANCELED_AT_BROKER", "CLOSED_AT_BROKER")
+
+
+def get_broker_unknown_rows(state: str) -> list[dict]:
+    """broker_unknown gate rows by re-read state (E1 remainder, 2026-11-28): "to_reread" (never re-read, or every re-read
+    failed: the exit pass reads them again) or "found" (standing at Alpaca with no live_trades row: the gate halts until
+    resolve_broker_unknown)."""
+    where = {"to_reread": "(broker_reread IS NULL OR broker_reread LIKE 'failed%')",
+             "found":     "broker_reread LIKE 'found%'"}[state]
+    conn = get_db()
+    try:
+        rows = conn.execute(f"SELECT id, ticker, cycle_started_at, timestamp, broker_reread FROM live_gate_history "
+                            f"WHERE outcome_reason LIKE 'broker_unknown%' AND {where} ORDER BY id").fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def set_broker_reread(row_id: int, state: str) -> None:
+    """Store a re-read's outcome on its broker_unknown gate row (E1 remainder)."""
+    conn = get_db()
+    try:
+        conn.execute("UPDATE live_gate_history SET broker_reread = ? WHERE id = ? AND outcome_reason LIKE 'broker_unknown%'",
+                     (state[:300], row_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def resolve_broker_unknown(row_id: int, resolution: str, evidence: str) -> None:
+    """Close out a found broker_unknown entry by hand (R152 b, 2026-11-28; the HON procedure's counterpart for an order
+    that stands at Alpaca with no live_trades row, beside resolve_unreconciled). First act at the broker: cancel the
+    open order (CANCELED_AT_BROKER) or close the position it filled into (CLOSED_AT_BROKER); then record it here with
+    the evidence (the order id and what was done). Until then the live gate halts (halt_unreconciled). Adopting the
+    order as a booked trade is not offered: R152 b rejected a second booking path ("En andra bokföringsväg för en
+    händelse som aldrig inträffat är kod som ingen kör förrän den behövs")."""
+    if resolution not in BROKER_REREAD_RESOLUTIONS:
+        raise ValueError(f"resolution must be one of {BROKER_REREAD_RESOLUTIONS}, got {resolution!r}")
+    if not evidence or not evidence.strip():
+        raise ValueError("evidence is required: the order id and what was done at the broker")
+    conn = get_db()
+    try:
+        cur = conn.execute("UPDATE live_gate_history SET broker_reread = ? WHERE id = ? AND broker_reread LIKE 'found%'",
+                           (f"resolved {resolution}: {evidence.strip()}"[:300], row_id))
+        conn.commit()
+        if cur.rowcount != 1:
+            raise ValueError(f"live_gate_history {row_id} is not a found broker_unknown row")
     finally:
         conn.close()
 
@@ -1530,7 +1590,8 @@ def insert_live_gate_result(row: dict) -> int:
                l4_sentiment_summary, l4_sentiment_score, l4_sentiment_conviction, l1_eligibility_reason,
                ticker_signal, earnings_near, days_to_earnings, overflow_slot,
                outcome_reason, cap_check, cycle_started_at, signal_ts, bar_date, stop_code, rule_states,
-               l2_risk_open_count, l2_risk_max_positions_count, l2_risk_overflow_threshold, exec_rank, pre_rotation)
+               l2_risk_open_count, l2_risk_max_positions_count, l2_risk_overflow_threshold, exec_rank, pre_rotation,
+               broker_reread)
             VALUES
               (:timestamp, :ticker, :sector, :signal_score,
                :l3_score_pass, :l4_sentiment_pass, :l5_positioning_pass, :l5_positioning_checks,
@@ -1539,8 +1600,11 @@ def insert_live_gate_result(row: dict) -> int:
                :ticker_signal, :earnings_near, :days_to_earnings, :overflow_slot,
                :outcome_reason, :cap_check, :cycle_started_at, :signal_ts, :bar_date, :stop_code, :rule_states,
                :l2_risk_open_count, :l2_risk_max_positions_count, :l2_risk_overflow_threshold, :exec_rank,
-               :pre_rotation)
+               :pre_rotation, :broker_reread)
         """
+        # broker_reread is written only by the exit pass's re-read of a broker_unknown entry (E1 remainder, 2026-11-28);
+        # a new row has none, so the insert supplies NULL itself and no call site carries the key.
+        row = {**row, "broker_reread": None}
         _assert_insert_fields("insert_live_gate_result", _SQL, row)
         cur = conn.execute(_SQL, {**{k: None for k in _SLOT_COLUMNS}, **row,
               "l5_positioning_pass":      row.get("l5_positioning_pass"),

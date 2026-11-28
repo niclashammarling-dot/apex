@@ -105,7 +105,9 @@ def test_check89_warns_on_this_weeks_broker_unknown(tmp_path, monkeypatch, _clea
     cd._check89_broker_unknown(tmp_path / "data" / "apex.db", "2026-07-07", datetime(2026, 11, 20, 21, 0, tzinfo=timezone.utc))
     warn = [m for s, m in found if s == "WARNING"]
     assert len(warn) == 1 and "BU1" in warn[0] and "BU2" not in warn[0]
-    assert any(s == "INFO" and m.startswith("1 broker_unknown") for s, m in found)
+    # Since the E1 remainder (2026-11-28) the INFO counts resolved rows; BU1 has not been re-read, so it is open (the
+    # WARNING above) and none is resolved (tests/test_e1_remainder.py covers the resolved count).
+    assert not any(s == "INFO" and "resolved" in m for s, m in found)
 
 
 def test_the_ops_card_counts_broker_unknown(_clean_gate_rows):
@@ -126,5 +128,5 @@ def test_the_bracket_request_carries_the_client_order_id(monkeypatch):
 def test_the_entry_fills_endpoint_carries_the_order_block():
     from backend.routers.signals_router import get_entry_fills
     out = get_entry_fills(limit=1)
-    assert set(out["orders"]) == {"broker_unknown", "quote_exits", "readback_found", "broker_holds",
-                                  "broker_read_failed", "entry_unconfirmed"}       # E1, 2026-11-28
+    assert set(out["orders"]) == {"broker_unknown", "broker_unknown_open", "quote_exits", "readback_found",
+                                  "broker_holds", "broker_read_failed", "entry_unconfirmed"}   # E1 and its remainder, 2026-11-28

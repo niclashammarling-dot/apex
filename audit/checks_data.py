@@ -1199,28 +1199,41 @@ def check89(now: datetime | None = None) -> None:
 
 def _check89_broker_unknown(db, since: str, now: datetime) -> None:
     """Entries whose submit raised and whose readback by client order id failed too (2026-11-14, order item 7c): the
-    position may stand at Alpaca with no live_trades row. WARNING for this week's (reconcile each against the broker),
-    INFO the total when it is not 0 (the ops card shows the 0). It should read 0."""
+    position may stand at Alpaca with no live_trades row. Since the E1 remainder (2026-11-28, R152 b) the exit pass
+    re-reads each and stores the outcome on live_gate_history.broker_reread: WARNING for every row still open (not yet
+    re-read, every re-read failed, or found standing and not yet resolved, which halts the gate), at any age, since an
+    open one cannot age out of being open; INFO the resolved total when not 0. Before the column exists (the backend
+    not restarted since the build) the old reading applies: WARNING for this week's rows, and an INFO naming the gap."""
     name = "live entry recorded at the fill"
     try:
         conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-        rows = conn.execute("SELECT ticker, timestamp, outcome_reason FROM live_gate_history "
+        has_col = "broker_reread" in [r[1] for r in conn.execute("PRAGMA table_info(live_gate_history)")]
+        col = "broker_reread" if has_col else "NULL"
+        rows = conn.execute(f"SELECT ticker, timestamp, outcome_reason, {col} FROM live_gate_history "
                             "WHERE outcome_reason LIKE 'broker_unknown%' AND timestamp >= ? ORDER BY timestamp",
                             (since,)).fetchall()
         conn.close()
     except Exception as e:
         flag(89, name, "WARNING", "data/apex.db:live_gate_history", f"could not query broker_unknown rows: {e}")
         return
-    week = (now - timedelta(days=C89_SLIP_WINDOW_DAYS)).isoformat()
-    recent = [r for r in rows if r[1] >= week]
-    if recent:
-        flag(89, name, "WARNING", "data/apex.db:live_gate_history",
-             f"{len(recent)} entr{'y' if len(recent) == 1 else 'ies'} this week with broker_unknown (submit and readback "
-             f"both failed; the order may stand with no row): " + "; ".join(f"{r[0]} {r[1][:16]} {r[2][:120]}" for r in recent[:5])
-             + " — reconcile each against Alpaca")
-    if rows:                                          # 0 is the expected reading; the ops card shows it
+    if not has_col:
         flag(89, name, "INFO", "data/apex.db:live_gate_history",
-             f"{len(rows)} broker_unknown entr{'y' if len(rows) == 1 else 'ies'} since {since}")
+             "live_gate_history.broker_reread not migrated yet (the backend has not started since the E1 remainder "
+             "build): broker_unknown rows read without their re-read outcome")
+        week = (now - timedelta(days=C89_SLIP_WINDOW_DAYS)).isoformat()
+        open_rows = [r for r in rows if r[1] >= week]
+    else:
+        open_rows = [r for r in rows if r[3] is None or r[3].startswith(("failed", "found"))]
+    if open_rows:
+        flag(89, name, "WARNING", "data/apex.db:live_gate_history",
+             f"{len(open_rows)} broker_unknown entr{'y' if len(open_rows) == 1 else 'ies'} still open (the order may "
+             f"stand with no row; a found one halts the gate until resolve_broker_unknown): "
+             + "; ".join(f"{r[0]} {r[1][:16]} {(r[3] or 'not re-read')[:80]}" for r in open_rows[:5]))
+    resolved = len(rows) - len(open_rows) if has_col else 0
+    if resolved:
+        flag(89, name, "INFO", "data/apex.db:live_gate_history",
+             f"{resolved} broker_unknown entr{'y' if resolved == 1 else 'ies'} resolved since {since} (not placed, or "
+             f"cancelled or closed at the broker)")
 
 
 C89_ENTRY_NOT_RECEIVED = ("rejected", "canceled", "expired")   # brokers/alpaca.py ENTRY_NOT_RECEIVED (Alpaca's words)

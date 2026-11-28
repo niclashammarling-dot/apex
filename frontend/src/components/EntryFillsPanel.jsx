@@ -43,6 +43,9 @@ export default function EntryFillsPanel() {
       {data.orders ? (
         <div className="t-meta" style={{ marginBottom: 10 }}>
           ORDERS · BROKER UNKNOWN <strong style={{ color: data.orders.broker_unknown ? "var(--t-red)" : "var(--t-text-1)" }}>{data.orders.broker_unknown}</strong>
+          {data.orders.broker_unknown_open != null ? <>
+            {" · "}STILL OPEN <strong style={{ color: data.orders.broker_unknown_open ? "var(--t-red)" : "var(--t-text-1)" }}>{data.orders.broker_unknown_open}</strong>
+          </> : null}
           {" · "}CLOSES ON QUOTE <strong style={{ color: data.orders.quote_exits ? "var(--t-amber)" : "var(--t-text-1)" }}>{data.orders.quote_exits}</strong>
           {data.orders.broker_holds != null ? <>
             {" · "}OPEN ORDER AT BROKER <strong style={{ color: data.orders.broker_holds ? "var(--t-red)" : "var(--t-text-1)" }}>{data.orders.broker_holds}</strong>

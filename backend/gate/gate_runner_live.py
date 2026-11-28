@@ -341,6 +341,23 @@ def _run(cycle: GateCycle) -> list[dict]:
             )
         cycle.reason = "halt_unreconciled"
         return []
+    # The same halt for an order the exit pass's re-read found standing at Alpaca with no live_trades row (E1 remainder,
+    # R152 b, 2026-11-28; Niclas: handled "på samma sätt som HON-fallet, med ett känt förfarande och en spärr"). Only
+    # resolve_broker_unknown() clears it, after the order is cancelled or closed at the broker.
+    from backend.db import get_broker_unknown_rows
+    found = get_broker_unknown_rows("found")
+    if found:
+        today = _ny_today()
+        shown = ", ".join(f"{r['ticker']} (row {r['id']}: {r['broker_reread'][6:80]})" for r in found)
+        logger.error(f"Live gate: halted — broker_unknown order(s) standing at Alpaca with no row: {shown}")
+        if set_alert_latch(f"unreconciled_broker_unknown:{today}"):
+            from backend.alerts import alert_gate_blocked
+            alert_gate_blocked(
+                f"order(s) standing at Alpaca with no live_trades row: {shown} — cancel or close each at the broker, "
+                "then backend.db.resolve_broker_unknown(row_id, 'CANCELED_AT_BROKER' or 'CLOSED_AT_BROKER', evidence)"
+            )
+        cycle.reason = "halt_unreconciled"
+        return []
 
     from backend.db import get_ticker_thresholds
     from backend.live_config import get_live_config

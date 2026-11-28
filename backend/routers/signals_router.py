@@ -1036,6 +1036,10 @@ def _order_integrity(since: str) -> dict:
     with closing(get_db()) as conn:
         unknown = conn.execute("SELECT COUNT(*) FROM live_gate_history WHERE outcome_reason LIKE 'broker_unknown%' "
                                "AND timestamp >= ?", (since,)).fetchone()[0]
+        # E1 remainder (2026-11-28): still open after the exit pass's re-read (not re-read, failed, or found standing,
+        # which halts the gate until resolve_broker_unknown); 0 when every broker_unknown is resolved.
+        from backend.db import BROKER_UNKNOWN_OPEN
+        unknown_open = conn.execute(f"SELECT COUNT(*) FROM live_gate_history WHERE {BROKER_UNKNOWN_OPEN}").fetchone()[0]
         quote = conn.execute("SELECT COUNT(*) FROM live_trades WHERE exit_confidence LIKE ? AND timestamp >= ?",
                              (QUOTE_EXIT + "%", since)).fetchone()[0]
         # E1 (2026-11-28): the pre-submit open-order read's two refusals, counted apart as CHECK 89 counts them.
@@ -1046,7 +1050,8 @@ def _order_integrity(since: str) -> dict:
         entry_unconfirmed = conn.execute(
             "SELECT COUNT(*) FROM live_trades WHERE timestamp >= ? AND (entry_order_status LIKE 'unread%' "
             "OR entry_order_status IN ('rejected', 'canceled', 'expired'))", (since,)).fetchone()[0]
-    return {"broker_unknown": unknown, "quote_exits": quote, "readback_found": "logged (WARNING 'readback found')",
+    return {"broker_unknown": unknown, "broker_unknown_open": unknown_open, "quote_exits": quote,
+            "readback_found": "logged (WARNING 'readback found')",
             "broker_holds": holds, "broker_read_failed": read_failed, "entry_unconfirmed": entry_unconfirmed}
 
 

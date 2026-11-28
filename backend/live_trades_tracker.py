@@ -406,6 +406,86 @@ def _exit_config() -> dict:
         return {}
 
 
+UNFILLED_BOUND_MINUTES = 10   # Niclas 2026-11-27 (riktning): against fills' p95 61 s, max 104 s since 07-07 (measured)
+
+
+def _reread_broker_unknown(broker) -> None:
+    """Re-read each broker_unknown entry by its client order id (E1 remainder, 2026-11-28; vault
+    raw/notes/2026-11/2026-11-28-apex-e1-remainder-reread-and-unfilled-bound-scope.md; R102 d, R152 b). The id is rebuilt
+    from the gate row's cycle_started_at and ticker exactly as _submit_entry built it. 404 → "not placed" (the cooling
+    ends); a terminal status Alpaca did not take → "not placed: <status>"; the read raises → "failed <n>", the second
+    failure overall (the submit's readback was the first), one WARNING per row, the ticker stays cooled and the next
+    pass reads it again; standing (pending or filled) → "found <id> <status>", one WARNING per row naming the procedure,
+    and the live gate halts until resolve_broker_unknown. Runs in the exit pass, which runs even while the gate halts."""
+    from backend.db import get_broker_unknown_rows, set_alert_latch, set_broker_reread
+    for row in get_broker_unknown_rows("to_reread"):
+        ticker, cycle = row["ticker"], row["cycle_started_at"] or ""
+        stamp = cycle[:19].replace("-", "").replace(":", "")
+        cid = broker.client_order_id("live", ticker, stamp, "buy")
+        prior = row["broker_reread"] or ""
+        try:
+            found = broker.get_order_by_client_id(cid)
+        except Exception as e:
+            n = int(prior.split()[1].rstrip(":")) + 1 if prior.startswith("failed") else 1   # "failed <n>: …"
+            set_broker_reread(row["id"], f"failed {n}: {e}")
+            logger.error(f"Live exit check [{ticker}]: broker_unknown re-read of {cid} failed again ({e}) — still cooled")
+            if set_alert_latch(f"broker_unknown_reread:{row['id']}"):
+                from backend import alerts
+                alerts.alert_broker_unknown_reread(ticker, row["id"], cycle, "failed", str(e)[:200])
+            continue
+        if not found:
+            set_broker_reread(row["id"], "not placed")
+            logger.info(f"Live exit check [{ticker}]: broker_unknown re-read — no order under {cid}: not placed")
+            continue
+        status = found.get("status") or ""
+        if status in broker.ENTRY_NOT_RECEIVED:
+            set_broker_reread(row["id"], f"not placed: {status}")
+            logger.info(f"Live exit check [{ticker}]: broker_unknown re-read — {found['id']} {status}: nothing stands")
+            continue
+        detail = f"{found['id']} {status}" + (f" filled_qty {found['filled_qty']}" if found.get("filled_qty") else "")
+        set_broker_reread(row["id"], f"found {detail}")
+        logger.error(f"Live exit check [{ticker}]: broker_unknown re-read found {detail} standing with no row — "
+                     f"the live gate halts until resolve_broker_unknown({row['id']}, ...)")
+        if set_alert_latch(f"broker_unknown_reread:{row['id']}"):
+            from backend import alerts
+            alerts.alert_broker_unknown_reread(ticker, row["id"], cycle, "found", detail)
+
+
+def _entry_unfilled_past_bound(trade: dict, status: str, order_id: str, now: datetime | None = None) -> bool:
+    """True when a booked entry's buy order is still unfilled UNFILLED_BOUND_MINUTES after the later of its submit and
+    today's session open (a pre-open submit cannot fill before the open); mails once per trade (DB latch). False outside
+    a session, where pending is expected (E1 remainder, 2026-11-28)."""
+    from backend.db import set_alert_latch
+    from backend.gate.freshness import session_for
+    now = now or datetime.now(timezone.utc)
+    session = session_for(now)
+    if session is None:
+        return False
+    submitted = datetime.fromisoformat(trade["timestamp"])
+    if submitted.tzinfo is None:
+        submitted = submitted.replace(tzinfo=timezone.utc)
+    start = max(submitted, session[1])
+    minutes = (now - start).total_seconds() / 60
+    if minutes <= UNFILLED_BOUND_MINUTES:
+        return False
+    logger.warning(f"Live exit check [{trade['ticker']}]: entry {order_id} still {status} {minutes:.0f} min after it "
+                   f"could fill (bound {UNFILLED_BOUND_MINUTES} min)")
+    if set_alert_latch(f"entry_unfilled:{trade['id']}"):
+        from backend import alerts
+        alerts.alert_entry_unfilled(trade["ticker"], trade["id"], status, minutes, order_id)
+    return True
+
+
+def _clear_unfilled_latches(keep: set[str]) -> None:
+    """Release the entry_unfilled latches of trades no longer pending past the bound (filled, closed or reconciled), so
+    a later recurrence mails again."""
+    from backend.db import clear_alert_latches_except
+    try:
+        clear_alert_latches_except("entry_unfilled:", keep)
+    except Exception as e:
+        logger.warning(f"Live exit check: could not release entry_unfilled latches — {e}")
+
+
 def check_live_exits() -> list[dict]:
     """
     For each open live trade:
@@ -446,10 +526,17 @@ def check_live_exits() -> list[dict]:
             logger.warning(f"Live exit check: untracked-position check failed — {e}")
         _protection_first_cycle(position_rows, open_trades, broker)
 
+    try:
+        _reread_broker_unknown(broker)
+    except Exception as e:                           # the re-read must never stop the exit pass
+        logger.error(f"Live exit check: broker_unknown re-read failed — {e}")
+
     if not open_trades:
+        _clear_unfilled_latches(set())
         return []
 
     closed = []
+    unfilled_keys: set[str] = set()
 
     for trade in open_trades:
         ticker      = trade["ticker"]
@@ -670,6 +757,8 @@ def check_live_exits() -> list[dict]:
                     and (order.get("filled_qty") or 0) == 0
                     and status in _PENDING_ORDER_STATUSES):
                 logger.debug(f"Live exit check [{ticker}]: buy order pending (status={status}) — waiting for fill")
+                if _entry_unfilled_past_bound(trade, status, order_id):
+                    unfilled_keys.add(f"entry_unfilled:{trade['id']}")
                 continue
             if order is not None and status and status not in _TERMINAL_ORDER_STATUSES \
                     and status not in _PENDING_ORDER_STATUSES:
@@ -775,6 +864,7 @@ def check_live_exits() -> list[dict]:
             "pnl":         pnl,
         })
 
+    _clear_unfilled_latches(unfilled_keys)
     return closed
 
 
