@@ -280,7 +280,7 @@ def test_every_verdict_names_its_producer_for_the_vault_gate(tmp_path):
             continue
         p = json.loads(f.read_text())["producer"]
         assert p["repo"] == "apex" and p["commit"] == "abc123" and p["script"] == SCRIPT
-        assert p["run"].endswith("out --read") and p["why"].startswith("raw/notes/2026-10/") and " " not in p["why"]
+        assert p["run"].endswith("out --read") and p["why"].startswith("raw/notes/2026-") and " " not in p["why"]
 
 
 # ── Run guard ─────────────────────────────────────────────────────────────────

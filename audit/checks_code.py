@@ -927,7 +927,10 @@ CHECK76_ACCEPTED_FAST_ONLY = {"precomputed", "regime_layer",   # regime_layer: r
                               # L3+M4 card: per-trade ATR lock and an ATR stop ceiling, off by default (2026-10-24)
                               "atr_lock_mult", "atr_sl_cap",
                               # Candidate ledger: rows per L3 SCORE candidate before penalties, off by default (2026-10-24)
-                              "candidate_ledger"}
+                              "candidate_ledger",
+                              # M5 (A) point-in-time universe, off by default (None = today's list); the battery's
+                              # R156 (d) re-read runs engine_fast only (2026-11-29)
+                              "universe"}
 
 # Layer 2 — production components documented ABSENT from engine_fast.py
 # (PRODUCTION_GAP.md rows). If a symbol appears, the row is stale, not wrong —

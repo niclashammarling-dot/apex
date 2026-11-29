@@ -277,8 +277,12 @@ NOISE_FLOOR = {
     "kept_sigma": 1.4,
     "discarded": [0, 15, 1, 46, 2, 13],   # per run, all FLOOR_WIN_RATE, all stop_loss_pct 0.03-0.04
     "roster": {"n_tickers": 103, "hash": "6fa09571"},   # scripts/noise_floor_runs.py roster(); not in the key
-    "objective_hash": "100bdeeb",   # set by _objective_hash() at measurement time; re-keyed 2026-11-21 and 2026-11-28, see below
+    "objective_hash": "f1655df1",   # set by _objective_hash() at measurement time; re-keyed 2026-11-21, 2026-11-28, 2026-11-29, see below
 }
+# Re-keyed 2026-11-29 without a new measurement (was 100bdeeb): engine_fast.py gained M5 (A)'s point-in-time masks
+# (R156). Every changed logic line sits under `universe is not None` (the candidate pool, the regime timeline), which the
+# optimizer never sets (no 'universe' in this file); unset, the run is the parent's plus a "universe" field in the
+# result and the timeline: tests/test_engine_flag_off_parity.py's golden passed on the same tree (suite 2026-11-29).
 # Re-keyed 2026-11-28 without a new measurement (was fc2b203e): engine_fast.py's earnings path moved to
 # earnings_source.py (an explicit row limit, holes marked; PRODUCTION_GAP row 8). Every changed line sits under
 # `earnings_filter_days is not None`, which the optimizer never sets (no 'earnings' in this file); with it unset the

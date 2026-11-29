@@ -1127,7 +1127,8 @@ class Runner:
         if key not in self.timelines:
             pre = {k: v for k, v in self._window(w).items() if k != "regime_timeline"}
             with regime_constants(dict(regime)):
-                self.timelines[key] = build_regime_timeline(pre, load_universe(universe))
+                u = load_universe(universe)
+                self.timelines[key] = build_regime_timeline(pre) if u is None else build_regime_timeline(pre, u)
         return self.timelines[key]
 
     def incumbent(self) -> dict:
