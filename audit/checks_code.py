@@ -1,13 +1,14 @@
 """
 Code-health mechanical checks — CHECKs 3, 6, 10, 12, 16, 30, 31, 45, 48, 49,
-50, 58, 59, 60, 61, 62, 74, 76, 79, 98.
+50, 58, 59, 60, 61, 62, 74, 76, 79, 98, 103.
 
 Covers: fractional qty in broker, test DB isolation, ticker signal data
 coverage, L6 REVIEW context key parity, yfinance scalar extraction pattern,
 startup live regime exit reconciliation, live bracket TIF/exit fallback,
 static code analysis (ruff + connection-leak patterns), L5 POSITIONING yfinance retry
 coverage, and — CHECK 74 — a static scan of tests/ for hardcoded dates
-exposed to a decaying (>=, <=, <, >, timedelta) wall-clock comparison.
+exposed to a decaying (>=, <=, <, >, timedelta) wall-clock comparison; CHECK 103, a register's forward date
+read against the vault INDEX tag it quotes.
 """
 import re
 
@@ -1248,6 +1249,43 @@ def check98(valid=None, floor=None, current_roster=None) -> None:
              f"{{OT-apex-041}}")
 
 
+# ── CHECK 103 — Register forward dates read against the INDEX ────────────────
+
+def check103(lines=None, today=None, vault=None, lib=None) -> None:
+    """
+    CHECK 103 — a register's forward date has the INDEX tag it quotes (2026-11-29; vault INDEX "APEX register dates
+    must point to an INDEX line that exists", R154 (b); rule and founding cases in audit/register_dates.py).
+
+    The pre-commit guard reads only the lines a commit adds; this reads the three registers whole every night, so a
+    date that goes stale on the INDEX side after its line was written (QUESTIONS.md M14, 11-27: the trial store
+    parked by R137 a four days after "build APEX Saturday 2026-12-05" was written) is seen the next evening.
+      WARNING  per forward date that its line's quoted INDEX entries do not carry in an open tag (reaches the Friday
+               bundle; fixed by giving the line its pointer, or by correcting or striking the date).
+      INFO     forward dates read and lines checked.
+      SKIPPED  no vault at $APEX_VAULT or the default path (CI), by name.
+    `lines`, `today`, `vault`, `lib`: for tests; None reads the registers, today, the vault and its entries module.
+    """
+    from datetime import date
+
+    from audit import register_dates as rd
+    name = "Register forward dates point to INDEX"
+    vault = vault or rd.vault_root()
+    if not require_data_file(103, name, rd.index_path(vault), hint="the vault ($APEX_VAULT); absent in CI"):
+        return
+    today = today or date.today()
+    try:
+        lines = rd.register_lines(REPO) if lines is None else lines
+        found, _ = rd.problems(lines, today, vault, lib)
+    except Exception as e:  # noqa: BLE001 — a broken vault reader is a WARNING (did not evaluate), never clean
+        flag(103, name, "WARNING", rd.INDEX_REL, f"could not read the registers or the vault INDEX: {type(e).__name__}: {e}")
+        return
+    for rel, n, msg in found:
+        flag(103, name, "WARNING", f"{rel}:{n}", msg)
+    dated = sum(1 for _, _, ln in lines if rd.forward_dates(ln, today))
+    flag(103, name, "INFO", "audit/QUESTIONS.md",
+         f"{dated} register line(s) with a forward date in {len(lines)} lines; {len(found)} date(s) without their INDEX tag")
+
+
 def run() -> None:
     check3()
     check6()
@@ -1269,3 +1307,4 @@ def run() -> None:
     check76()
     check79()
     check98()
+    check103()

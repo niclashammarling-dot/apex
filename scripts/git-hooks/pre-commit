@@ -1,0 +1,14 @@
+#!/bin/bash
+# Pre-commit: a forward date added to a register points to the vault INDEX tag that carries it (2026-11-29; vault INDEX
+# "APEX register dates must point to an INDEX line that exists", R154 (b)). Rule, founding cases and exit codes:
+# audit/register_dates.py. The nightly CHECK 103 reads the registers whole; this refuses the added line before it lands.
+# Installed as a symlink: ln -sf ../../scripts/git-hooks/pre-commit .git/hooks/pre-commit
+# Bypass for an emergency only: git commit --no-verify (say so in the commit message).
+repo=$(git rev-parse --show-toplevel) || exit 1
+py="$repo/.venv/bin/python"
+[ -x "$py" ] || py=$(command -v python3)
+if [ -z "$py" ]; then
+    echo "pre-commit: no .venv/bin/python and no python3 — the register-dates guard cannot run; commit blocked (--no-verify to bypass)" >&2
+    exit 1
+fi
+cd "$repo" && exec "$py" -m audit.register_dates --staged
