@@ -1,3 +1,7 @@
+> **History, not a spec (2026-11-29):** this file instructed the CI audit's LLM checks (audit/llm_checks.py,
+> disabled 2026-06-27, deleted 2026-11-29). Nothing runs it. The checks it named run mechanically in
+> audit/checks_*.py; audit/CHECKS.md is the registry.
+
 # APEX Nightly Audit Instructions
 
 You are the APEX Audit + Fixer system. Complete Phase 1 fully before starting Phase 2.

@@ -3,8 +3,8 @@
 APEX Mechanical Checks — orchestrator.
 
 Imports domain check modules and runs all checks. Writes findings to
-audit/nightly-report-YYYY-MM-DD.md. LLM checks 1, 2, 7, 8 are appended
-separately by llm_checks.py.
+audit/nightly-report-YYYY-MM-DD.md. Checks 1, 2 and 8 run mechanically in checks_code since 2026-11-29
+(R010 ports; the CI-era LLM checks file was deleted the same day; 7 retired into M9).
 
 Domain modules:
   checks_config  — CHECKs 4, 9, 11, 13, 21, 37, 40  (config parity, drift, coverage)
@@ -326,7 +326,6 @@ def write_report(retirement_candidates: list) -> None:
 
     content = f"""# Batman's Report — {TODAY}
 {len(findings)} issues: {n_crit} critical, {n_warn} warnings, {n_info} info, {n_supp} suppressed — {n_skip} check(s) SKIPPED (could not evaluate: runtime data absent in this environment)
-*(LLM checks 1, 2, 7, 8 appended below by llm_checks.py)*
 
 | Check | Status | Sev | File:line | Finding |
 |-------|--------|-----|-----------|---------|

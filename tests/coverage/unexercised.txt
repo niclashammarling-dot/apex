@@ -72,12 +72,6 @@ audit/fixer.py::git	money
 audit/fixer.py::is_pattern_a	money
 audit/fixer.py::main	money
 audit/fixer.py::parse_info_findings	money
-audit/llm_checks.py::append_to_report	money
-audit/llm_checks.py::ask	money
-audit/llm_checks.py::check1	money
-audit/llm_checks.py::check2	money
-audit/llm_checks.py::check8	money
-audit/llm_checks.py::read	money
 audit/mechanical_checks.py::_executed_checks	money
 audit/mechanical_checks.py::_git_stdout_or_raise	money
 audit/mechanical_checks.py::check32	money
@@ -94,12 +88,6 @@ audit/publish_state.py::push_state	money
 audit/publish_state.py::run_checks	money
 audit/publish_state.py::stamp_alert_channel	money
 audit/publish_state.py::write_fill_reconcile	money
-audit/verify_llm_findings.py::is_llm_row	money
-audit/verify_llm_findings.py::is_template_row	money
-audit/verify_llm_findings.py::resolve_file	money
-audit/verify_llm_findings.py::verify_current_value	money
-audit/verify_llm_findings.py::verify_identifiers	money
-audit/verify_llm_findings.py::verify_report	money
 backend/alerts.py::_send_slack	money
 backend/alerts.py::alert_config_corrupted	money
 backend/alerts.py::alert_daily_loss_cap	money

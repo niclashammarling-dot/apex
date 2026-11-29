@@ -1,3 +1,5 @@
+# Disabled 2026-06-27 (the audit runs on the host, publish_audit_state); the LLM-check steps were removed
+# with their two scripts on 2026-11-29 (R010 ports).
 name: APEX Nightly Audit + Fixer
 
 on:
@@ -42,13 +44,7 @@ jobs:
       - name: Run mechanical checks
         run: python -m audit.mechanical_checks --merge-state audit/state/latest.json
 
-      - name: Run LLM checks (GPT-4o)
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: python audit/llm_checks.py
 
-      - name: Verify LLM findings
-        run: python audit/verify_llm_findings.py
 
       - name: Commit audit report
         run: |

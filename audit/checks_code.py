@@ -1,6 +1,6 @@
 """
 Code-health mechanical checks — CHECKs 3, 6, 10, 12, 16, 30, 31, 45, 48, 49,
-50, 58, 59, 60, 61, 62, 74, 76, 79, 98, 103.
+50, 58, 59, 60, 61, 62, 74, 76, 79, 98, 103; the R010 ports 1, 2, 8, 18, 20.
 
 Covers: fractional qty in broker, test DB isolation, ticker signal data
 coverage, L6 REVIEW context key parity, yfinance scalar extraction pattern,
@@ -11,6 +11,7 @@ exposed to a decaying (>=, <=, <, >, timedelta) wall-clock comparison; CHECK 103
 read against the vault INDEX tag it quotes.
 """
 import re
+from pathlib import Path
 
 from audit._audit_core import REPO, flag, require_data_file, run_tool
 
@@ -1289,6 +1290,224 @@ def check103(lines=None, today=None, vault=None, lib=None) -> None:
          f"{dated} register line(s) with a forward date in {len(lines)} lines; {len(found)} date(s) without their INDEX tag")
 
 
+# ── R010 ports (2026-11-29; 11-28 order item 9; R010, R158 b, R159 b) ─────────────────────────────────────────────
+# Checks 1, 2, 8 and 18-20 had no runner since the CI audit was disabled (2026-06-27; LLM checks in audit/llm_checks.py,
+# instruction-only rows). Niclas 2026-11-02: "mekaniska checkar är alltid värdefulla där det är möjligt". Scope: vault
+# raw/notes/2026-11/2026-11-02-apex-saturday-scopes-11-07.md; code probe raw/notes/2026-11/2026-11-29-apex-r010-check-
+# ports-probe-check-1-closed-by-finalize-and-50-silent-excepts.md.
+
+import ast as _ast
+
+GATE_INSERTS = ("insert_demo_gate_result", "insert_live_gate_result")
+
+
+def writes_without_finalize(src: str) -> list[tuple[int, str]]:
+    """(line, function) of each gate-row insert whose enclosing function calls no `_finalize(...)` before it."""
+    out = []
+    for fn in [n for n in _ast.walk(_ast.parse(src)) if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef))]:
+        calls = [n for n in _ast.walk(fn) if isinstance(n, _ast.Call)]
+        fin = [c.lineno for c in calls if isinstance(c.func, _ast.Name) and c.func.id == "_finalize"]
+        for c in calls:
+            f = c.func
+            name = f.id if isinstance(f, _ast.Name) else f.attr if isinstance(f, _ast.Attribute) else ""
+            if name in GATE_INSERTS and not any(x < c.lineno for x in fin):
+                out.append((c.lineno, fn.name))
+    return out
+
+
+def check1(sources: dict | None = None) -> None:
+    """
+    CHECK 1 — result-dict sync hazard, mechanical (R158 b, 2026-11-29). The founding defect (2026-03-25): gate_decision
+    stored from an early snapshot of the result. Since lock labels phase 2 the stored codes are derived from rule_states
+    when the row is written (gate_runner._finalize), and both runners write through a function whose first statement is
+    _finalize (_write_demo, _write_live). The hazard's live form is a gate-row write that skips it.
+      WARNING  per insert_demo_gate_result / insert_live_gate_result call in backend/gate/ with no _finalize before it in
+               its function.
+      INFO     the inserts read.
+    `sources`: {rel: text} for tests; None reads backend/gate/*.py.
+    """
+    name = "Result-dict sync hazard"
+    sources = sources if sources is not None else {
+        p.relative_to(REPO).as_posix(): p.read_text(encoding="utf-8") for p in sorted((REPO / "backend/gate").glob("*.py"))}
+    n = 0
+    for rel, src in sources.items():
+        n += sum(src.count(f"{i}(") for i in GATE_INSERTS)
+        for line, fn in writes_without_finalize(src):
+            flag(1, name, "WARNING", f"{rel}:{line}",
+                 f"{fn}() writes a gate row without _finalize: its gate_decision and stop_code are not derived from "
+                 f"rule_states (the 2026-03-25 class)")
+    flag(1, name, "INFO", "backend/gate/", f"{n} gate-row insert call(s) read in {len(sources)} file(s)")
+
+
+_PATCHED_INSERT = re.compile(r"""patch(?:\.object)?\([^)]*['"][\w.]*insert_\w+['"]|setattr\([^)]*['"]insert_\w+['"]""")
+_EXC_SIDE_EFFECT = re.compile(r"side_effect\s*=\s*\w*(?:Error|Exception)\b")
+_READS_MOCK = re.compile(r"\.(?:call_args(?:_list)?|assert_called\w*|assert_not_called|assert_any_call|call_count|mock_calls)\b")
+
+
+def unasserted_persistence_tests(src: str) -> list[str]:
+    """Test functions that set an exception side_effect and patch an insert_* but read no mock's calls."""
+    out = []
+    for fn in [n for n in _ast.walk(_ast.parse(src)) if isinstance(n, _ast.FunctionDef) and n.name.startswith("test")]:
+        s = _ast.unparse(fn)
+        if _EXC_SIDE_EFFECT.search(s) and _PATCHED_INSERT.search(s) and not _READS_MOCK.search(s):
+            out.append(fn.name)
+    return out
+
+
+def check2(sources: dict | None = None) -> None:
+    """
+    CHECK 2 — exception-catch coverage in tests, mechanical (R010 port, 2026-11-29). The founding defect (2026-03-25):
+    mock tests asserted the return value but not the DB write's arguments, and the bug hid in the persistence path.
+      WARNING  per test that sets an exception side_effect and patches an insert_* but reads no mock's calls
+               (call_args, assert_called*, assert_not_called, call_count, mock_calls).
+      INFO     the test files read.
+    `sources`: {rel: text} for tests; None reads tests/test_*.py.
+    """
+    name = "Exception-catch coverage in tests"
+    sources = sources if sources is not None else {
+        p.relative_to(REPO).as_posix(): p.read_text(encoding="utf-8") for p in sorted((REPO / "tests").glob("test_*.py"))}
+    hits = 0
+    for rel, src in sources.items():
+        for t in unasserted_persistence_tests(src):
+            hits += 1
+            flag(2, name, "WARNING", f"{rel}::{t}",
+                 "an exception path with a patched insert_* and no read of the mock: the persistence path is unasserted")
+    flag(2, name, "INFO", "tests/", f"{len(sources)} test file(s) read, {hits} unasserted persistence test(s)")
+
+
+_LOGS = ("logger.", "logging.", "log(", "raise", "flag(", "print(", "warnings.warn")
+CHECK8_BASELINE = REPO / "audit" / "check8_baseline.txt"
+
+
+def _broad(h) -> bool:
+    return h.type is None or (isinstance(h.type, _ast.Name) and h.type.id in ("Exception", "BaseException"))
+
+
+def _silent(h) -> bool:
+    return not any(k in _ast.unparse(_ast.Module(body=h.body, type_ignores=[])) for k in _LOGS)
+
+
+def silent_broad_excepts(src: str, rel: str) -> list[str]:
+    """Keys `rel::qualname#n` of each bare or `except Exception/BaseException` handler whose body neither logs nor
+    raises; n counts such handlers within the innermost function, in line order (module level: `<module>`)."""
+    tree = _ast.parse(src)
+    owner: dict = {}
+
+    def walk(node, q):
+        for ch in _ast.iter_child_nodes(node):
+            if isinstance(ch, (_ast.ClassDef, _ast.FunctionDef, _ast.AsyncFunctionDef)):
+                walk(ch, q + [ch.name])
+            else:
+                if isinstance(ch, _ast.ExceptHandler):
+                    owner[ch] = ".".join(q) or "<module>"
+                walk(ch, q)
+
+    walk(tree, [])
+    out, seen = [], {}
+    for h in sorted(owner, key=lambda x: x.lineno):
+        if _broad(h) and _silent(h):
+            q = owner[h]
+            seen[q] = seen.get(q, 0) + 1
+            out.append(f"{rel}::{q}#{seen[q]}")
+    return out
+
+
+def check8(sources: dict | None = None, baseline: set | None = None) -> None:
+    """
+    CHECK 8 — general code health, part (a) mechanical (R159 b, 2026-11-29). The founding defect: a bare except that
+    swallowed errors silently. Part (b), TODO/FIXME/HACK, is read by the bundle's TODO section (audit/bundle.py
+    todo_items); part (c), inconsistent return types, has no mechanical form (both retired in CHECKS.md).
+    Baseline form (the function ratchet's): the 50 silent broad excepts in backend/ minus backtest/ on 2026-11-29 (43 on
+    the money tier) are listed in audit/check8_baseline.txt; the live money-path sites are read first as their own item.
+      WARNING  a silent broad except not in the baseline (a new one: log it, narrow it, or raise);
+      WARNING  a baseline line no longer found (the baseline only shrinks: drop the line in the change that fixed it);
+      INFO     the count against the baseline.
+    `sources`, `baseline`: for tests; None reads backend/ (backtest/ excluded) and the baseline file.
+    """
+    name = "General code health"
+    if sources is None:
+        sources = {p.relative_to(REPO).as_posix(): p.read_text(encoding="utf-8")
+                   for p in sorted((REPO / "backend").rglob("*.py")) if "backtest" not in p.parts}
+    if baseline is None:
+        if not require_data_file(8, name, CHECK8_BASELINE, hint="audit/check8_baseline.txt"):
+            return
+        baseline = {ln.strip() for ln in CHECK8_BASELINE.read_text().splitlines() if ln.strip() and not ln.startswith("#")}
+    found = {k for rel, src in sources.items() for k in silent_broad_excepts(src, rel)}
+    for k in sorted(found - baseline):
+        flag(8, name, "WARNING", k.split("::")[0], f"{k}: a broad except that neither logs nor raises (not in the baseline)")
+    for k in sorted(baseline - found):
+        flag(8, name, "WARNING", "audit/check8_baseline.txt", f"{k} no longer found: drop the line (the baseline only shrinks)")
+    flag(8, name, "INFO", "backend/", f"{len(found)} silent broad except(s), baseline {len(baseline)}")
+
+
+def bare_gate_imports(src: str) -> list[int]:
+    out = []
+    for n in _ast.walk(_ast.parse(src)):
+        bare_from = (isinstance(n, _ast.ImportFrom) and n.level == 0 and n.module
+                     and (n.module == "gate" or n.module.startswith("gate.")))
+        bare_import = isinstance(n, _ast.Import) and any(a.name == "gate" or a.name.startswith("gate.") for a in n.names)
+        if bare_from or bare_import:
+            out.append(n.lineno)
+    return out
+
+
+def check20(sources: dict | None = None) -> None:
+    """
+    CHECK 20 — import path integrity, as AST (R010, 2026-11-29). Founding defect (2026-04-13): the chain restructuring
+    introduced bare `from gate.*` imports; no top-level gate package exists, so the whole chain failed at import.
+      WARNING  per bare `gate` / `gate.*` import in backend/;   INFO  the files read.
+    `sources`: {rel: text} for tests; None reads backend/**/*.py.
+    """
+    name = "Import path integrity"
+    sources = sources if sources is not None else {
+        p.relative_to(REPO).as_posix(): p.read_text(encoding="utf-8") for p in sorted((REPO / "backend").rglob("*.py"))}
+    for rel, src in sources.items():
+        for line in bare_gate_imports(src):
+            flag(20, name, "WARNING", f"{rel}:{line}", "a bare `gate` import: no top-level gate package exists (backend.gate)")
+    flag(20, name, "INFO", "backend/", f"{len(sources)} file(s) read")
+
+
+DISABLED_WORKFLOWS = {".github/workflows/nightly-audit.yml": "disabled 2026-06-27: the audit moved to the host"}
+
+
+def audit_orphans(repo: Path | None = None) -> list[str]:
+    """audit/*.py modules nothing references: backend/, scripts/, audit/ (other modules), tests/, and the workflows that
+    are not disabled (GitHub's state is not readable offline, so the disabled ones are named in DISABLED_WORKFLOWS).
+    In tests/ only a module reference counts (audit.x, from audit import x): a test that exercises a module imports it,
+    and a path string there is a name in an assertion, not a reader (this check's own test names fixer.py by path)."""
+    repo = repo or REPO
+    mods = sorted(p for p in (repo / "audit").glob("*.py") if p.stem != "__init__")
+    files = [p for d in ("backend", "scripts", "audit", "tests") for p in (repo / d).rglob("*.py")]
+    files += [p for p in (repo / ".github" / "workflows").glob("*.yml")
+              if p.relative_to(repo).as_posix() not in DISABLED_WORKFLOWS]
+    texts = {p: p.read_text(encoding="utf-8", errors="replace") for p in files}
+    tests = repo / "tests"
+    out = []
+    for m in mods:
+        path_or_module = re.compile(rf"\baudit[./]{m.stem}\b|from audit import [^\n]*\b{m.stem}\b")
+        module_only = re.compile(rf"\baudit\.{m.stem}\b|from audit import [^\n]*\b{m.stem}\b")
+        if not any((module_only if tests in p.parents else path_or_module).search(t)
+                   for p, t in texts.items() if p != m):
+            out.append(m.relative_to(repo).as_posix())
+    return out
+
+
+def check18(repo: Path | None = None) -> None:
+    """
+    CHECK 18 — audit pipeline completeness, the reader-writer gate (R010, 2026-11-29). Founding defect (2026-04-07):
+    verify_llm_findings.py existed for weeks without being called. An audit module that nothing runs or reads is a
+    writer without a reader (vault R146 c).
+      WARNING  per audit/*.py no host chain, bundle, test or live workflow references; fixer.py fires today
+               (its only reader is the disabled nightly-audit.yml): R010's positive control, kept for Niclas's ruling.
+      INFO     the modules read.
+    """
+    name = "Audit pipeline completeness"
+    orphans = audit_orphans(repo)
+    for rel in orphans:
+        flag(18, name, "WARNING", rel, "no host chain, bundle, test or live workflow references it: run it, read it, or retire it")
+    n = len([p for p in ((repo or REPO) / "audit").glob("*.py") if p.stem != "__init__"])
+    flag(18, name, "INFO", "audit/", f"{n} audit module(s) read, {len(orphans)} without a reader")
+
 def run() -> None:
     check3()
     check6()
@@ -1311,3 +1530,8 @@ def run() -> None:
     check79()
     check98()
     check103()
+    check1()
+    check2()
+    check8()
+    check18()
+    check20()
