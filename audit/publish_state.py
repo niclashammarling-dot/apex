@@ -310,7 +310,8 @@ def write_critical_ledger(night: str | None = None) -> None:
         from audit import critical_ledger
         payload = json.loads(STATE_FILE.read_text())
         night = night or critical_ledger._night_of(payload) or datetime.now(ZoneInfo("America/New_York")).date().isoformat()
-        led = critical_ledger.update(payload.get("findings", []), night)
+        # Runtime ledger-class alerts of the night (R160 a), folded in here so the ledger keeps one writer.
+        led = critical_ledger.update(payload.get("findings", []) + critical_ledger.runtime_findings(night), night)
         # "open" is the episodes with no disposition (critical_ledger.open_items), not every episode the week keeps:
         # on 2026-11-23 this line read "2 open" over two episodes disposed 11-21 (81 fixed, 71 dated 12-05).
         print(f"CRITICAL ledger: {len(critical_ledger.open_items(led))} open, {len(led['items'])} in the ledger after {night}")

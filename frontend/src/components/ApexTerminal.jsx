@@ -8,6 +8,7 @@ import MarketWindowPanel from "./MarketWindowPanel.jsx";
 import LiveRejectionsPanel from "./LiveRejectionsPanel.jsx";
 import SignalFreshnessPanel from "./SignalFreshnessPanel.jsx";
 import EntryFillsPanel from "./EntryFillsPanel.jsx";
+import CriticalLedgerPanel from "./CriticalLedgerPanel.jsx";
 import WeekendBundlePanel from "./WeekendBundlePanel.jsx";
 import GateCapacityPanel from "./GateCapacityPanel.jsx";
 import ConfigChangesPanel from "./ConfigChangesPanel.jsx";
@@ -781,6 +782,7 @@ function TestView({ D }) {
             <div className="t-meta">{(D.auditReports || []).length} REPORTS</div>
           </div>
           <div className="t-card-body">
+            <CriticalLedgerPanel />
             <NightLog reports={D.auditReports || []} />
           </div>
         </div>

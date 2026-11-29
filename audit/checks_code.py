@@ -1,6 +1,6 @@
 """
 Code-health mechanical checks — CHECKs 3, 6, 10, 12, 16, 30, 31, 45, 48, 49,
-50, 58, 59, 60, 61, 62, 74, 76, 79, 98, 103; the R010 ports 1, 2, 8, 18, 20.
+50, 58, 59, 60, 61, 62, 74, 76, 79, 98, 103, 104; the R010 ports 1, 2, 8, 18, 20.
 
 Covers: fractional qty in broker, test DB isolation, ticker signal data
 coverage, L6 REVIEW context key parity, yfinance scalar extraction pattern,
@@ -1508,6 +1508,36 @@ def check18(repo: Path | None = None) -> None:
     n = len([p for p in ((repo or REPO) / "audit").glob("*.py") if p.stem != "__init__"])
     flag(18, name, "INFO", "audit/", f"{n} audit module(s) read, {len(orphans)} without a reader")
 
+# ── CHECK 104 — a CRITICAL undisposed at Monday's open ───────────────────────
+
+def check104(led=None, today=None) -> None:
+    """
+    CHECK 104 — a CRITICAL ledger item with no action after the bundle it reached (2026-11-29; R119's sub-check, the
+    ledger remainder; vault raw/notes/2026-11/2026-11-29-apex-critical-ledger-remainder-scope-runtime-alert-classes-
+    and-ref-checks.md). Niclas 2026-11-20: "criticals stannar i listan tills lördagens bundle agerar på dom".
+      CRITICAL  per item first seen on or before the last Friday and not disposed (event-keyed by the item, so the
+                routing mails it once); CHECK 104's own CRITICALs are not ledger items (critical_ledger.SELF_CHECK).
+      INFO      open items and how many are past their bundle.
+    `led`, `today`: for tests; None reads audit/state/critical_ledger.json and New York's date.
+    """
+    from datetime import datetime
+
+    from audit import critical_ledger as cl
+    name = "CRITICAL undisposed at Monday's open"
+    if led is None:
+        if not require_data_file(104, name, cl.LEDGER, hint="audit/state/critical_ledger.json (written by the nightly run)"):
+            return
+        led = cl.load()
+    today = today or datetime.now(cl.NY).date().isoformat()
+    late = cl.undisposed_at_open(led, today)
+    for it in late:
+        flag(104, name, "CRITICAL", it["key"],
+             f"open since {it['first_seen']} with no action after the bundle it reached: dispose it with a reference "
+             f"(python -m audit.critical_ledger dispose KEY --action fixed|scoped|dated --ref ...)")
+    flag(104, name, "INFO", "audit/state/critical_ledger.json",
+         f"{len(cl.open_items(led))} open item(s), {len(late)} past the bundle they reached")
+
+
 def run() -> None:
     check3()
     check6()
@@ -1535,3 +1565,4 @@ def run() -> None:
     check8()
     check18()
     check20()
+    check104()

@@ -40,7 +40,8 @@ def test_a_critical_that_returns_after_a_clean_run_is_a_new_episode(tmp_path):
     assert eps["81|backend/gate/l6_review.py:_fail_closed|2026-11-17"]["cleared"] == "2026-11-18" and eps["81|backend/gate/l6_review.py:_fail_closed|2026-11-19"]["cleared"] is None
 
 
-def test_dispose_needs_an_action_and_a_reference(tmp_path):
+def test_dispose_needs_an_action_and_a_reference(tmp_path, monkeypatch):
+    monkeypatch.setattr(cl, "check_ref", lambda *a, **k: None)   # refs have their own tests (remainder, 2026-11-29)
     p = tmp_path / "ledger.json"
     cl.update([C81, C71], "2026-11-18", p)
     k81 = "81|backend/gate/l6_review.py:_fail_closed|2026-11-18"
@@ -60,7 +61,8 @@ def test_dispose_needs_an_action_and_a_reference(tmp_path):
         cl.dispose(k81, "fixed", "again", path=p)                         # an episode is disposed once
 
 
-def test_a_decision_holds_while_its_episode_stands(tmp_path):
+def test_a_decision_holds_while_its_episode_stands(tmp_path, monkeypatch):
+    monkeypatch.setattr(cl, "check_ref", lambda *a, **k: None)   # refs have their own tests (remainder, 2026-11-29)
     p = tmp_path / "ledger.json"
     cl.update([C71], "2026-11-20", p)
     cl.dispose("71|data/regime_signal_trace.jsonl|2026-11-20", "dated", "R125 a", date="2026-12-05", today="2026-11-21", path=p)
@@ -77,7 +79,8 @@ def test_a_disposed_episode_that_clears_and_returns_opens_a_new_one(tmp_path):
     assert [i["key"] for i in cl.open_items(led)] == ["81|backend/gate/l6_review.py:_fail_closed|2026-11-24"]
 
 
-def test_a_dated_decision_reopens_when_its_date_passes_while_standing(tmp_path):
+def test_a_dated_decision_reopens_when_its_date_passes_while_standing(tmp_path, monkeypatch):
+    monkeypatch.setattr(cl, "check_ref", lambda *a, **k: None)   # refs have their own tests (remainder, 2026-11-29)
     p = tmp_path / "ledger.json"
     cl.update([C71], "2026-11-20", p)
     cl.dispose("71|data/regime_signal_trace.jsonl|2026-11-20", "dated", "R125 a", date="2026-12-05", today="2026-11-21", path=p)

@@ -13,9 +13,13 @@ Supported channels (configure in .env):
 If neither is configured, alerts are logged only (no-op).
 """
 import html
+import json
 import smtplib
+import sys
+from datetime import UTC, datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from pathlib import Path
 
 import httpx
 from loguru import logger
@@ -387,10 +391,76 @@ def alert_gate_unknown(book: str, rows: list[dict]) -> bool:
 
 # ── Dispatch ──────────────────────────────────────────────────────────────────
 
+# Runtime alert classes (R160 a, 2026-11-29; Niclas: "Det måste bli en klass-fråga"; vault
+# raw/notes/2026-11/2026-11-29-apex-critical-ledger-remainder-scope-runtime-alert-classes-and-ref-checks.md).
+# Keyed "<file>:<function>" of _dispatch's caller, as _dispatch reads it; tests/test_alert_classes.py refuses a caller
+# without a row. ledger: a decision is owed, so the alert is recorded for the CRITICAL ledger (RUNTIME_CRITICALS, folded
+# in by the nightly run); event: a message on a normal day; cycle: visible at its own cycle, which re-reads it.
+ALERT_CLASSES = {
+    "backend/alerts.py:alert_trade_executed":          "event",
+    "backend/alerts.py:alert_daily_loss_cap":          "event",    # an expected stop (riktning 2026-11-21), like M4's halt
+    "backend/alerts.py:alert_config_corrupted":        "ledger",
+    "backend/alerts.py:alert_live_config_unavailable": "ledger",   # live entries halted (R090 a, R150 b)
+    "backend/alerts.py:alert_regime_exits":            "event",
+    "backend/alerts.py:alert_ticker_data_gap":         "cycle",    # CHECK 17's family reads coverage nightly
+    "backend/alerts.py:alert_position_unreconciled":   "ledger",
+    "backend/alerts.py:alert_position_untracked":      "ledger",
+    "backend/alerts.py:alert_broker_holds":            "cycle",    # the entry is refused; the next cycle re-reads
+    "backend/alerts.py:alert_broker_unknown_reread":   "ledger",   # the gate halts until resolved (R152 b)
+    "backend/alerts.py:alert_entry_unfilled":          "cycle",    # E1's bound; CHECK 89 counts it
+    "backend/alerts.py:alert_data_quality_divergence": "ledger",   # live entries halted
+    "backend/alerts.py:alert_eod_regime_failed":       "ledger",
+    "backend/alerts.py:alert_startup_catchup_failed":  "ledger",
+    "backend/alerts.py:alert_cycles_stale":            "ledger",
+    "backend/alerts.py:alert_gate_blocked":            "ledger",
+    "backend/alerts.py:alert_gate_unknown":            "ledger",   # FILTERED_UNKNOWN: no rule covers the outcome
+    "backend/live_trades_tracker.py:_protection_first_cycle": "ledger",   # a live position without its stop
+    "audit/publish_state.py:check_watcher_ran":        "ledger",   # the session heartbeat watcher did not run
+    "audit/publish_state.py:route_criticals":          "event",    # the nightly CRITICAL mail: its findings are ledger items
+    "audit/publish_state.py:publish_bundle":           "event",    # the weekend bundle mail
+    # The CI-liveness alert reads the CI audit's reports on origin/master, a form disabled 2026-06-27, so it fires on
+    # a schedule with nothing to act on; recorded as an event and its retirement put to Niclas (2026-11-29).
+    "audit/publish_state.py:_alert":                   "event",
+}
+RUNTIME_CRITICALS = Path(__file__).resolve().parent.parent / "audit" / "state" / "runtime_criticals.jsonl"
+_REPO = Path(__file__).resolve().parent.parent
+
+
+def _caller_key(frame) -> str:
+    """"<repo-relative file>:<function>" of a frame (the file, not __name__: publish_state runs as __main__)."""
+    try:
+        rel = Path(frame.f_code.co_filename).resolve().relative_to(_REPO).as_posix()
+    except ValueError:
+        rel = frame.f_code.co_filename
+    return f"{rel}:{frame.f_code.co_name}"
+
+
+def _record_runtime(caller: str, title: str) -> None:
+    """Append a ledger-class alert to RUNTIME_CRITICALS (one JSON line; the nightly run folds it into the ledger, the
+    ledger's one writer). An unclassed caller is recorded as ledger (fails closed) and logged. Never raises."""
+    cls = ALERT_CLASSES.get(caller)
+    if cls is None:
+        logger.error(f"Alert class missing for {caller}: recorded for the ledger (R160: an unclassed alert fails closed)")
+        cls = "ledger"
+    if cls != "ledger":
+        return
+    subject = title.split(" — ", 1)[1].strip() if " — " in title else ""
+    line = {"at": datetime.now(UTC).isoformat(timespec="seconds"), "alert": caller, "subject": subject,
+            "title": title}
+    try:
+        RUNTIME_CRITICALS.parent.mkdir(parents=True, exist_ok=True)
+        with open(RUNTIME_CRITICALS, "a", encoding="utf-8") as f:
+            f.write(json.dumps(line) + "\n")
+    except OSError as e:
+        logger.error(f"Runtime CRITICAL not recorded for the ledger ({e}) | {title}")
+
+
 def _dispatch(title: str, body: str) -> bool:
     """Send to all configured channels. Failures are logged, never raised.
     Returns whether any channel delivered (2026-10-03: the cycle watch's test mode
-    needs the outcome; existing callers ignore it)."""
+    needs the outcome; existing callers ignore it). A ledger-class alert (ALERT_CLASSES, by the caller) is recorded
+    for the CRITICAL ledger first (R160 a)."""
+    _record_runtime(_caller_key(sys._getframe(1)), title)
     cfg = _cfg()
     sent = False
 

@@ -18,8 +18,11 @@ separate runs of the alarm, so a CRITICAL that cleared and came back weeks later
 under a decision already taken. An episode opens when the check goes CRITICAL after a run without it; a disposition
 applies to its episode; the latest text is kept per episode.
 
-Not in the minimal form, dated at the 11-21 close: runtime CRITICALs from backend/alerts._dispatch, the reference
-checks on dispose (commit exists, INDEX title exists), the Monday-open sub-check, the Test tab port.
+The remainder (2026-11-29, R160 a; vault raw/notes/2026-11/2026-11-29-apex-critical-ledger-remainder-scope-runtime-
+alert-classes-and-ref-checks.md): runtime alerts of the ledger class (backend/alerts.ALERT_CLASSES) are appended to
+audit/state/runtime_criticals.jsonl by _dispatch and folded in here by the nightly run (runtime_findings), so the
+ledger keeps one writer; dispose checks its reference by action (check_ref); CHECK 104 reads undisposed items at
+Monday's open (undisposed_at_open); /api/ops/critical-ledger serves the card.
 
 CLI:
   python -m audit.critical_ledger show
@@ -38,6 +41,8 @@ from zoneinfo import ZoneInfo
 
 REPO   = Path(__file__).resolve().parent.parent
 LEDGER = REPO / "audit/state/critical_ledger.json"
+RUNTIME = REPO / "audit/state/runtime_criticals.jsonl"
+SELF_CHECK = 104          # CHECK 104 reports on ledger items; its own CRITICALs are not ledger items (no recursion)
 NY     = ZoneInfo("America/New_York")
 ACTIONS = ("fixed", "scoped", "dated")          # R119: no "accepted"; a false positive is fixed in its check
 
@@ -80,7 +85,7 @@ def update(findings: list, night: str, path: Path | None = None) -> dict:
     led = load(path)
     items = led.setdefault("items", {})
     led.setdefault("disposed", [])                     # pre-episode ledgers: kept as history, never read back
-    tonight = {key_of(f): f for f in findings if len(f) >= 5 and f[2] == "CRITICAL"}
+    tonight = {key_of(f): f for f in findings if len(f) >= 5 and f[2] == "CRITICAL" and f[0] != SELF_CHECK}
     for base, f in tonight.items():
         k = _standing(items, base)
         if k is None:
@@ -105,6 +110,67 @@ def update(findings: list, night: str, path: Path | None = None) -> dict:
     return led
 
 
+def runtime_findings(night: str, path: Path | None = None) -> list[tuple]:
+    """The runtime ledger-class alerts whose New York date is `night`, as finding rows (check "runtime", the alert,
+    CRITICAL, "<alert>:<subject>", the latest title), one per alert and subject. A line that cannot be read is
+    reported as its own row, never skipped."""
+    p = path or RUNTIME
+    if not p.exists():
+        return []
+    out: dict[str, tuple] = {}
+    for n, raw in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+        if not raw.strip():
+            continue
+        try:
+            r = json.loads(raw)
+            day = datetime.fromisoformat(r["at"]).astimezone(NY).date().isoformat()
+        except (ValueError, KeyError, TypeError) as e:
+            out[f"unreadable:{n}"] = ("runtime", "unreadable runtime line", "CRITICAL", f"{p.name}:{n}",
+                                      f"line {n} could not be read ({type(e).__name__}): {raw[:120]}")
+            continue
+        if day == night:
+            where = f"{r['alert']}:{r.get('subject', '')}"
+            out[where] = ("runtime", r["alert"].split(":")[-1], "CRITICAL", where, r.get("title", ""))
+    return list(out.values())
+
+
+def undisposed_at_open(led: dict, today: str) -> list[dict]:
+    """Items with no disposition first seen on or before the last Friday before `today` (the bundle they reached)."""
+    from datetime import date, timedelta
+    d = date.fromisoformat(today) - timedelta(days=1)
+    while d.weekday() != 4:
+        d -= timedelta(days=1)
+    return [it for it in open_items(led) if it["first_seen"] <= d.isoformat()]
+
+
+def check_ref(action: str, ref: str, date: str | None, today: str, vault: Path | None = None) -> str | None:
+    """Why `ref` does not hold for `action` (R119's three), or None. fixed: the ref's first token is a commit on
+    origin/master. scoped: it quotes an INDEX title that names a Pending Commitments entry, or names a vault note that
+    exists. dated: the date is after today and the quoted INDEX entry carries it in an open tag (R154 (b)'s pairing,
+    audit/register_dates). Without a vault, scoped and dated return a skip line, never a pass."""
+    from audit import register_dates as rd
+    if action == "fixed":
+        sha = ref.split()[0]
+        r = subprocess.run(["git", "-C", str(REPO), "merge-base", "--is-ancestor", sha, "origin/master"],
+                           capture_output=True, text=True, check=False)
+        return None if r.returncode == 0 else f"fixed needs a commit on origin/master first in the ref; {sha!r} is not"
+    vault = vault or rd.vault_root()
+    if not rd.index_path(vault).exists():
+        return f"skipped: no vault at {vault}, the {action} reference is unchecked"
+    ents = rd.index_entries(vault, rd.load_vault_lib(vault))
+    hits = [(t, tags) for p in rd.pointers(ref) for t, tags in ents if rd._norm(t).startswith(rd._norm(p))]
+    if action == "scoped":
+        notes = [w for w in ref.replace("`", " ").split() if w.startswith("raw/notes/") and (vault / w.rstrip(".,;)")).exists()]
+        return None if hits or notes else "scoped needs INDEX \"<title>\" of a Pending Commitments entry or an existing vault note"
+    if not date or date <= today:
+        return f"dated needs a date after {today}"
+    if not hits:
+        return "dated needs INDEX \"<title>\" of a Pending Commitments entry"
+    if not any(date in tag for _, tags in hits for tag in tags):
+        return f"the quoted INDEX entry carries no open tag with {date} (a parked or re-dated entry)"
+    return None
+
+
 def open_items(led: dict | None = None, path: Path | None = None) -> list[dict]:
     """Episodes with no disposition, oldest first."""
     led = led if led is not None else load(path)
@@ -113,9 +179,10 @@ def open_items(led: dict | None = None, path: Path | None = None) -> list[dict]:
 
 
 def dispose(key: str, action: str, ref: str, date: str | None = None, today: str | None = None,
-            path: Path | None = None) -> dict:
+            path: Path | None = None, vault: Path | None = None) -> dict:
     """Record an action with a reference on one open episode (R119). Refuses without a ref, an unknown action, a
-    dated action without a date, or a key that is not an open episode. The episode keeps its nights."""
+    dated action without a date, a reference check_ref refuses, or a key that is not an open episode. The episode keeps
+    its nights."""
     if action not in ACTIONS:
         raise ValueError(f"action must be one of {ACTIONS}, not {action!r}")
     if not (ref or "").strip():
@@ -124,11 +191,16 @@ def dispose(key: str, action: str, ref: str, date: str | None = None, today: str
         if not date:
             raise ValueError("a dated action needs --date (the day the action happens)")
         datetime.fromisoformat(date)
+    today = today or datetime.now(NY).date().isoformat()
+    why = check_ref(action, ref, date, today, vault)
+    if why and not why.startswith("skipped:"):
+        raise ValueError(f"reference refused: {why}")
+    if why:
+        print(f"critical_ledger: {why}", file=sys.stderr)
     led = load(path)
     it = led.get("items", {}).get(key)
     if it is None or it.get("disposition"):
         raise KeyError(f"no open ledger episode {key!r}")
-    today = today or datetime.now(NY).date().isoformat()
     it["disposition"] = {"action": action, "ref": ref, "date": date, "disposed_on": today}
     save(led, path)
     return led

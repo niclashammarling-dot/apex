@@ -987,6 +987,32 @@ def get_pyramid():
         raise HTTPException(status_code=503, detail=f"pyramid: {e}")
 
 
+@router.get("/ops/critical-ledger")
+def get_critical_ledger():
+    """
+    The CRITICAL ledger for the NIGHTLY AUDIT card (2026-11-29, the ledger remainder; R119, R160 a): open items first,
+    then disposed ones with their action, reference and date, and the runtime alerts recorded since the last fold.
+    The ledger is written only by the nightly run (audit/critical_ledger.py); a missing file is a 503 with its cause,
+    never an empty ledger.
+    """
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from audit import critical_ledger as cl
+    if not cl.LEDGER.exists():
+        raise HTTPException(status_code=503, detail=f"critical ledger: {cl.LEDGER.name} missing (the nightly run writes it)")
+    led = cl.load()
+    items = [dict(it, key=k) for k, it in led.get("items", {}).items()]
+    open_ = [it for it in items if not it.get("disposition")]
+    disposed = sorted((it for it in items if it.get("disposition")), key=lambda it: it["first_seen"], reverse=True)
+    runtime = cl.RUNTIME.read_text(encoding="utf-8").splitlines() if cl.RUNTIME.exists() else []
+    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    late = {it["key"] for it in cl.undisposed_at_open(led, today)}
+    return {"updated": led.get("updated"), "open": sorted(open_, key=lambda it: it["first_seen"]),
+            "past_bundle": sorted(late), "disposed": disposed[:10], "disposed_total": len(disposed),
+            "runtime_lines": len(runtime)}
+
+
 @router.get("/ops/entry-fills")
 def get_entry_fills(limit: int = 15):
     """

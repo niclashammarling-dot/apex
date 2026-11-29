@@ -106,6 +106,10 @@ def pytest_configure(config):
     os.environ["APEX_LOG_DIR"] = str(Path(tmp) / "logs")
     import backend.db as db_module
     db_module.DB_PATH = Path(tmp) / "apex_test.db"
+    # The runtime CRITICAL record (R160 a, 2026-11-29): every _dispatch of a ledger-class alert appends to it, and tests
+    # raise alerts; production's file is audit/state/runtime_criticals.jsonl, folded into the ledger nightly.
+    import backend.alerts as alerts_module
+    alerts_module.RUNTIME_CRITICALS = Path(tmp) / "runtime_criticals.jsonl"
     # Give the temp DB its schema here, not per test file. Found 2026-09-16:
     # two test_gate_runners.py tests failed on `no such table: alert_latches`
     # when the file ran alone (-k, single file) and passed in full-suite order
@@ -197,17 +201,20 @@ def pytest_sessionstart(session):
     merge-window test runs wrote to and deleted from production data/apex.db (restored
     from the 07:28 snapshot). Collection itself writes (test modules call init_db() at
     import), so a fixture is too late: this hook runs after configure, before collection."""
+    import backend.alerts as alerts_module
     import backend.db as db_module
     import backend.gate.gate_runner as gate_runner_module
     import backend.regime.regime_bayes as regime_module
     repo_data = (Path(__file__).resolve().parent.parent / "data").resolve()
+    repo_state = (Path(__file__).resolve().parent.parent / "audit" / "state").resolve()
     paths = {
+        "backend.alerts.RUNTIME_CRITICALS": alerts_module.RUNTIME_CRITICALS,
         "backend.db.DB_PATH": db_module.DB_PATH,
         "regime RESULT_CACHE_PATH": regime_module.RESULT_CACHE_PATH,
         "regime SIGNAL_TRACE_PATH": regime_module.SIGNAL_TRACE_PATH,
         "gate_runner _MULTIPLIER_STATS_PATH": gate_runner_module._MULTIPLIER_STATS_PATH,
     }
-    leaking = {k: str(v) for k, v in paths.items() if Path(v).resolve().parent == repo_data}
+    leaking = {k: str(v) for k, v in paths.items() if Path(v).resolve().parent in (repo_data, repo_state)}
     if leaking:
         pytest.exit(f"test isolation broken — production paths not redirected: {leaking}", returncode=3)
 
