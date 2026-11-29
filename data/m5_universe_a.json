@@ -1,0 +1,141 @@
+{
+ "as_of": "2015-01-02",
+ "never_members": [
+  "ASML",
+  "MHO",
+  "MTH",
+  "SPOT",
+  "TOL"
+ ],
+ "spans": {
+  "AMD": [
+   [
+    "2017-03-20",
+    null
+   ]
+  ],
+  "ANET": [
+   [
+    "2018-08-28",
+    null
+   ]
+  ],
+  "AXON": [
+   [
+    "2023-05-04",
+    null
+   ]
+  ],
+  "DLR": [
+   [
+    "2016-05-18",
+    null
+   ]
+  ],
+  "EQIX": [
+   [
+    "2015-03-23",
+    null
+   ]
+  ],
+  "HII": [
+   [
+    "2018-01-03",
+    null
+   ]
+  ],
+  "JBHT": [
+   [
+    "2015-07-01",
+    null
+   ]
+  ],
+  "MRNA": [
+   [
+    "2021-07-21",
+    null
+   ]
+  ],
+  "MRVL": [
+   [
+    "2026-06-22",
+    null
+   ]
+  ],
+  "NOW": [
+   [
+    "2019-11-21",
+    null
+   ]
+  ],
+  "NVR": [
+   [
+    "2019-09-26",
+    null
+   ]
+  ],
+  "O": [
+   [
+    "2015-04-07",
+    null
+   ]
+  ],
+  "ODFL": [
+   [
+    "2019-12-09",
+    null
+   ]
+  ],
+  "ON": [
+   [
+    "2022-06-21",
+    null
+   ]
+  ],
+  "TER": [
+   [
+    "2020-09-21",
+    null
+   ]
+  ],
+  "TSLA": [
+   [
+    "2020-12-21",
+    null
+   ]
+  ],
+  "WAB": [
+   [
+    "2019-02-27",
+    null
+   ]
+  ]
+ },
+ "digest": "4dacc9540cc6",
+ "producer": {
+  "repo": "apex",
+  "commit": "44013ee",
+  "dirty": false,
+  "script": "scripts/m5_universe_a.py",
+  "run": ".venv/bin/python scripts/m5_universe_a.py MEMBERSHIP.csv data/m5_universe_a.json --source-sha a2430f2af0c79ddf0748e91de11bdeb1616ab5a7 --as-of 2015-01-02",
+  "source": {
+   "repo": "fja05680/sp500",
+   "commit": "a2430f2af0c79ddf0748e91de11bdeb1616ab5a7",
+   "file": "S&P 500 Historical Components & Changes (Updated).csv",
+   "licence": "MIT",
+   "sha256": "36326709d46d6cd25834de5df457b16f5f96fad3a06b9beac28f7b88aa0b0d54",
+   "rows": 2720,
+   "first_row": "1996-01-02",
+   "last_row": "2026-08-18"
+  },
+  "renames": {
+   "META": "FB",
+   "RTX": "UTX",
+   "HWM": "ARNC",
+   "TT": "IR",
+   "LIN": "PX"
+  },
+  "active_names": 103,
+  "why": "vault raw/notes/2026-11/2026-11-29-apex-m5-a-code-probe-two-masks-and-the-universe-in-every-key.md (R156)"
+ }
+}
