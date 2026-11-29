@@ -88,7 +88,6 @@ audit/publish_state.py::stamp_alert_channel	money
 audit/publish_state.py::write_fill_reconcile	money
 backend/alerts.py::_send_slack	money
 backend/alerts.py::alert_config_corrupted	money
-backend/alerts.py::alert_daily_loss_cap	money
 backend/alerts.py::alert_data_quality_divergence	money
 backend/alerts.py::alert_gate_blocked	money
 backend/alerts.py::alert_position_unreconciled	money

@@ -1571,6 +1571,13 @@
       "engine": "none (the live exit pass, no backtest engine)",
       "commit": "6f958de",
       "date": "2026-11-28"
+    },
+    "audit/critical_ledger.py::SELF_CHECK": {
+      "value": 104,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "CHECK 104's number (audit/CHECKS.md row 104, the CRITICAL ledger's Monday-open check): its own CRITICALs report on ledger items, so update() leaves them out of the ledger (no recursion). An identifier, not a tuned value.",
+      "date": "2026-11-29"
     }
   }
 }
