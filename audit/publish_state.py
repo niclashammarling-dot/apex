@@ -8,18 +8,16 @@ data present, writes the findings as JSON, and pushes that single file to
 never carries the host's unpushed dev commits on master. CI fetches it and
 merges it into the nightly report (mechanical_checks.py --merge-state).
 
-Reverse-direction liveness: after publishing, look at origin/master's newest
-nightly report. If CI hasn't committed one in STATE_MAX_AGE_HOURS, alert
-through the app's own channel — the one side that can still speak when the
-CI runner is dead. Together with CHECK 73 (CI watching this file's age) each
-side watches the other from outside the other's failure domain.
+The reverse-direction liveness alert (origin/master's newest CI nightly report older than 36 h) was retired
+2026-11-29 by R161 (a) (Niclas: "pensionera den tills funktionen återkommer"): the CI audit it watched was disabled
+2026-06-27, so it mailed weekly with nothing to act on; its CI twin, CHECK 73, was retired by R011, which writes the gap
+as accepted while the account is paper. If the CI audit is re-enabled, its liveness watch is rebuilt with it.
 
 Stdlib + git only on the publish path. Exit non-zero on any failure so the
 scheduler logs it.
 """
 from __future__ import annotations
 
-import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -29,7 +27,6 @@ from zoneinfo import ZoneInfo
 REPO       = Path(__file__).parent.parent
 STATE_FILE = REPO / "audit" / "state" / "latest.json"
 BRANCH     = "audit-state"
-MAX_AGE_H  = 36
 
 
 def _git(*args: str, check: bool = True) -> str:
@@ -75,55 +72,6 @@ def push_state() -> str:
     commit = _git(*args)
     _git("push", "-q", "origin", f"{commit}:refs/heads/{BRANCH}")
     return commit
-
-
-def check_ci_liveness() -> None:
-    """The other direction: has CI committed a nightly report recently?"""
-    _git("fetch", "-q", "origin", "master")
-    names = _git("ls-tree", "--name-only", "origin/master", "audit/").splitlines()
-    dates = sorted(m.group(1) for n in names
-                   if (m := re.search(r"nightly-report-(\d{4}-\d{2}-\d{2})\.md$", n)))
-    if not dates:
-        _alert("no nightly report found on origin/master at all")
-        return
-    age_h = (datetime.now(timezone.utc) - datetime.fromisoformat(dates[-1]).replace(
-        tzinfo=timezone.utc)).total_seconds() / 3600
-    if age_h > MAX_AGE_H + 24:   # report filenames are day-granular; allow a full day of slack
-        _alert(f"newest nightly report on origin/master is {dates[-1]} ({age_h:.0f}h old) — "
-               f"the CI audit workflow is not running or not committing")
-    else:
-        print(f"CI liveness ok: newest report {dates[-1]}")
-
-
-def _alert(text: str) -> None:
-    print(f"CI LIVENESS ALERT: {text}", file=sys.stderr)
-    ALERT_STAMP.parent.mkdir(parents=True, exist_ok=True)
-    ALERT_STAMP.write_text(datetime.now(timezone.utc).isoformat(timespec="seconds"))
-    try:
-        sys.path.insert(0, str(REPO))
-        from backend.alerts import _dispatch
-        _dispatch("[APEX] Nightly audit CI is not producing reports", text)
-    except Exception as e:  # alerting must never mask the publish result
-        print(f"(alert dispatch failed: {e})", file=sys.stderr)
-
-
-ALERT_STAMP = REPO / "audit" / "state" / "ci_liveness_alerted.txt"
-CI_REALERT_DAYS = 7
-
-
-def _liveness_due() -> bool:
-    """Rate-limit the CI-liveness alert: once, then weekly while it holds.
-
-    Before 2026-09-16 it dispatched the identical text on every publish (the
-    2026-06-27 report was 1944 h old on the 09-16 mail and would be 1968 h on
-    the next) — an alert that repeats unchanged carries no information after
-    the first delivery and trains the reader out of the channel.
-    """
-    try:
-        last = datetime.fromisoformat(ALERT_STAMP.read_text().strip())
-    except (FileNotFoundError, ValueError):
-        return True
-    return (datetime.now(timezone.utc) - last).days >= CI_REALERT_DAYS
 
 
 CRIT_ROUTED = REPO / "audit" / "state" / "critical_routed.json"
@@ -349,11 +297,6 @@ def main() -> int:
         _record_watcher(datetime.now(ZoneInfo("America/New_York")).date().isoformat(),
                         "error", f"counter-check raised: {e!r}")
         print(f"(watcher counter-check failed: {e})", file=sys.stderr)
-    if _liveness_due():
-        check_ci_liveness()
-    else:
-        print("CI liveness: alert sent within the last "
-              f"{CI_REALERT_DAYS} days, not repeated")
     return 0
 
 

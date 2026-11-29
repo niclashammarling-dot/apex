@@ -418,9 +418,6 @@ ALERT_CLASSES = {
     "audit/publish_state.py:check_watcher_ran":        "ledger",   # the session heartbeat watcher did not run
     "audit/publish_state.py:route_criticals":          "event",    # the nightly CRITICAL mail: its findings are ledger items
     "audit/publish_state.py:publish_bundle":           "event",    # the weekend bundle mail
-    # The CI-liveness alert reads the CI audit's reports on origin/master, a form disabled 2026-06-27, so it fires on
-    # a schedule with nothing to act on; recorded as an event and its retirement put to Niclas (2026-11-29).
-    "audit/publish_state.py:_alert":                   "event",
 }
 RUNTIME_CRITICALS = Path(__file__).resolve().parent.parent / "audit" / "state" / "runtime_criticals.jsonl"
 _REPO = Path(__file__).resolve().parent.parent

@@ -23,8 +23,6 @@ audit/checks_sector.py::DEPRESSED_RATIO
 audit/checks_sector.py::PEAK_WINDOW_DAYS
 audit/mechanical_checks.py::STATE_MAX_AGE_HOURS
 audit/mechanical_checks.py::_ALL_CHECKS_LEGACY
-audit/publish_state.py::CI_REALERT_DAYS
-audit/publish_state.py::MAX_AGE_H
 backend/backtest/aggregator_budget_analysis.py::CURRENT_BUDGET
 backend/backtest/aggregator_budget_analysis.py::CW
 backend/backtest/aggregator_budget_analysis.py::_EV_RATIO

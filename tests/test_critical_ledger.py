@@ -174,13 +174,13 @@ def test_publish_main_writes_the_ledger_after_routing_and_before_the_bundle(monk
     from audit import publish_state as ps
     order = []
     for name in ("write_fill_reconcile", "run_checks", "stamp_alert_channel", "route_criticals",
-                 "write_critical_ledger", "publish_bundle", "check_watcher_ran", "check_ci_liveness"):
+                 "write_critical_ledger", "publish_bundle", "check_watcher_ran"):
         monkeypatch.setattr(ps, name, (lambda n: lambda *a, **k: order.append(n))(name))
     monkeypatch.setattr(ps, "push_state", lambda: order.append("push_state") or "abcdef123456")
-    monkeypatch.setattr(ps, "_liveness_due", lambda: True)
     monkeypatch.setattr(ps, "STATE_FILE", ps.REPO / "audit/state/latest.json")
     assert ps.main() == 0
     assert order.index("route_criticals") < order.index("write_critical_ledger") < order.index("publish_bundle")
+    assert not hasattr(ps, "check_ci_liveness") and not hasattr(ps, "_liveness_due")   # retired by R161 (a), 2026-11-29
 
 
 def test_publish_line_counts_only_undisposed_episodes_as_open(tmp_path, monkeypatch, capsys):
