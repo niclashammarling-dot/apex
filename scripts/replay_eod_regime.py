@@ -23,7 +23,7 @@ mode: the production trace keeps the contaminated rows as evidence and is append
 
 Usage:
   .venv/bin/python scripts/replay_eod_regime.py --from 2026-09-02 --to 2026-09-16              # dry run on a copy
-  .venv/bin/python scripts/replay_eod_regime.py --from 2026-09-02 --to 2026-09-16 --apply      # write to data/apex.db
+  APEX_ALLOW_PRODUCTION_MIGRATION=1 .venv/bin/python scripts/replay_eod_regime.py --from 2026-09-02 --to 2026-09-16 --apply      # write to data/apex.db (init_db's migration needs the flag since 2026-11-29, OT-apex-113)
 """
 from __future__ import annotations
 

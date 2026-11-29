@@ -10,7 +10,8 @@ row's qty; anything else is listed and left alone. record_entry_fill() writes on
 
     venv/bin/python scripts/backfill_entry_fills.py --db <copy.db>            # dry run
     venv/bin/python scripts/backfill_entry_fills.py --db <copy.db> --apply    # on a copy
-    venv/bin/python scripts/backfill_entry_fills.py --db data/apex.db --apply [--ids 1,2]
+    APEX_ALLOW_PRODUCTION_MIGRATION=1 venv/bin/python scripts/backfill_entry_fills.py --db data/apex.db --apply [--ids 1,2]
+        (on production, init_db's migration needs the flag since 2026-11-29, OT-apex-113)
     venv/bin/python scripts/backfill_entry_fills.py --db <copy.db> --exits [--apply]
 
 --exits (2026-10-31): correct closed rows booked at one slice of a multi-slice sell order. The row's

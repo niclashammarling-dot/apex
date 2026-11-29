@@ -88,7 +88,7 @@ def _acquire_scheduler_lock():
 async def lifespan(app: FastAPI):
     logger.info("APEX backend starting…")
     logger.info(identity_line(CODE_IDENTITY))
-    init_db()
+    init_db(allow_production=True)   # the one caller that migrates production (OT-apex-113)
     from backend.demo_config import ensure_config_exists as ensure_demo
     from backend.live_config import ensure_config_exists as ensure_live
     ensure_demo()

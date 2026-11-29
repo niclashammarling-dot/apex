@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import sqlite3
 from datetime import datetime, timezone
@@ -23,6 +24,11 @@ def _assert_insert_fields(fn_name: str, sql: str, row: dict) -> None:
 
 BASE_DIR = Path(__file__).parent.parent
 DB_PATH  = BASE_DIR / "data" / "apex.db"
+# The database the backend serves. init_db creates or migrates its schema only at the backend's start or behind an
+# explicit flag (OT-apex-113, second case, 2026-11-29); tests and scripts that build a temp schema point DB_PATH
+# elsewhere and need neither.
+PRODUCTION_DB_PATH = DB_PATH
+PRODUCTION_MIGRATION_ENV = "APEX_ALLOW_PRODUCTION_MIGRATION"
 
 
 # Trades annotated as not a valid outcome sample (trade_annotations, 2026-09-16:
@@ -101,7 +107,21 @@ def _rename_gate_columns(conn: sqlite3.Connection) -> list[str]:
     return done
 
 
-def init_db() -> None:
+def init_db(allow_production: bool = False) -> None:
+    """Create the schema and run every migration (`_add_column_if_missing`, the gate column renames).
+
+    On the production database this runs only at the backend's start (`backend/main.py`, allow_production=True)
+    or when the operator sets APEX_ALLOW_PRODUCTION_MIGRATION=1 for a script that migrates on purpose; anything
+    else raises before a connection opens. Founding case (2026-11-28): a read-only probe of sector_transitions,
+    run outside pytest, called init_db() and E1's migration added live_trades.entry_order_status to data/apex.db
+    ahead of the backend's start. Niclas: "Ett mer hållbart skydd är att migreringen bara körs när backend
+    startar, eller kräver en uttrycklig flagga" (vault apex-moc OT-apex-113)."""
+    if (not allow_production and os.environ.get(PRODUCTION_MIGRATION_ENV) != "1"
+            and Path(DB_PATH).resolve() == Path(PRODUCTION_DB_PATH).resolve()):
+        raise RuntimeError(
+            f"init_db would create or migrate the production schema ({DB_PATH}); only the backend's start does that. "
+            f"A script that reads the database opens it as it is (sqlite3 mode=ro); one that migrates on purpose runs "
+            f"with {PRODUCTION_MIGRATION_ENV}=1")
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = get_db()
     try:
