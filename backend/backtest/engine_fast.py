@@ -135,6 +135,7 @@ def run(
     row2_neutral:       bool        = False,   # 3B: L2 scored with neutral weights; allocation, caps, multiplier unchanged
     random_entries:     dict  | None = None,
     candidate_ledger:   list  | None = None,   # candidate ledger (2026-10-24): one row per L3 SCORE candidate, before penalties; the caller's list is filled
+    universe:           str   | None = None,   # M5 (A), R156: "pit-A@<digest>" (backtest/universe.py); None = today's list
     # Reverts of the fixes since the 10-17 archive, for the battery's flip attribution (7C,
     # 2026-10-19); the defaults are the fixed engine, False the code before the fix.
     vix_block_inclusive: bool       = True,    # False: `vix > threshold`, before 7cfbb8b
@@ -239,17 +240,26 @@ def run(
 
     # Regime layer (PRODUCTION_GAP rows 2, 5, 20, 21; opt-in, 2026-10-17). Built once
     # per precomputed dict and kept in it, so optimizer and walk-forward runs share it.
+    # M5 (A) (R156 a): a point-in-time universe masks the candidate pool and the regime layer's inputs; a timeline
+    # built for another universe is refused, never read across.
+    from backend.backtest.universe import describe as describe_universe
+    from backend.backtest.universe import load as load_universe
+    pit = load_universe(universe)
     regime_days: dict[str, dict] = {}
     if regime_layer:
         if precomputed is not None:
-            if "regime_timeline" not in precomputed:
+            if "regime_timeline" not in precomputed and pit is None:
                 precomputed["regime_timeline"] = build_regime_timeline(precomputed)
-            regime_days = precomputed["regime_timeline"]["days"]
+            tl = precomputed["regime_timeline"] if "regime_timeline" in precomputed else build_regime_timeline(precomputed, pit)
+            if tl.get("universe") != (pit.spec if pit else None):
+                raise ValueError(f"regime timeline built for universe {tl.get('universe')}, the run asks "
+                                 f"{pit.spec if pit else None}")
+            regime_days = tl["days"]
         else:
             regime_days = build_regime_timeline({
                 "raw_data": raw_data, "trading_days": trading_days, "signal_cache": signal_cache,
                 "ticker_sector": ticker_sector, "sector_etf": sector_etf,
-            })["days"]
+            }, pit)["days"]
 
     # RND placebo (profit read, 2026-10-17): {"seed": int, "per_day": {date_str: k}}.
     # Entries are drawn at random from every scored ticker of the day (no threshold;
@@ -343,6 +353,7 @@ def run(
             today_str, l1 if rnd is None else None, spy["regime"], rolling_wr,
             regime_state=("neutral" if row2_neutral else day_regime["bucket"]) if day_regime else None,
             sector_allocation=day_regime["allocation"] if day_regime else None,
+            universe=pit,
         )
         if rnd is not None:
             rnd.shuffle(candidates)
@@ -545,6 +556,7 @@ def run(
         closed_trades, equity_curve, raw_data, trading_days,
     )
     result["etf_penalty_blocked"] = etf_penalty_blocked
+    result["universe"] = describe_universe(pit)
     if earnings is not None:
         result["earnings_coverage"] = earnings_coverage(earnings, stock_tickers, start, end, hole_days)
     return result
@@ -957,7 +969,7 @@ def _regime_score(components: tuple, regime_state: str) -> float:
     return round(min(max(score * etf_mult, 0.0), 1.0), 4)
 
 
-def build_regime_timeline(precomputed: dict) -> dict:
+def build_regime_timeline(precomputed: dict, universe=None) -> dict:
     """
     The regime layer's daily inputs for every backtest day, computed once.
 
@@ -971,7 +983,11 @@ def build_regime_timeline(precomputed: dict) -> dict:
                          the run applies its own base cap (caps_from_factors)
     Cold start from RegimeState.cold (live's uniform fallback), warm-up on the
     precompute lookback before the first day. Pure: RegimeBayes(persisted=False).
-    Returns {"days": {date_str: {...}}, "warmup_sessions": int}.
+    Returns {"days": {date_str: {...}}, "warmup_sessions": int, "universe": spec or None}.
+
+    universe (M5 (A), R156 a; backtest/universe.Universe or None): a name enters the sector composites and the
+    regime's ticker-balance signal (RegimeBayes._ticker_counts reads sectors_cfg's tickers, total included) only on
+    days it is eligible; the sector config is swapped per day on this pure, unpersisted instance, never in live.
     """
     from collections import defaultdict
     from backend.regime.regime_bayes import RegimeBayes, RegimeState
@@ -984,7 +1000,7 @@ def build_regime_timeline(precomputed: dict) -> dict:
     ticker_sector = precomputed["ticker_sector"]
     sector_etf    = precomputed["sector_etf"]
     if not trading_days:
-        return {"days": {}, "warmup_sessions": 0}
+        return {"days": {}, "warmup_sessions": 0, "universe": universe.spec if universe else None}
     start = trading_days[0]
 
     # Warm-up: the lookback days before the window, scored by the same builder.
@@ -1018,7 +1034,12 @@ def build_regime_timeline(precomputed: dict) -> dict:
         bucket = (prev.regime_state if prev else None) or "neutral"
         cache  = signal_cache if d >= start else warm_cache
         by_sector: dict[str, list[float]] = defaultdict(list)
+        if universe is not None:
+            rb.sectors_cfg = {s: {**c, "tickers": [t for t in c["tickers"] if universe.eligible(t, d)]}
+                              for s, c in sectors_cfg.items()}
         for ticker, sector in ticker_sector.items():
+            if universe is not None and not universe.eligible(ticker, d):
+                continue
             e = cache.get((ticker, ds))
             if e is not None:
                 by_sector[sector].append(_regime_score(e["components"], bucket))
@@ -1043,7 +1064,7 @@ def build_regime_timeline(precomputed: dict) -> dict:
         _, state, _ = rb.step(state, d, raw_data.iloc[lo:hi], snapshot, ipo)
 
     logger.info(f"Regime timeline: {len(days)} days, warm-up {len(scored_warm)} sessions")
-    return {"days": days, "warmup_sessions": len(scored_warm)}
+    return {"days": days, "warmup_sessions": len(scored_warm), "universe": universe.spec if universe else None}
 
 
 # ── Fast simulation helpers ───────────────────────────────────────────────────
@@ -1059,8 +1080,11 @@ def _get_candidates_from_cache(
     rolling_win_rate: float | None,
     regime_state: str | None = None,
     sector_allocation: dict[str, float] | None = None,
+    universe=None,
 ) -> list[dict]:
     """Return scored candidates above threshold using precomputed cache.
+
+    universe (M5 (A), R156 a): a ticker is no candidate on a day before its index entry.
 
     regime_state (row 2): re-weight the cached components with that bucket's
     aggregator weights instead of reading the neutral signal_score.
@@ -1077,6 +1101,8 @@ def _get_candidates_from_cache(
         if sector in EXCLUDED_SECTORS:
             continue
         if sector_allocation is not None and sector_allocation.get(sector, 0.0) <= 0:
+            continue
+        if universe is not None and not universe.eligible(ticker, today_str):
             continue
         sig = signal_cache.get((ticker, today_str))
         if sig is None:

@@ -66,7 +66,9 @@ def open_rows(regime_layer: bool, path: Path | None = None) -> list[dict]:
     return out
 
 
-def describe(regime_layer: bool, path: Path | None = None) -> str:
+def describe(regime_layer: bool, path: Path | None = None, universe: str | None = None) -> str:
+    """The open rows as one line; with a universe spec set (M5 (A), R156), the line names that universe too, so a
+    point-in-time result is never read as a today's-list one. Unset, the line is unchanged."""
     rows = open_rows(regime_layer, path)
     gap = [r["row"] for r in rows if r["kind"] == "open"]
     dead = [r["row"] for r in rows if r["kind"] == "off-both"]
@@ -76,4 +78,8 @@ def describe(regime_layer: bool, path: Path | None = None) -> str:
         out += "; off in both engines and in live (live defect): " + ", ".join(dead)
     if other:
         out += "; engine and live can differ by setting: " + ", ".join(other)
+    if universe not in (None, "", "today"):
+        from backend.backtest.universe import describe as describe_universe
+        from backend.backtest.universe import load
+        out += "; universe " + describe_universe(load(universe))
     return out

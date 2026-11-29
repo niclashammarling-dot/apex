@@ -56,6 +56,7 @@ import pandas as pd
 from backend.backtest.archive_guard import IdenticalArms
 from backend.gate.lock_codes import legacy_keys, upgrade_keys
 
+REPO = Path(__file__).resolve().parents[2]
 WINDOWS = {"IS": ("2019-01-02", "2026-10-16"), "OOS": ("2015-01-02", "2018-12-31")}
 N_STARTS = 20
 RND_SEEDS = range(1, 301)   # ruled 2026-10-19: >= 300 so the edge test can reach p <= 0.0033 (1/301)
@@ -212,6 +213,11 @@ def build_cells() -> dict[str, Cell]:
         Cell("profit_read", VAULT_NOTES + "2026-10-16-apex-profit-read-preregistration.md + "
              "2026-10-17-apex-oos-profit-read-2015-2018-preregistration.md",
              _profit_read_units("IS") + _profit_read_units("OOS"), read_profit_read),
+        Cell("profit_read_pit_a", "raw/notes/2026-11/2026-11-29-apex-m5-a-code-probe-two-masks-and-the-universe-in-every-key.md "
+             "(R156 d: the edge-rule cells on today's list and on M5 (A))",
+             _profit_read_pit_a_units() if (REPO / "data" / "m5_universe_a.json").exists() else [],
+             read_profit_read_pit_a,
+             blocked=None if (REPO / "data" / "m5_universe_a.json").exists() else "data/m5_universe_a.json missing: run scripts/m5_universe_a.py"),
         Cell("noise_floor", VAULT_NOTES + "2026-10-17-apex-noise-floor-start-shift-and-vix-without-the-cut.md",
              [unit(w, b, s) for w in WINDOWS for b in (R1, R2) for s in starts()], read_noise_floor),
         Cell("sector_cap", VAULT_NOTES + "2026-10-17-apex-sector-cap-sweep-preregistration.md",
@@ -469,6 +475,55 @@ def _signal_edge(store: Store, w: str, name: str, base: dict) -> dict:
                  f"above RND p95 at >= {RND_PASS_STARTS} of {len(RND_STARTS)} starts (robustness)",
                  n >= RND_PASS_STARTS and p <= EDGE_ALPHA, rid=f"edge_{name}", kind="primary", p=p,
                  starts_above=f"{n}/{len(RND_STARTS)}", by_start=by_start, start0_as_preregistered=by_start["0"]["above"])
+
+
+def pit_a_spec() -> str:
+    """The point-in-time universe's spec, read from data/m5_universe_a.json (M5 (A), R156): its digest keys the units, so a
+    re-produced file can never be read under an old key."""
+    from backend.backtest.universe import load
+    return load("pit-A").spec
+
+
+def _profit_read_pit_a_units() -> list[Unit]:
+    """R156 (d): the profit read's edge-rule cells (R2 and R1 against their RND, five starts, IS and OOS) on today's list and
+    on the point-in-time universe, both run on the same commit, so the difference is the universe and nothing else."""
+    out: list[Unit] = []
+    spec = pit_a_spec()
+    for w in WINDOWS:
+        for b in (R2, R1):
+            for arm in (b, {**b, "universe": spec}):
+                for s in RND_STARTS:
+                    out.append(unit(w, arm, s))
+                    out += rnd_units(unit(w, arm, s))
+    return out
+
+
+def _pre_entry_share(rec: dict, pit) -> dict:
+    """Of a today's-list run's closed trades: how many, and how much P&L, were on names before their index entry."""
+    closed = [t for t in rec["trade_log"] if t.get("pnl") is not None]
+    pre = [t for t in closed if not pit.eligible(t["ticker"], t["entry_date"])]
+    return {"trades": len(closed), "pre_entry_trades": len(pre),
+            "pre_entry_pnl": round(sum(t["pnl"] for t in pre), 2), "pnl": round(sum(t["pnl"] for t in closed), 2),
+            "names": sorted({t["ticker"] for t in pre})}
+
+
+def read_profit_read_pit_a(store: Store) -> dict:
+    """R156 (d), a bound, not a verdict: the edge rule on today's list beside the same rule on the point-in-time universe
+    (look-ahead removed, survivorship kept), with the share of today's trades taken on names before their entry."""
+    from backend.backtest.universe import describe, load
+    spec = pit_a_spec()
+    pit = load(spec)
+    out: dict = {"universe": describe(pit)}
+    for w in WINDOWS:
+        row = {}
+        for name, b in (("R2", R2), ("R1", R1)):
+            today = _signal_edge(store, w, name, b)
+            pita = _signal_edge(store, w, f"{name}_pitA", {**b, "universe": spec})
+            row[name] = {"today": today, "pit_a": pita,
+                         "expectancy_start0": [today["by_start"]["0"]["expectancy"], pita["by_start"]["0"]["expectancy"]],
+                         "pre_entry_in_today": _pre_entry_share(store.get(unit(w, b, 0)), pit)}
+        out[w] = row
+    return out
 
 
 def read_profit_read(store: Store) -> dict:
@@ -1063,13 +1118,17 @@ class Runner:
                               "vix9d": v9["Close"].squeeze() if not v9.empty else pd.Series(dtype=float)}
         return self.pre[w]
 
-    def _timeline(self, w: str, regime: tuple) -> dict:
+    def _timeline(self, w: str, regime: tuple, universe: str | None = None) -> dict:
+        """One regime timeline per window, regime patch and universe (M5 (A), R156 a: a point-in-time universe masks
+        the regime's inputs, so its timeline is its own; today's list keeps the (w, regime) key)."""
         from backend.backtest.engine_fast import build_regime_timeline
-        if (w, regime) not in self.timelines:
+        from backend.backtest.universe import load as load_universe
+        key = (w, regime) if universe in (None, "", "today") else (w, regime, universe)
+        if key not in self.timelines:
             pre = {k: v for k, v in self._window(w).items() if k != "regime_timeline"}
             with regime_constants(dict(regime)):
-                self.timelines[(w, regime)] = build_regime_timeline(pre)
-        return self.timelines[(w, regime)]
+                self.timelines[key] = build_regime_timeline(pre, load_universe(universe))
+        return self.timelines[key]
 
     def incumbent(self) -> dict:
         if self.inc is None:
@@ -1094,13 +1153,13 @@ class Runner:
         days = pre["trading_days"][u.start:]
         pre_u = dict(pre)                      # own dict: the timeline below is per regime patch
         if u.regime_layer:
-            pre_u["regime_timeline"] = self._timeline(u.window, u.regime)
+            pre_u["regime_timeline"] = self._timeline(u.window, u.regime, u.kwargs.get("universe"))
         kw = {**self.incumbent(), **u.kwargs, **(over or {})}
         with regime_constants(dict(u.regime)):
             res = run(days[0].isoformat(), days[-1].isoformat(), initial_balance=10_000.0,
                       precomputed=pre_u, **kw, **(extra or {}))
         layer = bool(kw.get("regime_layer", False))
-        res["gap_bounds"] = describe(layer)
+        res["gap_bounds"] = describe(layer, universe=kw.get("universe"))
         res["gaps"] = open_rows(regime_layer=layer)
         return res, kw
 
@@ -1144,7 +1203,7 @@ class Runner:
                "trading_days": [d.isoformat() for d in days],
                "equity_curve": res["equity_curve"], "trade_log": res["trade_log"]}
         if u.regime_layer:
-            tl = self._timeline(u.window, u.regime)["days"]
+            tl = self._timeline(u.window, u.regime, u.kwargs.get("universe"))["days"]
             rec["regime_days"] = {d: {"bucket": v["bucket"], "allocated": sum(1 for a in v["allocation"].values() if a > 0)}
                                   for d, v in tl.items()}
         if u.start == 0 and u.rnd_ref is None:
@@ -1182,7 +1241,7 @@ def run_units(runner: "Runner", todo: list[Unit], workers: int = 1, log=print) -
     for u in todo:
         runner._window(u.window)
         if u.regime_layer:
-            runner._timeline(u.window, u.regime)
+            runner._timeline(u.window, u.regime, u.kwargs.get("universe"))
     runner.incumbent()
     runner.frozen = True
     _WORKER_RUNNER = runner
