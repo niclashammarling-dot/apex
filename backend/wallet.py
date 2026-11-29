@@ -195,7 +195,7 @@ def check_exits() -> list[dict]:
                 pnl_pct = (ex["price"] - entry_price) / entry_price
                 pnl = trade["amount"] * pnl_pct
                 close_trade(trade_id=trade["id"], price_exit=ex["price"], pnl=pnl, outcome=ex["outcome"],
-                            exit_reason=ex["reason"], exited_at=ex["at"])
+                            exit_reason=ex["reason"], exited_at=ex["at"], catch_up=True)
                 logger.warning(f"Exit [{ticker}]: {ex['reason']} caught up from the 5-minute bars of a missed "
                                f"interval at {ex['at']} — exit=${ex['price']:.2f} pnl={pnl:+.2f} ({pnl_pct:+.1%})")
                 closed.append({"ticker": ticker, "outcome": ex["outcome"], "exit_reason": ex["reason"],

@@ -544,6 +544,40 @@ def demo_halt_items(now: datetime, db: Path | None = None) -> list[dict]:
                         "expectancy halt does not clear on its own: resetting is a decision (l0_portfolio docstring)")]
 
 
+def catch_up_items(now: datetime, db: Path | None = None) -> list[dict]:
+    """
+    Demo closes the exit catch-up made this week (R105 b, R157 b; 11-28 order item 7). A catch-up close is stored as
+    SL/TSL/TP like any close (wallet.py), so until the exit_catch_up column the book could not tell one apart, and
+    the mechanism's review could only read the session logs. One line when any happened: each is a close decided
+    from 5-minute bars of an interval the exit check did not watch.
+    """
+    db = db or REPO / "data" / "apex.db"
+    if not db.exists():
+        return [_item("book:catch_up:db_missing", "book", "WARNING", "data/apex.db",
+                      "apex.db missing — demo catch-up closes unread",
+                      scope="restore data/apex.db (data/backups/auto) or run the bundle on the host")]
+    since = (now - timedelta(days=7)).astimezone(timezone.utc).isoformat()
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(trades)")}
+        if "exit_catch_up" not in cols:
+            return [_item("book:catch_up:column_missing", "book", "WARNING", "data/apex.db:trades",
+                          "trades.exit_catch_up missing — demo catch-up closes unread (the backend's start adds it)",
+                          scope="start the backend once (init_db migrates at start, OT-apex-113)")]
+        rows = conn.execute("SELECT ticker, exit_reason, exited_at, pnl FROM trades "
+                            "WHERE exit_catch_up = 1 AND exited_at >= ? ORDER BY exited_at", (since,)).fetchall()
+    finally:
+        conn.close()
+    if not rows:
+        return []
+    week = _iso_week(now.astimezone(timezone.utc).date())
+    detail = "; ".join(f"{r[0]} {r[1]} {str(r[2])[:16]} ({r[3]:+.2f})" for r in rows)
+    return [_item(f"book:catch_up:{week}", "book", "WARNING", "data/apex.db:trades",
+                  f"{len(rows)} demo close(s) made by the exit catch-up this week: {detail}",
+                  scope="each is an exit decided from 5-minute bars after a missed interval: read why the check "
+                        "did not run (session log, CHECK 97) and the close against its bars")]
+
+
 # ── signal register ───────────────────────────────────────────────────────────
 
 # Its own file on master since 2026-10-21 (moved from PRODUCTION_GAP.md § Signal gaps on port-regime).
@@ -755,7 +789,7 @@ def build(write: bool = False, now: datetime | None = None, db: Path | None = No
     snap = config_snapshot()
     items = (act_items() + findings_items() + todo_items() + parity_items(db) + config_items(prev.get("config"), snap, since=prev.get("generated_at"),
                                                                             since_commit=prev.get("host_commit"))
-             + weekly_items(now) + demo_halt_items(now, db) + signal_items() + retirement_items(today))
+             + weekly_items(now) + demo_halt_items(now, db) + catch_up_items(now, db) + signal_items() + retirement_items(today))
     excepted = []
     kept = []
     for it in items:

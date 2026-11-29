@@ -504,6 +504,9 @@ def init_db(allow_production: bool = False) -> None:
         # Demo exit catch-up (2026-11-07): when the exit check last evaluated this trade with a price; a skipped
         # check leaves it, so its age is the skip signal (CHECK 97) and the gap the catch-up walks bars over.
         _add_column_if_missing(conn, "trades",      "exits_checked_at", "TEXT")
+        # A close the catch-up made from the 5-minute bars of a missed interval (R157 b, 2026-11-29): its own column,
+        # so exit_reason keeps the values the win cooloff reads (exit_reason IN ('TP', 'TSL'), get_recently_exited_tickers).
+        _add_column_if_missing(conn, "trades",      "exit_catch_up", "INTEGER DEFAULT 0")
         _add_column_if_missing(conn, "live_trades", "peak_price", "REAL")
         conn.execute("""
             UPDATE live_trades SET peak_price = entry_price
@@ -1033,18 +1036,21 @@ def stop_ratchet_summary() -> tuple[str | None, dict[int, float]]:
 
 
 def close_trade(trade_id: int, price_exit: float, pnl: float,
-                outcome: str, exit_reason: str, exited_at: str) -> None:
+                outcome: str, exit_reason: str, exited_at: str, catch_up: bool = False) -> None:
+    """Close a demo trade. catch_up marks a close the exit catch-up made from a missed interval's 5-minute bars
+    (exit_catch_up = 1; R157 b), leaving exit_reason as any close writes it."""
     conn = get_db()
     try:
         conn.execute("""
             UPDATE trades
-            SET price_exit  = ?,
-                pnl         = ?,
-                outcome     = ?,
-                exit_reason = ?,
-                exited_at   = ?
+            SET price_exit    = ?,
+                pnl           = ?,
+                outcome       = ?,
+                exit_reason   = ?,
+                exited_at     = ?,
+                exit_catch_up = ?
             WHERE id = ?
-        """, (price_exit, pnl, outcome, exit_reason, exited_at, trade_id))
+        """, (price_exit, pnl, outcome, exit_reason, exited_at, 1 if catch_up else 0, trade_id))
         conn.commit()
     finally:
         conn.close()

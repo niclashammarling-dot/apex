@@ -77,6 +77,7 @@ def test_check_exits_closes_a_trade_whose_stop_was_touched_while_prices_were_mis
     out = wallet.check_exits()
     assert [o["exit_reason"] for o in out] == ["SL"]
     assert closed["price_exit"] == pytest.approx(94.0) and closed["exited_at"] == "2026-10-22T18:05:00+00:00"
+    assert closed["catch_up"] is True and closed["exit_reason"] == "SL"     # R157 b: marked, exit_reason unchanged
 
 
 def test_a_missing_price_leaves_the_stamp_to_age(monkeypatch):
