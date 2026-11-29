@@ -88,3 +88,18 @@ def test_19_and_34_are_retired_rows(n):
     text = (cc.REPO / "audit" / "CHECKS.md").read_text()
     retired = text[text.index("## Retired Checks"):]
     assert f"\n| {n} |" in retired and f"\n| {n} |" not in text[:text.index("## Retired Checks")]
+
+
+def test_the_report_no_longer_announces_llm_checks(monkeypatch, tmp_path):
+    """The form change ported the report's reader line: write_report wrote "*(LLM checks 1, 2, 7, 8 appended below by
+    llm_checks.py)*" under every header, a promise nothing kept after 2026-06-27."""
+    from audit import mechanical_checks as mc
+    monkeypatch.setattr(mc, "REPORT", tmp_path / "report.md")
+    monkeypatch.setattr(mc, "findings", [(1, "Result-dict sync hazard", "WARNING", "backend/gate/x.py:2", "planted")])
+    monkeypatch.setattr(mc, "triggered", {1})
+    monkeypatch.setattr(mc, "skipped", [(8, "General code health", "audit/check8_baseline.txt", "absent")])
+    mc.write_report([(19, "Breakout volume floor integrity", 120)])
+    text = (tmp_path / "report.md").read_text()
+    assert "appended below" not in text and "llm_checks" not in text
+    assert "1 issues: 0 critical, 1 warnings" in text and "| 1 Result-dict sync hazard | ⚠ | WARNING |" in text
+    assert "| 8 General code health | ○ |" in text and "CHECK 19 (Breakout volume floor integrity) — 120 days" in text

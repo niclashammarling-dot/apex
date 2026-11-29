@@ -72,13 +72,11 @@ audit/fixer.py::git	money
 audit/fixer.py::is_pattern_a	money
 audit/fixer.py::main	money
 audit/fixer.py::parse_info_findings	money
-audit/mechanical_checks.py::_executed_checks	money
 audit/mechanical_checks.py::_git_stdout_or_raise	money
 audit/mechanical_checks.py::check32	money
 audit/mechanical_checks.py::emit_state	money
 audit/mechanical_checks.py::main	money
 audit/mechanical_checks.py::merge_state	money
-audit/mechanical_checks.py::write_report	money
 audit/publish_state.py::_alert	money
 audit/publish_state.py::_git	money
 audit/publish_state.py::_liveness_due	money
