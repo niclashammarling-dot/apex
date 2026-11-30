@@ -164,10 +164,11 @@ const DIAL_ORDER = ["TECH","HLTH","ENER","INDU","CDIS","COMM","MATR","REIT","SEM
 // calendar (scheduler.eod_newest_due_session) and sends stale/expected_date with the result. Until
 // 2026-11-30 this counted weekdays as sessions here, so the day after an NYSE holiday read STALE
 // (2026-11-27: "STALE · last updated 2026-11-25" while 11-25 was the newest due session). Niclas:
-// "Regimratten: bygg. Inget får vara stale." No answer from the calendar is shown, never read as fresh.
+// "Regimratten: bygg. Inget får vara stale." No answer (a calendar failure, or a backend started before
+// this change, which omits the field) is shown as unknown, never read as fresh.
 function regimeStaleness(dateStr, stale, expected) {
   if (!dateStr) return null;
-  if (stale == null) return "STALENESS UNKNOWN · calendar not read";
+  if (stale == null) return "STALENESS UNKNOWN · no due session from the backend";
   return stale ? `STALE · last updated ${dateStr}, due ${expected}` : null;
 }
 
