@@ -396,7 +396,6 @@ backend/db.py::get_existing_snapshot_dates	money
 backend/db.py::get_existing_ticker_history_dates	money
 backend/db.py::get_open_tickers	money
 backend/db.py::get_rolling_win_rate	money
-backend/db.py::get_sector_posteriors_asof	money
 backend/db.py::get_watchlist	money
 backend/db.py::get_yesterday_sector_avg_scores	money
 backend/db.py::get_yesterday_ticker_scores	money
@@ -474,7 +473,6 @@ backend/routers/signals_router.py::sectors_backfill	money
 backend/routers/signals_router.py::sectors_backfill.<locals>._run	money
 backend/routers/signals_router.py::sectors_backfill_status	money
 backend/routers/signals_router.py::sectors_history	money
-backend/routers/signals_router.py::sectors_regime_bayes	money
 backend/routers/signals_router.py::sectors_rotation_forecast	money
 backend/routers/signals_router.py::sectors_rotation_leaderboard	money
 backend/routers/signals_router.py::sectors_summary	money

@@ -3026,6 +3026,24 @@ def get_sector_posteriors_asof(date_str: str, days_back: int) -> dict[str, float
         conn.close()
 
 
+def sector_posteriors_written_at(date_str: str) -> str | None:
+    """When a session's posterior row was written (UTC ISO), or None: no row, or rows older than the column.
+
+    The allocation card labels its result by the session whose close it reads ("as of 2026-11-27"), and a
+    session's row is written the next NYSE morning (the 08:30 ET eod_regime cron, or the startup catch-up just
+    before it). With the session date alone, Monday 2026-11-30's card read as "not updated since 11-27" while the
+    row had been written that day at 14:17 Stockholm (Niclas: "Men varför är allokeringen inte uppdaterad idag?").
+    """
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT MAX(written_at) FROM sector_posterior_history WHERE date = ?", (date_str,),
+        ).fetchone()
+        return row[0] if row else None
+    finally:
+        conn.close()
+
+
 def count_sector_posterior_history(date_str: str) -> int:
     """How many sector rows are already persisted for a session date.
 

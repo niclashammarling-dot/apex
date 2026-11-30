@@ -1,4 +1,8 @@
 import React, { useState, useEffect } from "react";
+
+// A session's result is written the next morning before the open; show that time beside the session date.
+const sthlm = iso => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric",
+  month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 import HoverTooltip, { TipRow, TipHeader } from "./HoverTooltip";
 
 const EXCLUDED_SECTORS = new Set(["Financials", "ConsumerStaples", "Utilities"]);
@@ -174,7 +178,9 @@ export default function RegimeBayes() {
       <div className="t-card-head">
         <div className="t-card-title">
           SECTOR ALLOCATION
-          {data?.date && <span className="t-meta" style={{ marginLeft: 8 }}>as of {data.date} close (saved after each session's close)</span>}
+          {data?.date && <span className="t-meta" style={{ marginLeft: 8 }}>
+            as of {data.date} close{data.computed_at ? ` · computed ${sthlm(data.computed_at)} Stockholm` : ""}
+          </span>}
         </div>
         <div className="t-row" style={{ gap: 8 }}>
           {triggerMsg && (
@@ -191,7 +197,7 @@ export default function RegimeBayes() {
       {!data?.available && (
         <div className="t-card-body" style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--t-text-3)" }}>
           {data?.reason ?? "Waiting for first EOD regime run."}
-          <span style={{ marginLeft: 8, opacity: 0.6 }}>⟳ RUN previews on intraday inputs; nothing is saved before the close run.</span>
+          <span style={{ marginLeft: 8, opacity: 0.6 }}>⟳ RUN previews on intraday inputs and saves nothing; the saved result is computed before each open (08:30 ET) from the last close.</span>
         </div>
       )}
 

@@ -602,7 +602,7 @@ def sectors_regime_bayes():
     """
     import json
 
-    from backend.db import get_sector_posteriors_asof
+    from backend.db import get_sector_posteriors_asof, sector_posteriors_written_at
     from backend.regime.ipo_sentiment import CACHE_PATH
     from backend.scheduler import _get_regime_bayes
 
@@ -610,7 +610,7 @@ def sectors_regime_bayes():
     result = rb.last_result()
 
     if result is None:
-        return {"available": False, "reason": "Waiting for first EOD regime run (4:15 PM)"}
+        return {"available": False, "reason": "Waiting for the first EOD regime run (08:30 ET before the open, for the previous session)"}
 
     # Load cached IPO context if available
     ipo_context = None
@@ -626,6 +626,9 @@ def sectors_regime_bayes():
     return {
         "available":   True,
         "date":        result.date,
+        # The session date says which close the result reads; computed_at says when it was written (the next
+        # morning's 08:30 ET run), so the card cannot read as stale on the day it was computed (2026-11-30).
+        "computed_at": sector_posteriors_written_at(result.date),
         "leader":      result.leader,
         "qualifiers":  result.qualifiers,
         "allocation":  result.allocation,
