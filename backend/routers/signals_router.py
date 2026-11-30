@@ -1082,9 +1082,16 @@ def _order_integrity(since: str) -> dict:
         entry_unconfirmed = conn.execute(
             "SELECT COUNT(*) FROM live_trades WHERE timestamp >= ? AND (entry_order_status LIKE 'unread%' "
             "OR entry_order_status IN ('rejected', 'canceled', 'expired'))", (since,)).fetchone()[0]
+        # R163 a (2026-11-30): entries since the readback's build with no status at all, so the readback never ran
+        # (CHECK 89's no-status count; ENTRY_STATUS_SINCE).
+        from backend.db import ENTRY_STATUS_SINCE
+        entry_no_status = conn.execute(
+            "SELECT COUNT(*) FROM live_trades WHERE timestamp >= ? AND entry_order_status IS NULL",
+            (max(since, ENTRY_STATUS_SINCE),)).fetchone()[0]
     return {"broker_unknown": unknown, "broker_unknown_open": unknown_open, "quote_exits": quote,
             "readback_found": "logged (WARNING 'readback found')",
-            "broker_holds": holds, "broker_read_failed": read_failed, "entry_unconfirmed": entry_unconfirmed}
+            "broker_holds": holds, "broker_read_failed": read_failed, "entry_unconfirmed": entry_unconfirmed,
+            "entry_no_status": entry_no_status}
 
 
 @router.get("/ops/freshness")

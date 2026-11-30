@@ -129,4 +129,27 @@ def test_the_entry_fills_endpoint_carries_the_order_block():
     from backend.routers.signals_router import get_entry_fills
     out = get_entry_fills(limit=1)
     assert set(out["orders"]) == {"broker_unknown", "broker_unknown_open", "quote_exits", "readback_found",
-                                  "broker_holds", "broker_read_failed", "entry_unconfirmed"}   # E1 and its remainder, 2026-11-28
+                                  "broker_holds", "broker_read_failed", "entry_unconfirmed",   # E1 and its remainder, 2026-11-28
+                                  "entry_no_status"}   # R163 a, 2026-11-30
+
+
+def test_the_order_block_counts_a_live_entry_with_no_status_after_the_build():
+    # R163 a (2026-11-30): a live entry since ENTRY_STATUS_SINCE holding NULL means the readback never ran; the card
+    # counts it as CHECK 89 does. A row before the build (the old form, NULL by design) is not counted.
+    from backend.db import get_db, insert_live_trade
+    from backend.routers.signals_router import _order_integrity
+    base = {"sector": "Tech", "entry_price": 10.0, "qty": 1, "notional": 10.0, "tp_price": 10.6, "sl_price": 9.4}
+    before = _order_integrity("2026-07-07")["entry_no_status"]
+    ids = [insert_live_trade({**base, "timestamp": ts, "ticker": t, "alpaca_order_id": f"o-{t}", **extra})
+           for t, ts, extra in [("NSN", "2026-11-30T15:00:00+00:00", {}),
+                                ("NSOLD", "2026-11-17T15:09:00+00:00", {}),
+                                ("NSOK", "2026-11-30T15:01:00+00:00", {"entry_order_status": "accepted"})]]
+    try:
+        assert _order_integrity("2026-07-07")["entry_no_status"] == before + 1
+    finally:
+        conn = get_db()
+        try:
+            conn.execute(f"DELETE FROM live_trades WHERE id IN ({','.join('?' * len(ids))})", ids)
+            conn.commit()
+        finally:
+            conn.close()

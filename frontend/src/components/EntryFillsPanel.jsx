@@ -54,6 +54,9 @@ export default function EntryFillsPanel() {
           {data.orders.entry_unconfirmed != null ? <>
             {" · "}ENTRY NOT CONFIRMED <strong style={{ color: data.orders.entry_unconfirmed ? "var(--t-red)" : "var(--t-text-1)" }}>{data.orders.entry_unconfirmed}</strong>
           </> : null}
+          {data.orders.entry_no_status != null ? <>
+            {" · "}ENTRY NO STATUS <strong style={{ color: data.orders.entry_no_status ? "var(--t-red)" : "var(--t-text-1)" }}>{data.orders.entry_no_status}</strong>
+          </> : null}
         </div>
       ) : null}
       <table className="t-tbl">

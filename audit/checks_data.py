@@ -1242,32 +1242,43 @@ C89_ENTRY_NOT_RECEIVED = ("rejected", "canceled", "expired")   # brokers/alpaca.
 def _check89_entry_status(db, since: str, now: datetime) -> None:
     """The entry order's status read back after the submit (E1, 2026-11-28, R102 d; live_trades.entry_order_status).
     WARNING for this week's entries whose readback failed ("unread: ...") or read a status Alpaca did not take
-    (rejected, canceled, expired): reconcile each against the broker. INFO the totals when not 0. Rows before the build
-    hold NULL and are not counted. Both should read 0; the unread count is the reader of the readback's failure until
-    the re-read at the next cycle is built."""
+    (rejected, canceled, expired): reconcile each against the broker. Rows before the build (C89_STATUS_SINCE) hold
+    NULL and are not counted (backend.db.ENTRY_STATUS_SINCE); a row after it with NULL is a WARNING of its own (R163 a, 2026-11-30): every live entry
+    goes through _submit_entry, which always sets the status, so NULL means the readback never ran (a serving process
+    older than the build, or an insert path that bypasses it), which until then no line showed. INFO on every run, 0
+    included, with the entries since the build split by outcome, so the first real readback is seen (silent zero)."""
+    from backend.db import ENTRY_STATUS_SINCE as C89_STATUS_SINCE
     name = "live entry recorded at the fill"
+    cut = max(since, C89_STATUS_SINCE)
     try:
         conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         rows = conn.execute("SELECT ticker, timestamp, entry_order_status FROM live_trades "
-                            "WHERE entry_order_status IS NOT NULL AND timestamp >= ? ORDER BY timestamp",
-                            (since,)).fetchall()
+                            "WHERE timestamp >= ? ORDER BY timestamp", (cut,)).fetchall()
         conn.close()
     except Exception as e:
         flag(89, name, "WARNING", "data/apex.db:live_trades", f"could not query entry_order_status: {e}")
         return
     week = (now - timedelta(days=C89_SLIP_WINDOW_DAYS)).isoformat()
-    bad = [r for r in rows if r[2].startswith("unread") or r[2] in C89_ENTRY_NOT_RECEIVED]
+    missing = [r for r in rows if r[2] is None]
+    bad = [r for r in rows if r[2] is not None and (r[2].startswith("unread") or r[2] in C89_ENTRY_NOT_RECEIVED)]
     recent = [r for r in bad if r[1] >= week]
     if recent:
         flag(89, name, "WARNING", "data/apex.db:live_trades",
              f"{len(recent)} entr{'y' if len(recent) == 1 else 'ies'} this week whose order was not confirmed received "
              f"at the readback after the submit: " + "; ".join(f"{r[0]} {r[1][:16]} {r[2][:100]}" for r in recent[:5])
              + " — reconcile each against Alpaca")
-    if bad:
-        unread = sum(1 for r in bad if r[2].startswith("unread"))
-        flag(89, name, "INFO", "data/apex.db:live_trades",
-             f"{len(bad)} entr{'y' if len(bad) == 1 else 'ies'} since {since} not confirmed at the readback "
-             f"({unread} unread, {len(bad) - unread} not received) of {len(rows)} read back")
+    recent_missing = [r for r in missing if r[1] >= week]
+    if recent_missing:
+        flag(89, name, "WARNING", "data/apex.db:live_trades",
+             f"{len(recent_missing)} live entr{'y' if len(recent_missing) == 1 else 'ies'} this week with no "
+             f"entry_order_status, so the readback after the submit never ran (a serving process older than "
+             f"{C89_STATUS_SINCE}, or an insert path that bypasses _submit_entry): "
+             + "; ".join(f"{r[0]} {r[1][:16]}" for r in recent_missing[:5]) + " — reconcile each against Alpaca")
+    unread = sum(1 for r in bad if r[2].startswith("unread"))
+    flag(89, name, "INFO", "data/apex.db:live_trades",
+         f"{len(rows)} live entr{'y' if len(rows) == 1 else 'ies'} since {cut} (the readback's build): "
+         f"{len(rows) - len(bad) - len(missing)} confirmed at the readback, {unread} unread, "
+         f"{len(bad) - unread} not received, {len(missing)} with no status")
 
 
 def _check89_broker_reads(db, since: str, now: datetime) -> None:

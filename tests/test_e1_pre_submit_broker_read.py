@@ -229,13 +229,67 @@ def test_check89_warns_on_an_unconfirmed_entry_and_not_on_a_confirmed_one(tmp_pa
     try:
         (tmp_path / "data").mkdir()
         shutil.copy(db_module.DB_PATH, tmp_path / "data" / "apex.db")
+        _keep_only(tmp_path / "data" / "apex.db", ids)
         found = []
         monkeypatch.setattr(cd, "flag", lambda num, name, sev, where, msg: found.append((sev, msg)))
         cd._check89_entry_status(tmp_path / "data" / "apex.db", "2026-07-07",
                                  datetime(2026, 12, 1, 21, 0, tzinfo=timezone.utc))
         warn = [m for s, m in found if s == "WARNING"]
         assert len(warn) == 1 and "E1U" in warn[0] and "E1R" in warn[0] and "E1A" not in warn[0]
-        assert any(s == "INFO" and "(1 unread, 1 not received) of 3 read back" in m for s, m in found)
+        assert ("INFO", "3 live entries since 2026-11-28 (the readback's build): 1 confirmed at the readback, "
+                        "1 unread, 1 not received, 0 with no status") in found
+    finally:
+        conn = get_db()
+        try:
+            conn.execute(f"DELETE FROM live_trades WHERE id IN ({','.join('?' * len(ids))})", ids)
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def _keep_only(db_path, ids):
+    """The check reads every live_trades row since the build, so the copy keeps only this test's rows."""
+    import sqlite3
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.execute(f"DELETE FROM live_trades WHERE id NOT IN ({','.join('?' * len(ids))})", ids)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_check89_warns_on_a_live_entry_with_no_status_after_the_build_and_reports_zero(tmp_path, monkeypatch):
+    # R163 a (2026-11-30): every live entry goes through _submit_entry, which always sets entry_order_status, so a row
+    # after the build (da62f9d) holding NULL means the readback never ran (a serving process older than the build, or
+    # an insert path that bypasses it). The check read only NOT NULL rows, so that case had no line; and with no entry
+    # at all it printed nothing, so the first real readback could not be told from a check that never ran.
+    import shutil
+    import audit.checks_data as cd
+    import backend.db as db_module
+    from backend.db import insert_live_trade
+    base = {"sector": "Tech", "entry_price": 10.0, "qty": 1, "notional": 10.0, "tp_price": 10.6, "sl_price": 9.4}
+    ids = [insert_live_trade({**base, "timestamp": ts, "ticker": t, "alpaca_order_id": f"o-{t}"})
+           for t, ts in [("E1N", "2026-11-30T15:00:00+00:00"), ("E1OLD", "2026-11-17T15:09:00+00:00")]]
+    try:
+        (tmp_path / "data").mkdir()
+        copy = tmp_path / "data" / "apex.db"
+        shutil.copy(db_module.DB_PATH, copy)
+        _keep_only(copy, ids)
+        found = []
+        monkeypatch.setattr(cd, "flag", lambda num, name, sev, where, msg: found.append((sev, msg)))
+        now = datetime(2026, 12, 1, 21, 0, tzinfo=timezone.utc)
+        cd._check89_entry_status(copy, "2026-07-07", now)
+        warn = [m for s, m in found if s == "WARNING"]
+        assert len(warn) == 1 and "E1N" in warn[0] and "readback after the submit never ran" in warn[0]
+        assert "E1OLD" not in warn[0]   # before the build: NULL is the old form, not counted
+        assert ("INFO", "1 live entry since 2026-11-28 (the readback's build): 0 confirmed at the readback, "
+                        "0 unread, 0 not received, 1 with no status") in found
+
+        _keep_only(copy, [ids[1]])   # only the pre-build row left: nothing since the build
+        found.clear()
+        cd._check89_entry_status(copy, "2026-07-07", now)
+        assert found == [("INFO", "0 live entries since 2026-11-28 (the readback's build): 0 confirmed at the "
+                                  "readback, 0 unread, 0 not received, 0 with no status")]
     finally:
         conn = get_db()
         try:

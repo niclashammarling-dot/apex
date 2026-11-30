@@ -1774,6 +1774,13 @@ def set_pcr_dislocation(date: str, is_dislocation: bool) -> int:
         conn.close()
 
 
+# E1 part two (apex da62f9d, 2026-11-28): every live entry from this date stores entry_order_status, since every one
+# goes through gate_runner_live._submit_entry, which always sets it. A row after it holding NULL means the readback
+# never ran (a serving process older than the build, or an insert path that bypasses it); R163 a, 2026-11-30.
+# CHECK 89 and the entry-fills card (/api/ops/entry-fills, orders.entry_no_status) count those rows.
+ENTRY_STATUS_SINCE = "2026-11-28"
+
+
 def insert_live_trade(row: dict) -> int:
     conn = get_db()
     try:

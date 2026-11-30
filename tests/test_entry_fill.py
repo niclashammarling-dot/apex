@@ -158,6 +158,9 @@ class TestCheck89:
         found = []
         monkeypatch.setattr(cd, "flag", lambda num, name, sev, where, msg: found.append((sev, msg)))
         monkeypatch.setattr(cd, "_check89_reconcile", lambda now: None)   # its own tests: TestCheck89Reconcile
+        # Its own tests: tests/test_e1_pre_submit_broker_read.py. Since R163 a (2026-11-30) it prints its INFO on every
+        # run, 0 included, which these exact-list assertions would otherwise read as a finding of theirs.
+        monkeypatch.setattr(cd, "_check89_entry_status", lambda db, since, now: None)
 
         def run():
             shutil.copy(db_module.DB_PATH, tmp_path / "data" / "apex.db")
