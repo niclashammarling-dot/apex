@@ -798,6 +798,8 @@ export default function App() {
       tickers:       adaptTickers(sectors),
       regime:        adaptRegime(regimeData),
       regimeDate:    regimeData?.date ?? null,
+      regimeStale:   regimeData?.stale ?? null,
+      regimeExpected: regimeData?.expected_date ?? null,
       equity:        eq,
       liveEq,
       funnel:        adaptFunnel(gateHist.funnel),

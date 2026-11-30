@@ -181,6 +181,9 @@ export default function RegimeBayes() {
           {data?.date && <span className="t-meta" style={{ marginLeft: 8 }}>
             as of {data.date} close{data.computed_at ? ` · computed ${sthlm(data.computed_at)} Stockholm` : ""}
           </span>}
+          {data?.date && data.stale !== false && <span className="t-meta" style={{ marginLeft: 8, color: "var(--t-amber)" }}>
+            {data.stale ? `STALE · due ${data.expected_date}` : "STALENESS UNKNOWN"}
+          </span>}
         </div>
         <div className="t-row" style={{ gap: 8 }}>
           {triggerMsg && (

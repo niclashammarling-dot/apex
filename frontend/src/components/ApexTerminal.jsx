@@ -160,35 +160,22 @@ function KV({ k, v }) {
 
 const DIAL_ORDER = ["TECH","HLTH","ENER","INDU","CDIS","COMM","MATR","REIT","SEMI","DEF","HOME","TRAN"];
 
-// Stale = older than the newest regime that should exist (2026-10-05). eod_regime
-// runs at 08:30 ET and writes the previous session, so on a Monday Friday's date is
-// current; the old rule (> 1 calendar day) said STALE every Monday and after every
-// holiday. Weekdays stand in for sessions: the day after an NYSE holiday can still
-// read STALE, and a trading-decision gate must not key on this label.
-function _prevWeekday(d) {
-  const x = new Date(d);
-  do { x.setUTCDate(x.getUTCDate() - 1); } while (x.getUTCDay() === 0 || x.getUTCDay() === 6);
-  return x;
-}
-
-function regimeStaleness(dateStr, now = new Date()) {
+// Stale = older than the newest session whose row should exist. The backend decides it on the NYSE
+// calendar (scheduler.eod_newest_due_session) and sends stale/expected_date with the result. Until
+// 2026-11-30 this counted weekdays as sessions here, so the day after an NYSE holiday read STALE
+// (2026-11-27: "STALE · last updated 2026-11-25" while 11-25 was the newest due session). Niclas:
+// "Regimratten: bygg. Inget får vara stale." No answer from the calendar is shown, never read as fresh.
+function regimeStaleness(dateStr, stale, expected) {
   if (!dateStr) return null;
-  const et = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric",
-    month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(now);
-  const v = k => et.find(p => p.type === k).value;
-  let day = new Date(`${v("year")}-${v("month")}-${v("day")}T00:00:00Z`);
-  const ranToday = day.getUTCDay() !== 0 && day.getUTCDay() !== 6 && `${v("hour")}${v("minute")}` >= "0830";
-  if (!ranToday) day = _prevWeekday(day);          // newest 08:30 run so far
-  const expected = _prevWeekday(day).toISOString().slice(0, 10);   // the session that run wrote
-  if (dateStr >= expected) return null;
-  return `STALE · last updated ${dateStr}`;
+  if (stale == null) return "STALENESS UNKNOWN · calendar not read";
+  return stale ? `STALE · last updated ${dateStr}, due ${expected}` : null;
 }
 
 function RegimeDial({ D }) {
   const [span, setSpan] = useState("1d");
   if (!D.regime || D.regime.length === 0) return null;
   const R = 110, cx = 130, cy = 130;
-  const stale = regimeStaleness(D.regimeDate);
+  const stale = regimeStaleness(D.regimeDate, D.regimeStale, D.regimeExpected);
   const deltaKey = span === "7d" ? "delta7d" : "delta";
   return (
     <div className="t-card">

@@ -5,6 +5,7 @@ from contextlib import closing
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from loguru import logger
 from pydantic import BaseModel, field_validator
 
 from backend.db import (
@@ -604,13 +605,21 @@ def sectors_regime_bayes():
 
     from backend.db import get_sector_posteriors_asof, sector_posteriors_written_at
     from backend.regime.ipo_sentiment import CACHE_PATH
-    from backend.scheduler import _get_regime_bayes
+    from backend.scheduler import _get_regime_bayes, eod_newest_due_session
 
     rb     = _get_regime_bayes()
     result = rb.last_result()
 
     if result is None:
         return {"available": False, "reason": "Waiting for the first EOD regime run (08:30 ET before the open, for the previous session)"}
+
+    # Staleness on the NYSE calendar, not on weekdays (2026-11-30). A calendar failure is a
+    # visible unknown on the card (stale None), never a silent "fresh".
+    try:
+        expected_date = eod_newest_due_session().isoformat()
+    except Exception as e:
+        logger.warning(f"regime-bayes: newest due session not computed — {e}")
+        expected_date = None
 
     # Load cached IPO context if available
     ipo_context = None
@@ -629,6 +638,8 @@ def sectors_regime_bayes():
         # The session date says which close the result reads; computed_at says when it was written (the next
         # morning's 08:30 ET run), so the card cannot read as stale on the day it was computed (2026-11-30).
         "computed_at": sector_posteriors_written_at(result.date),
+        "expected_date": expected_date,
+        "stale":       None if expected_date is None else result.date < expected_date,
         "leader":      result.leader,
         "qualifiers":  result.qualifiers,
         "allocation":  result.allocation,

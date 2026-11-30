@@ -678,6 +678,22 @@ def _eod_overdue(session: date, now: datetime) -> bool:
     return (now.date(), now.time()) >= (slot_day, EOD_SLOT_LATE)
 
 
+def eod_newest_due_session(now: datetime | None = None) -> date:
+    """The newest session whose row should exist at `now`: the session before the latest NYSE
+    session whose EOD_SLOT_LATE has passed, i.e. the newest session `_eod_overdue` calls overdue.
+    The dashboard's STALE label reads this (2026-11-30, Niclas: "Regimratten: bygg. Inget får
+    vara stale"). The frontend counted weekdays as sessions, so on 2026-11-27, the day after
+    Thanksgiving, it read "STALE · last updated 2026-11-25" while 11-25 was the newest due row."""
+    now = now or datetime.now(NY)
+    slot_day = now.date() if now.time() >= EOD_SLOT_LATE else now.date() - timedelta(days=1)
+    while not _nyse_sessions_for_date(slot_day.isoformat()):
+        slot_day -= timedelta(days=1)
+    session = slot_day - timedelta(days=1)
+    while not _nyse_sessions_for_date(session.isoformat()):
+        session -= timedelta(days=1)
+    return session
+
+
 def _check_missed_eod_regime() -> None:
     """Startup catch-up and the 08:30 ET job. Holds _EOD_LOCK across the MAX(date)
     read and the runs, so a second caller waits, re-reads, finds the session
