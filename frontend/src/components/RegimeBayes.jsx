@@ -151,7 +151,15 @@ export default function RegimeBayes() {
     setTriggerMsg(null);
     fetch("/api/sectors/regime-bayes/run", { method: "POST" })
       .then(r => r.ok ? r.json() : Promise.reject())
-      .then(() => { setTriggerMsg("Done"); load(); })
+      // The POST without persist is a preview on intraday inputs: it writes nothing, and the card below keeps the
+      // last close's persisted result. Show the preview's own answer instead of "Done" (2026-11-30: "Done" beside
+      // "as of 2026-11-27" read as a failed update; the response was thrown away).
+      .then(d => {
+        const q = d?.qualifiers?.length ? d.qualifiers.join(", ") : "none";
+        const top = (d?.leaderboard ?? [])[0];
+        const best = top ? ` (best ${top.sector} ${top.adjusted_score.toFixed(3)})` : "";
+        setTriggerMsg(`Preview, not saved: qualifiers ${q}${best}`);
+      })
       .catch(() => setTriggerMsg("Failed"))
       .finally(() => setTriggering(false));
   }
@@ -166,11 +174,11 @@ export default function RegimeBayes() {
       <div className="t-card-head">
         <div className="t-card-title">
           SECTOR ALLOCATION
-          {data?.date && <span className="t-meta" style={{ marginLeft: 8 }}>as of {data.date}</span>}
+          {data?.date && <span className="t-meta" style={{ marginLeft: 8 }}>as of {data.date} close (saved after each session's close)</span>}
         </div>
         <div className="t-row" style={{ gap: 8 }}>
           {triggerMsg && (
-            <span style={{ fontFamily: "var(--mono)", fontSize: 10, color: triggerMsg === "Done" ? "var(--t-accent)" : "var(--t-red)" }}>
+            <span style={{ fontFamily: "var(--mono)", fontSize: 10, color: triggerMsg === "Failed" ? "var(--t-red)" : "var(--t-accent)" }}>
               {triggerMsg}
             </span>
           )}
@@ -183,7 +191,7 @@ export default function RegimeBayes() {
       {!data?.available && (
         <div className="t-card-body" style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--t-text-3)" }}>
           {data?.reason ?? "Waiting for first EOD regime run."}
-          <span style={{ marginLeft: 8, opacity: 0.6 }}>Use ⟳ RUN to trigger manually.</span>
+          <span style={{ marginLeft: 8, opacity: 0.6 }}>⟳ RUN previews on intraday inputs; nothing is saved before the close run.</span>
         </div>
       )}
 
