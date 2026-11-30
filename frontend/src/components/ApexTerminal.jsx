@@ -13,6 +13,7 @@ import WeekendBundlePanel from "./WeekendBundlePanel.jsx";
 import GateCapacityPanel from "./GateCapacityPanel.jsx";
 import ConfigChangesPanel from "./ConfigChangesPanel.jsx";
 import LiveConfigPanel from "./LiveConfigPanel.jsx";
+import DemoConfigPanel from "./DemoConfigPanel.jsx";
 import RegimeBayes   from "./RegimeBayes.jsx";
 import Watchlist     from "./Watchlist.jsx";
 import DemoTradeLog  from "./DemoTradeLog.jsx";
@@ -738,6 +739,15 @@ function TestView({ D }) {
           </div>
           <div className="t-card-body">
             <LiveConfigPanel />
+          </div>
+        </div>
+        <div className="t-card">
+          <div className="t-card-head">
+            <div className="t-card-title">DEMO CONFIG</div>
+            <div className="t-meta">THE ONLY SOURCE OF DEMO LEVELS · A BAD FILE HALTS ENTRIES, EXITS RUN ON THE LAST GOOD (R162)</div>
+          </div>
+          <div className="t-card-body">
+            <DemoConfigPanel />
           </div>
         </div>
         <div className="t-card">

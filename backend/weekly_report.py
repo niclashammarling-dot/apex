@@ -450,10 +450,13 @@ def _threshold_status(since: str, until: str) -> dict:
     `flag` still drives send_weekly_report's calibration trigger, unchanged.
     """
     from backend.db import get_db, get_ticker_thresholds
-    from backend.demo_config import get_demo_config
+    from backend.demo_config import DemoConfigUnavailable, get_demo_config
     from backend.ticker_config import get_sectors
 
-    flat = get_demo_config().get("l3_score_threshold_min", 0.45)
+    try:
+        flat = get_demo_config()["l3_score_threshold_min"]
+    except DemoConfigUnavailable:
+        flat = None                    # R162 a: reported as unknown, never as a default (the gate halts and mails)
     calibrated = get_ticker_thresholds()
     all_sectors = sorted(get_sectors().keys())
 

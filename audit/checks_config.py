@@ -269,15 +269,14 @@ def check40():
        zero hits is the exact failure class that produced the trailing_stop_pct gap:
        key registered, default set, consuming code never read it.
 
-    B) None-default detection: keys whose _defaults() value is None are "recognized
-       but silently disabled". Allowlisted None defaults get WARNING (acknowledged
-       disabled feature). Unlisted None defaults get CRITICAL.
+    B) The file gives every key: each _KEYS entry absent or null in data/<book>_config.json is CRITICAL, because the
+       book's entries halt on it at the next cycle (live R090 a/R150 b, demo R162 a). Until 2026-11-30 B parsed
+       _defaults() for None values; live's _defaults() left on 2026-11-21 and demo's on 2026-11-30, so the files are
+       the only source and B reads them (the sub-check had reported "_defaults() not found" for live since 11-21).
 
     Prevented by: trailing_stop_pct post-mortem (2026-05-17). Third instance of the
     valid-looking silence failure class.
     """
-    # Explicit operator acknowledgment that these keys are intentionally disabled by default.
-    _NONE_DEFAULTS_ALLOWED = set()
 
     _SKIP_SEGMENTS = {".venv", "venv", "__pycache__", ".git", "node_modules", "tests"}
     _SKIP_FILES = {
@@ -291,27 +290,6 @@ def check40():
         if not m:
             return []
         return re.findall(r'"([^"]+)"', m.group(1))
-
-    def _collect_defaults(cfg_path: Path) -> dict | None:
-        """
-        Parse None-valued entries from _defaults() source text.
-
-        _defaults() returns a dict whose values are either named constants
-        (imported from backend.config) or literal None. We only care about
-        the None literals — those are "feature disabled" entries. Named
-        constants are non-None by construction; importing the full module
-        chain is not needed.
-
-        Returns {key: None} for every "key": None entry, or None if the
-        function body cannot be found.
-        """
-        text = cfg_path.read_text()
-        fn_match = re.search(r'def _defaults\(\)[^:]*:(.*?)(?=\ndef |\Z)', text, re.DOTALL)
-        if not fn_match:
-            return None
-        body = fn_match.group(1)
-        none_keys = re.findall(r'"([^"]+)":\s*None', body)
-        return {k: None for k in none_keys}
 
     def _repo_py_files():
         for fpath in REPO.rglob("*.py"):
@@ -356,26 +334,19 @@ def check40():
                  f'"{key}" in _KEYS but no cfg["{key}"] or cfg.get("{key}"...) found in repo '
                  f'— recognized key with no consumer (valid-looking silence risk)')
 
-    for label, cfg_path in [("demo", demo_cfg), ("live", live_cfg)]:
-        defaults = _collect_defaults(cfg_path)
-        if defaults is None:
-            flag(40, "Config coverage audit", "WARNING",
-                 f"backend/{label}_config.py",
-                 f"_defaults() function not found in {label}_config.py — skipping None-default check")
+    for label, keys in (("demo", demo_keys), ("live", live_keys)):
+        rel = f"data/{label}_config.json"
+        try:
+            stored = upgrade_keys(json.loads((REPO / rel).read_text()))
+        except Exception as e:                        # noqa: BLE001 — reported, never silent
+            flag(40, "Config coverage audit", "CRITICAL", rel,
+                 f"missing or unreadable ({str(e)[:80]}) — {label} entries halt at the next cycle until it is restored")
             continue
-        for key, val in defaults.items():
-            if val is None:
-                if key in _NONE_DEFAULTS_ALLOWED:
-                    flag(40, "Config coverage audit", "WARNING",
-                         f"backend/{label}_config.py:_defaults",
-                         f'"{key}" defaults to None (feature disabled) — acknowledged in '
-                         f'_NONE_DEFAULTS_ALLOWED; set a non-None value to enable')
-                else:
-                    flag(40, "Config coverage audit", "CRITICAL",
-                         f"backend/{label}_config.py:_defaults",
-                         f'"{key}" defaults to None but is not in _NONE_DEFAULTS_ALLOWED '
-                         f'— unlisted disabled default; add to allowlist with intent comment '
-                         f'or set a real value')
+        for key in keys:
+            if stored.get(key) is None:
+                flag(40, "Config coverage audit", "CRITICAL", f"{rel}:{key}",
+                     f'"{key}" is in _KEYS but absent or null in {rel} — {label} entries halt at the next cycle '
+                     f'(R150 b, R162 a); give it a value in the file')
 
 
 def run() -> None:

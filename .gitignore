@@ -36,6 +36,10 @@ logs/
 data/regime_signal_trace.jsonl
 data/regime_result_cache.json
 
+# Demo's last good config (R162 a, 2026-11-30): runtime state written from each valid read of the tracked
+# data/demo_config.json; demo's exits fall back to it when the tracked file is missing or unreadable.
+data/demo_config.last_good.json
+
 # WSL metadata
 *:Zone.Identifier
 

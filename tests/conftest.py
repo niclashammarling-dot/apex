@@ -162,6 +162,11 @@ def pytest_configure(config):
     import backend.ticker_threshold_calibration as calibration_module
     calibration_module._CALIBRATION_MARKER = Path(tmp) / "calibration_done.txt"
 
+    # Demo's last good config (R162 a, 2026-11-30): every valid read of data/demo_config.json refreshes it, and tests
+    # read the tracked file; production's copy is the one demo's exits fall back to.
+    import backend.demo_config as demo_config_module
+    demo_config_module._LAST_GOOD_PATH = Path(tmp) / "demo_config.last_good.json"
+
 
 @pytest.fixture(autouse=True, scope="session")
 def _never_send_real_alerts():
@@ -203,6 +208,7 @@ def pytest_sessionstart(session):
     import), so a fixture is too late: this hook runs after configure, before collection."""
     import backend.alerts as alerts_module
     import backend.db as db_module
+    import backend.demo_config as demo_config_module
     import backend.gate.gate_runner as gate_runner_module
     import backend.regime.regime_bayes as regime_module
     repo_data = (Path(__file__).resolve().parent.parent / "data").resolve()
@@ -210,6 +216,7 @@ def pytest_sessionstart(session):
     paths = {
         "backend.alerts.RUNTIME_CRITICALS": alerts_module.RUNTIME_CRITICALS,
         "backend.db.DB_PATH": db_module.DB_PATH,
+        "backend.demo_config._LAST_GOOD_PATH": demo_config_module._LAST_GOOD_PATH,
         "regime RESULT_CACHE_PATH": regime_module.RESULT_CACHE_PATH,
         "regime SIGNAL_TRACE_PATH": regime_module.SIGNAL_TRACE_PATH,
         "gate_runner _MULTIPLIER_STATS_PATH": gate_runner_module._MULTIPLIER_STATS_PATH,

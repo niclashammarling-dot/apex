@@ -104,12 +104,16 @@ def test_chain_passes_cfg_mode_to_l5_positioning():
     assert m5.call_args.kwargs["pcr_mode"] == "per_ticker_p25"
 
 
-def test_demo_and_live_defaults_are_demo_first():
-    """Live has no defaults since 2026-11-21 (M12, R090 a: the file is the only source); demo keeps its own."""
-    from backend.demo_config import _defaults as demo
+def test_demo_runs_per_ticker_p25_from_its_file_and_neither_book_has_defaults():
+    """Neither book has defaults (live since 2026-11-21, R090 a; demo since 2026-11-30, R162 a): each file is the only
+    source, so demo's leading mode is read from data/demo_config.json."""
+    from pathlib import Path
+
+    import backend.demo_config as demo
     import backend.live_config as live
-    assert demo()["l5_positioning_leading_mode"] == "per_ticker_p25"
-    assert not hasattr(live, "_defaults")
+    tracked = json.loads((Path(__file__).resolve().parents[1] / "data" / "demo_config.json").read_text())
+    assert tracked["l5_positioning_leading_mode"] == "per_ticker_p25"
+    assert not hasattr(demo, "_defaults") and not hasattr(live, "_defaults")
     from backend.live_config import _PROMOTE_EXCLUDE
     assert "l5_positioning_leading_mode" not in _PROMOTE_EXCLUDE   # promote carries it, deliberately
 

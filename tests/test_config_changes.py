@@ -31,6 +31,14 @@ def _rows():
     return db.get_config_changes(limit=500)
 
 
+def _seed_demo(dc):
+    """The tracked demo file written through the writer (2026-11-30, R162 a: there are no demo defaults to
+    materialize any more; ensure_config_exists only reports a missing file)."""
+    from pathlib import Path
+    tracked = Path(__file__).resolve().parents[1] / "data" / "demo_config.json"
+    dc._write_atomic(json.loads(tracked.read_text()), source="test_seed")
+
+
 def _seed_live(lc):
     """A complete live file written through the writer (2026-11-21, M12/R090 a: there are no live defaults to
     materialize any more; ensure_config_exists only reports a missing file)."""
@@ -78,7 +86,7 @@ def test_promote_records_its_source_and_demo_records_too(book, tmp_path, monkeyp
     assert _rows()[0]["source"] == "promote"
     import backend.demo_config as dc
     monkeypatch.setattr(dc, "_CONFIG_PATH", tmp_path / "demo_config.json")
-    dc.ensure_config_exists()
+    _seed_demo(dc)
     d = dc.get_demo_config()["l3_score_threshold_min"]
     dc.set_demo_config({"l3_score_threshold_min": d + 0.01})
     top = _rows()[0]
@@ -159,7 +167,7 @@ def test_promote_copies_demo_thresholds_into_live_and_records_promote(book, tmp_
     monkeypatch.setattr(dc, "_CONFIG_PATH", tmp_path / "demo_config.json")
     monkeypatch.setattr(live_router, "LIVE_ENABLED", True)
     _seed_live(lc)
-    dc.ensure_config_exists()
+    _seed_demo(dc)
     live_before = lc.get_live_config()
     demo_thr = dc.get_demo_config()["l3_score_threshold_min"]
     dc.set_demo_config({"l3_score_threshold_min": demo_thr + 0.03})

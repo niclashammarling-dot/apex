@@ -1,15 +1,23 @@
 """
 Demo config manager — reads/writes data/demo_config.json at runtime.
 
-Same pattern as live_config.py. Falls back to config.py defaults if the
-JSON file doesn't exist yet.
+One value per demo fact (M12's demo half, R162 a ruled 2026-11-30; vault
+raw/notes/2026-11/2026-11-29-apex-m12-demo-half-probe-exits-need-the-last-good-config.md): the file is the only source.
+A missing or unreadable file, or one that gives no value for a runtime key, raises DemoConfigUnavailable: demo entries
+halt with the cause on the gate_cycles row, one CRITICAL mail goes out per cause, and nothing is written over the file
+(the operator restores it; it is tracked). Demo has no broker legs: wallet.check_exits computes TP, SL, the ratchet and
+the time stop from the config every cycle, so the exit pass reads get_demo_exit_config(), which falls back to the last
+good config (data/demo_config.last_good.json, written only from a valid read of the file, never from defaults). With
+neither, demo exits halt too and say so. Until 2026-11-30 a missing file ran on _defaults() and a corrupt one was
+written over with them; _defaults() differed from the file on 8 of 26 keys (stop 0.05 vs 0.07, time stop 40 vs 30).
 
 Usage:
-    from backend.demo_config import get_demo_config, set_demo_config
+    from backend.demo_config import get_demo_config, get_demo_exit_config, set_demo_config
 """
 import json
 import os
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 from loguru import logger
@@ -46,63 +54,34 @@ _KEYS = [
 ]
 
 
-def _defaults() -> dict:
-    from backend.config import (
-        L0_PORTFOLIO_DRAWDOWN_GUARD_MAX,
-        L1_ELIGIBILITY_COOLOFF_HOURS,
-        L1_ELIGIBILITY_EXIT_COOLOFF_HOURS,
-        L1_ELIGIBILITY_EXIT_COOLOFF_WIN_HOURS,
-        L1_ELIGIBILITY_MACRO_EVENT_DAYS,
-        L1_ELIGIBILITY_MACRO_PRE_EVENT_PENALTY,
-        L1_ELIGIBILITY_VIX_MAX,
-        L2_RISK_EARNINGS_DAYS,
-        L2_RISK_EARNINGS_NEAR_DAYS,
-        L2_RISK_EARNINGS_NEAR_PENALTY,
-        L2_RISK_ETF_FLOOR,
-        L2_RISK_ETF_PENALTY,
-        DEMO_L2_RISK_MAX_POSITIONS_COUNT,
-        L2_RISK_OVERFLOW_STEP,
-        DEMO_L2_RISK_SECTOR_CAP_MAX,
-        DEMO_L3_SCORE_THRESHOLD_MIN,
-        DEMO_L4_SENTIMENT_GROK_MIN,
-        DEMO_L5_POSITIONING_LEADING_MODE,
-        DEMO_L6_REVIEW_CLAUDE_MIN,
-        DEMO_MAX_POSITION_SIZE,
-        PROFIT_LOCK_TRAIL_PCT,
-        PROFIT_LOCK_TRIGGER_PCT,
-        DEMO_STARTING_BALANCE,
-        DEMO_STOP_LOSS_PCT,
-        DEMO_TAKE_PROFIT_PCT,
-        TIME_STOP_DAYS,
-    )
-    return {
-        "l3_score_threshold_min":                 DEMO_L3_SCORE_THRESHOLD_MIN,
-        "l4_sentiment_grok_min":                  DEMO_L4_SENTIMENT_GROK_MIN,
-        "l6_review_claude_min":                   DEMO_L6_REVIEW_CLAUDE_MIN,
-        "take_profit_pct":                        DEMO_TAKE_PROFIT_PCT,
-        "stop_loss_pct":                          DEMO_STOP_LOSS_PCT,
-        "profit_lock_trigger_pct":                PROFIT_LOCK_TRIGGER_PCT,
-        "profit_lock_trail_pct":                  PROFIT_LOCK_TRAIL_PCT,
-        "l2_risk_max_positions_count":            DEMO_L2_RISK_MAX_POSITIONS_COUNT,
-        "l2_risk_overflow_step":                  L2_RISK_OVERFLOW_STEP,
-        "max_position_size":                      DEMO_MAX_POSITION_SIZE,
-        "max_hold_days":                          TIME_STOP_DAYS,
-        "l1_eligibility_vix_max":                 L1_ELIGIBILITY_VIX_MAX,
-        "l1_eligibility_macro_event_days":        L1_ELIGIBILITY_MACRO_EVENT_DAYS,
-        "l2_risk_earnings_days":                  L2_RISK_EARNINGS_DAYS,
-        "l2_risk_earnings_near_days":             L2_RISK_EARNINGS_NEAR_DAYS,
-        "l2_risk_earnings_near_penalty":          L2_RISK_EARNINGS_NEAR_PENALTY,
-        "l1_eligibility_macro_pre_event_penalty": L1_ELIGIBILITY_MACRO_PRE_EVENT_PENALTY,
-        "l1_eligibility_cooloff_hours":           L1_ELIGIBILITY_COOLOFF_HOURS,
-        "l1_eligibility_exit_cooloff_hours":      L1_ELIGIBILITY_EXIT_COOLOFF_HOURS,
-        "l1_eligibility_exit_cooloff_win_hours":  L1_ELIGIBILITY_EXIT_COOLOFF_WIN_HOURS,
-        "l2_risk_sector_cap_max":                 DEMO_L2_RISK_SECTOR_CAP_MAX,
-        "l5_positioning_leading_mode":            DEMO_L5_POSITIONING_LEADING_MODE,
-        "starting_balance":                       DEMO_STARTING_BALANCE,
-        "l0_portfolio_drawdown_guard_max":        L0_PORTFOLIO_DRAWDOWN_GUARD_MAX,
-        "l2_risk_etf_floor":                      L2_RISK_ETF_FLOOR,
-        "l2_risk_etf_penalty":                    L2_RISK_ETF_PENALTY,
-    }
+_LAST_GOOD_PATH = _CONFIG_PATH.with_name("demo_config.last_good.json")
+
+
+class DemoConfigUnavailable(RuntimeError):
+    """data/demo_config.json is missing, unreadable or incomplete (R162 a): demo entries halt until it is restored."""
+
+
+class _Unreadable(Exception):
+    """A stored config that gives no usable value set; the message is the cause."""
+
+
+_alerted: set[str] = set()
+
+
+def _unavailable(cause: str, exits_halted: bool = False) -> DemoConfigUnavailable:
+    """Log every time, mail once per cause per process (the gate asks every cycle, the exit pass every 5 minutes)."""
+    exits = ("demo exits halted too: no last good config" if exits_halted
+             else "demo exits run on the last good config while one exists")
+    logger.error(f"demo_config: {cause} — demo entries halt until the file is restored (R162 a); {exits}; "
+                 f"nothing written")
+    if cause not in _alerted:
+        _alerted.add(cause)
+        try:
+            from backend.alerts import alert_demo_config_unavailable
+            alert_demo_config_unavailable(cause, exits_halted)
+        except Exception as e:
+            logger.warning(f"demo_config: alert not sent — {e}")
+    return DemoConfigUnavailable(cause)
 
 
 _warned_legacy = False
@@ -119,24 +98,86 @@ def _upgraded(stored: dict) -> dict:
     return upgrade_keys(stored)
 
 
+def missing_keys(stored: dict) -> list[str]:
+    """The runtime keys a stored config gives no value for (absent or null), in _KEYS order."""
+    return [k for k in _KEYS if stored.get(k) is None]
+
+
+def _read(path: Path) -> dict:
+    """Every runtime key from a stored config; raises _Unreadable(cause) when the file is missing, unreadable or
+    gives no value for a runtime key."""
+    if not path.exists():
+        raise _Unreadable(f"{path.name} missing")
+    try:
+        stored = _upgraded(json.loads(path.read_text()))
+    except Exception as e:                            # noqa: BLE001 — any failure to parse is the cause, re-raised
+        raise _Unreadable(f"{path.name} unreadable: {str(e)[:80]}")
+    missing = missing_keys(stored)
+    if missing:
+        raise _Unreadable(f"{path.name} has no value for {', '.join(missing)}")
+    return {k: stored[k] for k in _KEYS}
+
+
+def _keep_last_good(cfg: dict) -> None:
+    """The last good copy's one writer: a valid read of the file, written only when it differs from the copy."""
+    try:
+        if _LAST_GOOD_PATH.exists() and json.loads(_LAST_GOOD_PATH.read_text()) == cfg:
+            return
+    except (OSError, ValueError):
+        pass                                          # an unreadable copy is replaced by this valid read
+    tmp = None
+    try:
+        fd, tmp = tempfile.mkstemp(dir=_LAST_GOOD_PATH.parent, suffix=".tmp")
+        with os.fdopen(fd, "w") as f:
+            json.dump(cfg, f, indent=2)
+        os.replace(tmp, _LAST_GOOD_PATH)
+    except (OSError, TypeError, ValueError) as e:
+        logger.error(f"demo_config: last good copy not written — {e}")
+        if tmp and os.path.exists(tmp):
+            os.unlink(tmp)
+
+
 def get_demo_config() -> dict:
-    """Return effective demo config (JSON file if present, else config.py defaults)."""
-    if _CONFIG_PATH.exists():
+    """The demo config: the file's values for every runtime key (one source per fact; module docstring). Raises
+    DemoConfigUnavailable when the file is missing, unreadable, or gives no value for a runtime key."""
+    try:
+        cfg = _read(_CONFIG_PATH)
+    except _Unreadable as e:
+        raise _unavailable(str(e))
+    _keep_last_good(cfg)
+    return cfg
+
+
+def get_demo_exit_config() -> dict:
+    """The config demo's exit pass computes its levels from: the file when it is valid, else the last good copy
+    (R162 a). Raises DemoConfigUnavailable when neither gives every runtime key: demo exits halt."""
+    try:
+        return get_demo_config()
+    except DemoConfigUnavailable as e:
         try:
-            with open(_CONFIG_PATH) as f:
-                stored = _upgraded(json.load(f))
-            cfg = _defaults()
-            cfg.update({k: stored[k] for k in _KEYS if k in stored})
-            return cfg
-        except Exception as e:
-            logger.error(f"demo_config: corrupt config file — resetting to defaults: {e}")
-            _write_atomic(_defaults(), source="corrupt_reset")
-            try:
-                from backend.alerts import alert_config_corrupted
-                alert_config_corrupted("demo_config", str(e))
-            except Exception:
-                pass
-    return _defaults()
+            cfg = _read(_LAST_GOOD_PATH)
+        except _Unreadable as lg:
+            raise _unavailable(f"{e}; {lg}", exits_halted=True)
+        logger.error(f"Demo exit check: {e} — exits run on the last good config ({_LAST_GOOD_PATH.name})")
+        return cfg
+
+
+def state() -> dict:
+    """The demo config's state for the Test tab: the file, the last good copy, and what demo's exits run on."""
+    out = {"path": f"data/{_CONFIG_PATH.name}", "last_good_path": f"data/{_LAST_GOOD_PATH.name}"}
+    try:
+        cfg = get_demo_config()
+        file = {"available": True, "cause": None, "keys": len(cfg)}
+    except DemoConfigUnavailable as e:
+        file = {"available": False, "cause": str(e), "keys": 0}
+    try:
+        _read(_LAST_GOOD_PATH)
+        written = datetime.fromtimestamp(_LAST_GOOD_PATH.stat().st_mtime, UTC).isoformat()
+        last_good = {"valid": True, "written_at": written, "cause": None}
+    except _Unreadable as e:
+        last_good = {"valid": False, "written_at": None, "cause": str(e)}
+    exits = "file" if file["available"] else "last_good" if last_good["valid"] else "halted"
+    return {**out, **file, "last_good": last_good, "exits": exits}
 
 
 def set_demo_config(updates: dict, source: str = "settings") -> dict:
@@ -152,10 +193,12 @@ def set_demo_config(updates: dict, source: str = "settings") -> dict:
 
 
 def ensure_config_exists() -> None:
-    """Materialize defaults to disk if the config file doesn't exist yet."""
-    if not _CONFIG_PATH.exists():
-        _write_atomic(_defaults(), source="ensure_default")
-        logger.info(f"demo_config: created default config at {_CONFIG_PATH}")
+    """At startup: a missing, unreadable or incomplete demo config is reported (log, CRITICAL mail once per cause),
+    never created or completed from defaults (R162 a); a valid one refreshes the last good copy."""
+    try:
+        get_demo_config()                                 # the same cause as the gate's: one mail
+    except DemoConfigUnavailable:
+        pass
 
 
 def _write_atomic(cfg: dict, source: str = "unknown") -> None:
@@ -164,7 +207,7 @@ def _write_atomic(cfg: dict, source: str = "unknown") -> None:
     try:
         old = json.loads(_CONFIG_PATH.read_text()) if _CONFIG_PATH.exists() else None
     except Exception:
-        old = None                                   # unreadable (the corrupt-reset path): every key is new
+        old = None                                   # unreadable: every key is new
     _CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=_CONFIG_PATH.parent, suffix=".tmp")
     try:

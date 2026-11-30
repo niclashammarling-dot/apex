@@ -262,7 +262,7 @@ def gate_history():
         get_demo_gate_history,
         get_ticker_thresholds,
     )
-    from backend.demo_config import get_demo_config
+    from backend.demo_config import DemoConfigUnavailable, get_demo_config
 
     ET = ZoneInfo("America/New_York")
     today_et = datetime.now(ET).date()
@@ -270,7 +270,10 @@ def gate_history():
 
     rows = get_demo_gate_history(since=market_open)
     thresholds = get_ticker_thresholds()
-    flat = get_demo_config().get("l3_score_threshold_min", 0.5)
+    try:
+        flat = get_demo_config()["l3_score_threshold_min"]
+    except DemoConfigUnavailable:
+        flat = None                    # R162 a: shown as unknown, never as a default (the gate halts and mails)
     for row in rows:
         row["l3_score_threshold_min"] = thresholds.get(row["sector"], flat)
         if row.get("l5_positioning_checks"):
@@ -395,14 +398,18 @@ def remove_ticker_from_sector(sector: str, ticker: str):
 @router.get("/settings")
 def get_settings():
     """Return current demo and live threshold configs."""
-    from backend.demo_config import get_demo_config
+    from backend.demo_config import DemoConfigUnavailable, get_demo_config
     from backend.live_config import LiveConfigUnavailable, get_live_config
     try:
         live = get_live_config()
     except LiveConfigUnavailable as e:          # R090 a: shown as unavailable, never as defaults
         live = {"unavailable": str(e)}
+    try:
+        demo = get_demo_config()
+    except DemoConfigUnavailable as e:          # R162 a: the same for demo
+        demo = {"unavailable": str(e)}
     return {
-        "demo": get_demo_config(),
+        "demo": demo,
         "live": live,
     }
 
@@ -1193,6 +1200,18 @@ def get_live_config_state():
         return {**out, "available": True, "cause": None, "keys": len(get_live_config())}
     except LiveConfigUnavailable as e:
         return {**out, "available": False, "cause": str(e), "keys": 0}
+
+
+@router.get("/ops/demo-config")
+def get_demo_config_state():
+    """Whether data/demo_config.json is available, and what demo's exits run on (M12's demo half, R162 a,
+    2026-11-30): when the file is missing, unreadable or gives no value for a runtime key, demo entries halt with the
+    cause on each gate_cycles row and exits run on the last good config (data/demo_config.last_good.json); with
+    neither, exits halt too. The Test tab's DEMO CONFIG card shows it in red."""
+    from datetime import UTC, datetime
+
+    from backend.demo_config import state
+    return {"as_of": datetime.now(UTC).isoformat(), **state()}
 
 
 @router.get("/ops/config-changes")

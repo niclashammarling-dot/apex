@@ -78,16 +78,6 @@ def alert_daily_loss_cap(loss: float, cap: float) -> None:
     _dispatch(title, body)
 
 
-def alert_config_corrupted(config_name: str, error: str) -> None:
-    title = f"[APEX] Config File Corrupted — {config_name}"
-    body  = (
-        f"The {config_name} config file was unreadable and has been reset to defaults.\n"
-        f"Error: {error}\n"
-        "Check your saved settings and re-apply any customisations."
-    )
-    _dispatch(title, body)
-
-
 def alert_live_config_unavailable(cause: str) -> None:
     """R090 a (2026-11-21): a missing or unreadable data/live_config.json halts live entries; nothing is written."""
     title = "[APEX] CRITICAL — live config unavailable, live entries halted"
@@ -97,6 +87,26 @@ def alert_live_config_unavailable(cause: str) -> None:
         "Open positions keep their broker legs and stored per-trade levels; the time stop is off while the file is "
         "missing. The file was not written over.\n"
         "Each gate cycle records the cause on its gate_cycles row."
+    )
+    _dispatch(title, body)
+
+
+def alert_demo_config_unavailable(cause: str, exits_halted: bool) -> None:
+    """R162 a (2026-11-30): a missing, unreadable or incomplete data/demo_config.json halts demo entries; nothing is
+    written. Demo has no broker legs, so its exits run on the last good config while one exists, and halt without."""
+    if exits_halted:
+        title = "[APEX] CRITICAL — demo config unavailable, demo entries and exits halted"
+        exits = ("There is no valid last good copy (data/demo_config.last_good.json) either, so demo exits are halted: "
+                 "open demo positions are not managed until the file is restored.")
+    else:
+        title = "[APEX] CRITICAL — demo config unavailable, demo entries halted"
+        exits = ("Demo exits run on the last good config (data/demo_config.last_good.json, written from the last valid "
+                 "read) while it exists.")
+    body = (
+        f"{cause}.\n"
+        "Demo entries are halted until data/demo_config.json is restored (it is tracked: git, data/backups or by "
+        f"hand). {exits} The file was not written over.\n"
+        "Each demo gate cycle records the cause on its gate_cycles row."
     )
     _dispatch(title, body)
 
@@ -399,7 +409,7 @@ def alert_gate_unknown(book: str, rows: list[dict]) -> bool:
 ALERT_CLASSES = {
     "backend/alerts.py:alert_trade_executed":          "event",
     "backend/alerts.py:alert_daily_loss_cap":          "event",    # an expected stop (riktning 2026-11-21), like M4's halt
-    "backend/alerts.py:alert_config_corrupted":        "ledger",
+    "backend/alerts.py:alert_demo_config_unavailable": "ledger",   # demo entries halted (R162 a)
     "backend/alerts.py:alert_live_config_unavailable": "ledger",   # live entries halted (R090 a, R150 b)
     "backend/alerts.py:alert_regime_exits":            "event",
     "backend/alerts.py:alert_ticker_data_gap":         "cycle",    # CHECK 17's family reads coverage nightly

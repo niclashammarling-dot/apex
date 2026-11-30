@@ -27,10 +27,6 @@ audit/checks_config.py::check11	money
 audit/checks_config.py::check13	money
 audit/checks_config.py::check21	money
 audit/checks_config.py::check37	money
-audit/checks_config.py::check40	money
-audit/checks_config.py::check40.<locals>._collect_defaults	money
-audit/checks_config.py::check40.<locals>._collect_keys	money
-audit/checks_config.py::check40.<locals>._repo_py_files	money
 audit/checks_config.py::check9	money
 audit/checks_config.py::run	money
 audit/checks_data.py::check14	money
@@ -84,7 +80,6 @@ audit/publish_state.py::run_checks	money
 audit/publish_state.py::stamp_alert_channel	money
 audit/publish_state.py::write_fill_reconcile	money
 backend/alerts.py::_send_slack	money
-backend/alerts.py::alert_config_corrupted	money
 backend/alerts.py::alert_data_quality_divergence	money
 backend/alerts.py::alert_gate_blocked	money
 backend/alerts.py::alert_position_unreconciled	money

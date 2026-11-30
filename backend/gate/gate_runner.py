@@ -152,8 +152,16 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     """
     cycle = cycle or GateCycle.unrecorded()
     from backend.db import get_ticker_thresholds
-    from backend.demo_config import get_demo_config
-    cfg = get_demo_config()
+    from backend.demo_config import DemoConfigUnavailable, get_demo_config
+
+    # R162 a (2026-11-30): no demo entry on levels nobody chose. A missing, unreadable or incomplete demo_config.json
+    # halts this cycle before anything reads it, with the cause on the gate_cycles row and one CRITICAL per cause;
+    # demo's exits run on the last good config (wallet.check_exits). The cycle's one read is passed to execute_trade.
+    try:
+        cfg = get_demo_config()
+    except DemoConfigUnavailable as e:
+        cycle.reason = f"demo_config_unavailable: {e}"
+        return []
 
     sector_thresholds = get_ticker_thresholds()
     if not _data_reachable():
@@ -420,7 +428,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
                     )
                 else:
                     trade = wallet.execute_trade(result, signal["price"], dynamic_caps=dynamic_caps,
-                                                 overflow=True)
+                                                 overflow=True, cfg=cfg)
                     result["outcome"] = "TRADE_EXECUTED" if trade else STOPPED
                     if result["outcome"] == "TRADE_EXECUTED":
                         result["overflow_slot"] = True
@@ -431,7 +439,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
                         )
             else:
                 _overflow_state(result, False)          # a free slot passes overflow
-                trade = wallet.execute_trade(result, signal["price"], dynamic_caps=dynamic_caps)
+                trade = wallet.execute_trade(result, signal["price"], dynamic_caps=dynamic_caps, cfg=cfg)
                 result["outcome"] = "TRADE_EXECUTED" if trade else STOPPED
                 if result["outcome"] == "TRADE_EXECUTED":
                     open_count += 1

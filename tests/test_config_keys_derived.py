@@ -97,19 +97,15 @@ def test_a_live_shape_keeps_the_hash_it_had_before_the_rename():
     assert live_shape_hash(new) == hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest()[:8]
 
 
-def test_every_rule_key_has_its_constant_shared_or_by_book_and_the_defaults_read_it():
+def test_every_rule_key_has_its_constant_shared_or_by_book_and_both_files_give_it():
     """A constant is its key in capitals; a value that belongs to one book carries the book's name (Niclas 2026-11-01:
     "Var noga med att följa kodschemat: konsekvent, lätt att läsa och alla namn kan härledas"; "Skilj demo och live
-    genom boknamn"). Either every book shares the constant or each book has its own, never both. Read from the
-    source, so two constants holding the same value cannot pass for each other."""
-    import re
-    from pathlib import Path
-
+    genom boknamn"). Either every book shares the constant or each book has its own, never both. Until 2026-11-30 it
+    also read, from demo's _defaults() source, which constant demo paired with each key; demo's defaults left with
+    R162 a, so each file is checked to give the key instead."""
     from backend import config
+    from backend.demo_config import _KEYS as demo_keys
     from backend.gate.lock_codes import constant_name
-    root = Path(__file__).resolve().parents[1]
-    src = {book: (root / f"backend/{book}_config.py").read_text() for book in ("demo", "live")}
-    pairs = {book: dict(re.findall(r'^\s+"(\w+)":\s+(\w+),$', text, re.M)) for book, text in src.items()}
     from backend.live_config import _KEYS as live_keys
     for r in RULES:
         for k in r.config_keys:
@@ -119,10 +115,10 @@ def test_every_rule_key_has_its_constant_shared_or_by_book_and_the_defaults_read
             per_book = all(hasattr(config, n) for n in own.values())
             assert hasattr(config, shared) != per_book, k
             assert not any(hasattr(config, n) for n in own.values()) or per_book, k
-            assert pairs["demo"][k] == (own["demo"] if per_book else shared), k
-            # Live has no defaults since 2026-11-21 (M12, R090 a): data/live_config.json is the only source, so
-            # every rule key must be one the live reader takes from the file.
-            assert k in live_keys, k
+            # Neither book has defaults (live since 2026-11-21, R090 a; demo since 2026-11-30, R162 a): each file is
+            # its book's only source, so every rule key must be one both readers take from their file. Until 11-30
+            # this line also read which constant demo's _defaults() paired with the key.
+            assert k in live_keys and k in demo_keys, k
 
 
 def test_the_l0_rules_without_a_config_key_name_their_constants_by_rule_and_book():

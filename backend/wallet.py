@@ -33,7 +33,7 @@ from backend.db import (
     set_trade_exits_checked,
     update_trade_peak_price,
 )
-from backend.demo_config import get_demo_config
+from backend.demo_config import DemoConfigUnavailable, get_demo_config, get_demo_exit_config
 from backend.gate.lock_codes import FAIL, PASS, put
 
 # The smallest demo order (L1 notional_too_small): checked here at execution and by the gate runner before the
@@ -43,7 +43,7 @@ MIN_ORDER = 50.0
 # ── Execution ────────────────────────────────────────────────────────────────
 
 def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = None,
-                  overflow: bool = False) -> dict | None:
+                  overflow: bool = False, cfg: dict | None = None) -> dict | None:
     """
     Open a BUY position for a gate-approved ticker.
     Returns the trade record dict, or None if rejected by risk checks.
@@ -53,6 +53,9 @@ def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = N
 
     overflow: if True, skip the l2_risk_max_positions_count check. The gate runner has already
     verified that the ticker cleared the escalating overflow quant threshold.
+
+    cfg: the demo config the gate cycle read (R162 a, 2026-11-30: one read per cycle, so a file that breaks mid-cycle
+    cannot give this trade levels the gate did not see); None reads the file.
 
     Every check that runs is recorded in gate_result["rule_states"] (lock_codes.put), and a refusal sets
     gate_result["outcome_reason"] to its rule's identifier, as the live runner does (lock labels phase 2,
@@ -72,7 +75,7 @@ def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = N
     position = gate_result["l6_review"]["position_size_pct"] if gate_result.get("l6_review") else 0.10
     portfolio = get_portfolio_summary()
 
-    cfg = get_demo_config()
+    cfg = cfg if cfg is not None else get_demo_config()
     base_cap       = cfg["l2_risk_sector_cap_max"]
     max_sector_exp = dynamic_caps.get(sector, base_cap) if dynamic_caps else base_cap
     l2_risk_max_positions_count  = cfg["l2_risk_max_positions_count"]
@@ -159,7 +162,14 @@ def check_exits() -> list[dict]:
     if not open_trades:
         return []
 
-    cfg               = get_demo_config()
+    # Demo has no broker legs: these levels are its only protection. A bad demo file leaves them to the last good
+    # config; with none, demo exits halt and say so (R162 a, 2026-11-30). exits_checked_at stays, so CHECK 97 sees it.
+    try:
+        cfg = get_demo_exit_config()
+    except DemoConfigUnavailable as e:
+        logger.error(f"Demo exit check: {e} — demo exits halted: no config to compute TP, SL, the ratchet or the time "
+                     f"stop from; {len(open_trades)} open position(s) unmanaged until data/demo_config.json is restored")
+        return []
     tp_pct            = cfg["take_profit_pct"]
     sl_pct            = cfg["stop_loss_pct"]
     trigger_pct       = cfg["profit_lock_trigger_pct"]
