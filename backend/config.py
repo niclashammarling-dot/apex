@@ -71,7 +71,7 @@ EXIT_CHECK_INTERVAL   = 5
 GROK_CACHE_TTL        = 60  # minutes
 
 # --- Wallet ---
-DEMO_STARTING_BALANCE            = 2_000.0
+# The demo starting balance is data/demo_config.json's starting_balance only (2026-11-30, M12's remainder).
 DEMO_L2_RISK_MAX_POSITIONS_COUNT = 4
 DEMO_L2_RISK_SECTOR_CAP_MAX      = 0.25
 DEMO_MAX_POSITION_SIZE           = 0.15  # max 15% of balance per trade (~$300 on $2k)
@@ -128,8 +128,8 @@ L0_PORTFOLIO_DRAWDOWN_GUARD_MAX = 0.20  # drawdown threshold passed to Claude in
 BASE_WIN_RATE        = 0.55
 WIN_RATE_MIN_TRADES  = 20  # use rolling win rate only after this many closed trades
 
-# --- Live starting balance (the drawdown in L6 REVIEW's context) ---
-LIVE_STARTING_BALANCE = float(os.getenv("LIVE_STARTING_BALANCE", "100000.0"))
+# The live starting balance is data/live_config.json's starting_balance only: LIVE_STARTING_BALANCE (100000, env)
+# stood here with no reader, labelled as L6 REVIEW's drawdown input, against the file's 10000; removed 2026-11-30.
 
 # --- Live gate thresholds — defaults only. Runtime values live in data/live_config.json
 # (written by the Promote feature). Import get_live_config() to read effective values.

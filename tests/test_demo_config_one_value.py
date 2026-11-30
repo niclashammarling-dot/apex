@@ -216,3 +216,56 @@ def test_check40_fires_on_a_key_the_file_does_not_give(tmp_path, monkeypatch):
     cc.check40()
     assert [f[3] for f in core.findings if f[0] == 40 and f[3].startswith("data/")] == [
         "data/demo_config.json:stop_loss_pct", "data/live_config.json"]
+
+
+# ── The starting balance: one value (2026-11-30, M12's remainder) ────────────────────────────────────────────────────
+# Until 2026-11-30 config.DEMO_STARTING_BALANCE (2000) stood beside the file's starting_balance (2000): L0 read the
+# file, the wallet, db and the weekly report read the constant, and no test held them equal. A Settings change to the
+# file would have moved L0's equity and left cash, equity, sector exposure and the curve on 2000.
+
+def test_the_starting_balance_constants_are_gone():
+    from backend import config
+    assert not hasattr(config, "DEMO_STARTING_BALANCE") and not hasattr(config, "LIVE_STARTING_BALANCE")
+
+
+def test_every_demo_accounting_reader_takes_the_files_starting_balance(paths, monkeypatch):
+    from backend import db, weekly_report
+    cfg, _ = paths
+    monkeypatch.setattr(wallet, "_batch_prices", lambda t: {})
+    monkeypatch.setattr(weekly_report, "_fetch_prices", lambda t: {})
+
+    def at(balance):
+        cfg.write_text(json.dumps({**_full(), "starting_balance": balance}))
+        return (db.get_portfolio_summary()["cash"], db.get_wallet_context()["starting_balance"],
+                db.get_equity_curve()[0]["balance"], wallet.get_portfolio()["cash"],
+                weekly_report._demo_stats("2026-11-23T00:00:00+00:00", "2026-11-30T00:00:00+00:00")["starting"])
+
+    a, b = at(2000), at(3000)
+    assert [round(y - x, 2) for x, y in zip(a, b, strict=True)] == [1000.0] * 5
+
+
+def test_execute_trade_measures_sector_exposure_on_the_cycles_starting_balance(monkeypatch):
+    monkeypatch.setattr(wallet, "get_portfolio_summary",
+                        lambda: {"open_position_count": 0, "cash": 1000.0, "sector_exposure": {}})
+    monkeypatch.setattr(wallet, "get_open_trades", list)
+
+    def reason(start):
+        result = {"ticker": "ZZZ", "sector": "Technology", "l6_review": {"position_size_pct": 0.1}}
+        cfg = {**_full(), "starting_balance": start, "l2_risk_sector_cap_max": 0.04}
+        assert wallet.execute_trade(result, None, cfg=cfg) is None
+        return result["outcome_reason"]
+
+    assert reason(2000) == "sector_cap"            # 100 / 2000 = 5 % over a 4 % cap
+    assert reason(4000) == "price_missing"         # 100 / 4000 = 2.5 %: passes the cap, stops at the next check
+
+
+def test_the_starting_balance_reads_like_the_exits(paths):
+    cfg, last_good = paths
+    cfg.write_text(json.dumps({**_full(), "starting_balance": 2500}))
+    dc.get_demo_config()
+    _break(cfg, "corrupt")
+    with patch("backend.alerts.alert_demo_config_unavailable"):
+        assert dc.starting_balance() == 2500.0                                   # the last good copy
+        last_good.unlink()
+        with pytest.raises(dc.DemoConfigUnavailable):
+            dc.starting_balance()

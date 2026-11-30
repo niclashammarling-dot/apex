@@ -389,7 +389,6 @@ backend/data/fetcher_yahoo.py::_spy_data	money
 backend/data/l5_positioning_pcr_collector.py::_fetch_pcr	money
 backend/data/l5_positioning_pcr_collector.py::_fetch_vix	money
 backend/db.py::acknowledge_drift_alert	money
-backend/db.py::get_all_trades	money
 backend/db.py::get_closed_trades_for_drift	money
 backend/db.py::get_drift_alerts	money
 backend/db.py::get_drift_baselines	money
@@ -398,7 +397,6 @@ backend/db.py::get_existing_ticker_history_dates	money
 backend/db.py::get_open_tickers	money
 backend/db.py::get_rolling_win_rate	money
 backend/db.py::get_sector_posteriors_asof	money
-backend/db.py::get_wallet_context	money
 backend/db.py::get_watchlist	money
 backend/db.py::get_yesterday_sector_avg_scores	money
 backend/db.py::get_yesterday_ticker_scores	money
@@ -522,7 +520,6 @@ backend/ticker_threshold_calibration.py::print_calibration_report	money
 backend/ticker_threshold_calibration.py::print_calibration_report.<locals>.p	money
 backend/ticker_threshold_calibration.py::was_calibrated_this_week	money
 backend/wallet.py::_ticker_consecutive_down_days	money
-backend/wallet.py::get_portfolio	money
 backend/weekly_report.py::_this_week_label	other
 backend/weekly_report.py::build_report.<locals>._band	other
 backend/weekly_report.py::was_sent_this_week	other

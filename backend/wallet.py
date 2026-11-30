@@ -1,7 +1,8 @@
 """
 Wallet — demo trade execution and exit management.
 
-Starting balance: $2,000 (DEMO_STARTING_BALANCE in config).
+Starting balance: data/demo_config.json's starting_balance (demo_config.starting_balance(); one source since
+2026-11-30).
 All trades are simulated — no real money involved.
 
 Execute flow:
@@ -20,10 +21,7 @@ import pandas as pd
 import yfinance as yf
 from loguru import logger
 
-from backend.config import (
-    EXIT_CHECK_INTERVAL,
-    DEMO_STARTING_BALANCE,
-)
+from backend.config import EXIT_CHECK_INTERVAL
 from backend.db import (
     close_trade,
     get_open_trades,
@@ -33,7 +31,7 @@ from backend.db import (
     set_trade_exits_checked,
     update_trade_peak_price,
 )
-from backend.demo_config import DemoConfigUnavailable, get_demo_config, get_demo_exit_config
+from backend.demo_config import DemoConfigUnavailable, get_demo_config, get_demo_exit_config, starting_balance
 from backend.gate.lock_codes import FAIL, PASS, put
 
 # The smallest demo order (L1 notional_too_small): checked here at execution and by the gate runner before the
@@ -86,9 +84,9 @@ def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = N
         return None
 
     # Check projected sector exposure (current + this trade).
-    # sector_exposure fractions are stored as amount / DEMO_STARTING_BALANCE,
-    # so compute the new trade's contribution on the same denominator.
-    new_trade_exposure = (portfolio["cash"] * position) / DEMO_STARTING_BALANCE
+    # sector_exposure fractions are stored as amount / the starting balance,
+    # so compute the new trade's contribution on the same denominator (the cycle's config).
+    new_trade_exposure = (portfolio["cash"] * position) / float(cfg["starting_balance"])
     projected_exp = portfolio["sector_exposure"].get(sector, 0.0) + new_trade_exposure
     if _check("sector_cap", projected_exp > max_sector_exp):
         logger.warning(
@@ -385,7 +383,8 @@ def get_portfolio() -> dict:
 
     invested     = sum(t["amount"] for t in open_trades)
     realized_pnl = sum(t["pnl"] or 0 for t in closed_trades)
-    cash         = DEMO_STARTING_BALANCE - invested + realized_pnl
+    start        = starting_balance()
+    cash         = start - invested + realized_pnl
 
     # Enrich open positions with live prices
     tickers        = [t["ticker"] for t in open_trades]
@@ -418,9 +417,9 @@ def get_portfolio() -> dict:
         "balance":          round(cash + invested + unrealized_total, 2),
         "cash":             round(cash, 2),
         "invested":         round(invested, 2),
-        "starting_balance": DEMO_STARTING_BALANCE,
+        "starting_balance": start,
         "total_pnl":        round(total_pnl, 2),
-        "total_pnl_pct":    round(total_pnl / DEMO_STARTING_BALANCE, 4),
+        "total_pnl_pct":    round(total_pnl / start, 4),
         "realized_pnl":     round(realized_pnl, 2),
         "unrealized_pnl":   round(unrealized_total, 2),
         "open_positions":   positions,

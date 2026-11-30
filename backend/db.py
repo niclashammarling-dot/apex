@@ -909,7 +909,8 @@ def update_signal_gate(signal_id: int, result: dict) -> None:
 
 def get_wallet_context() -> dict:
     """Returns current wallet state for L6 REVIEW's context."""
-    from backend.config import DEMO_STARTING_BALANCE
+    from backend.demo_config import starting_balance
+    start = starting_balance()
     conn = get_db()
     try:
         exposure_rows = conn.execute("""
@@ -932,11 +933,11 @@ def get_wallet_context() -> dict:
 
         invested     = sum(r["total"] for r in exposure_rows) if exposure_rows else 0
         realized_pnl = closed_pnl_row["total"] if closed_pnl_row else 0
-        balance      = DEMO_STARTING_BALANCE + realized_pnl
+        balance      = start + realized_pnl
         open_positions = open_row["cnt"] if open_row else 0
 
         sector_exposure = {
-            r["sector"]: round(r["total"] / DEMO_STARTING_BALANCE, 3)
+            r["sector"]: round(r["total"] / start, 3)
             for r in exposure_rows
         } if invested > 0 else {}
 
@@ -944,7 +945,7 @@ def get_wallet_context() -> dict:
             "balance":         round(balance, 2),
             "open_positions":  open_positions,
             "sector_exposure": sector_exposure,
-            "starting_balance": DEMO_STARTING_BALANCE,
+            "starting_balance": start,
         }
     finally:
         conn.close()
@@ -1438,7 +1439,8 @@ def get_equity_curve(current_prices: dict[str, float] | None = None) -> list[dic
     """
     from datetime import datetime, timezone
 
-    from backend.config import DEMO_STARTING_BALANCE
+    from backend.demo_config import starting_balance
+    start = starting_balance()
     conn = get_db()
     try:
         closed = conn.execute("""
@@ -1448,8 +1450,8 @@ def get_equity_curve(current_prices: dict[str, float] | None = None) -> list[dic
             ORDER BY exited_at ASC
         """).fetchall()
 
-        points = [{"ts": "Start", "balance": DEMO_STARTING_BALANCE, "mtm": False}]
-        balance = DEMO_STARTING_BALANCE
+        points = [{"ts": "Start", "balance": start, "mtm": False}]
+        balance = start
         for r in closed:
             balance += r["pnl"] or 0
             points.append({"ts": r["ts"][:10], "balance": round(balance, 2), "mtm": False})
@@ -1569,7 +1571,8 @@ def demo_m4_rows(since: str) -> tuple[list[dict], float, float]:
 
 def get_portfolio_summary() -> dict:
     """Lightweight summary for risk checks during trade execution."""
-    from backend.config import DEMO_STARTING_BALANCE
+    from backend.demo_config import starting_balance
+    start = starting_balance()
     conn = get_db()
     try:
         open_rows = conn.execute("""
@@ -1585,10 +1588,10 @@ def get_portfolio_summary() -> dict:
 
         invested     = sum(r["total"] for r in open_rows)
         realized_pnl = closed_pnl_row["total"]
-        cash         = DEMO_STARTING_BALANCE - invested + realized_pnl
+        cash         = start - invested + realized_pnl
 
         sector_exposure = {
-            r["sector"]: round(r["total"] / DEMO_STARTING_BALANCE, 3)
+            r["sector"]: round(r["total"] / start, 3)
             for r in open_rows
         }
 

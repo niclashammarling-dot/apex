@@ -162,6 +162,14 @@ def get_demo_exit_config() -> dict:
         return cfg
 
 
+def starting_balance() -> float:
+    """The demo book's starting balance, its accounting denominator (cash, equity, sector exposure, the equity curve),
+    from the file's starting_balance (2026-11-30, M12's remainder: until then config.DEMO_STARTING_BALANCE stood beside
+    it, read by the wallet, db and the weekly report while L0 read the file). Read like the exits (R162 a): the last
+    good config while the file is unavailable; raises DemoConfigUnavailable with neither."""
+    return float(get_demo_exit_config()["starting_balance"])
+
+
 def state() -> dict:
     """The demo config's state for the Test tab: the file, the last good copy, and what demo's exits run on."""
     out = {"path": f"data/{_CONFIG_PATH.name}", "last_good_path": f"data/{_LAST_GOOD_PATH.name}"}
