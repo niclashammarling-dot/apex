@@ -1,41 +1,27 @@
 {
- "generated_at": "2026-11-27T21:34:37+00:00",
- "host_commit": "4cf6b18",
+ "generated_at": "2026-11-30T21:38:42+00:00",
+ "host_commit": "e886a97",
  "findings": [
   [
-   9,
-   "Config value drift",
-   "INFO",
-   "data/*_config.json:\u2014",
-   "config commit without per-value note: 2bb3841 M4 in the demo book, the daily cap a share of equity"
-  ],
-  [
-   13,
-   "Undisclosed config change",
-   "WARNING",
-   "data/live_config.json:\u2014",
-   "max_hold_days: 25 \u2192 30 (in 4cf6b182: \"Live config: max_hold_days 25 -> 30 (Niclas, Setti\")"
-  ],
-  [
-   40,
-   "Config coverage audit",
-   "WARNING",
-   "backend/live_config.py",
-   "_defaults() function not found in live_config.py \u2014 skipping None-default check"
+   29,
+   "Live sector exposure cap wiring",
+   "CRITICAL",
+   "backend/gate/gate_runner_live.py",
+   "SECTORS not imported \u2014 ticker\u2192sector map cannot be built"
   ],
   [
    38,
    "Live entry absence-of-activity",
    "WARNING",
    "data/apex.db:live_gate_history",
-   "5 active trading days with no TRADE_EXECUTED (last entry 2026-11-17); avg 38 assessments/day; dominant filters: FILTERED_L1_ELIGIBILITY_REGIME 100%"
+   "6 active trading days with no TRADE_EXECUTED (last entry 2026-11-17); avg 50 assessments/day; dominant filters: FILTERED_L1_ELIGIBILITY_REGIME 100%"
   ],
   [
    80,
    "L5 POSITIONING PCR channel under per-ticker P25 (demo)",
    "INFO",
    "data/apex.db:demo_gate_history",
-   "Session coverage since build (cycles written / expected at 20m): 11-19 20/20, 11-20 20/20, 11-23 20/20, 11-24 20/20, 11-25 20/20; trailing-3 mean 100%. baseline (0.85, demo since 2026-05-21): 234/1049 PCR passes = 22.3%. per_ticker_p25: 55/939 = 5.9% [4.5%, 7.5%]. Composition of passes \u2014 blocked-under-0.85 names: 22% of passes vs 44% of evaluations (baseline 0% by construction); open-under-0.85 names: 42% of passes vs 30% of evaluations (baseline 87% of passes)."
+   "Session coverage since build (cycles written / expected at 20m): 11-20 20/20, 11-23 20/20, 11-24 20/20, 11-25 20/20, 11-27 11/11; trailing-3 mean 100%. baseline (0.85, demo since 2026-05-21): 234/1049 PCR passes = 22.3%. per_ticker_p25: 55/939 = 5.9% [4.5%, 7.5%]. Composition of passes \u2014 blocked-under-0.85 names: 22% of passes vs 44% of evaluations (baseline 0% by construction); open-under-0.85 names: 42% of passes vs 29% of evaluations (baseline 85% of passes)."
   ],
   [
    81,
@@ -49,35 +35,35 @@
    "Two schedulers on one book (off-phase gate cycles)",
    "INFO",
    "data/apex.db:live_gate_history",
-   "examined over the last 3 days: live 27 pair(s), 27 from gate_cycles, 0 between stamped row starts, 0 off-phase; demo 29 pair(s), 29 from gate_cycles, 0 between stamped row starts, 0 off-phase"
+   "examined over the last 3 days: live 18 pair(s), 18 from gate_cycles, 0 between stamped row starts, 0 off-phase; demo 19 pair(s), 19 from gate_cycles, 0 between stamped row starts, 0 off-phase"
   ],
   [
    87,
    "signal age at gate time",
    "INFO",
    "data/apex.db:gate_cycles",
-   "2026-11-27: live: 90 rows checked; demo: 97 rows checked; cycles 21, 21 with stale refusals (137 ticker-cycles)"
+   "2026-11-30: live: 135 rows checked; demo: 146 rows checked; cycles 39, 0 with stale refusals (0 ticker-cycles)"
   ],
   [
    87,
    "signal age at gate time",
    "INFO",
    "backend/gate/freshness.py:ENFORCE_BAR_DATE",
-   "2026-11-27 bar_date observed, not enforced (dropped 2026-10-18; entries on a non-session bar warn): live: 0 of 90 in-session rows on a non-session bar; demo: 0 of 97 in-session rows on a non-session bar"
+   "2026-11-30 bar_date observed, not enforced (dropped 2026-10-18; entries on a non-session bar warn): live: 0 of 135 in-session rows on a non-session bar; demo: 0 of 146 in-session rows on a non-session bar"
   ],
   [
    88,
    "weekend bundle built",
    "WARNING",
    "audit/bundle_scopes.py",
-   "2 bundle item(s) without a proposed scope \u2014 write them before the bundle day (first: finding:36:WARNING:data/apex.db:signals)"
+   "4 bundle item(s) without a proposed scope \u2014 write them before the bundle day (first: finding:13:WARNING:data/live_config.json:\u2014)"
   ],
   [
    88,
    "weekend bundle built",
    "INFO",
    "audit/state/bundle.json",
-   "built 2026-11-20T16:34-05:00 \u2014 findings 16, todos 1, parity 0, config 1, weekly 2, signals 23, retirement 2, no_scope 2; 12 excepted"
+   "built 2026-11-27T16:34-05:00 \u2014 act 0, findings 18, todos 1, parity 4, config 3, weekly 3, book 0, signals 22, retirement 2, no_scope 4; 8 excepted"
   ],
   [
    90,
@@ -91,7 +77,7 @@
    "Live stop-fill slippage vs model",
    "INFO",
    "audit/checks_gate.py:check93",
-   "intraday: n 51 (14 forward since 2026-10-21), median +0.02 % adverse (model 0.02 %); gap: n 8 (1 forward since 2026-10-21), median +0.24 % adverse (model 0.50 %); ratchet log since 2026-10-22: 5 TSL exits matched, 0 not"
+   "intraday: n 52 (15 forward since 2026-10-21), median +0.02 % adverse (model 0.02 %); gap: n 8 (1 forward since 2026-10-21), median +0.24 % adverse (model 0.50 %); ratchet log since 2026-10-22: 6 TSL exits matched, 0 not"
   ],
   [
    100,
@@ -108,18 +94,25 @@
    "worst session share in 30 days (sessions with at least 5 rows): demo 2026-11-05 put_call_ratio 8/62 (13%); live 2026-11-05 put_call_ratio 1/22 (5%)"
   ],
   [
+   102,
+   "Entry past a failed rule",
+   "INFO",
+   "data/apex.db:live_gate_history",
+   "0 executed row(s) with a failed rule in 219 executed rows with rule_states (both books)"
+  ],
+  [
    77,
    "Posterior history provenance and gap count",
    "INFO",
    "data/apex.db:sector_posterior_history",
-   "13 of 126 NYSE sessions since 2026-05-29 have no posterior row (10%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-07-29, 2026-07-31, 2026-08-03, 2026-08-05, 2026-08-20, 2026-08-21, 2026-08-26, 2026-08-27. Standing level, not an event \u2014 the July\u2013August holes are unadjudicable (no written_at, logs rotated)."
+   "13 of 127 NYSE sessions since 2026-05-29 have no posterior row (10%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-07-29, 2026-07-31, 2026-08-03, 2026-08-05, 2026-08-20, 2026-08-21, 2026-08-26, 2026-08-27. Standing level, not an event \u2014 the July\u2013August holes are unadjudicable (no written_at, logs rotated)."
   ],
   [
    78,
    "PCR history gap count",
    "INFO",
    "data/apex.db:lock4_pcr_history",
-   "45 of 132 NYSE sessions since 2026-05-21 have no PCR rows (34%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level \u2014 the per-ticker P25 calibration reads a 66%-present sample."
+   "45 of 133 NYSE sessions since 2026-05-21 have no PCR rows (34%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level \u2014 the per-ticker P25 calibration reads a 66%-present sample."
   ],
   [
    89,
@@ -132,71 +125,78 @@
    89,
    "live entry recorded at the fill",
    "INFO",
+   "data/apex.db:live_trades",
+   "0 live entries since 2026-11-28 (the readback's build): 0 confirmed at the readback, 0 unread, 0 not received, 0 with no status"
+  ],
+  [
+   89,
+   "live entry recorded at the fill",
+   "INFO",
    "data/fill_reconcile.json",
-   "book vs broker fills: 75 closed rows since 2026-07-07, gap $+0.00 (entries $+0.00, exits $+0.00); fees $-1.90 over 117 fee rows, not in row P&L"
+   "book vs broker fills: 76 closed rows since 2026-07-07, gap $+0.00 (entries $+0.00, exits $+0.00); fees $-1.90 over 117 fee rows, not in row P&L"
   ],
   [
    95,
    "database backup age",
    "INFO",
-   "data/backups/auto/apex_auto_2026-11-27.db",
-   "newest backup apex_auto_2026-11-27.db (131 MB, integrity ok), 14 kept"
+   "data/backups/auto/apex_auto_2026-11-30.db",
+   "newest backup apex_auto_2026-11-30.db (131 MB, integrity ok), 14 kept"
   ],
   [
    95,
    "database backup age",
    "INFO",
    "/mnt/c/Users/Nix/apex-offhost/apex_latest.json",
-   "off-host copy apex_auto_2026-11-27.db copied 2026-11-27T13:15 (131 MB); this reads the local sync folder, not Drive: a file here does not prove the upload"
+   "off-host copy apex_auto_2026-11-30.db copied 2026-11-30T13:15 (131 MB); this reads the local sync folder, not Drive: a file here does not prove the upload"
   ],
   [
    99,
    "earnings rule has its date",
    "INFO",
    "data/apex.db:live_gate_history",
-   "25 rows since 2026-11-17: no_data 0%, days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
+   "0 rows since 2026-11-20: no_data 0%, days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
   ],
   [
    36,
    "L5 POSITIONING sub-check pass rates",
    "WARNING",
    "data/apex.db:signals",
-   "L5 POSITIONING sub-check 'put_call_ratio' passed 13/457 times (2.8%) over 30d \u2014 likely dead weight; review base-rate assumption for the APEX universe"
+   "L5 POSITIONING sub-check 'put_call_ratio' passed 11/328 times (3.4%) over 30d \u2014 likely dead weight; review base-rate assumption for the APEX universe"
   ],
   [
    63,
    "Healthcare composite dilution monitor",
    "INFO",
    "data/apex.db:sector_snapshots",
-   "Healthcare avg_score=0.3472 (at 2026-11-27T17:47:00.125230+00:00) below 0.55, and 0.3536 without ISRG/TMO: the breach does not come from the additions (they move it -0.0064); removing them would not clear it"
+   "Healthcare avg_score=0.4000 (at 2026-11-30T20:47:11.206355+00:00) below 0.55, and 0.4006 without ISRG/TMO: the breach does not come from the additions (they move it -0.0006); removing them would not clear it"
   ],
   [
    67,
    "Industrials composite dilution monitor",
-   "INFO",
+   "SUPPRESSED",
    "data/apex.db:sector_snapshots",
-   "Industrials avg_score=0.3604 (at 2026-11-27T17:47:00.125230+00:00) below 0.48, and 0.4064 without ETN/PWR/TT: the breach does not come from the additions (they move it -0.0460); removing them would not clear it"
+   "[CRITICAL suppressed \u2014 market-wide decline: 8/11 sectors below 75% of their 60d peak (ConsumerDisc, Defense, Energy, Healthcare, Homebuilders, RealEstate, Semiconductors, Technology). This monitor measures ticker-addition dilution; the floor breach is currently attributable to the broad decline, not the additions. Lifts itself when fewer than half the sectors are depressed.] Industrials avg_score=0.4760 (at 2026-11-30T20:47:11.206355+00:00) is below critical floor 0.48; baseline was 0.6009 on 2026-08-08 (pre-ETN/PWR/TT). At neutral posterior (~0.55), adjusted_score \u2248 0.262, below ALLOCATION_ENTRY_THRESHOLD 0.37. Without ETN/PWR/TT: 0.5098. Action: remove ETN/PWR/TT via ticker_config.remove_ticker() and diagnose signal history before re-adding."
   ],
   [
    68,
    "Defense composite dilution monitor",
    "INFO",
    "data/apex.db:sector_snapshots",
-   "Defense avg_score=0.4113 (at 2026-11-27T17:47:00.125230+00:00) below 0.6, and 0.4251 without AXON/HWM: the breach does not come from the additions (they move it -0.0138); removing them would not clear it"
+   "Defense avg_score=0.5183 (at 2026-11-30T20:47:11.206355+00:00) below 0.6, and 0.5261 without AXON/HWM: the breach does not come from the additions (they move it -0.0078); removing them would not clear it"
   ],
   [
    69,
    "Technology composite dilution monitor",
    "INFO",
    "data/apex.db:sector_snapshots",
-   "Technology avg_score=0.3086 (at 2026-11-27T17:47:00.125230+00:00) below 0.51, and 0.3045 without ANET: the breach does not come from the additions (they move it +0.0041); removing them would not clear it"
+   "Technology avg_score=0.3425 (at 2026-11-30T20:47:11.206355+00:00) below 0.51, and 0.3360 without ANET: the breach does not come from the additions (they move it +0.0065); removing them would not clear it"
   ],
   [
    71,
    "entry-floor ceiling sweep",
    "INFO",
    "data/regime_signal_trace.jsonl",
-   "2026-11-25: 4/11 eligible sectors cannot clear the 0.37 entry floor at any posterior (composite must be \u2265 0.3895 = floor/0.95); enterable: Communication, ConsumerDisc, Defense, Healthcare, Homebuilders, RealEstate, Transportation. Enterable by date (last 30): 7,7,5,8,8,8,8,8,8,8,8,7,8,8,8,7,6,8,8,9,9,8,7,6,5,2,3,6,7,7. Dark: Energy agg=0.2859 ceil_adj=0.2716 dark 16/30d; Industrials agg=0.3664 ceil_adj=0.3481 dark 22/30d; Semiconductors agg=0.1974 ceil_adj=0.1875 dark 30/30d persistent; Technology agg=0.2961 ceil_adj=0.2813 dark 21/30d."
+   "2026-11-27: 5/11 eligible sectors cannot clear the 0.37 entry floor at any posterior (composite must be \u2265 0.3895 = floor/0.95); enterable: Communication, ConsumerDisc, Defense, Homebuilders, RealEstate, Transportation. Enterable by date (last 30): 7,5,8,8,8,8,8,8,8,8,7,8,8,8,7,6,8,8,9,9,8,7,6,5,2,3,6,7,7,6. Dark: Energy agg=0.2374 ceil_adj=0.2255 dark 17/30d; Healthcare agg=0.3472 ceil_adj=0.3298 dark 5/30d; Industrials agg=0.3604 ceil_adj=0.3424 dark 22/30d; Semiconductors agg=0.2022 ceil_adj=0.1921 dark 30/30d persistent; Technology agg=0.3086 ceil_adj=0.2932 dark 22/30d."
   ],
   [
    45,
@@ -209,35 +209,35 @@
    45,
    "Static code analysis",
    "WARNING",
-   "backend/gate/l5_positioning.py:614",
+   "backend/gate/l5_positioning.py:613",
    "ruff: E702 Multiple statements on one line (semicolon)"
   ],
   [
    45,
    "Static code analysis",
    "WARNING",
-   "backend/gate/l5_positioning.py:614",
+   "backend/gate/l5_positioning.py:613",
    "ruff: E702 Multiple statements on one line (semicolon)"
   ],
   [
    45,
    "Static code analysis",
    "WARNING",
-   "backend/gate/l5_positioning.py:614",
+   "backend/gate/l5_positioning.py:613",
    "ruff: E702 Multiple statements on one line (semicolon)"
   ],
   [
    45,
    "Static code analysis",
    "WARNING",
-   "backend/gate/l5_positioning.py:614",
+   "backend/gate/l5_positioning.py:613",
    "ruff: E702 Multiple statements on one line (semicolon)"
   ],
   [
    45,
    "Static code analysis",
    "WARNING",
-   "backend/weekly_report.py:700",
+   "backend/weekly_report.py:704",
    "ruff: E731 Do not assign a `lambda` expression, use a `def`"
   ],
   [
@@ -265,8 +265,22 @@
    74,
    "Decaying date-comparison test shape",
    "WARNING",
+   "tests/test_demo_config_one_value.py",
+   "hardcoded absolute date(s) alongside a call into decaying wall-clock function(s) check_exits \u2014 verify this still exercises the intended branch, not one it drifted into"
+  ],
+  [
+   74,
+   "Decaying date-comparison test shape",
+   "WARNING",
    "tests/test_demo_exit_catch_up.py",
    "hardcoded absolute date(s) alongside a call into decaying wall-clock function(s) check_exits \u2014 verify this still exercises the intended branch, not one it drifted into"
+  ],
+  [
+   74,
+   "Decaying date-comparison test shape",
+   "WARNING",
+   "tests/test_e1_remainder.py",
+   "hardcoded absolute date(s) alongside a call into decaying wall-clock function(s) get_recently_failed_live_tickers \u2014 verify this still exercises the intended branch, not one it drifted into"
   ],
   [
    74,
@@ -286,23 +300,82 @@
    74,
    "Decaying date-comparison test shape",
    "WARNING",
+   "tests/test_entry_fill.py",
+   "reviewed file edited since its review \u2014 re-review (reviewed 2026-10-13: exit-check entries are an hour before now (_open_trade default); the fixed dates are fill timestamps and CHECK 89 entries read with a fixed now; re-reviewed 2026-10-31 after the wide-fill tests (an entry on 2026-10-01 read with the same fixed now 2026-10-13: 12 days, never decays into the 7-day window); re-reviewed 2026-11-28 after the config stubs were built through tests/book_cfg.py from the tracked live file (R150 b; measured, no test in the population depends on a value it does not state; no date change))"
+  ],
+  [
+   74,
+   "Decaying date-comparison test shape",
+   "WARNING",
    "tests/test_audit_check93.py",
    "hardcoded absolute date(s) alongside a call into decaying wall-clock function(s) get_daily_open \u2014 verify this still exercises the intended branch, not one it drifted into"
-  ]
- ],
- "skipped": [
+  ],
   [
-   75,
-   "Prior-close fallback rate",
-   "logs/",
-   "no carried-over exit processed in the last 3 log days \u2014 path not exercised, zero fallbacks is not evidence"
+   103,
+   "Register forward dates point to INDEX",
+   "INFO",
+   "audit/QUESTIONS.md",
+   "4 register line(s) with a forward date in 311 lines; 0 date(s) without their INDEX tag"
+  ],
+  [
+   1,
+   "Result-dict sync hazard",
+   "INFO",
+   "backend/gate/",
+   "2 gate-row insert call(s) read in 18 file(s)"
+  ],
+  [
+   2,
+   "Exception-catch coverage in tests",
+   "INFO",
+   "tests/",
+   "235 test file(s) read, 0 unasserted persistence test(s)"
+  ],
+  [
+   8,
+   "General code health",
+   "INFO",
+   "backend/",
+   "49 silent broad except(s), baseline 49"
+  ],
+  [
+   18,
+   "Audit pipeline completeness",
+   "WARNING",
+   "audit/fixer.py",
+   "no host chain, bundle, test or live workflow references it: run it, read it, or retire it"
+  ],
+  [
+   18,
+   "Audit pipeline completeness",
+   "INFO",
+   "audit/",
+   "18 audit module(s) read, 1 without a reader"
+  ],
+  [
+   20,
+   "Import path integrity",
+   "INFO",
+   "backend/",
+   "127 file(s) read"
+  ],
+  [
+   104,
+   "CRITICAL undisposed at Monday's open",
+   "INFO",
+   "audit/state/critical_ledger.json",
+   "0 open item(s), 0 past the bundle they reached"
   ]
  ],
+ "skipped": [],
  "evaluated": [
+  1,
+  2,
   3,
   4,
   5,
   6,
+  8,
   9,
   10,
   11,
@@ -312,6 +385,8 @@
   15,
   16,
   17,
+  18,
+  20,
   21,
   22,
   24,
@@ -360,6 +435,7 @@
   69,
   71,
   74,
+  75,
   76,
   77,
   78,
@@ -385,11 +461,14 @@
   98,
   99,
   100,
-  101
+  101,
+  102,
+  103,
+  104
  ],
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok as niclas.hammarling@gmail.com via smtp.gmail.com",
-  "checked_at": "2026-11-27T21:34:39+00:00"
+  "checked_at": "2026-11-30T21:38:41+00:00"
  }
 }
