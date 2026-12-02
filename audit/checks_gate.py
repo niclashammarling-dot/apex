@@ -275,7 +275,8 @@ def check29():
     Verify live sector exposure cap is computed and enforced in gate_runner_live.py.
 
     Four structural assertions:
-      1. SECTORS is imported from backend.config.
+      1. The ticker→sector map is built from the one sector definition: get_sectors() from
+         backend.ticker_config (since 478c9f1, 2026-11-28; until then SECTORS from backend.config).
       2. sector_exposure_live is computed from open Alpaca positions (not the old {} stub).
       3. dynamic_caps_live is computed via compute_dynamic_caps.
       4. sector_exposure_live[sector] = projected appears in BOTH the normal and overflow
@@ -283,14 +284,20 @@ def check29():
 
     Prevented by: 2026-05-07 incident analysis. Live runner had no sector concentration
     check while demo enforced dynamic_caps at every execute_trade call.
+    Ported 2026-12-02: 478c9f1 moved the runner from config.SECTORS to get_sectors() and left this
+    check reading the old import, so it raised a false CRITICAL on 11-30 and 12-01 and returned before
+    assertions 2-4 (R119: a false positive is fixed in its check).
     """
     path = REPO / "backend/gate/gate_runner_live.py"
     text = path.read_text()
 
-    if "from backend.config import" not in text or "SECTORS" not in text:
+    imports_get_sectors = any(l.startswith("from backend.ticker_config import") and "get_sectors" in l
+                              for l in text.splitlines())
+    if not imports_get_sectors or "get_sectors()" not in text:
         flag(29, "Live sector exposure cap wiring", "CRITICAL",
              "backend/gate/gate_runner_live.py",
-             "SECTORS not imported — ticker→sector map cannot be built")
+             "get_sectors() from backend.ticker_config not read — ticker→sector map cannot be built "
+             "from the one sector definition")
         return
 
     if "sector_exposure_live" not in text:
