@@ -28,6 +28,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from io import StringIO
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -168,6 +169,15 @@ def row_metrics(bars: pd.DataFrame | None, etf_close: pd.Series | None, as_of: d
             "flag": "; ".join(flags)}
 
 
+def last_completed_session(etf_bars: dict, today_ny: date) -> date:
+    """The latest ETF bar dated before today in New York: a run during the session must not read today's forming bar
+    as a close (get_prior_close's rule, 2026-09-14)."""
+    ref = [d.date() for b in etf_bars.values() for d in b.index[b.index < pd.Timestamp(today_ny)][-1:]]
+    if not ref:
+        raise SystemExit("no sector ETF returned a bar before today, so there is no completed session to measure to")
+    return max(ref)
+
+
 def fetch_bars(client, symbols: list[str], start: datetime, end: datetime, chunk: int = 100) -> tuple[dict, list]:
     """Daily SIP bars, adjustment=all, per symbol (index: session date). A chunk that fails is retried one symbol at a
     time, so one bad symbol cannot hide a hundred; symbols with no bars come back in the second list."""
@@ -273,7 +283,7 @@ def main(argv: list[str] | None = None, client=None, sectors: dict | None = None
     argv = sys.argv[1:] if argv is None else argv
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("outdir")
-    ap.add_argument("--as-of", help="last session to measure to (default: the latest ETF bar)")
+    ap.add_argument("--as-of", help="last session to measure to (default: the last completed session, the latest ETF bar before today in New York)")
     a = ap.parse_args(argv)
     outdir = Path(a.outdir)
     if sectors is None:
@@ -292,10 +302,8 @@ def main(argv: list[str] | None = None, client=None, sectors: dict | None = None
     if a.as_of:
         as_of = date.fromisoformat(a.as_of)
     else:
-        ref = [bars[v["etf"]].index[-1].date() for v in sectors.values() if v["etf"] in bars]
-        if not ref:
-            raise SystemExit("no sector ETF returned bars, so there is no as-of session to measure to")
-        as_of = max(ref)
+        as_of = last_completed_session({v["etf"]: bars[v["etf"]] for v in sectors.values() if v["etf"] in bars},
+                                       datetime.now(ZoneInfo("America/New_York")).date())
     df, unmapped = build_table(cons, bars, sectors, excluded, as_of)
     outdir.mkdir(parents=True, exist_ok=True)
     df.to_csv(outdir / "candidates.csv", index=False)

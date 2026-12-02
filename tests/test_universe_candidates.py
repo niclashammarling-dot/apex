@@ -189,5 +189,13 @@ def test_main_refuses_without_etf_bars(tmp_path):
     (tmp_path / "raw").mkdir()
     for f in ("sp500.html", "sp400.html"):
         (tmp_path / "raw" / f).write_text(HTML)
-    with pytest.raises(SystemExit, match="no sector ETF"):
+    with pytest.raises(SystemExit, match="no sector ETF returned a bar before today"):
         uc.main([str(tmp_path)], client=_Client(set()), sectors=SECTORS, excluded={"Financials"})
+
+
+def test_last_completed_session_leaves_out_todays_forming_bar():
+    b = _bars(np.arange(1.0, 6.0), volume=1.0)            # sessions 2026-11-25 .. 2026-12-01
+    assert uc.last_completed_session({"X": b}, date(2026, 12, 1)) == date(2026, 11, 30)
+    assert uc.last_completed_session({"X": b, "Y": b.iloc[:-3]}, date(2026, 12, 2)) == date(2026, 12, 1)
+    with pytest.raises(SystemExit):
+        uc.last_completed_session({"X": b}, date(2026, 11, 1))
