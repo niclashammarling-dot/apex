@@ -1578,6 +1578,27 @@
       "tier": "ops",
       "source": "CHECK 104's number (audit/CHECKS.md row 104, the CRITICAL ledger's Monday-open check): its own CRITICALs report on ledger items, so update() leaves them out of the ledger (no recursion). An identifier, not a tuned value.",
       "date": "2026-11-29"
+    },
+    "backend/backtest/universe_candidates_2026_12.py::SESSIONS_YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "NYSE sessions per year, the convention profit_metrics.TRADING_DAYS registers; the window for 12-1 momentum, volatility and the ETF correlation in the descriptive candidates table. Report-only: no gate, size or exit reads it.",
+      "date": "2026-12-02"
+    },
+    "backend/backtest/universe_candidates_2026_12.py::SESSIONS_MONTH": {
+      "value": 21,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Sessions in one month: the month left out of 12-1 momentum (Jegadeesh-Titman convention, the skip that separates momentum from one-month reversal). Report-only.",
+      "date": "2026-12-02"
+    },
+    "backend/backtest/universe_candidates_2026_12.py::DOLLAR_VOLUME_SESSIONS": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Three months of sessions for the median dollar volume column, recent enough that split and dividend adjustment barely moves close x volume. Report-only.",
+      "date": "2026-12-02"
     }
   }
 }
