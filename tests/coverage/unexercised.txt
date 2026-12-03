@@ -79,10 +79,6 @@ audit/publish_state.py::run_checks	money
 audit/publish_state.py::stamp_alert_channel	money
 audit/publish_state.py::write_fill_reconcile	money
 backend/alerts.py::_send_slack	money
-backend/alerts.py::alert_data_quality_divergence	money
-backend/alerts.py::alert_gate_blocked	money
-backend/alerts.py::alert_position_unreconciled	money
-backend/alerts.py::alert_regime_exits	money
 backend/alerts.py::alert_startup_catchup_failed	money
 backend/alerts.py::alert_ticker_data_gap	money
 backend/alerts.py::alert_trade_executed	money
@@ -485,7 +481,6 @@ backend/scheduler.py::_check_missed_calibration	money
 backend/scheduler.py::_check_missed_live_exits	money
 backend/scheduler.py::_check_missed_sentiment_prefetch	money
 backend/scheduler.py::_check_missed_weekly_report	money
-backend/scheduler.py::_get_regime_bayes	money
 backend/scheduler.py::_record_ticker_history	money
 backend/scheduler.py::_snapshot_sectors	money
 backend/scheduler.py::check_exit_conditions	money
