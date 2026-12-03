@@ -32,6 +32,9 @@ Sections:
             list (Niclas: "Se till så att lördags sessioner framöver vet om production
             gap och signalistan och förhåller sig till den"); a register that cannot be
             read is a WARNING, never an empty section
+  go        the go-criterion's progress (R030, 2026-12-03): G1-G7's answered share as INFO every week, from
+            audit/question_map.build; a TODO (R029) once G1-G6 are all answered with thresholds set; an
+            unreadable pyramid is a WARNING
   retirement  NO RUNNER (2026-11-07): active checks the last host audit neither ran nor skipped, each
             named (they can never fire); then Part B of the retire conditions (2026-10-31): the other
             active checks with no trigger in 90 days and no control column, count and the 5 oldest; the
@@ -606,6 +609,51 @@ def signal_items() -> list[dict]:
             for sid, hyp, _info, data, status in rows if status.strip().lower().startswith("open")]
 
 
+# ── go: the go-criterion's progress (R030) ────────────────────────────────────
+
+GO_ALL = ("G1", "G2", "G3", "G4", "G5", "G6", "G7")
+GO_REQUIRED = GO_ALL[:6]   # R030, Niclas 2026-11-10: "G1-G6 måste nå 100% … G7 kan tillåtas vara något under"
+GO_INFO_SCOPE = ("Read only: the share moves when a row of the question is answered (audit/QUESTIONS.md, the registers "
+                 "it names). Nothing to decide here; R030's condition is met when G1-G6 are all answered with their "
+                 "thresholds set, and then this section carries a TODO.")
+GO_TODO_SCOPE = ("R029: decide whether to build the live-shape harness and revive sweep and optimizer (R030's trigger, "
+                 "INDEX 'APEX go-criterion progress in the Friday bundle').")
+GO_UNREAD_SCOPE = ("Fix the register the message names (audit/question_map.py raises RegisterUnread on any unreadable "
+                   "source, so a pyramid of zeros is never shown); /api/ops/pyramid answers 503 with the same cause.")
+
+
+def go_items() -> list[dict]:
+    """G1-G7's answered share every week as INFO, from the pyramid's own derivation (audit/question_map.build, which
+    /api/ops/pyramid serves), and the R029 TODO in the first bundle where G1-G6 are all answered with their thresholds
+    set (R030, built 2026-12-03, the 12-05 order's core 4). An unreadable pyramid is a WARNING, never an empty
+    section."""
+    from audit import question_map
+    try:
+        qs = question_map.build()["questions"]
+    except question_map.RegisterUnread as e:
+        return [_item("go:pyramid-unread", "go", "WARNING", "audit/QUESTIONS.md",
+                      f"the pyramid cannot be read, so the go-criterion's progress is unknown: {e}",
+                      scope=GO_UNREAD_SCOPE)]
+    absent = [g for g in GO_ALL if g not in qs]
+    if absent:
+        return [_item("go:pyramid-unread", "go", "WARNING", "audit/QUESTIONS.md",
+                      f"the pyramid holds no {', '.join(absent)}: the question map changed or its reader broke",
+                      scope=GO_UNREAD_SCOPE)]
+    items = []
+    for g in GO_ALL:
+        q = qs[g]
+        rule = "required at 100 %" if g in GO_REQUIRED else "may stay below 100 %"
+        items.append(_item(f"go:{g}", "go", "INFO", "audit/QUESTIONS.md",
+                           f"{g}: {q['share'] * 100:.1f} % of rows answered ({q['rows_answered']} of "
+                           f"{q['rows_total']}), {q['state']}, threshold {'set' if q['scored'] else 'not set'} "
+                           f"({rule})", scope=GO_INFO_SCOPE))
+    if all(qs[g]["state"] == "answered" and qs[g]["scored"] for g in GO_REQUIRED):
+        items.append(_item("go:r029", "go", "TODO", "audit/QUESTIONS.md",
+                           "G1-G6 are all answered with their thresholds set: R030's go condition is met",
+                           scope=GO_TODO_SCOPE))
+    return items
+
+
 # ── retirement (Part B: quiet and unarmed) ───────────────────────────────────
 
 QUIET_DAYS = 90       # a review cadence for the unarmed backlog, not evidence (scope 2026-10-14, Part B)
@@ -754,8 +802,12 @@ def throughput(prev: dict, kept: list[dict], excepted: list[dict], today: str) -
     # Action items only (3b, R101 e, 2026-11-17): config items leave when their window passes, not by an action, and
     # a phase-3 rename wrote each as two (old key gone, new key new): the 11-13 bundle held 116 items, 82 of them
     # config, and said "new 93" for a week with 11 action items. Config changes get their own count.
-    acted = [i for i in kept if i.get("section") != "config"]
-    before = {i["key"] for i in prev.get("items", []) if i.get("section") != "config"}
+    # The go section's INFO lines are a weekly status, not action items (2026-12-03): carried every week, they would
+    # become the "oldest" item and the carried count. Its TODO and WARNING are action items.
+    def _action(i: dict) -> bool:
+        return i.get("section") != "config" and not (i.get("section") == "go" and i.get("severity") == "INFO")
+    acted = [i for i in kept if _action(i)]
+    before = {i["key"] for i in prev.get("items", []) if _action(i)}
     now_keys = {i["key"] for i in acted}
     held = {e["key"] for e in excepted}
     oldest = min(acted, key=lambda i: i.get("first_seen") or today, default=None)
@@ -789,7 +841,8 @@ def build(write: bool = False, now: datetime | None = None, db: Path | None = No
     snap = config_snapshot()
     items = (act_items() + findings_items() + todo_items() + parity_items(db) + config_items(prev.get("config"), snap, since=prev.get("generated_at"),
                                                                             since_commit=prev.get("host_commit"))
-             + weekly_items(now) + demo_halt_items(now, db) + catch_up_items(now, db) + signal_items() + retirement_items(today))
+             + weekly_items(now) + demo_halt_items(now, db) + catch_up_items(now, db) + signal_items() + go_items()
+             + retirement_items(today))
     excepted = []
     kept = []
     for it in items:
@@ -813,7 +866,7 @@ def build(write: bool = False, now: datetime | None = None, db: Path | None = No
               "excepted": excepted, "config": snap, "throughput": throughput(prev, kept, excepted, today),
               "counts": {**{s: sum(1 for i in kept if i["section"] == s)
                             for s in ("act", "findings", "todos", "parity", "config", "weekly", "book", "signals",
-                                      "retirement")},
+                                      "go", "retirement")},
                          "no_scope": sum(1 for i in kept if not i["scope"])}}
     if write:
         STATE.mkdir(parents=True, exist_ok=True)
@@ -830,6 +883,7 @@ def render_text(b: dict) -> str:
              "parity": "SIGNALS WITH NO READER", "config": "CONFIG CHANGED SINCE LAST BUNDLE",
              "weekly": "WEEKLY REPORT READ", "book": "DEMO BOOK HALTED (no comparison data while it stands)",
              "signals": "SIGNAL REGISTER (open hypotheses)",
+             "go": "GO-CRITERION PROGRESS (R030: G1-G6 at 100 % with thresholds set meets it; G7 may stay below)",
              "retirement": "RETIREMENT (quiet and unarmed checks)"}
     for s, title in names.items():
         rows = [i for i in b["items"] if i["section"] == s]

@@ -233,6 +233,7 @@ def derive(m: dict, rows: dict[str, str], checks_all: list[str], params: dict[st
         return [(ref, "unresolved")]
 
     out: dict[str, dict] = {}
+    row_sets: dict[str, dict[str, bool]] = {}
 
     def roll(qid: str, seen: tuple = ()) -> dict:
         if qid in out:
@@ -255,8 +256,19 @@ def derive(m: dict, rows: dict[str, str], checks_all: list[str], params: dict[st
         flags = [float(answered(r, s)) for r, s in leaves] + [score[out[c]["state"]] for c in children]
         state = "open" if not flags or not any(flags) else "answered" if all(f == 1.0 for f in flags) else "partial"
         scored = q["threshold"] is None or q["threshold"].lower().startswith("set")
+        # Answered-row share (2026-12-03, R030, the 12-05 order's core 4): every distinct row under the question,
+        # through its children, answered or not. It is 100 % exactly when the state is answered. The mean of the flags
+        # above is not it: a partial child counts 0.5 however far it has come (G5 read 50.0 % with 238 of 246 rows
+        # answered); the 11-10 figures (G1 40.0 ... G5 88.1 %) were this row share.
+        rows_under = {r: answered(r, s) for r, s in leaves}
+        for c in children:
+            rows_under.update(row_sets[c])
+        row_sets[qid] = rows_under
+        n_answered = sum(rows_under.values())
+        share = n_answered / len(rows_under) if rows_under else 0.0
         out[qid] = {"id": qid, "question": q["question"], "answers": q["answers"], "threshold": q["threshold"],
-                    "scored": scored, "state": state, "children": children, "counts": counts,
+                    "scored": scored, "state": state, "share": share, "rows_answered": n_answered,
+                    "rows_total": len(rows_under), "children": children, "counts": counts,
                     "rows": [{"ref": r, "state": s, "answered": answered(r, s)} for r, s in leaves],
                     "missing": [r for r, s in leaves if s == "missing"]}
         return out[qid]

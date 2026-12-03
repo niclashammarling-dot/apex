@@ -65,6 +65,7 @@ class TestBuild:
         monkeypatch.setattr(bundle, "demo_halt_items", lambda now, db=None: [])   # CI has no apex.db
         monkeypatch.setattr(bundle, "catch_up_items", lambda now, db=None: [])    # the same (R157 b)
         monkeypatch.setattr(bundle, "signal_items", lambda: [])
+        monkeypatch.setattr(bundle, "go_items", lambda: [])                     # tests/test_bundle_go_progress.py
         monkeypatch.setattr(bundle, "retirement_items", lambda today: [])
         monkeypatch.setattr(bundle, "config_snapshot", lambda: dict(self.snap))
         monkeypatch.setattr(bundle, "weekly_items", lambda now: [])
