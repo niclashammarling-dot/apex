@@ -58,12 +58,17 @@ def get_db() -> sqlite3.Connection:
 
 
 def _add_column_if_missing(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    """Add a column unless it exists. Runs inside init_db's one migration transaction and does not commit (2026-12-03,
+    R175 a). Only "duplicate column name" is the expected no-op. Any other error (no such table, a locked or full
+    disk) raises to init_db, which rolls every migration of that start back. Until 12-03 each column committed on
+    its own, one disk sync per migration ever added (73 on a fresh DB, 9.5 s on /tmp), and every OperationalError
+    was swallowed as "already exists"."""
     try:
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
-        conn.commit()
-        logger.info(f"DB migration: added {table}.{column}")
-    except sqlite3.OperationalError:
-        pass  # column already exists
+        logger.info(f"DB migration: adding {table}.{column}")
+    except sqlite3.OperationalError as e:
+        if "duplicate column name" not in str(e):
+            raise
 
 
 LIVE_OPEN_TICKER_INDEX = "ux_live_trades_held_ticker"
@@ -91,9 +96,15 @@ GATE_COLUMN_TABLES = ("live_gate_history", "demo_gate_history", "signals")
 def _rename_gate_columns(conn: sqlite3.Connection) -> list[str]:
     """Rename every old gate column that is present, in one transaction. A table holding both the old and the new
     name raises: one of them was added by a start that skipped the rename, and which holds the rows is not ours to
-    guess. Returns the renames done, as table.old -> new."""
+    guess. Returns the renames done, as table.old -> new.
+
+    A savepoint, not `with conn:` (2026-12-03, R175 a): `with conn:` committed on exit, which inside init_db's one
+    migration transaction ended that transaction early, so every migration after it committed on its own again and a
+    failure could not roll them back (found by test_init_db_one_transaction). Alone, the savepoint is its own
+    transaction; inside init_db's, it is part of it."""
     done = []
-    with conn:
+    conn.execute("SAVEPOINT rename_gate_columns")
+    try:
         for table in GATE_COLUMN_TABLES:
             cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
             for old, new in GATE_COLUMN_RENAMES.items():
@@ -102,6 +113,11 @@ def _rename_gate_columns(conn: sqlite3.Connection) -> list[str]:
                 if old in cols:
                     conn.execute(f"ALTER TABLE {table} RENAME COLUMN {old} TO {new}")
                     done.append(f"{table}.{old} -> {new}")
+    except BaseException:
+        conn.execute("ROLLBACK TO rename_gate_columns")
+        conn.execute("RELEASE rename_gate_columns")
+        raise
+    conn.execute("RELEASE rename_gate_columns")
     for d in done:
         logger.info(f"DB migration: renamed {d}")
     return done
@@ -125,7 +141,11 @@ def init_db(allow_production: bool = False) -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = get_db()
     try:
+        # The base schema in one transaction too (2026-12-03, R175 a): executescript runs each statement on its own
+        # otherwise, one disk sync per table, index and trigger (5.2 s of a fresh DB's start after the migrations
+        # moved into one). The BEGIN stays open until the commit below.
         conn.executescript("""
+            BEGIN;
             CREATE TABLE IF NOT EXISTS signals (
                 id              INTEGER PRIMARY KEY,
                 timestamp       TEXT NOT NULL,
@@ -473,7 +493,11 @@ def init_db(allow_production: bool = False) -> None:
         conn.commit()
         logger.info(f"DB initialised at {DB_PATH}")
 
-        # Migrations — safe to run every startup
+        # Migrations — safe to run every startup. One transaction, one commit at its end (2026-12-03, R175 a): a
+        # failure anywhere rolls back every migration of this start, logs CRITICAL and raises to the caller (the
+        # backend's start fails visibly), so a failed start leaves the database as it was. DDL opens no transaction
+        # by itself under sqlite3's legacy mode, so it is opened here.
+        conn.execute("BEGIN")
         _rename_gate_columns(conn)   # first: before any add could create a new name beside an old one
         _add_column_if_missing(conn, "sector_posterior_history", "written_at", "TEXT")
         _add_column_if_missing(conn, "trades",  "price_exit",  "REAL")
@@ -512,7 +536,6 @@ def init_db(allow_production: bool = False) -> None:
             UPDATE live_trades SET peak_price = entry_price
             WHERE outcome = 'OPEN' AND peak_price IS NULL
         """)
-        conn.commit()
         # Gate fail reasoning — why each lock failed
         _add_column_if_missing(conn, "signals",           "l4_sentiment_summary",   "TEXT")
         _add_column_if_missing(conn, "signals",           "l1_eligibility_reason", "TEXT")
@@ -633,7 +656,7 @@ def init_db(allow_production: bool = False) -> None:
             UPDATE live_trades SET exit_confidence = 'unverified'
             WHERE exit_reason = 'RECONCILIATION'
         """)
-        conn.commit()
+        conn.commit()   # the migrations' one commit (R175 a)
         # Finding 2 (2026-10-07 review, built 2026-10-31): at most one held position per ticker. Two gate runs
         # reading open tickers before either writes (a manual POST during a scheduled cycle, or a second
         # backend: the :8001 instance placed MU/QCOM/ANET on 09-21) would record a duplicate bracket.
@@ -646,6 +669,12 @@ def init_db(allow_production: bool = False) -> None:
         except sqlite3.IntegrityError as e:
             logger.critical(f"live_trades holds two held positions for one ticker; {LIVE_OPEN_TICKER_INDEX} "
                             f"not created: {e}")
+    except BaseException as e:
+        if conn.in_transaction:
+            conn.rollback()
+            logger.critical(f"DB migration failed at {DB_PATH}: every migration of this start rolled back, the "
+                            f"database is as it was before it ({type(e).__name__}: {e})")
+        raise
     finally:
         conn.close()
 

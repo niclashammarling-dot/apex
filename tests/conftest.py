@@ -74,6 +74,22 @@ def _refuse_incomplete_interpreter() -> None:
                     f"requirements.txt.{also}", returncode=3)
 
 
+_APEX_TMP: str | None = None
+
+
+def pytest_unconfigure(config):
+    """Remove this run's temp dir (2026-12-03, R175 a): until then every pytest process left one in /tmp, the suite,
+    each pre-push hook run and each test that runs the hook, 1,012 dirs and 320 MB on 12-03. A failed removal is
+    said on stderr and never fails the run."""
+    if _APEX_TMP and Path(_APEX_TMP).is_dir():
+        import shutil
+        import sys
+        try:
+            shutil.rmtree(_APEX_TMP)
+        except OSError as e:
+            print(f"conftest: temp dir {_APEX_TMP} not removed: {e}", file=sys.stderr)
+
+
 def pytest_configure(config):
     """Redirect DB to a temp file before any test modules are imported."""
     # First, before any backend import or temp dir (R143 a): a wrong interpreter ends the run here, with one message.
@@ -101,6 +117,8 @@ def pytest_configure(config):
         "from the Yahoo guard",
     )
     tmp = tempfile.mkdtemp(prefix="apex_test_")
+    global _APEX_TMP
+    _APEX_TMP = tmp                                   # removed at the session's end (pytest_unconfigure)
     # Before any backend import: backend.main attaches its file sink at module
     # load, to logs/ unless APEX_LOG_DIR says otherwise (2026-09-26).
     os.environ["APEX_LOG_DIR"] = str(Path(tmp) / "logs")
