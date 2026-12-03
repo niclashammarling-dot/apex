@@ -61,14 +61,18 @@ def test_early_close_counts_its_own_slots():
 # first day, when the latest session became a gate_cycles day. A window of a
 # fixed 10 days would lose the pre-cutover date again around 10-19.
 PRE_CUTOVER, POST_CUTOVER = "2026-10-02", "2026-10-05"
+# The window's clock held on a fixed date too (2026-12-03): sized from the real today, the
+# window grew by one date a day, 67 dates and 20-22 s per test on 12-03 (Saturday 12-05 order, core 6).
+WINDOW_NOW = datetime(2026, 10, 8, 12, 0, tzinfo=NY)
 
 
 def _window_days(d: str) -> int:
     from datetime import date
-    return (date.today() - date.fromisoformat(d)).days + 3
+    return (WINDOW_NOW.date() - date.fromisoformat(d)).days + 3
 
 
-def _session(sr, d: str) -> dict:
+def _session(sr, d: str, monkeypatch) -> dict:
+    monkeypatch.setattr(sr, "_window_now", lambda: WINDOW_NOW)
     return next(x for x in sr.get_market_window(days=_window_days(d))["sessions"] if x["date"] == d)
 
 
@@ -80,7 +84,7 @@ def test_ops_window_reports_both_books_on_cycle_stamps(tmp_path, monkeypatch):
     assert PRE_CUTOVER < GATE_CYCLES_FROM
     monkeypatch.setattr(sr, "_LOG_DIR", tmp_path)
     d = PRE_CUTOVER
-    before = _session(sr, d)
+    before = _session(sr, d, monkeypatch)
     rows = []
     for t, base in [("live_gate_history", 33), ("demo_gate_history", 41)]:
         for k in range(3):
@@ -94,7 +98,7 @@ def test_ops_window_reports_both_books_on_cycle_stamps(tmp_path, monkeypatch):
                          (ts, cyc))
         conn.commit()
     try:
-        s = _session(sr, d)
+        s = _session(sr, d, monkeypatch)
         # delta, not absolute: the temp DB is shared with the rest of the suite
         assert (s["cycles"] - before["cycles"], s["live_cycles"] - before["live_cycles"]) == (3, 3)
         if before["cycles"] == 0 and before["live_cycles"] == 0 and not s["early_close"]:
@@ -116,7 +120,7 @@ def test_ops_window_counts_gate_cycles_rows_from_the_cutover(tmp_path, monkeypat
     init_db()
     monkeypatch.setattr(sr, "_LOG_DIR", tmp_path)
     d = POST_CUTOVER
-    before = _session(sr, d)
+    before = _session(sr, d, monkeypatch)
     with get_db() as conn:
         for job, base in [("run_live_gate", 33), ("run_gate", 41)]:
             for k in range(3):
@@ -131,7 +135,7 @@ def test_ops_window_counts_gate_cycles_rows_from_the_cutover(tmp_path, monkeypat
                          (f"{d}T18:01:00+00:00", f"{d}T18:01:00+00:00"))
         conn.commit()
     try:
-        s = _session(sr, d)
+        s = _session(sr, d, monkeypatch)
         assert (s["cycles"] - before["cycles"], s["live_cycles"] - before["live_cycles"]) == (3, 3)
     finally:
         with get_db() as conn:

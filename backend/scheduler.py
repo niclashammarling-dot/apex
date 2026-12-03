@@ -44,23 +44,37 @@ def _get_regime_bayes():
     return _regime_bayes
 
 
-@lru_cache(maxsize=32)
+@lru_cache(maxsize=None)
+def _nyse_year(year: int) -> dict[str, tuple[datetime, datetime]]:
+    """
+    Every NYSE session of `year`: date (YYYY-MM-DD) -> (open, close) in
+    America/New_York. Built once per year (2026-12-03, Saturday 12-05 order,
+    core 6). One entry per year in use, so the cache has no limit to outgrow.
+    A calendar failure raises and is not cached; the next call retries.
+    """
+    import pandas_market_calendars as mcal
+    sched = mcal.get_calendar("NYSE").schedule(start_date=f"{year}-01-01", end_date=f"{year}-12-31")
+    return {ts.date().isoformat(): (o.tz_convert(NY).to_pydatetime(), c.tz_convert(NY).to_pydatetime())
+            for ts, o, c in zip(sched.index, sched["market_open"], sched["market_close"])}
+
+
 def _nyse_session_bounds(date_str: str) -> tuple[datetime, datetime] | None:
     """
     NYSE open/close for date_str (YYYY-MM-DD) in America/New_York, or None on a
     non-session. Early closes (13:00 ET — day after Thanksgiving, Christmas Eve)
     come from the calendar, not a fixed clock: until 2026-09-17 this read
     09:30–16:00 on every session, so a half-day kept the gate evaluating a
-    closed market for three hours. Cached per date.
+    closed market for three hours.
+
+    Read from the year's calendar, built once (2026-12-03). Until then each date
+    built its own schedule (about 0.17 s) under a 32-date cache, so a window over
+    more than 32 dates rebuilt every date on each pass. The two ops-window tests
+    in tests/test_gate_cycles.py had a window that grew by one date a day; on
+    12-03 it reached 67 dates and 20-22 s per test. A larger cache would only
+    move that limit. A malformed date raises instead of reading as a non-session.
     """
-    import pandas_market_calendars as mcal
-    nyse = mcal.get_calendar("NYSE")
-    sched = nyse.schedule(start_date=date_str, end_date=date_str)
-    if sched.empty:
-        return None
-    row = sched.iloc[0]
-    return (row["market_open"].tz_convert(NY).to_pydatetime(),
-            row["market_close"].tz_convert(NY).to_pydatetime())
+    d = date.fromisoformat(date_str)
+    return _nyse_year(d.year).get(d.isoformat())
 
 
 def _nyse_sessions_for_date(date_str: str) -> int:

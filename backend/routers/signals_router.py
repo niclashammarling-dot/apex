@@ -804,6 +804,15 @@ def _audit_state(d: str, audit_date: str | None, now) -> bool | None:
     return False if now >= due else None
 
 
+def _window_now():
+    """The ops window's clock. A seam (2026-12-03): tests hold the window on fixed dates
+    instead of one that grows with the calendar."""
+    from datetime import datetime
+
+    from backend.scheduler import NY
+    return datetime.now(NY)
+
+
 @router.get("/ops/window")
 def get_market_window(days: int = 10):
     """
@@ -822,7 +831,7 @@ def get_market_window(days: int = 10):
     from backend.config import GATE_INTERVAL
     from backend.scheduler import NY, _nyse_session_bounds
 
-    now = datetime.now(NY)
+    now = _window_now()
     today = now.date()
     since = (today - timedelta(days=days)).isoformat()
 
