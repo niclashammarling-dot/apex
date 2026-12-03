@@ -111,6 +111,11 @@ def run(root: Path, out: Path, mutate: bool = False, earnings_live: bool = False
                    for s, (a, al, r) in SECTORS.items()]
     l1._get_regime_result = lambda: SimpleNamespace(leaderboard=leaderboard, leader="Technology", date=str(TODAY))
     l1._get_vix = lambda: cur["c"]["vix"]
+    # The macro calendar is the one real input left: on a pre-event or blackout day (TODAY is the real date) every row
+    # changed with the calendar, not the code, and the suite went red on 2026-12-03, the eve of NFP (CI 430). Both
+    # checkouts compare on the same synthetic day, so a clear calendar keeps the identity read and makes it repeatable.
+    if hasattr(l1, "_macro_status"):
+        l1._macro_status = lambda *a, **k: ("clear", None)
     earn_mod = l2 or l1
     earn_mod._get_earnings_date = lambda t: (TODAY + timedelta(days=by_ticker[t]["earn"])
                                              if by_ticker[t]["earn"] is not None else None)
