@@ -102,7 +102,7 @@ def classify(cycle: dict, rows: list[dict], open_secs: set[str] | None) -> str:
             "portfolio": "portfolio stop", "later": "a later lock"}.get(reached, "unknown")
 
 
-def load(db: Path, since: str, until: str) -> tuple[list[dict], dict[str, list[dict]]]:
+def load(db: Path, since: str, until: str) -> tuple[list[dict], dict[str, list[dict]], list[tuple]]:
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
@@ -114,14 +114,43 @@ def load(db: Path, since: str, until: str) -> tuple[list[dict], dict[str, list[d
         for r in conn.execute("SELECT cycle_started_at, ticker, sector, stop_code FROM live_gate_history WHERE "
                               "timestamp >= ? AND timestamp < ? AND gate_decision IS NOT NULL", (since, until)):
             rows[r["cycle_started_at"]].append(dict(ticker=r["ticker"], sector=r["sector"], stop_code=r["stop_code"]))
+        trades = [(r["timestamp"], r["exited_at"]) for r in conn.execute(
+            "SELECT timestamp, exited_at FROM live_trades WHERE outcome NOT IN ('CANCELLED', 'REJECTED')")]
     finally:
         conn.close()
-    return cycles, dict(rows)
+    return cycles, dict(rows), trades
+
+
+def open_at(trades: list[tuple], ts: str) -> int:
+    """Live positions open at `ts`: entered at or before it and not exited before it. gate_cycles.held_at_start is
+    written from 2026-11-09 (the 11-07 code's first start); an earlier cycle's count is recounted here, and the recount
+    is held to held_at_start on every cycle that has both."""
+    return sum(1 for t, x in trades if t <= ts and (x is None or x > ts))
 
 
 def funnel(cycles: list[dict], rows: dict[str, list[dict]], trace: dict[str, set[str]],
-           universe: dict[str, int]) -> dict:
+           universe: dict[str, int], trades: list[tuple] | None = None) -> dict:
     n_universe = sum(universe.values())
+    known_max = Counter(c["max_positions"] for c in cycles if c["max_positions"] is not None)
+    assumed_max = known_max.most_common(1)[0][0] if known_max else None
+    held_source, recount_match, recount_known = Counter(), 0, 0
+    if trades is not None:
+        for c in cycles:
+            if c["held"] is not None:
+                recount_known += 1
+                recount_match += open_at(trades, c["started"]) == c["held"]
+    filled = []
+    for c in cycles:
+        c = dict(c)
+        if c["held"] is None and trades is not None and c["reason"] == "evaluated":
+            c["held"], c["held_source"] = open_at(trades, c["started"]), "recount"
+        else:
+            c["held_source"] = "gate_cycles" if c["held"] is not None else "none"
+        if c["max_positions"] is None and c["held"] is not None:
+            c["max_positions"], c["held_source"] = assumed_max, c["held_source"] + ", max assumed"
+        held_source[c["held_source"]] += 1
+        filled.append(c)
+    cycles = filled
     classes, by_session = Counter(), defaultdict(Counter)
     row_stages, disagree, past_closed = Counter(), [], []
     per_sector = {s: Counter() for s in universe}
@@ -165,6 +194,10 @@ def funnel(cycles: list[dict], rows: dict[str, list[dict]], trace: dict[str, set
         "control_regime_rows_in_open_sectors": len(disagree), "control_examples": disagree[:5],
         "control_rows_past_regime_in_closed_sectors": len(past_closed), "control_closed_examples": past_closed[:5],
         "rows_outside_cycles": orphans,
+        "held_source": dict(held_source), "assumed_max_positions": assumed_max,
+        "held_range": [min((c["held"] for c in cycles if c["held"] is not None), default=None),
+                       max((c["held"] for c in cycles if c["held"] is not None), default=None)],
+        "control_recount_equals_held_at_start": [recount_match, recount_known],
     }
 
 
@@ -188,10 +221,10 @@ def main(argv=None, universe: dict[str, int] | None = None) -> int:
         tradable = tradable_tickers()
         universe = {s: sum(t in tradable for t in v["tickers"]) for s, v in get_sectors().items()}
         universe = {s: n for s, n in universe.items() if n}
-    cycles, rows = load(Path(a.db), a.since, a.until)
+    cycles, rows, trades = load(Path(a.db), a.since, a.until)
     if not cycles:
         raise SystemExit(f"no live gate cycle in [{a.since}, {a.until})")
-    out = funnel(cycles, rows, read_trace(Path(a.trace)), universe)
+    out = funnel(cycles, rows, read_trace(Path(a.trace)), universe, trades)
     out["window"] = [a.since, a.until]
     out["producer"] = producer([Path(__file__)])
     text = json.dumps(out, indent=2, default=str)

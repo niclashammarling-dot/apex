@@ -8,13 +8,16 @@ import pytest
 from scripts import intake_funnel_probe as ifp
 
 
-def _db(path, cycles, rows):
+def _db(path, cycles, rows, trades=()):
     c = sqlite3.connect(path)
     c.execute("CREATE TABLE gate_cycles (id INTEGER PRIMARY KEY, job TEXT, trigger TEXT, started_at TEXT, finished_at TEXT,"
               " outcome TEXT, reason TEXT, stale_excluded INTEGER, held_at_start INTEGER,"
               " l2_risk_max_positions_count INTEGER)")
     c.execute("CREATE TABLE live_gate_history (id INTEGER PRIMARY KEY, timestamp TEXT, cycle_started_at TEXT, ticker TEXT,"
               " sector TEXT, stop_code TEXT, gate_decision TEXT)")
+    c.execute("CREATE TABLE live_trades (id INTEGER PRIMARY KEY, timestamp TEXT, exited_at TEXT, outcome TEXT)")
+    for t, x, o in trades:
+        c.execute("INSERT INTO live_trades (timestamp, exited_at, outcome) VALUES (?, ?, ?)", (t, x, o))
     for started, held, mx in cycles:
         c.execute("INSERT INTO gate_cycles (job, started_at, reason, stale_excluded, held_at_start,"
                   " l2_risk_max_positions_count) VALUES ('run_live_gate', ?, 'evaluated', 0, ?, ?)", (started, held, mx))
@@ -73,9 +76,9 @@ def test_each_cycle_class_and_the_controls(tmp_path):
         (T.format(3, 7), "CVX", "Energy", "FILTERED_L5_POSITIONING_LEADING"),        # slots full
     ]
     _db(tmp_path / "a.db", cycles, rows)
-    cyc, rw = ifp.load(tmp_path / "a.db", "2026-11-03", "2026-11-05")
-    assert len(cyc) == 9
-    out = ifp.funnel(cyc, rw, ifp.read_trace(tmp_path / "t.jsonl"), UNIVERSE)
+    cyc, rw, tr = ifp.load(tmp_path / "a.db", "2026-11-03", "2026-11-05")
+    assert len(cyc) == 9 and tr == []
+    out = ifp.funnel(cyc, rw, ifp.read_trace(tmp_path / "t.jsonl"), UNIVERSE, tr)
     by = out["by_session"]["2026-11-03"]
     assert by == {"entered": 1, "held: open-sector names held or cooling": 1, "price above the largest notional": 1,
                   "a later lock": 1, "score: no open-sector name cleared it": 1, "calendar": 1, "slots full": 1,
@@ -87,6 +90,24 @@ def test_each_cycle_class_and_the_controls(tmp_path):
     assert out["per_sector"]["Energy"]["open cycles"] == 8
     assert out["per_sector"]["Energy"]["open cycles with no candidate"] == 1            # cycle :04
     assert "RealEstate" not in out["per_sector"]
+    assert out["held_source"] == {"gate_cycles": 9} and out["control_recount_equals_held_at_start"] == [0, 9]
+
+
+def test_a_cycle_without_held_at_start_is_recounted_from_live_trades(tmp_path):
+    _trace(tmp_path / "t.jsonl", [("2026-11-02", "Energy", 0.6)])
+    s0, s1, s2 = T.format(3, 0), T.format(3, 1), T.format(3, 2)
+    trades = [("2026-11-01T15:00:00+00:00", None, "OPEN")] * 9 + [
+        ("2026-11-01T15:00:00+00:00", "2026-11-03T15:00:30+00:00", "WIN"),     # exits between s0 and s1
+        ("2026-11-03T15:01:30+00:00", None, "OPEN"),                            # enters between s1 and s2
+        ("2026-11-01T15:00:00+00:00", None, "CANCELLED")]                       # never held
+    _db(tmp_path / "a.db", [(s0, None, None), (s1, 9, 9), (s2, None, None)],
+        [(s, "XOM", "Energy", "FILTERED_L5_POSITIONING_LEADING") for s in (s0, s1, s2)], trades)
+    cyc, rw, tr = ifp.load(tmp_path / "a.db", "2026-11-03", "2026-11-04")
+    assert ifp.open_at(tr, s0) == 10 and ifp.open_at(tr, s1) == 9 and ifp.open_at(tr, s2) == 10
+    out = ifp.funnel(cyc, rw, ifp.read_trace(tmp_path / "t.jsonl"), UNIVERSE, tr)
+    assert out["cycle_class"] == {"slots full": 3}
+    assert out["held_source"] == {"recount, max assumed": 2, "gate_cycles": 1} and out["assumed_max_positions"] == 9
+    assert out["control_recount_equals_held_at_start"] == [1, 1] and out["held_range"] == [9, 10]
 
 
 def test_main_writes_the_archive_and_refuses_an_empty_window(tmp_path):
