@@ -111,3 +111,20 @@ def test_m4i_verdicts_unchanged():
     assert s == {lock_codes.rule_key(1, "price_missing"): PASS, lock_codes.rule_key(1, "notional_too_small"): FAIL}
     assert l1_eligibility.affordability({}, 50.0, None, min_notional=10.0, whole_shares=True) == "price_missing"
     assert l1_eligibility.affordability({}, 500.0, 100.0, min_notional=10.0, whole_shares=True) is None
+
+
+def test_m2_shadow_data_reaches_the_row_as_days_to_earnings():
+    """Shadow mode (2026-11-14): the earnings step passes with only {"earnings_shadow": {...}} in its data, and the row
+    still records days_to_earnings (gate_runner._chain_to_gate_result). The code-level positive control for the
+    12-04 probe 2 (CHECK 99's 0 % fill: no report in window, or a field never written?), added 2026-12-03: the tests
+    above cover the active near window only."""
+    shadow = _pass(2, {"earnings_shadow": {"days_to_earnings": 5, "earnings_date": "2026-12-08"}})
+    with ExitStack() as st:
+        st.enter_context(patch("backend.gate.chain.l1_eligibility_evaluate", return_value=_pass(1)))
+        st.enter_context(patch.object(l2_risk, "earnings_lock", return_value=(shadow, PASS)))
+        st.enter_context(patch("backend.gate.chain.l3_score_evaluate",
+                               return_value=LockResult.fail(lock_id=3, reason="x", data={"effective_threshold": 0.7})))
+        cr = chain.evaluate_chain("TOL", "Homebuilders", 0.80, {}, CFG)
+    row = gate_runner._chain_to_gate_result({"id": 1, "ticker": "TOL", "signal_score": 0.8}, cr)
+    assert row["days_to_earnings"] == 5 and row["earnings_near"] == 0       # recorded, no penalty flag
+    assert cr.rule_states[lock_codes.rule_key(2, "earnings")] == PASS
