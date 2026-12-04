@@ -1,13 +1,13 @@
 {
- "generated_at": "2026-12-03T21:34:53+00:00",
- "host_commit": "1ad6f98",
+ "generated_at": "2026-12-04T21:35:32+00:00",
+ "host_commit": "a9c18bd",
  "findings": [
   [
    80,
    "L5 POSITIONING PCR channel under per-ticker P25 (demo)",
    "INFO",
    "data/apex.db:demo_gate_history",
-   "Session coverage since build (cycles written / expected at 20m): 11-25 20/20, 11-27 11/11, 11-30 20/20, 12-01 20/20, 12-02 20/20; trailing-3 mean 100%. baseline (0.85, demo since 2026-05-21): 234/1049 PCR passes = 22.3%. per_ticker_p25: 59/978 = 6.0% [4.7%, 7.7%]. Composition of passes \u2014 blocked-under-0.85 names: 15% of passes vs 42% of evaluations (baseline 0% by construction); open-under-0.85 names: 46% of passes vs 30% of evaluations (baseline 85% of passes)."
+   "Session coverage since build (cycles written / expected at 20m): 11-27 11/11, 11-30 20/20, 12-01 20/20, 12-02 20/20, 12-03 20/20; trailing-3 mean 100%. baseline (0.85, demo since 2026-05-21): 234/1049 PCR passes = 22.3%. per_ticker_p25: 59/978 = 6.0% [4.7%, 7.7%]. Composition of passes \u2014 blocked-under-0.85 names: 15% of passes vs 42% of evaluations (baseline 0% by construction); open-under-0.85 names: 46% of passes vs 30% of evaluations (baseline 85% of passes)."
   ],
   [
    81,
@@ -28,28 +28,21 @@
    "L6 REVIEW decided on a stale position count",
    "INFO",
    "backend/gate/l6_review.py",
-   "3-day tally: 0 stale-count execution(s) of 0 checked; 6 execution(s) cite no count"
-  ],
-  [
-   87,
-   "signal age at gate time",
-   "WARNING",
-   "data/apex.db:demo_gate_history",
-   "2026-12-03: 1 demo entr(y/ies) decided on a non-session bar: CHRW \u2014 0 at the 2026-10-18 read; a feed or bar-timing change (backend/gate/freshness.py, ENFORCE_BAR_DATE)"
+   "3-day tally: 0 stale-count execution(s) of 0 checked; 2 execution(s) cite no count"
   ],
   [
    87,
    "signal age at gate time",
    "INFO",
    "data/apex.db:gate_cycles",
-   "2026-12-03: live: 375 rows checked; demo: 394 rows checked; cycles 39, 0 with stale refusals (0 ticker-cycles)"
+   "2026-12-04: live: 520 rows checked; demo: 547 rows checked; cycles 39, 0 with stale refusals (0 ticker-cycles)"
   ],
   [
    87,
    "signal age at gate time",
    "INFO",
    "backend/gate/freshness.py:ENFORCE_BAR_DATE",
-   "2026-12-03 bar_date observed, not enforced (dropped 2026-10-18; entries on a non-session bar warn): live: 0 of 375 in-session rows on a non-session bar; demo: 1 of 394 in-session rows on a non-session bar (Transportation 1/1 entered)"
+   "2026-12-04 bar_date observed, not enforced (dropped 2026-10-18; entries on a non-session bar warn): live: 0 of 520 in-session rows on a non-session bar; demo: 1 of 547 in-session rows on a non-session bar (Defense 1/0 entered)"
   ],
   [
    88,
@@ -84,7 +77,7 @@
    "Split exit at Alpaca",
    "INFO",
    "backend/brokers/alpaca.py:get_orders",
-   "last 30 days: 13 closed live trade(s), 13 bracket(s) found, 13 filled exit leg(s), 0 split(s)"
+   "last 30 days: 12 closed live trade(s), 12 bracket(s) found, 12 filled exit leg(s), 0 split(s)"
   ],
   [
    101,
@@ -105,14 +98,14 @@
    "Posterior history provenance and gap count",
    "INFO",
    "data/apex.db:sector_posterior_history",
-   "13 of 130 NYSE sessions since 2026-05-29 have no posterior row (10%, within the 10% line); none in the trailing 3. Most recent gaps: 2026-07-29, 2026-07-31, 2026-08-03, 2026-08-05, 2026-08-20, 2026-08-21, 2026-08-26, 2026-08-27. Standing level, not an event \u2014 the July\u2013August holes are unadjudicable (no written_at, logs rotated)."
+   "13 of 131 NYSE sessions since 2026-05-29 have no posterior row (10%, within the 10% line); none in the trailing 3. Most recent gaps: 2026-07-29, 2026-07-31, 2026-08-03, 2026-08-05, 2026-08-20, 2026-08-21, 2026-08-26, 2026-08-27. Standing level, not an event \u2014 the July\u2013August holes are unadjudicable (no written_at, logs rotated)."
   ],
   [
    78,
    "PCR history gap count",
    "INFO",
    "data/apex.db:lock4_pcr_history",
-   "45 of 136 NYSE sessions since 2026-05-21 have no PCR rows (33%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level \u2014 the per-ticker P25 calibration reads a 67%-present sample."
+   "45 of 137 NYSE sessions since 2026-05-21 have no PCR rows (33%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level \u2014 the per-ticker P25 calibration reads a 67%-present sample."
   ],
   [
    89,
@@ -133,56 +126,56 @@
    "live entry recorded at the fill",
    "INFO",
    "data/fill_reconcile.json",
-   "book vs broker fills: 76 closed rows since 2026-07-07, gap $+0.00 (entries $+0.00, exits $+0.00); fees $-1.94 over 120 fee rows, not in row P&L"
+   "book vs broker fills: 76 closed rows since 2026-07-07, gap $+0.00 (entries $+0.00, exits $+0.00); fees $-1.95 over 121 fee rows, not in row P&L"
   ],
   [
    95,
    "database backup age",
    "INFO",
-   "data/backups/auto/apex_auto_2026-12-03.db",
-   "newest backup apex_auto_2026-12-03.db (133 MB, integrity ok), 14 kept"
+   "data/backups/auto/apex_auto_2026-12-04.db",
+   "newest backup apex_auto_2026-12-04.db (135 MB, integrity ok), 14 kept"
   ],
   [
    95,
    "database backup age",
    "INFO",
    "/mnt/c/Users/Nix/apex-offhost/apex_latest.json",
-   "off-host copy apex_auto_2026-12-03.db copied 2026-12-03T13:15 (133 MB); this reads the local sync folder, not Drive: a file here does not prove the upload"
+   "off-host copy apex_auto_2026-12-04.db copied 2026-12-04T13:15 (135 MB); this reads the local sync folder, not Drive: a file here does not prove the upload"
   ],
   [
    99,
    "earnings rule has its date",
    "INFO",
    "data/apex.db:live_gate_history",
-   "101 rows since 2026-11-23: no_data 15%, days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
+   "101 rows since 2026-11-24: no_data 15%, days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
   ],
   [
    36,
    "L5 POSITIONING sub-check pass rates",
    "WARNING",
    "data/apex.db:signals",
-   "L5 POSITIONING sub-check 'put_call_ratio' passed 14/338 times (4.1%) over 30d \u2014 likely dead weight; review base-rate assumption for the APEX universe"
+   "L5 POSITIONING sub-check 'put_call_ratio' passed 13/318 times (4.1%) over 30d \u2014 likely dead weight; review base-rate assumption for the APEX universe"
   ],
   [
    63,
    "Healthcare composite dilution monitor",
    "INFO",
    "data/apex.db:sector_snapshots",
-   "Healthcare avg_score=0.3332 (at 2026-12-03T20:46:43.358571+00:00) below 0.55, and 0.3340 without ISRG/TMO: the breach does not come from the additions (they move it -0.0008); removing them would not clear it"
+   "Healthcare avg_score=0.5239 (at 2026-12-04T20:46:44.460746+00:00) below 0.55, and 0.5426 without ISRG/TMO: the breach does not come from the additions (they move it -0.0187); removing them would not clear it"
   ],
   [
    69,
    "Technology composite dilution monitor",
    "INFO",
    "data/apex.db:sector_snapshots",
-   "Technology avg_score=0.4235 (at 2026-12-03T20:46:43.358571+00:00) below 0.51, and 0.3910 without ANET: the breach does not come from the additions (they move it +0.0325); removing them would not clear it"
+   "Technology avg_score=0.3007 (at 2026-12-04T20:46:44.460746+00:00) below 0.51, and 0.2737 without ANET: the breach does not come from the additions (they move it +0.0270); removing them would not clear it"
   ],
   [
    71,
    "entry-floor ceiling sweep",
    "INFO",
    "data/regime_signal_trace.jsonl",
-   "2026-12-02: 2/11 eligible sectors cannot clear the 0.37 entry floor at any posterior (composite must be \u2265 0.3895 = floor/0.95); enterable: Communication, ConsumerDisc, Defense, Energy, Industrials, RealEstate, Semiconductors, Technology, Transportation. Enterable by date (last 30): 8,8,8,8,8,8,8,7,8,8,8,7,6,8,8,9,9,8,7,6,5,2,3,6,7,7,6,8,7,9. Dark: Healthcare agg=0.3774 ceil_adj=0.3585 dark 7/30d; Homebuilders agg=0.2551 ceil_adj=0.2423 dark 5/30d."
+   "2026-12-03: 2/11 eligible sectors cannot clear the 0.37 entry floor at any posterior (composite must be \u2265 0.3895 = floor/0.95); enterable: Communication, ConsumerDisc, Defense, Energy, Industrials, RealEstate, Semiconductors, Technology, Transportation. Enterable by date (last 30): 8,8,8,8,8,8,7,8,8,8,7,6,8,8,9,9,8,7,6,5,2,3,6,7,7,6,8,7,9,9. Dark: Healthcare agg=0.3332 ceil_adj=0.3165 dark 8/30d; Homebuilders agg=0.2390 ceil_adj=0.2270 dark 6/30d."
   ],
   [
    45,
@@ -299,9 +292,16 @@
   [
    103,
    "Register forward dates point to INDEX",
+   "WARNING",
+   "audit/QUESTIONS.md:93",
+   "M5: 2026-12-05 is in no open tag of the quoted INDEX entry (APEX M5 survivorship-free universe: scope; APEX M5 survivorship-free universe: scope; APEX engine defaults: `.get(k, def)"
+  ],
+  [
+   103,
+   "Register forward dates point to INDEX",
    "INFO",
    "audit/QUESTIONS.md",
-   "4 register line(s) with a forward date in 313 lines; 0 date(s) without their INDEX tag"
+   "5 register line(s) with a forward date in 318 lines; 1 date(s) without their INDEX tag"
   ],
   [
    1,
@@ -461,6 +461,6 @@
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok as niclas.hammarling@gmail.com via smtp.gmail.com",
-  "checked_at": "2026-12-03T21:34:54+00:00"
+  "checked_at": "2026-12-04T21:35:33+00:00"
  }
 }
