@@ -1160,8 +1160,8 @@ class Runner:
             res = run(days[0].isoformat(), days[-1].isoformat(), initial_balance=10_000.0,
                       precomputed=pre_u, **kw, **(extra or {}))
         layer = bool(kw.get("regime_layer", False))
-        res["gap_bounds"] = describe(layer, universe=kw.get("universe"))
-        res["gaps"] = open_rows(regime_layer=layer)
+        res["gap_bounds"] = describe(layer, universe=kw.get("universe"), first_day=days[0].isoformat())
+        res["gaps"] = open_rows(regime_layer=layer, first_day=days[0].isoformat())   # window-bounded defects (row 35)
         return res, kw
 
     def run(self, u: Unit) -> dict:

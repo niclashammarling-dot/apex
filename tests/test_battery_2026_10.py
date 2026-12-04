@@ -107,7 +107,10 @@ def test_every_unit_carries_the_gap_line_and_its_key_ignores_the_gap_file(runner
     u = bt.unit("IS", bt.R2)
     key, path = u.key(), runner.store.path(u)
     real = runner.run(u)
-    assert real["gap_bounds"] == gb.describe(u.regime_layer) and real["gap_bounds"].startswith(f"{len(real['gaps'])} PRODUCTION_GAP")
+    # 2026-12-04: the line is the unit's window's (a defect row bounded `before D` is left out of a window starting
+    # on or after D, PRODUCTION_GAP row 35)
+    assert real["gap_bounds"] == gb.describe(u.regime_layer, first_day=real["first_day"])
+    assert real["gap_bounds"].startswith(f"{len(real['gaps'])} PRODUCTION_GAP")
     rnd = runner.run(bt.rnd_units(u)[0])
     assert rnd["gap_bounds"] == real["gap_bounds"]                    # RND units carry it too
     table = tmp_path / "PRODUCTION_GAP.md"

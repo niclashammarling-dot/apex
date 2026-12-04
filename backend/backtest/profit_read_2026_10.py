@@ -109,7 +109,7 @@ def main(outdir: Path) -> None:
         t1 = time.time()
         res = run(*WINDOW, initial_balance=10_000.0, precomputed=pre, **{**inc, **kw})
         rec = {"run": name, "kwargs": {**inc, **kw},
-               "gaps": open_rows(regime_layer=kw.get("regime_layer", False)),
+               "gaps": open_rows(regime_layer=kw.get("regime_layer", False), first_day=WINDOW[0]),
                "summary": {**pm.summary(res, spy, 0.0), "vs_spy_tbill": pm.summary(res, spy, rf)["vs_spy"]},
                "folds": fold_metrics(res, spy, rf),
                "equity_curve": res["equity_curve"], "trade_log": res["trade_log"]}

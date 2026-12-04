@@ -49,12 +49,23 @@ def first_word(status: str) -> str:
     return m.group(1).lower() if m else ""
 
 
-def open_rows(regime_layer: bool, path: Path | None = None) -> list[dict]:
+_BEFORE = re.compile(r"\*\*defect\*\*\s+before\s+(\d{4}-\d{2}-\d{2})")
+
+
+def open_rows(regime_layer: bool, path: Path | None = None, first_day: str | None = None) -> list[dict]:
+    """`first_day` (ISO date, the result's first session): a **defect** row bounded `before D` is left out of a
+    result that starts on or after D (2026-12-04: the ETF-without-history fill, row 35, sits in OOS 2015-2018 only;
+    an IS result does not carry it). Unset, every open row is listed (the question map's reading)."""
     out = []
     for r in gap_rows(path):
         s = r["status"]
         w = first_word(s)
-        if re.search(r"\*\*off-both\b", s):
+        b = _BEFORE.search(s)
+        if b and first_day is not None and first_day >= b.group(1):
+            continue
+        if re.search(r"\*\*defect\b", s):
+            kind = "defect"                  # a known engine defect: the engine writes a wrong value, live is not involved
+        elif re.search(r"\*\*off-both\b", s):
             kind = "off-both"
         elif re.search(r"\*\*(no|partial)\b", s) or (not regime_layer and "closed under `regime_layer=True` only" in s):
             kind = "open"
@@ -66,16 +77,20 @@ def open_rows(regime_layer: bool, path: Path | None = None) -> list[dict]:
     return out
 
 
-def describe(regime_layer: bool, path: Path | None = None, universe: str | None = None) -> str:
+def describe(regime_layer: bool, path: Path | None = None, universe: str | None = None,
+             first_day: str | None = None) -> str:
     """The open rows as one line; with a universe spec set (M5 (A), R156), the line names that universe too, so a
     point-in-time result is never read as a today's-list one. Unset, the line is unchanged."""
-    rows = open_rows(regime_layer, path)
+    rows = open_rows(regime_layer, path, first_day)
     gap = [r["row"] for r in rows if r["kind"] == "open"]
     dead = [r["row"] for r in rows if r["kind"] == "off-both"]
-    other = [f"{r['row']} ({r['kind']})" for r in rows if r["kind"] not in ("open", "off-both")]
+    defect = [r["row"] for r in rows if r["kind"] == "defect"]
+    other = [f"{r['row']} ({r['kind']})" for r in rows if r["kind"] not in ("open", "off-both", "defect")]
     out = f"{len(rows)} PRODUCTION_GAP rows not modelled: " + ", ".join(gap)
     if dead:
         out += "; off in both engines and in live (live defect): " + ", ".join(dead)
+    if defect:
+        out += "; known engine defect in this window: " + ", ".join(defect)
     if other:
         out += "; engine and live can differ by setting: " + ", ".join(other)
     if universe not in (None, "", "today"):

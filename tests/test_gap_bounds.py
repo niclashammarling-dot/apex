@@ -64,3 +64,28 @@ def test_real_description_names_the_setting_rows():
     assert "engine and live can differ by setting: " in d
     for row in ("16 (optional)", "22b (different)", "25 (engine-only)"):
         assert row in d, d
+
+
+def test_a_defect_row_is_bounded_by_the_results_window(tmp_path):
+    """2026-12-04: the ETF-without-history fill (row 35) sits in OOS 2015-2018 only. A result starting before the
+    bound carries it as a known engine defect; one starting on or after it does not; unset, it is listed (the
+    question map's reading). Positive control: the real table's row 35 on the battery's two windows."""
+    from backend.backtest.gap_bounds import describe
+    p = tmp_path / "g.md"
+    p.write_text("| # | C | W | S | N |\n|---|---|---|---|---|\n| 1 | a | x | **yes** | |\n"
+                 "| 35 | e | x | **defect** before 2018-07-17 — z | |\n")
+    assert [(r["row"], r["kind"]) for r in open_rows(True, p, first_day="2015-01-02")] == [("35", "defect")]
+    assert open_rows(True, p, first_day="2019-01-02") == []
+    assert [r["row"] for r in open_rows(True, p)] == ["35"]
+    assert "known engine defect in this window: 35" in describe(True, p, first_day="2015-01-02")
+    assert "known engine defect" not in describe(True, p, first_day="2018-07-17")
+    oos = describe(True, first_day="2015-01-02")            # the battery's OOS window
+    is_ = describe(True, first_day="2019-01-02")            # its IS window
+    assert "known engine defect in this window: 35" in oos and "known engine defect" not in is_
+
+
+def test_the_battery_passes_its_window_start_to_the_bounds():
+    import inspect
+    from backend.backtest import battery_2026_10 as b
+    src = inspect.getsource(b.Runner.engine)
+    assert 'first_day=days[0].isoformat()' in src and src.count("first_day=") == 2
