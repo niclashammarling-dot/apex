@@ -81,7 +81,9 @@ def test_a_defect_row_is_bounded_by_the_results_window(tmp_path):
     assert "known engine defect" not in describe(True, p, first_day="2018-07-17")
     oos = describe(True, first_day="2015-01-02")            # the battery's OOS window
     is_ = describe(True, first_day="2019-01-02")            # its IS window
-    assert "known engine defect in this window: 35" in oos and "known engine defect" not in is_
+    assert "known engine defect in this window: 35" in oos
+    defect_is = is_.split("known engine defect in this window: ")[1].split(";")[0].split(", ")
+    assert "35" not in defect_is and {"36", "37", "38", "39"} <= set(defect_is)    # unbounded defects (12-04)
 
 
 def test_the_battery_passes_its_window_start_to_the_bounds():
