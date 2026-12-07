@@ -2187,6 +2187,18 @@ def insert_gate_cycle(job: str, trigger: str, started_at: str) -> int:
         conn.close()
 
 
+def earlier_cycle_errors(job: str, day: str, before_id: int | None) -> int:
+    """Scheduler cycles of `job` on UTC `day` (YYYY-MM-DD) that raised, other than `before_id`: the latch for the
+    first-raise mail (one per book and day, 2026-12-07). Raises on a read error; the caller mails anyway."""
+    conn = get_db()
+    try:
+        return conn.execute("SELECT COUNT(*) FROM gate_cycles WHERE job = ? AND trigger = 'scheduler' "
+                            "AND substr(started_at, 1, 10) = ? AND outcome LIKE 'error:%' AND id IS NOT ?",
+                            (job, day, before_id)).fetchone()[0]
+    finally:
+        conn.close()
+
+
 def finish_gate_cycle(cycle_id: int, outcome: str, reason: str | None,
                       stale_excluded: int | None = None, held_at_start: int | None = None,
                       max_positions: int | None = None) -> None:

@@ -2694,7 +2694,8 @@ def check105(db=None, now=None) -> None:
       WARNING   run_gate (demo) raised in the window, same key; or a cycle started more than _C105_UNFINISHED_MIN
                 minutes ago in the window with no outcome (killed or hung mid-cycle); or the table cannot be read.
       INFO      cycles read in the window and the error count.
-    Limit: read at the evening audit, so a session's raises are mailed that evening, not at the first raise.
+    The first scheduled raise of each book's UTC day also mails at the raise (gate/cycle._mail_first_raise, 2026-12-07);
+    this check is the ledger item and the day's count.
     `db`/`now` for tests; SKIPPED without apex.db.
     """
     from collections import defaultdict

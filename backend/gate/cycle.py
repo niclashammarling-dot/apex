@@ -83,9 +83,32 @@ def run_recorded(job: str, trigger: str, run: Callable[..., list]) -> list:
         results = run(cycle=cycle)
     except Exception as e:
         _finish(f"error: {e!r}"[:300])
+        if trigger == "scheduler":
+            _mail_first_raise(job, cycle_id, cycle.started_at, e)
         raise
     _finish("ok")
     return results
+
+
+def _mail_first_raise(job: str, cycle_id: int | None, started_at: str, err: Exception) -> None:
+    """Mail the first scheduled raise of the book's UTC day (2026-12-07; CHECK 105 only read raises at the evening
+    audit). The latch is gate_cycles itself: an earlier raise of the job today means it has mailed. An unreadable
+    latch mails anyway, saying so (fail loud: a duplicate mail is cheaper than a missed one). Never raises: the
+    cycle's own exception is what the scheduler must see."""
+    from backend.alerts import alert_gate_cycle_raised
+    from backend.db import earlier_cycle_errors
+    book = "live" if job == "run_live_gate" else "demo"
+    note = ""
+    try:
+        if earlier_cycle_errors(job, started_at[:10], cycle_id):
+            return
+    except Exception as e:
+        logger.warning(f"first-raise latch for {job} unreadable ({type(e).__name__}: {e}); mailing anyway")
+        note = f"\n\nThe one-a-day latch could not be read ({type(e).__name__}: {e}); this may repeat."
+    try:
+        alert_gate_cycle_raised(book, job, f"{type(err).__name__}: {err}"[:600], started_at, note)
+    except Exception as e:
+        logger.error(f"first-raise mail for {job} failed: {type(e).__name__}: {e}")
 
 
 def record_stale(cycle: GateCycle, stale: list[dict], runner: str, start: int = 0) -> None:

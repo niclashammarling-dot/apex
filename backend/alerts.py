@@ -386,6 +386,20 @@ def alert_cycle_watch_unreadable(cause: str, process: str) -> bool:
     return _dispatch(title, body)
 
 
+def alert_gate_cycle_raised(book: str, job: str, error: str, started_at: str, latch_note: str = "") -> bool:
+    """A scheduled gate cycle raised (2026-12-07, riktning Niclas: "bygg det idag … Med högst ett mejl per bok och dag
+    räcker det"). The first raise of the book's UTC day mails; later raises that day only reach gate_cycles, which
+    CHECK 105 reads at the evening audit (CRITICAL for live there, so this mail is an event, not a ledger item)."""
+    mode  = _mode_label()
+    title = f"[APEX {mode}] {book.upper()} gate cycle raised: entries stopped until it is fixed"
+    body  = (f"{job} raised at {started_at} UTC:\n{error}\n\n"
+             f"The cycle's error is in gate_cycles.outcome; every later cycle that raises today is recorded there "
+             f"without a mail (one per book and day). A raise on the roster (RosterUnavailable, R176 a) means "
+             f"data/tickers.json and its last good copy are both unreadable. CHECK 105 reports the day's count "
+             f"tonight.{latch_note}")
+    return _dispatch(title, body)
+
+
 def alert_gate_blocked(reason: str) -> None:
     mode  = _mode_label()
     title = f"[APEX {mode}] Gate Blocked"
@@ -435,6 +449,7 @@ ALERT_CLASSES = {
     "backend/alerts.py:alert_startup_catchup_failed":  "ledger",
     "backend/alerts.py:alert_cycles_stale":            "ledger",
     "backend/alerts.py:alert_cycle_watch_unreadable":  "ledger",   # gate freshness unknown (6b, 2026-12-07)
+    "backend/alerts.py:alert_gate_cycle_raised":       "event",    # first raise per book and day; CHECK 105 is the ledger item
     "backend/alerts.py:alert_gate_blocked":            "ledger",
     "backend/alerts.py:alert_gate_unknown":            "ledger",   # FILTERED_UNKNOWN: no rule covers the outcome
     "backend/live_trades_tracker.py:_protection_first_cycle": "ledger",   # a live position without its stop
