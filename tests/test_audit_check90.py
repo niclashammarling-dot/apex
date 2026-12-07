@@ -64,5 +64,5 @@ def test_the_lock_labels_prompt_is_read_against_the_window_since_the_previous_ch
     # 10-01/10-02 sit before the 10-19 change and stay out; 10-20 and 10-21 are the before-window
     assert "2/2 (100%) in the 14 days before 2026-11-02 vs 1/2 (50%) since" in out[0][1]
     assert "$1,000 (n=2) vs $700 (n=1)" in out[0][1]
-    assert "Review 2026-11-09" in out[0][1] and "lock labels" in out[0][1]
-    assert [s for s, _ in _run90(tmp_path, monkeypatch, GATE2, TRADES2, date(2026, 11, 10))] == ["INFO"]
+    assert "Review 2026-12-07" in out[0][1] and "lock labels" in out[0][1]
+    assert [s for s, _ in _run90(tmp_path, monkeypatch, GATE2, TRADES2, date(2026, 12, 8))] == ["INFO"]   # after the 12-07 review

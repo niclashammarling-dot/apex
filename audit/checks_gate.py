@@ -2043,8 +2043,11 @@ _C90_CHANGES = (
     # Lock labels: chain names and lock_results keys, gate-history stages, dependency note. The branch
     # merges 2026-10-31 and the serving backend picks it up at its next start (Monday 13:20); if the merge
     # moves, this date moves with it.
-    ("2026-11-02", "2026-11-09", "chain names, gate-history stages and the dependency note (lock labels)",
-     "Niclas 10-26: \"Sätt review om 2 veckor\""),
+    # Reviewed 2026-12-07 (R023, riktning Niclas: "behåll, nu när kriteriet är förseglat"): kept; the 11-09 date
+    # stood a month past its review (misleading register text, R149 b). Its next read is the sealed criterion, not a
+    # date: vault raw/notes/2026-12/2026-12-07-apex-lock5-read-criterion-sealed.md (>= 30 entries and >= 10 rejections).
+    ("2026-11-02", "2026-12-07", "chain names, gate-history stages and the dependency note (lock labels)",
+     "kept by Niclas 2026-12-07; next read by the sealed criterion, vault 2026-12-07-apex-lock5-read-criterion-sealed"),
 )
 _C90_PRIOR_DAYS = 28         # at most four weeks before the change
 
