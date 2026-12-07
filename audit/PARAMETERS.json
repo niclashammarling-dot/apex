@@ -1599,6 +1599,13 @@
       "tier": "ops",
       "source": "Three months of sessions for the median dollar volume column, recent enough that split and dividend adjustment barely moves close x volume. Report-only.",
       "date": "2026-12-02"
+    },
+    "backend/ticker_config.py::_TOUCH_EVERY_S": {
+      "value": 3600,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "How often a valid roster read refreshes the last good copy's mtime, so the copy's shown age is the time since the last valid read within an hour (R176 a, vault raw/notes/2026-12/2026-12-03-apex-6b-broad-catch-places-prep.md item 1: 'at most once an hour'). Display-only: no gate, size or exit reads it.",
+      "date": "2026-12-07"
     }
   }
 }
