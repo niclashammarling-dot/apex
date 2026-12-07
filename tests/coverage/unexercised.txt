@@ -395,7 +395,6 @@ backend/db.py::insert_ticker_history	money
 backend/db.py::latest_signals	money
 backend/db.py::prune_watchlist_auto	money
 backend/db.py::remove_watchlist	money
-backend/db.py::save_ticker_thresholds	money
 backend/db.py::set_pcr_dislocation	money
 backend/db.py::update_signal_gate	money
 backend/db.py::upsert_drift_alert	money
