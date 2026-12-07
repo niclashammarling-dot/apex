@@ -142,6 +142,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="APEX", version="1.0", lifespan=lifespan,
               default_response_class=_NaNSafeResponse)
+# The serving code's identity for routes that record it (the M4 reset, R174 a): routers cannot import backend.main.
+app.state.code_identity = CODE_IDENTITY
 
 # Read CORS origins from the environment so production deployments don't need
 # to modify source code. Falls back to the standard local dev addresses.

@@ -172,9 +172,8 @@ def live_gate_history():
             from backend.brokers import alpaca as broker
             acct = broker.get_account()
             cfg = get_live_config()
-            from backend.db import live_sample_rows
             from backend.gate import l0_portfolio
-            l0 = l0_portfolio.evaluate(acct, live_sample_rows(), cfg["starting_balance"])
+            l0 = l0_portfolio.evaluate_live(acct, cfg["starting_balance"])   # the gate's call, reset included
             if l0["reason"] == l0_portfolio.HALT_LOSS_CAP:
                 blocked_reason = f"daily loss cap — ${l0['day_loss']:,.0f} loss vs ${l0['l0_portfolio_loss_cap_max']:,.0f} cap"
             elif l0["reason"]:

@@ -4,7 +4,7 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from loguru import logger
 from pydantic import BaseModel, field_validator
 
@@ -1242,6 +1242,57 @@ def get_demo_config_state():
 
     from backend.demo_config import state
     return {"as_of": datetime.now(UTC).isoformat(), **state()}
+
+
+class M4ResetIn(BaseModel):
+    book: str
+    reason: str
+
+
+@router.post("/ops/m4-reset")
+def post_m4_reset(body: M4ResetIn, request: Request):
+    """Reset M4 rule 1 (the drawdown) in one book (R174 a, built 2026-12-07; vault
+    raw/notes/2026-12/2026-12-03-apex-m4-reset-button-prep.md). Refused unless the rule stands failed now (409); the
+    reason is required (422). The record's equity, peak and drawdown are computed here, never sent by the client, and
+    its host commit is the serving process's. Rules 2 and 3 are untouched; the 20 % guard is not lifted. The client
+    header guard (main.require_client_header) covers this route like every mutating /api route."""
+    from backend.db import insert_m4_reset
+    from backend.gate import l0_portfolio
+    if body.book not in ("live", "demo"):
+        raise HTTPException(status_code=422, detail=f"book must be live or demo, not {body.book!r}")
+    if not body.reason.strip():
+        raise HTTPException(status_code=422, detail="a reason is required")
+    ident = getattr(request.app.state, "code_identity", None)
+    if not ident or not ident.get("commit"):
+        raise HTTPException(status_code=503, detail="the serving code's identity is unknown; no reset recorded")
+    now = l0_portfolio.rule1_now(body.book)
+    if not now["failed"]:
+        raise HTTPException(status_code=409, detail=(
+            f"M4 rule 1 does not stand failed in {body.book}: drawdown {now['drawdown']['drawdown']:.2%} "
+            f"< {now['max']:.0%}; nothing to reset"))
+    dd = now["drawdown"]
+    rec = insert_m4_reset(body.book, now["rule"], dd["equity"], dd["peak"], dd["drawdown"], body.reason.strip(),
+                          ident["commit"], bool(ident.get("dirty")))
+    logger.warning(f"M4 reset ({body.book}): rule 1 window restarts at equity ${dd['equity']:,.2f} "
+                   f"(peak was ${dd['peak']:,.2f}, drawdown {dd['drawdown']:.2%}); reason: {rec['reason']}")
+    return rec
+
+
+@router.get("/ops/m4-resets")
+def get_m4_resets():
+    """Per book: M4 rule 1 now (drawdown, peak, equity, verdict, the newest reset) and the 20 % guard's room; and every
+    reset record. The Settings tab's M4 reset and the Test tab's card read it."""
+    from datetime import UTC, datetime
+
+    from backend.db import list_m4_resets
+    from backend.gate import l0_portfolio
+    books = {}
+    for b in ("live", "demo"):
+        try:
+            books[b] = l0_portfolio.rule1_now(b)
+        except Exception as e:                      # one book's failure is shown, never hides the other
+            books[b] = {"book": b, "error": f"{type(e).__name__}: {e}"}
+    return {"as_of": datetime.now(UTC).isoformat(), "books": books, "records": list_m4_resets()}
 
 
 @router.get("/ops/roster")

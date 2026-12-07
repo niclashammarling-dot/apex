@@ -437,9 +437,8 @@ def _run(cycle: GateCycle) -> list[dict]:
     # reached once broker and APEX are confirmed to agree, so a trip here is a genuine loss, not a
     # snapshot artifact. The daily cap is a share of current equity; downstream readers (L5's
     # risk_limits) see the effective dollar cap through cfg.
-    from backend.db import live_sample_rows
     from backend.gate import l0_portfolio
-    l0 = l0_portfolio.evaluate(acct, live_sample_rows(), cfg["starting_balance"])
+    l0 = l0_portfolio.evaluate_live(acct, cfg["starting_balance"])     # with the newest M4 reset (R174 a)
     cfg["l0_portfolio_loss_cap_max"] = l0["l0_portfolio_loss_cap_max"]
     if l0["reason"]:
         today = _ny_today()

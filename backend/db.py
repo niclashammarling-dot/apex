@@ -463,6 +463,33 @@ def init_db(allow_production: bool = False) -> None:
             CREATE TRIGGER IF NOT EXISTS stop_ratchet_log_no_delete BEFORE DELETE ON stop_ratchet_log
             BEGIN SELECT RAISE(ABORT, 'stop_ratchet_log is append-only'); END;
 
+            -- M4 drawdown resets (R174 a, built 2026-12-07; vault raw/notes/2026-12/2026-12-03-apex-m4-reset-button-prep.md).
+            -- One row per human reset of M4 rule 1 (the drawdown) in one book. The values are computed by the route at
+            -- the moment of the reset, never typed; the reason is required. The newest row is the drawdown's window
+            -- start: its equity is the new peak and only trades closed after reset_at fold in. Rules 2 and 3 never
+            -- read it (an expectancy halt clears only through a new frozen reference with its own ruling). host_commit
+            -- is the commit the serving process loaded at its start (main.CODE_IDENTITY), not HEAD. Append-only.
+            CREATE TABLE IF NOT EXISTS m4_resets (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                book        TEXT    NOT NULL CHECK (book IN ('live', 'demo')),
+                reset_at    TEXT    NOT NULL,    -- UTC ISO
+                rule        TEXT    NOT NULL,
+                equity      REAL    NOT NULL,
+                peak        REAL    NOT NULL,
+                drawdown    REAL    NOT NULL,
+                reason      TEXT    NOT NULL CHECK (length(trim(reason)) > 0),
+                host_commit TEXT    NOT NULL,
+                host_dirty  INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_m4_resets_book ON m4_resets(book, reset_at);
+
+            CREATE TRIGGER IF NOT EXISTS m4_resets_no_update BEFORE UPDATE ON m4_resets
+            BEGIN SELECT RAISE(ABORT, 'm4_resets is append-only'); END;
+
+            CREATE TRIGGER IF NOT EXISTS m4_resets_no_delete BEFORE DELETE ON m4_resets
+            BEGIN SELECT RAISE(ABORT, 'm4_resets is append-only'); END;
+
             -- l5_token_usage: no writer since 2026-10-10 (no reader after CHECK 52's retirement);
             -- history kept.
             CREATE TABLE IF NOT EXISTS l5_token_usage (
@@ -2060,6 +2087,40 @@ def get_session_flags(since: str, until: str | None = None) -> list[dict]:
     try:
         q = "SELECT * FROM session_flags WHERE date >= ?" + (" AND date < ?" if until else "") + " ORDER BY date"
         return [dict(r) for r in conn.execute(q, (since, until) if until else (since,)).fetchall()]
+    finally:
+        conn.close()
+
+
+def insert_m4_reset(book: str, rule: str, equity: float, peak: float, drawdown: float, reason: str,
+                    host_commit: str, host_dirty: bool) -> dict:
+    """Append one M4 reset (R174 a) and return it as stored."""
+    now = datetime.now(timezone.utc).isoformat()
+    conn = get_db()
+    try:
+        cur = conn.execute("INSERT INTO m4_resets (book, reset_at, rule, equity, peak, drawdown, reason, host_commit, "
+                           "host_dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                           (book, now, rule, equity, peak, drawdown, reason, host_commit, int(bool(host_dirty))))
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM m4_resets WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+def latest_m4_reset(book: str) -> dict | None:
+    """The book's newest M4 reset, the drawdown's window start; None before the first."""
+    conn = get_db()
+    try:
+        r = conn.execute("SELECT * FROM m4_resets WHERE book = ? ORDER BY reset_at DESC, id DESC LIMIT 1",
+                         (book,)).fetchone()
+        return dict(r) if r else None
+    finally:
+        conn.close()
+
+
+def list_m4_resets() -> list[dict]:
+    conn = get_db()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM m4_resets ORDER BY reset_at DESC, id DESC").fetchall()]
     finally:
         conn.close()
 

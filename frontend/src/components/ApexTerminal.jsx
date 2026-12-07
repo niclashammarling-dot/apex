@@ -15,6 +15,7 @@ import ConfigChangesPanel from "./ConfigChangesPanel.jsx";
 import LiveConfigPanel from "./LiveConfigPanel.jsx";
 import DemoConfigPanel from "./DemoConfigPanel.jsx";
 import RosterPanel from "./RosterPanel.jsx";
+import M4ResetPanel from "./M4ResetPanel.jsx";
 import RegimeBayes   from "./RegimeBayes.jsx";
 import Watchlist     from "./Watchlist.jsx";
 import DemoTradeLog  from "./DemoTradeLog.jsx";
@@ -746,6 +747,15 @@ function TestView({ D }) {
           </div>
           <div className="t-card-body">
             <RosterPanel />
+          </div>
+        </div>
+        <div className="t-card">
+          <div className="t-card-head">
+            <div className="t-card-title">M4 RESETS</div>
+            <div className="t-meta">RULE 1 PER BOOK · APPEND-ONLY RECORDS · RESET IN SETTINGS (R174)</div>
+          </div>
+          <div className="t-card-body">
+            <M4ResetPanel />
           </div>
         </div>
         <div className="t-card">

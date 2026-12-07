@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, Component } from "react";
 import RotationForecast  from "./components/RotationForecast.jsx";
 import SectorRotation    from "./components/SectorRotation.jsx";
 import ApexTerminal      from "./components/ApexTerminal.jsx";
+import M4ResetTab        from "./components/M4ResetTab.jsx";
 
 // ── Modal / overlay CSS only ──────────────────────────────────────────────────
 const CSS = `
@@ -627,6 +628,7 @@ function SettingsModal({ settings, tickers, locks, onSave, onTickerAdd, onTicker
         <div className="settings-tabs">
           <button className={`settings-tab ${activeTab === "thresholds" ? "active" : ""}`} onClick={() => setActiveTab("thresholds")}>Thresholds</button>
           <button className={`settings-tab ${activeTab === "tickers"    ? "active" : ""}`} onClick={() => setActiveTab("tickers")}>Tickers</button>
+          <button className={`settings-tab ${activeTab === "m4reset"    ? "active" : ""}`} onClick={() => setActiveTab("m4reset")}>M4 reset</button>
         </div>
         {activeTab === "thresholds" && (
           <>
@@ -642,6 +644,12 @@ function SettingsModal({ settings, tickers, locks, onSave, onTickerAdd, onTicker
           <>
             <div className="modal-sub" style={{ marginBottom: 16 }}>Add or remove tickers per sector. Changes apply on the next poll cycle.</div>
             <TickersTab tickers={tickers} onAdd={onTickerAdd} onRemove={onTickerRemove} />
+          </>
+        )}
+        {activeTab === "m4reset" && (
+          <>
+            <div className="modal-sub" style={{ marginBottom: 16 }}>Resets M4 rule 1 (the realised drawdown) in one book, only while it stands failed. The expectancy rule, the daily cap and the 20 % guard are not reset (R174 a).</div>
+            <M4ResetTab />
           </>
         )}
         <div className="modal-actions" style={{ marginTop: 16 }}>
