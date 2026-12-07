@@ -27,9 +27,13 @@ def daily_returns(equity_curve: list[dict]) -> pd.Series:
     return s.pct_change().dropna()
 
 
-def max_drawdown(returns: pd.Series) -> float:
+def max_drawdown(returns: pd.Series, from_start: bool = True) -> float:
+    """Largest fall from a running peak of wealth, which starts at 1.0 (PRODUCTION_GAP row 38, fixed 2026-12-07):
+    a loss from the first session is a drawdown. `from_start=False` is the code before (the peak began at the first
+    day's wealth, so OOS R2 read 11.57 % against 11.81 % on the equity curve), kept for re-reading archived results.
+    The engines' own figure (`_compute_metrics`) starts at the start balance, the same definition."""
     wealth = (1 + returns).cumprod()
-    peak   = wealth.cummax()
+    peak   = wealth.cummax().clip(lower=1.0) if from_start else wealth.cummax()
     return float(((peak - wealth) / peak).max()) if len(wealth) else 0.0
 
 

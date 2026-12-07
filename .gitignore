@@ -23,6 +23,7 @@ data/*.db-shm
 data/*.db-wal
 data/*.parquet
 data/backtest_cache/
+data/backtest_coverage/
 backend/data/*.db
 logs/
 

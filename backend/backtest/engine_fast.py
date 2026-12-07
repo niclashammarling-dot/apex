@@ -143,6 +143,7 @@ def run(
     cooloff_per_exit:    bool       = True,    # False: the per-exit window before 6f3921d (row 23)
     session_calendar:    bool       = True,    # False: days held counted in weekdays, before row 36's fix (2026-12-07)
     exposure_on_start:   bool       = True,    # False: sector exposure over the current cash balance, before row 37's fix
+    fill_floor_low:      bool       = True,    # False: a slipped stop fill may sit below the bar's low, before row 39's fix
     # Size cell (ruled 2026-10-19): a fixed fraction in place of ev_kelly's half-Kelly, and a
     # per-day book multiplier (missing day: 0, no exposure) capped at DEMO_MAX_POSITION_SIZE.
     size_fixed:          float | None = None,
@@ -330,6 +331,7 @@ def run(
             peak_from_high=peak_from_high,
             peak_haircut=peak_haircut,
             session_calendar=session_calendar,
+            fill_floor_low=fill_floor_low,
         )
         for ct in closed_today:
             trade  = ct["_trade"]
@@ -702,7 +704,7 @@ def precompute(start_date: str, end_date: str) -> dict:
         _save_signal_cache(signal_cache, sig_key)
 
     logger.info(f"precompute: complete — {len(signal_cache)} signal cache entries")
-    return {
+    pre = {
         "window":        (start_date, end_date),
         "raw_data":      raw_data,
         "ticker_sector": ticker_sector,
@@ -716,6 +718,14 @@ def precompute(start_date: str, end_date: str) -> dict:
         "rs_cache":      rs_cache,
         "signal_cache":  signal_cache,
     }
+    # Coverage census (2026-12-07, ruled 2026-12-04): the window's gap days per input and what each consumer holds on
+    # them, on pre["coverage"] and in data/backtest_coverage/ for CHECK 106 (backend/backtest/coverage.py).
+    from backend.backtest.coverage import attach
+    cov = attach(pre)
+    if cov["gaps"]:
+        logger.info(f"precompute: coverage gaps in {len(cov['gaps'])} input(s): "
+                    + ", ".join(f"{t} {len(g['gap_days'])}d" for t, g in sorted(cov["gaps"].items())))
+    return pre
 
 
 # ── Cache builders ────────────────────────────────────────────────────────────
@@ -1152,6 +1162,7 @@ def _check_exits_fast(
     peak_from_high: bool = True,
     peak_haircut: float = 0.0,
     session_calendar: bool = True,
+    fill_floor_low: bool = True,
 ) -> list[dict]:
     # See engine.py::_check_exits for the full derivation of this fix
     # (2026-08-17/18) — this function carried the identical defect.
@@ -1188,7 +1199,7 @@ def _check_exits_fast(
                 today_str=today_str, stats=parity_stats,
                 ratchet_from_high=ratchet_from_high,
                 **({} if stop_slip is None else {"stop_slip": stop_slip}),
-                intraday_tp=intraday_tp, tp_first=tp_first,
+                intraday_tp=intraday_tp, tp_first=tp_first, fill_floor_low=fill_floor_low,
             )
             if hit is not None:
                 fill, reason, outcome = hit

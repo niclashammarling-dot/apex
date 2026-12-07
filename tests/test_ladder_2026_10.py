@@ -62,7 +62,7 @@ def test_simulate_reproduces_the_engines_exit_on_the_same_trade():
     pre = synthetic_precomputed()
     P = ld.panels(pre)
     kw = {k: v for k, v in RUN_KW.items()
-          if k not in ("stop_slip", "intraday_tp", "peak_from_high", "session_calendar", "exposure_on_start")}
+          if k not in ("stop_slip", "intraday_tp", "peak_from_high", "session_calendar", "exposure_on_start", "fill_floor_low")}
     kw.update(take_profit_pct=0.06, stop_loss_pct=0.05, profit_lock_trigger_pct=0.04, profit_lock_trail_pct=0.01,
               time_stop_days=10)
     res = ef.run(START.isoformat(), END.isoformat(), precomputed=pre, **kw)
@@ -110,7 +110,8 @@ def test_simulate_uses_the_selected_peak_model(monkeypatch):
     # --peak close reproduces the pre-R9 engine trade for trade (the T4 attribution rests on it).
     pre = synthetic_precomputed()
     P = ld.panels(pre)
-    kw = {k: v for k, v in RUN_KW.items() if k not in ("stop_slip", "intraday_tp")}      # keeps peak_from_high=False
+    kw = {k: v for k, v in RUN_KW.items()      # keeps peak_from_high=False; drops the reverts of rows 36, 37 and 39
+          if k not in ("stop_slip", "intraday_tp", "session_calendar", "exposure_on_start", "fill_floor_low")}
     kw.update(take_profit_pct=0.06, stop_loss_pct=0.05, profit_lock_trigger_pct=0.04, profit_lock_trail_pct=0.01,
               time_stop_days=10)
     res = ef.run(START.isoformat(), END.isoformat(), precomputed=pre, **kw)

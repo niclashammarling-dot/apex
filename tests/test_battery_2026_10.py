@@ -426,7 +426,7 @@ def test_signal_edge_needs_four_of_five_starts():
 
 def test_etf_reader_needs_start0_and_eleven_of_twenty():
     s = FakeStore()
-    e = lambda pf: {"engine": {"profit_factor": pf, "cagr": 0.05, "max_drawdown": 0.1}}
+    e = lambda pf: {"engine": {"profit_factor": pf, "cagr": 0.05, "max_drawdown": 0.1}, "summary": {"max_drawdown": 0.1}}
     for st in bt.starts():
         s.put(bt.unit("IS", bt.R2, st, l2_risk_etf_penalty=None), e(1.0))
         for r in bt.ETF_RATES:
@@ -437,6 +437,21 @@ def test_etf_reader_needs_start0_and_eleven_of_twenty():
     assert v["grid"]["0.15"]["floors"]["-1.0"]["meets_starts"] == "11/20" and v["rules"][0]["passed"] is True
     assert v["grid"]["0.2"]["floors"]["-1.0"]["passes"] is False            # 15/20 but not at start 0
     assert "engine_fast" in v["read"] and "engine.py" in v["read"]
+
+
+def test_etf_reader_reads_the_one_drawdown_definition():
+    # PRODUCTION_GAP row 38 (2026-12-07): the ETF card reads profit_metrics' drawdown (the unit's summary), as every
+    # other cell, not the engine's. Fails on the parent: a CAGR arm whose summary drawdown is 3 points worse passes there.
+    s = FakeStore()
+    e = lambda cagr, dd: {"engine": {"profit_factor": 1.0, "cagr": cagr, "max_drawdown": 0.10},
+                          "summary": {"max_drawdown": dd}}
+    for st in bt.starts():
+        s.put(bt.unit("IS", bt.R2, st, l2_risk_etf_penalty=None), e(0.05, 0.10))
+        for r in bt.ETF_RATES:
+            for f in bt.ETF_FLOORS:
+                s.put(bt.unit("IS", bt.R2, st, l2_risk_etf_penalty=r, l2_risk_etf_floor=f), e(0.06, 0.13))
+    v = bt.read_etf(s)
+    assert v["grid"]["0.15"]["floors"]["-1.0"]["max_drawdown"] == 0.13 and v["rules"][0]["passed"] is False
 
 
 # ── Flips and their attribution (7C) ──────────────────────────────────────────
@@ -455,7 +470,7 @@ class AnyStore(FakeStore):
         yrs = {str(y): {"calmar": 1.0, "max_drawdown": 0.1, "total_return": 0.1} for y in range(2015, 2027)}
         folds = {f: {"calmar": 1.0, "max_drawdown": 0.1, "total_return": 0.1}
                  for w in bt.EVENT_FOLDS.values() for f in w}
-        return {"summary": {"calmar": 1.0, "expectancy": {"usd": {"mean": 1.0}}, "total_return": 0.1,
+        return {"summary": {"calmar": 1.0, "expectancy": {"usd": {"mean": 1.0}}, "total_return": 0.1, "max_drawdown": 0.1,
                             "vs_spy_tbill": {"alpha_annual": 0.0, "t_alpha": 0.0}},
                 "spy_em": {"tbill": {"calmar": 2.0}}, "years": yrs, "folds": folds, "equity_curve": eq,
                 "engine": {"profit_factor": 1.0, "cagr": 0.05, "max_drawdown": 0.1, "total_trades": 1}, "trade_log": [],

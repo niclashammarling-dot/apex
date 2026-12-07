@@ -246,6 +246,7 @@ def check_intraday_bracket(
     stop_slip: tuple[float, float] = (STOP_SLIP_INTRADAY_PCT, STOP_SLIP_GAP_PCT),
     intraday_tp: bool = True,
     tp_first: bool = False,
+    fill_floor_low: bool = True,
 ) -> tuple[float, str, str] | None:
     """
     Did either leg of this trade's bracket fill inside today's bar?
@@ -312,6 +313,11 @@ def check_intraday_bracket(
     fill   = bar.open if gap_stop else stop_price
     # R7 — the live fill lands below the modelled price (market order after trigger).
     fill  *= 1.0 - (stop_slip[1] if gap_stop else stop_slip[0])
+    # The slipped fill never leaves the bar: a market sell fills at a price that traded (PRODUCTION_GAP row 39, fixed
+    # 2026-12-07). Until then a gap fill of open x (1 - 0.5 %) could land below the low (61 of 1,682 IS R2 exits).
+    # fill_floor_low=False is the code before, for the battery's revert (FIXES).
+    if fill_floor_low and fill < bar.low:
+        fill = bar.low
 
     # R3 — the bar also reached the target. The stop wins, but the collision is
     # counted, and separately the subset whose sign this rule flips.

@@ -854,13 +854,16 @@ def read_etf(store: Store) -> dict:
     1.12 between neighbours). The criterion was written 2026-07-17 for engine.py; here it is
     read on engine_fast, so the 0.15 decision's evidence is not of its 07-17 form."""
     from backend.backtest.etf_penalty_sweep import _meets_criterion
-    null = lambda s: store.get(unit("IS", R2, s, l2_risk_etf_penalty=None))["engine"]
+    # One drawdown definition for every cell (PRODUCTION_GAP row 38, 2026-12-07): profit_metrics' from the unit's
+    # equity curve, as the other cells read, not the engine's rounded figure. Both are fractions.
+    m = lambda rec: {**rec["engine"], "max_drawdown": rec["summary"]["max_drawdown"]}
+    null = lambda s: m(store.get(unit("IS", R2, s, l2_risk_etf_penalty=None)))
     nulls = [null(s) for s in starts()]
     grid = {}
     for r in ETF_RATES:
         row = {}
         for f in ETF_FLOORS:
-            arm = [store.get(unit("IS", R2, s, l2_risk_etf_penalty=r, l2_risk_etf_floor=f))["engine"] for s in starts()]
+            arm = [m(store.get(unit("IS", R2, s, l2_risk_etf_penalty=r, l2_risk_etf_floor=f))) for s in starts()]
             met = [_meets_criterion(a, n) for a, n in zip(arm, nulls)]
             e = arm[0]
             row[str(f)] = {"profit_factor": e["profit_factor"], "cagr": e["cagr"], "max_drawdown": e["max_drawdown"],
@@ -1164,6 +1167,8 @@ class Runner:
         layer = bool(kw.get("regime_layer", False))
         res["gap_bounds"] = describe(layer, universe=kw.get("universe"), first_day=days[0].isoformat())
         res["gaps"] = open_rows(regime_layer=layer, first_day=days[0].isoformat())   # window-bounded defects (row 35)
+        from backend.backtest.coverage import gap_summary
+        res["coverage_gaps"] = gap_summary(pre, days[0].isoformat())   # the census's gap days in this unit (CHECK 106)
         return res, kw
 
     def run(self, u: Unit) -> dict:
@@ -1192,13 +1197,13 @@ class Runner:
                     "expectancy": pm.expectancy(closed), "total_return": float((1 + r).prod() - 1),
                     "max_drawdown": pm.max_drawdown(r), "calmar": pm.calmar(r),
                     "alpha_tbill": pm.alpha_beta(r, m, mk["rf"])["alpha_annual"], "spy_em_calmar": pm.calmar(em),
-                    "gap_bounds": res["gap_bounds"]}
+                    "gap_bounds": res["gap_bounds"], "coverage_gaps": res.get("coverage_gaps")}
         summ = pm.summary(res, mk["spy"], 0.0)
         summ["vs_spy_tbill"] = pm.summary(res, mk["spy"], mk["rf"])["vs_spy"]
         rec = {"unit": u.key(), "window": u.window, "start": u.start, "first_day": days[0].isoformat(),
                "kwargs": kw, "regime_patch": dict(u.regime), "vix9d_kelly": u.vix9d_kelly,
                "vix9d_missing_days": missing, "commit": self.commit,
-               "gaps": res["gaps"], "gap_bounds": res["gap_bounds"],
+               "gaps": res["gaps"], "gap_bounds": res["gap_bounds"], "coverage_gaps": res.get("coverage_gaps"),
                "summary": summ, "years": years_of(r), "folds": folds_of(r, u.window),
                "engine": {k: res[k] for k in ("profit_factor", "cagr", "max_drawdown", "total_trades", "win_rate")},
                "entries_per_day": _entries_per_day(res["trade_log"]),

@@ -1620,6 +1620,13 @@
       "tier": "ops",
       "date": "2026-12-07",
       "source": "CHECK 105: a cycle with no outcome this long after its start never finished (killed or hung); three 20-min gate intervals, so a slow cycle still running is not flagged. Measured at build: 0 of 1,694 rows without an outcome. Report-only."
+    },
+    "backend/backtest/coverage.py::WARMUP": {
+      "value": {"sector_etf": 19, "spy": 49, "vix": 0, "ticker": 54},
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-07",
+      "source": "Coverage census: sessions after an input's first close before its consumers' longest lookback is full, read from the producers: _build_etf_cache's MA20 (19), _build_spy_cache's MA50 (49), the VIX close (0), _build_signal_cache's 55-bar minimum (54). A gap day is a window session before that. Report-only (CHECK 106); changes no trade."
     }
   }
 }

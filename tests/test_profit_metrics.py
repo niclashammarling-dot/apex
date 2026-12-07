@@ -44,6 +44,14 @@ def test_drawdown_cagr_calmar_on_a_known_path():
     assert math.isclose(pm.calmar(r), pm.cagr(r) / 0.5)
 
 
+def test_drawdown_holds_the_starting_wealth():
+    # PRODUCTION_GAP row 38 (2026-12-07): a loss from the first session is a drawdown. Fails on the parent (0.0).
+    r = pd.Series([-0.10, 0.05], index=IDX[:2])            # wealth 1.0 → 0.9 → 0.945
+    assert math.isclose(pm.max_drawdown(r), 0.10)
+    assert pm.max_drawdown(r, from_start=False) == 0.0     # the code before
+    assert math.isclose(pm.calmar(r), pm.cagr(r) / 0.10)
+
+
 def test_expectancy_and_ci():
     trades = [{"pnl": p, "pnl_pct": p / 1000} for p in (10.0, -5.0, 20.0, -5.0)]
     e = pm.expectancy(trades)

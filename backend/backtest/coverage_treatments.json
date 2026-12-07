@@ -1,0 +1,23 @@
+{
+ "about": "Stated treatment of each coverage gap, per consumer, read by CHECK 106 against each battery window's census (backend/backtest/coverage.py). A statement is the exact set of distinct values the consumer holds on the gap days. Each entry cites the PRODUCTION_GAP row that owns it; a change in what a producer writes there must change the statement in the same commit. Values registered 2026-12-07 from the census of IS 2019-01-02..2026-10-16 and OOS 2015-01-02..2018-12-31 (measured).",
+ "treatments": [
+  {
+   "kind": "sector_etf",
+   "row": "35",
+   "note": "XLC (OOS 890 days) and XLRE (OOS 212). etf_cache writes the 0.85 penalty through the NaN comparison: the defect, stated as written until row 35's treatment is ruled (exclude or neutral). rs_cache: its tickers pass the leading-RS filter (true) before the ETF's first close, then mixed during the 5-day warm-up. etf_return_live: null (no penalty input) below 5 closes, a value after.",
+   "consumers": {
+    "etf_cache": {"values": [0.85]},
+    "rs_cache": {"values": [[false, true], [true]]},
+    "etf_return_live": {"values": ["value", null]}
+   }
+  },
+  {
+   "kind": "ticker",
+   "row": "40",
+   "note": "A roster ticker before its first close and its 55-bar minimum: no signal row (IS MRNA 38 days; OOS HWM 516, MRNA 1,005, SPOT 871).",
+   "consumers": {
+    "signal_cache": {"values": ["absent"]}
+   }
+  }
+ ]
+}

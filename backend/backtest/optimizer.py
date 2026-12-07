@@ -267,18 +267,28 @@ def _date_range() -> tuple[str, str]:
 # measurement on purpose. A stored number without its validity condition is
 # exactly the stale-fact shape this codebase keeps digging out.
 NOISE_FLOOR = {
-    "measured":  "2026-11-08",
+    "measured":  "2026-12-07",
     "n_runs":    6,
-    "mean":      0.62,
-    "sigma":     0.067,
-    "range":     0.176,
-    "threshold": 0.19,
-    "kept_mean": 4.3,
-    "kept_sigma": 1.4,
-    "discarded": [0, 15, 1, 46, 2, 13],   # per run, all FLOOR_WIN_RATE, all stop_loss_pct 0.03-0.04
+    "mean":      0.513,
+    "sigma":     0.145,
+    "range":     0.414,
+    "threshold": 0.41,
+    "kept_mean": 6.8,
+    "kept_sigma": 2.9,
+    "discarded": [0, 0, 0, 22, 1, 0],   # per run, all FLOOR_WIN_RATE
     "roster": {"n_tickers": 103, "hash": "6fa09571"},   # scripts/noise_floor_runs.py roster(); not in the key
-    "objective_hash": "f1655df1",   # set by _objective_hash() at measurement time; re-keyed 2026-11-21, 2026-11-28, 2026-11-29, see below
+    "objective_hash": "5adf09be",   # set by _objective_hash() at measurement time
 }
+# Re-measured 2026-12-07 (was 0.19 / σ 0.067 from 2026-11-08, hash f1655df1): the engine fix of PRODUCTION_GAP rows
+# 36, 37 and 39 changes every run (time stop on NYSE sessions, sector exposure over the starting balance, stop fills
+# floored at the bar's low), so a re-key without a measurement would not hold. Six cold starts, seeds 0-5, 200
+# experiments each, window 2026-03-09 -> 2026-12-04, same start score 0.03158 in all six, hash unchanged across the
+# runs, Nones traced = discarded (CONTROL OK); output /home/promenix/apex-battery/noise-floor-2026-12-07/summary.json.
+# The producer block names 04172f5; the tree measured was that commit plus the uncommitted rows 38/39 and coverage
+# census diff, committed next as one change (the hash 5adf09be is that tree's engine_fast). The threshold more than
+# doubled; run 3 (seed 3, best 0.228, 22 of 200 discarded on the win-rate floor) is most of the range, and without
+# it the range is 0.109. Range is the larger route (0.414 against 2σ√2 0.411). Read in vault
+# raw/notes/2026-12/2026-12-07-apex-engine-fix-rows-36-39-and-the-coverage-census.md.
 # Re-keyed 2026-11-29 without a new measurement (was 100bdeeb): engine_fast.py gained M5 (A)'s point-in-time masks
 # (R156). Every changed logic line sits under `universe is not None` (the candidate pool, the regime timeline), which the
 # optimizer never sets (no 'universe' in this file); unset, the run is the parent's plus a "universe" field in the

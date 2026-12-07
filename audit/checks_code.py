@@ -919,7 +919,7 @@ CHECK76_ACCEPTED_FAST_ONLY = {"precomputed", "regime_layer",   # regime_layer: r
                               # default True is the fixed engine, as engine.py (2026-10-19)
                               "vix_block_inclusive", "macro_blackout", "cooloff_per_exit",
                               # Reverts of PRODUCTION_GAP rows 36 and 37 (2026-12-07); engine.py has the fixes only
-                              "session_calendar", "exposure_on_start",
+                              "session_calendar", "exposure_on_start", "fill_floor_low",
                               # Size cell: fixed fraction and per-day book multiplier, off by default (2026-10-19)
                               "size_fixed", "exposure_factor",
                               # T5 sizing without the score: fixed dollars and a random fraction, off by default (2026-10-20)
@@ -1555,6 +1555,65 @@ def check104(led=None, today=None) -> None:
          f"{len(cl.open_items(led))} open item(s), {len(late)} past the bundle they reached")
 
 
+def check106(census_dir: Path | None = None, treatments: Path | None = None, gap_file: Path | None = None) -> None:
+    """
+    CHECK 106 — Backtest coverage gaps against their stated treatment (built 2026-12-07; ruled 2026-12-04, strong
+    form, vault raw/notes/2026-12/2026-12-04-apex-a-known-gap-traced-to-one-consumer-the-other-wrote-a-penalty.md).
+
+    Row 35's founding case: XLC and XLRE had no history in OOS 2015-2018; the gap was named in three
+    pre-registrations as neutral for the regime layer, and the ETF multiplier wrote it as the 0.85 penalty on 890
+    days. `engine_fast.precompute` writes each window's census (backend/backtest/coverage.py: gap days per input,
+    and the distinct values each consumer holds on them) to data/backtest_coverage/<start>_<end>.json.
+      WARNING  per battery window: no census file; a census older than the engine (digest differs); a gap with no
+               stated treatment in backend/backtest/coverage_treatments.json; a consumer the treatment leaves out;
+               a measured value that differs from the stated one; a treatment citing a PRODUCTION_GAP row that does
+               not exist. A row that only names a gap does not silence it.
+      INFO     per window, inputs with gap days and that every consumer matches its statement.
+    Arguments for tests.
+    """
+    import json
+    from backend.backtest import coverage as cv
+    from backend.backtest.battery_2026_10 import WINDOWS
+    from backend.backtest.gap_bounds import gap_rows
+    name = "Backtest coverage gaps against their stated treatment"
+    census_dir = census_dir or cv.CENSUS_DIR
+    treatments = treatments or cv.TREATMENTS
+    try:
+        stated = json.loads(treatments.read_text())["treatments"]
+    except (OSError, ValueError, KeyError) as e:
+        flag(106, name, "WARNING", str(treatments.relative_to(REPO)) if treatments.is_relative_to(REPO) else str(treatments),
+             f"did not evaluate: the treatment register is unreadable ({type(e).__name__}: {e})")
+        return
+    rows = {r["row"] for r in gap_rows(gap_file)}
+    for t in stated:
+        if str(t.get("row")) not in rows:
+            flag(106, name, "WARNING", "backend/backtest/coverage_treatments.json",
+                 f"treatment for {t.get('input') or t.get('kind')} cites PRODUCTION_GAP row {t.get('row')}, "
+                 f"which does not exist")
+    digest = cv.engine_digest()
+    for w, (a, b) in WINDOWS.items():
+        path = census_dir / f"{a}_{b}.json"
+        where = f"data/backtest_coverage/{path.name}"
+        try:
+            cov = json.loads(path.read_text())
+        except FileNotFoundError:
+            flag(106, name, "WARNING", where, f"{w} {a}..{b}: no census; run precompute for the window "
+                 f"(the battery does) so its gap days are measured before a result from it is read")
+            continue
+        except (OSError, ValueError) as e:
+            flag(106, name, "WARNING", where, f"did not evaluate {w}: census unreadable ({type(e).__name__}: {e})")
+            continue
+        if cov.get("engine_digest") != digest:
+            flag(106, name, "WARNING", where, f"{w}: census written under engine digest {cov.get('engine_digest')}, "
+                 f"now {digest}; re-run precompute for the window")
+        diffs = cv.compare(cov, stated)
+        for line in diffs:
+            flag(106, name, "WARNING", where, f"{w}: {line}")
+        if not diffs:
+            flag(106, name, "INFO", where, f"{w}: {len(cov['gaps'])} input(s) with gap days, every consumer as "
+                 f"stated")
+
+
 def run() -> None:
     check3()
     check6()
@@ -1583,3 +1642,4 @@ def run() -> None:
     check18()
     check20()
     check104()
+    check106()
