@@ -37,3 +37,13 @@ def test_any_other_database_error_raises(monkeypatch, err):
 def test_saved_thresholds_are_read_back():
     db.save_ticker_thresholds({"Technology": 0.71})
     assert db.get_ticker_thresholds()["Technology"] == 0.71
+
+
+def test_the_sector_regime_path_no_longer_reads_a_database_error_as_no_calibration(monkeypatch):
+    # Fails on the parent: sector_regime._get_ticker_thresholds caught it and returned {}.
+    from backend import sector_regime
+    monkeypatch.setattr(db, "get_db", lambda: _Conn(sqlite3.OperationalError("database is locked")))
+    with pytest.raises(sqlite3.OperationalError):
+        sector_regime._get_ticker_thresholds()
+    monkeypatch.setattr(db, "get_db", lambda: _Conn(sqlite3.OperationalError("no such table: ticker_thresholds")))
+    assert sector_regime._get_ticker_thresholds() == {}

@@ -52,12 +52,12 @@ VELOCITY_THRESHOLD = 0.015
 MAX_SPREAD = 0.25
 
 def _get_ticker_thresholds() -> dict[str, float]:
-    """Load per-sector thresholds, falling back to default for missing sectors."""
-    try:
-        from backend.db import get_ticker_thresholds
-        return get_ticker_thresholds()
-    except Exception:
-        return {}
+    """Load per-sector thresholds; a sector missing from them takes the default downstream. db.get_ticker_thresholds
+    reads "no such table" (no calibration saved yet) as {} and raises on any other database error; this wrapper no
+    longer catches (2026-12-07, riktning Niclas: "rätta idag"; it turned a locked or corrupt database into "no
+    calibration" on the sector-regime path, the census probe's next site after db.get_ticker_thresholds)."""
+    from backend.db import get_ticker_thresholds
+    return get_ticker_thresholds()
 
 
 def compute_sector_regime() -> dict:

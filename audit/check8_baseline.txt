@@ -35,7 +35,6 @@ backend/routers/signals_router.py::sectors_regime_bayes#1
 backend/routers/signals_router.py::sectors_rotation_leaderboard#1
 backend/scheduler.py::_check_missed_sentiment_prefetch#1
 backend/scheduler.py::poll_all_sectors#1
-backend/sector_regime.py::_get_ticker_thresholds#1
 backend/sector_regime.py::compute_sector_regime#1
 backend/sector_regime.py::compute_ticker_signals#1
 backend/sector_transitions.py::_compute_raw_matrix#1

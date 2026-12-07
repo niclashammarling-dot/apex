@@ -53,7 +53,7 @@ def test_check8_baseline_new_and_gone(monkeypatch):
 def test_check8_today_matches_its_baseline(monkeypatch):
     out, skipped = _run(monkeypatch, cc.check8)
     assert not skipped and not [o for o in out if o[1] == "WARNING"]
-    assert any(o[3].startswith("48 silent broad except(s), baseline 48") for o in out)
+    assert any(o[3].startswith("47 silent broad except(s), baseline 47") for o in out)
 
 
 def test_check8_without_its_baseline_is_skipped_by_name(monkeypatch, tmp_path):
