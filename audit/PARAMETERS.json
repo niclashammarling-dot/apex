@@ -1621,6 +1621,20 @@
       "date": "2026-12-07",
       "source": "CHECK 105: a cycle with no outcome this long after its start never finished (killed or hung); three 20-min gate intervals, so a slow cycle still running is not flagged. Measured at build: 0 of 1,694 rows without an outcome. Report-only."
     },
+    "backend/backtest/s18_ipo_inventory_2026_12.py::FIRST_MONTH": {
+      "value": [2015, 1],
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-07",
+      "source": "S18 inventory start: the battery's OOS window starts 2015-01-02 (WINDOWS), so the IPO history must cover it; scope vault raw/notes/2026-10/2026-10-31-apex-saturday-scopes.md § 6 (2015-2026). Research producer, no live effect."
+    },
+    "backend/backtest/s18_ipo_inventory_2026_12.py::SPAC_SIC": {
+      "value": 6770,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-07",
+      "source": "SEC SIC 6770 'Blank Checks': SPAC listings, counted apart from operating-company IPOs (they carry no sector). Research producer, no live effect."
+    },
     "backend/backtest/coverage.py::WARMUP": {
       "value": {"sector_etf": 19, "spy": 49, "vix": 0, "ticker": 54},
       "kind": "structural",
