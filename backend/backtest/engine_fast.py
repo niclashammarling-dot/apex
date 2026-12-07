@@ -141,6 +141,8 @@ def run(
     vix_block_inclusive: bool       = True,    # False: `vix > threshold`, before 7cfbb8b
     macro_blackout:      bool       = True,    # False: no rows 7/10 blackout, before 60ea0f3
     cooloff_per_exit:    bool       = True,    # False: the per-exit window before 6f3921d (row 23)
+    session_calendar:    bool       = True,    # False: days held counted in weekdays, before row 36's fix (2026-12-07)
+    exposure_on_start:   bool       = True,    # False: sector exposure over the current cash balance, before row 37's fix
     # Size cell (ruled 2026-10-19): a fixed fraction in place of ev_kelly's half-Kelly, and a
     # per-day book multiplier (missing day: 0, no exposure) capped at DEMO_MAX_POSITION_SIZE.
     size_fixed:          float | None = None,
@@ -327,6 +329,7 @@ def run(
             tp_first=tp_first,
             peak_from_high=peak_from_high,
             peak_haircut=peak_haircut,
+            session_calendar=session_calendar,
         )
         for ct in closed_today:
             trade  = ct["_trade"]
@@ -392,7 +395,10 @@ def run(
 
         # 3. Attempt entries
         open_tickers     = {t["ticker"] for t in open_trades}
-        sector_exposure  = _sector_exposure(open_trades, balance)
+        # Exposure over the starting balance, as live (R178 b; PRODUCTION_GAP row 37, fixed 2026-12-07): the cash left
+        # after open positions inflated every later ratio, so the cap bound far earlier than live's.
+        exp_base         = initial_balance if exposure_on_start else balance
+        sector_exposure  = _sector_exposure(open_trades, exp_base)
         daily_loss_today = daily_losses.get(today_str, 0.0)
         entries_today    = 0
 
@@ -478,7 +484,7 @@ def run(
                 if _scale != 1.0:
                     alloc_pct = min(round(alloc_pct * _scale, 4), DEMO_MAX_POSITION_SIZE)
             amount    = balance * alloc_pct if size_usd is None else min(size_usd, balance)
-            projected = sector_exposure.get(sector, 0.0) + (amount / balance)
+            projected = sector_exposure.get(sector, 0.0) + (amount / exp_base)
             sector_cap = day_caps.get(sector, sector_max) if day_regime else sector_max
             if projected > sector_cap:
                 continue
@@ -520,7 +526,7 @@ def run(
             }
             open_trades.append(trade)
             open_tickers.add(sig["ticker"])
-            sector_exposure[sector] = sector_exposure.get(sector, 0.0) + (amount / balance)
+            sector_exposure[sector] = sector_exposure.get(sector, 0.0) + (amount / exp_base)
             entries_today += 1
 
         # Equity snapshot
@@ -548,7 +554,7 @@ def run(
             pnl=round(pnl, 2), pnl_pct=round(pnl_pct, 4),
             outcome=outcome, exit_reason="END_OF_BACKTEST",
             signal_score=trade["signal_score"],
-            days_held=_trading_days_count(trade["entry_date"], end_date),
+            days_held=_trading_days_count(trade["entry_date"], end_date, session_calendar),
         ))
 
     result = _compute_metrics(
@@ -1145,6 +1151,7 @@ def _check_exits_fast(
     tp_first: bool = False,
     peak_from_high: bool = True,
     peak_haircut: float = 0.0,
+    session_calendar: bool = True,
 ) -> list[dict]:
     # See engine.py::_check_exits for the full derivation of this fix
     # (2026-08-17/18) — this function carried the identical defect.
@@ -1196,7 +1203,7 @@ def _check_exits_fast(
                     pnl_pct=round(pnl_pct, 4),
                     outcome=outcome, exit_reason=reason,
                     signal_score=trade["signal_score"],
-                    days_held=_trading_days_count(trade["entry_date"], today_str),
+                    days_held=_trading_days_count(trade["entry_date"], today_str, session_calendar),
                 )})
                 continue
 
@@ -1204,7 +1211,7 @@ def _check_exits_fast(
             trade["peak_price"] = current
 
         pnl_pct   = (current - trade["entry_price"]) / trade["entry_price"]
-        days_held = _trading_days_count(trade["entry_date"], today_str)
+        days_held = _trading_days_count(trade["entry_date"], today_str, session_calendar)
         peak      = trade.get("peak_price", trade["entry_price"])
         peak_gain = (peak - trade["entry_price"]) / trade["entry_price"]
 
@@ -1332,13 +1339,16 @@ def _sector_exposure(open_trades: list[dict], balance: float) -> dict[str, float
     return exp
 
 
-def _trading_days_count(start_iso: str, end_iso: str) -> int:
-    try:
-        s = date.fromisoformat(start_iso)
-        e = date.fromisoformat(end_iso)
-        return max(0, len(pd.bdate_range(start=s, end=e)) - 1)
-    except Exception:
-        return 0
+def _trading_days_count(start_iso: str, end_iso: str, session_calendar: bool = True) -> int:
+    """NYSE sessions held: sessions after the entry date up to and including `end_iso`, on the calendar live's time
+    stop counts (market_calendar; PRODUCTION_GAP row 36, fixed 2026-12-07). Until then weekdays were counted
+    (`pd.bdate_range`), so a holiday inside a hold counted as a session and the stop fired a session early, and an
+    unparseable date read as 0 sessions held; it now raises. `session_calendar=False` is the weekday count, for the
+    battery's revert (FIXES)."""
+    from backend.market_calendar import count_sessions
+    if not session_calendar:
+        return max(0, len(pd.bdate_range(start=start_iso[:10], end=end_iso[:10])) - 1)
+    return count_sessions(date.fromisoformat(start_iso[:10]), date.fromisoformat(end_iso[:10]))
 
 
 def _compute_metrics(

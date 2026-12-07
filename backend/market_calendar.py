@@ -41,6 +41,29 @@ def sessions_after(start: date, through: date) -> int:
         return max(0, len(pd.bdate_range(start, through)) - 1)
 
 
+@lru_cache(maxsize=64)
+def _nyse_year(year: int) -> tuple[date, ...]:
+    """Every NYSE session of `year`, in order. Raises if the calendar cannot be read."""
+    import pandas_market_calendars as mcal
+    sched = mcal.get_calendar("NYSE").schedule(start_date=f"{year}-01-01", end_date=f"{year}-12-31")
+    return tuple(ts.date() for ts in sched.index)
+
+
+def count_sessions(start: date, through: date) -> int:
+    """NYSE sessions strictly after `start`, up to and including `through`: sessions_after's count, read from one
+    schedule per year, for the backtest engines' time stop (PRODUCTION_GAP row 36, built 2026-12-07), which ask it
+    for every open trade on every simulated day. No weekday fallback: a backtest without the calendar raises rather
+    than count holidays as sessions, which is the defect this replaces."""
+    from bisect import bisect_right
+    if through <= start:
+        return 0
+    n = 0
+    for y in range(start.year, through.year + 1):
+        days = _nyse_year(y)
+        n += bisect_right(days, through) - bisect_right(days, start)
+    return n
+
+
 def sessions_since(d: date) -> int:
     """NYSE sessions after date `d`, up to and including today's New York date."""
     return sessions_after(d, _today_ny())

@@ -90,7 +90,7 @@ def synthetic_precomputed() -> dict:
 # out here.
 RUN_KW = dict(sl_cooldown_days=5, tp_cooldown_days=0, l3_score_threshold_min=0.45, l2_risk_max_positions_count=6,
               l0_portfolio_loss_cap_max=100.0, stop_slip=(0.0, 0.0), intraday_tp=False, peak_from_high=False,
-              l2_risk_overflow_step=math.inf)
+              l2_risk_overflow_step=math.inf, session_calendar=False, exposure_on_start=False)
 
 
 def _summary(res: dict) -> dict:

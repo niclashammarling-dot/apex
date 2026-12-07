@@ -918,6 +918,8 @@ CHECK76_ACCEPTED_FAST_ONLY = {"precomputed", "regime_layer",   # regime_layer: r
                               # Reverts of fixes since the 10-17 archive for the battery's flip attribution (7C);
                               # default True is the fixed engine, as engine.py (2026-10-19)
                               "vix_block_inclusive", "macro_blackout", "cooloff_per_exit",
+                              # Reverts of PRODUCTION_GAP rows 36 and 37 (2026-12-07); engine.py has the fixes only
+                              "session_calendar", "exposure_on_start",
                               # Size cell: fixed fraction and per-day book multiplier, off by default (2026-10-19)
                               "size_fixed", "exposure_factor",
                               # T5 sizing without the score: fixed dollars and a random fraction, off by default (2026-10-20)

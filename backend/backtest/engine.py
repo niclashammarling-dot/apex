@@ -303,7 +303,9 @@ def run(
 
         # 3. Attempt entries
         open_tickers     = {t["ticker"] for t in open_trades}
-        sector_exposure  = _sector_exposure(open_trades, balance)
+        # Exposure over the starting balance, as live (R178 b; PRODUCTION_GAP row 37, fixed 2026-12-07): the cash left
+        # after open positions inflated every later ratio, so the cap bound far earlier than live's.
+        sector_exposure  = _sector_exposure(open_trades, initial_balance)
         daily_loss_today = daily_losses.get(today_str, 0.0)
         entries_today    = 0
 
@@ -373,7 +375,7 @@ def run(
             sector    = sig["sector"]
             alloc_pct = min(sig["kelly_size"] if sig["kelly_size"] > 0 else 0.10, DEMO_MAX_POSITION_SIZE)
             amount    = balance * alloc_pct
-            projected = sector_exposure.get(sector, 0.0) + (amount / balance)
+            projected = sector_exposure.get(sector, 0.0) + (amount / initial_balance)
             if projected > sector_max:
                 continue
 
@@ -409,7 +411,7 @@ def run(
             }
             open_trades.append(trade)
             open_tickers.add(sig["ticker"])
-            sector_exposure[sector] = sector_exposure.get(sector, 0.0) + (amount / balance)
+            sector_exposure[sector] = sector_exposure.get(sector, 0.0) + (amount / initial_balance)
             entries_today += 1
 
         # Equity snapshot (open positions marked to market)
@@ -845,12 +847,12 @@ def _mark_to_market(open_trades: list[dict], raw_data: pd.DataFrame, today: date
 
 
 def _trading_days_count(start_iso: str, end_iso: str) -> int:
-    try:
-        s = date.fromisoformat(start_iso)
-        e = date.fromisoformat(end_iso)
-        return max(0, len(pd.bdate_range(start=s, end=e)) - 1)
-    except Exception:
-        return 0
+    """NYSE sessions held: sessions after the entry date up to and including `end_iso`, on the calendar live's time
+    stop counts (market_calendar; PRODUCTION_GAP row 36, fixed 2026-12-07). Until then weekdays were counted
+    (`pd.bdate_range`), so a holiday inside a hold counted as a session and the stop fired a session early, and an
+    unparseable date read as 0 sessions held; it now raises."""
+    from backend.market_calendar import count_sessions
+    return count_sessions(date.fromisoformat(start_iso[:10]), date.fromisoformat(end_iso[:10]))
 
 
 # ── Metrics ───────────────────────────────────────────────────────────────────
