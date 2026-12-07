@@ -1291,6 +1291,7 @@ def get_m4_resets():
         try:
             books[b] = l0_portfolio.rule1_now(b)
         except Exception as e:                      # one book's failure is shown, never hides the other
+            logger.warning(f"m4-resets: rule 1 for {b} could not be read — {type(e).__name__}: {e}")
             books[b] = {"book": b, "error": f"{type(e).__name__}: {e}"}
     return {"as_of": datetime.now(UTC).isoformat(), "books": books, "records": list_m4_resets()}
 
