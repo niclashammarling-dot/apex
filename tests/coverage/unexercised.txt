@@ -499,10 +499,6 @@ backend/sentiment/sentiment_prefetch.py::_get_watchlist_tickers	money
 backend/sentiment/sentiment_prefetch.py::_write_cache	money
 backend/sentiment/sentiment_prefetch.py::get_combined_content	money
 backend/sentiment/sentiment_prefetch.py::run	money
-backend/ticker_config.py::_save	money
-backend/ticker_config.py::add_ticker	money
-backend/ticker_config.py::remove_ticker	money
-backend/ticker_config.py::set_sector_tickers	money
 backend/ticker_threshold_calibration.py::_distribution_thresholds	money
 backend/ticker_threshold_calibration.py::_mark_calibrated	money
 backend/ticker_threshold_calibration.py::_outcome_thresholds	money
