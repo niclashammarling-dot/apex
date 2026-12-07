@@ -719,7 +719,7 @@ _C74_REVIEWED: dict[str, tuple[str, str, str]] = {
         "after the L0 constant and the candidate query took their derived names (no date change); re-reviewed 2026-11-07 "
         "after the orphan-sweep recency tests (fill and submission times 2026-07-01..11-03 compared only with each "
         "other: cancel_orphan_brackets reads no clock); re-reviewed 2026-11-21 after the M4 loss-cap constant became shared "
-        "(L0_PORTFOLIO_LOSS_CAP_MAX, R067 a; no date change); re-reviewed 2026-11-28 after the config stubs were built through tests/book_cfg.py from the tracked live file (R150 b; measured, no test in the population depends on a value it does not state; no date change)", "2027-04-10", "d10f044a799455a5"),
+        "(L0_PORTFOLIO_LOSS_CAP_MAX, R067 a; no date change); re-reviewed 2026-11-28 after the config stubs were built through tests/book_cfg.py from the tracked live file (R150 b; measured, no test in the population depends on a value it does not state; no date change); re-reviewed 2026-12-07 after the CHECK 66 induced-failure tests (a tmp database without live_trades, a file that is not a database; the one new date is in a docstring, compared to nothing; no date change)", "2027-04-10", "41379c8785a287b3"),
     "tests/test_entry_fill.py": (
         "reviewed 2026-10-13: exit-check entries are an hour before now (_open_trade default); the fixed "
         "dates are fill timestamps and CHECK 89 entries read with a fixed now; re-reviewed 2026-10-31 after the "
