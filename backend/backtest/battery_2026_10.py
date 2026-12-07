@@ -898,6 +898,7 @@ FIXES = {   # every engine fix since the 10-17 archive commits, as the run() kwa
     "overflow_row14 (3d921a7)":    ("3d921a7", {"l2_risk_overflow_step": math.inf}),
     "sessions_row36 (75c5653)":    ("75c5653", {"session_calendar": False}),
     "exposure_row37 (75c5653)":    ("75c5653", {"exposure_on_start": False}),
+    "gap_floor_row39 (8cd74f7)":   ("8cd74f7", {"fill_floor_low": False}),
 }
 
 _PR = VAULT_NOTES + "2026-10-16-apex-profit-read-preregistration.md"
