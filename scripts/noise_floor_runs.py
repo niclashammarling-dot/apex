@@ -19,7 +19,8 @@ Known-present controls (exit 2 if any misses):
   - _objective_hash() is the same before the first run and after the last (nothing changed mid-measurement);
   - per run, the Nones traced equal the experiments run minus the experiments recorded.
 
-Usage: venv/bin/python -u scripts/noise_floor_runs.py OUTDIR [--runs 6]
+Usage: venv/bin/python -u scripts/noise_floor_runs.py OUTDIR [--runs 6] [--warm] [--threshold max|two_sigma]
+  --warm: every run starts from data/optimizer_results.json's best params (frozen), as the weekly series does.
 """
 import json
 import math
@@ -42,10 +43,12 @@ def _r(x: float, places: int) -> float:
     return float(Decimal(str(x)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP))
 
 
-def summarize(scores: list[float], kept: list[int]) -> dict:
+def summarize(scores: list[float], kept: list[int], route: str = "max") -> dict:
     """The NOISE_FLOOR block's numbers. σ is the sample σ (ddof 1), as in 2026-09-14 (0.032 from six runs).
     Threshold, two routes as in the block comment: the observed range, and a 2σ band on the difference of
-    two independent runs (2·σ·√2); the larger, to two decimals."""
+    two independent runs (2·σ·√2); `route="max"` takes the larger, to two decimals (the method to 2026-12-07);
+    `route="two_sigma"` takes the band alone (riktning Niclas 2026-12-07: the range only grows with the number of runs,
+    while the difference of two independent runs has spread σ√2, so 2σ√2 covers about 95 %)."""
     sigma = statistics.stdev(scores)
     rng = max(scores) - min(scores)
     band = 2 * math.sqrt(2) * sigma
@@ -54,7 +57,8 @@ def summarize(scores: list[float], kept: list[int]) -> dict:
         "mean": _r(statistics.mean(scores), 3),
         "sigma": _r(sigma, 3),
         "range": _r(rng, 3),
-        "threshold": _r(max(rng, band), 2),
+        "threshold": _r(band if route == "two_sigma" else max(rng, band), 2),
+        "threshold_route": route,
         "threshold_routes": {"range": _r(rng, 4), "two_sigma_diff": _r(band, 4)},
         "kept_mean": _r(statistics.mean(kept), 1),
         "kept_sigma": _r(statistics.stdev(kept), 1),
@@ -112,6 +116,20 @@ def main(argv: list[str]) -> int:
 
     out = Path(argv[0])
     n = int(argv[argv.index("--runs") + 1]) if "--runs" in argv else 6
+    route = argv[argv.index("--threshold") + 1] if "--threshold" in argv else "max"
+    if route not in ("max", "two_sigma"):
+        print(f"--threshold {route}: max or two_sigma")
+        return 2
+    warm = "--warm" in argv
+    if warm:
+        # Warm start as the weekly series does (riktning Niclas 2026-12-07): every run starts from the scheduled
+        # series' last best params, read once and frozen here; data/optimizer_results.json is never written (each
+        # run saves to OUTDIR). A missing or unreadable file refuses: a cold run would measure another thing.
+        frozen = opt._load_best_params()
+        if frozen is None:
+            print(f"--warm: no best params in {opt.RESULTS_PATH}; refusing (a cold start measures another thing)")
+            return 2
+        opt._load_best_params = lambda: dict(frozen)
     out.mkdir(parents=True, exist_ok=True)
     hash_before = _objective_hash()
     start, end = _date_range()
@@ -126,7 +144,7 @@ def main(argv: list[str]) -> int:
             continue
         t0 = datetime.now(timezone.utc)
         nones.clear()
-        res = run_optimizer(seed=i, warm_start=False, notify=False, results_path=out / f"optimizer_{i}.json")
+        res = run_optimizer(seed=i, warm_start=warm, notify=False, results_path=out / f"optimizer_{i}.json")
         row = {"seed": i, "best_score": res["best_score"], "start_score": res["start_score"], "kept": res["kept"],
                "total": res["total"], "best_params": res["best_params"], "started": t0.isoformat(),
                "none": len(nones), "none_causes": dict(Counter(x["cause"] for x in nones)), "none_rows": list(nones),
@@ -150,9 +168,10 @@ def main(argv: list[str]) -> int:
     result = {"producer": {"repo": "apex", "commit": commit, "script": "scripts/noise_floor_runs.py",
                            "run": " ".join(["venv/bin/python", "-u", "scripts/noise_floor_runs.py", *argv]),
                            "why": WHY, "run_at": datetime.now(timezone.utc).isoformat(),
-                           "window": [start, end], "objective_hash": hash_after, "roster": roster()},
+                           "window": [start, end], "objective_hash": hash_after, "roster": roster(),
+                           "start": "warm (frozen best params of data/optimizer_results.json)" if warm else "cold"},
               "controls": controls,
-              "summary": summarize([r["best_score"] for r in runs], [r["kept"] for r in runs]),
+              "summary": summarize([r["best_score"] for r in runs], [r["kept"] for r in runs], route),
               "runs": [{k: r[k] for k in ("seed", "best_score", "start_score", "kept", "total", "none", "none_causes")}
                        for r in runs]}
     (out / "summary.json").write_text(json.dumps(result, indent=1, default=str))

@@ -4,9 +4,9 @@
   {
    "kind": "sector_etf",
    "row": "35",
-   "note": "XLC (OOS 890 days) and XLRE (OOS 212). etf_cache writes the 0.85 penalty through the NaN comparison: the defect, stated as written until row 35's treatment is ruled (exclude or neutral). rs_cache: its tickers pass the leading-RS filter (true) before the ETF's first close, then mixed during the 5-day warm-up. etf_return_live: null (no penalty input) below 5 closes, a value after.",
+   "note": "XLC (OOS 890 days) and XLRE (OOS 212). etf_cache writes the neutral 1.0 below 20 closes, as live (R179 b, ruled 2026-12-07); until then the 0.85 penalty through the NaN comparison. rs_cache: its tickers pass the leading-RS filter (true) before the ETF's first close, then mixed during the 5-day warm-up. etf_return_live: null (no penalty input) below 5 closes, a value after.",
    "consumers": {
-    "etf_cache": {"values": [0.85]},
+    "etf_cache": {"values": [1.0]},
     "rs_cache": {"values": [[false, true], [true]]},
     "etf_return_live": {"values": ["value", null]}
    }

@@ -53,9 +53,10 @@ def test_an_etf_launched_inside_the_window_has_its_gap_days(gap_pre):
 
 
 def test_the_multiplier_on_the_gap_days_is_measured_as_written(gap_pre):
-    # Row 35's defect, read off the producer: the penalty, not the neutral 1.0 the pre-registrations assumed.
+    # Row 35, read off the producer: neutral 1.0 below 20 closes, as live (R179 b, 2026-12-07). Fails on the parent,
+    # which wrote the 0.85 penalty through NaN >= NaN.
     m = gap_pre["coverage"]["measured"]["XEN"]
-    assert m["etf_cache"] == ["0.85"]
+    assert m["etf_cache"] == ["1.0"]
     assert set(m) == {"etf_cache", "rs_cache", "etf_return_live"}
 
 
@@ -75,13 +76,13 @@ def test_compare_is_silent_only_when_every_consumer_is_stated(gap_pre):
     cov = gap_pre["coverage"]
     assert cv.compare(cov, _stated(gap_pre)) == []
     assert "no stated treatment" in cv.compare(cov, [])[0]
-    wrong = cv.compare(cov, _stated(gap_pre, etf_cache={"values": [1.0]}))
-    assert len(wrong) == 1 and "etf_cache" in wrong[0] and "states [1.0]" in wrong[0]
+    wrong = cv.compare(cov, _stated(gap_pre, etf_cache={"values": [0.85]}))
+    assert len(wrong) == 1 and "etf_cache" in wrong[0] and "states [0.85]" in wrong[0]
     partial = _stated(gap_pre)
     del partial[0]["consumers"]["rs_cache"]
     assert "rs_cache" in cv.compare(cov, partial)[0] and "not stated" in cv.compare(cov, partial)[0]
     named = [{"input": "XEN", "row": "35", "consumers": {"etf_cache": {"values": [0.85]}}}] + _stated(gap_pre)
-    assert len(cv.compare(cov, named)) == 2                 # the input's own entry wins over its kind's
+    assert len(cv.compare(cov, named)) == 3                 # the input's own entry wins: 0.85 differs, two consumers unstated
 
 
 def test_attach_writes_the_census_file(gap_pre, tmp_path, monkeypatch):
@@ -117,8 +118,8 @@ def test_check106_fires_on_a_gap_without_a_stated_treatment(gap_pre, monkeypatch
 
 
 def test_check106_fires_when_the_measured_value_differs_from_the_statement(gap_pre, monkeypatch, tmp_path):
-    out = _run106(monkeypatch, tmp_path, gap_pre["coverage"], _stated(gap_pre, etf_cache={"values": [1.0]}))
-    assert [s for s, _ in out] == ["WARNING"] and "measured 0.85" in out[0][1]
+    out = _run106(monkeypatch, tmp_path, gap_pre["coverage"], _stated(gap_pre, etf_cache={"values": [0.85]}))
+    assert [s for s, _ in out] == ["WARNING"] and "measured 1.0" in out[0][1]
 
 
 def test_check106_is_info_when_every_consumer_is_as_stated(gap_pre, monkeypatch, tmp_path):

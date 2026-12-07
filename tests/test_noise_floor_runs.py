@@ -38,3 +38,19 @@ def test_roster_counts_unique_tickers_and_hashes_them_in_order(monkeypatch):
     assert r["n_tickers"] == 3
     monkeypatch.setattr(tc, "get_sectors", lambda: {"B": {"tickers": ["XOM", "AAPL"]}, "A": {"tickers": ["MSFT"]}})
     assert roster()["hash"] == r["hash"]                    # same set, any order: same hash
+
+
+def test_the_two_sigma_route_ignores_the_range():
+    # riktning Niclas 2026-12-07: one stuck run sets the range; 2σ√2 is the threshold.
+    s = summarize([0.60, 0.65, 0.65, 0.65, 0.65, 0.70], [1, 2, 3, 4, 5, 6], route="two_sigma")
+    assert s["threshold"] == round(s["threshold_routes"]["two_sigma_diff"], 2) < s["threshold_routes"]["range"]
+    assert s["threshold_route"] == "two_sigma"
+
+
+def test_warm_refuses_without_the_series_file(tmp_path, monkeypatch):
+    import backend.backtest.optimizer as opt
+    from scripts.noise_floor_runs import main
+    monkeypatch.setattr(opt, "_load_best_params", lambda: None)
+    monkeypatch.setattr(opt, "_evaluate", opt._evaluate)        # main wraps it; restored after the test
+    assert main([str(tmp_path), "--warm"]) == 2
+    assert main([str(tmp_path), "--threshold", "range"]) == 2

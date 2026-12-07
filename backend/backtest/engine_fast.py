@@ -808,7 +808,14 @@ def _build_etf_cache(
                 try:
                     price = float(closes.asof(ts))
                     ma    = float(ma20.asof(ts))
-                    cache[(etf, d.isoformat())] = 1.0 if price >= ma else 0.85
+                    # Fewer than 20 closes (an ETF launched inside the window, or before its first close) is 1.0, as
+                    # live's fetcher_yahoo._etf_regime and engine.py return (PRODUCTION_GAP row 35, R179 b, ruled
+                    # 2026-12-07: the engines simulate live). Until then NaN >= NaN read False and wrote the 0.85
+                    # penalty (XLC 890 and XLRE 212 OOS days). MA20 is NaN exactly when fewer than 20 closes exist.
+                    if math.isnan(price) or math.isnan(ma):
+                        cache[(etf, d.isoformat())] = 1.0
+                    else:
+                        cache[(etf, d.isoformat())] = 1.0 if price >= ma else 0.85
                 except Exception:
                     cache[(etf, d.isoformat())] = 1.0
         except Exception:
