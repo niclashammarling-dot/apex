@@ -1,36 +1,127 @@
 """
 Ticker config manager — reads/writes data/tickers.json at runtime.
 
-Stores per-sector ticker lists and ETF symbols. Falls back to SECTORS
-in config.py if the JSON file doesn't exist.
+Stores per-sector ticker lists and ETF symbols. data/tickers.json is the roster's only source (R176 a, 2026-12-03,
+fallback role built 2026-12-07): until then an unreadable file logged a WARNING and returned config.SECTORS, and a
+readable one was merged over config.SECTORS, so an unreadable roster traded a universe nobody chose. Now:
+  - a valid read refreshes the last good copy (data/tickers.last_good.json), written only from a valid read, its
+    mtime refreshed at most hourly so its age is the time since the last valid read;
+  - an unreadable file returns the copy, logging the cause and the copy's age;
+  - with neither, get_sectors() raises RosterUnavailable with both causes;
+  - edits read the file itself and refuse while it is unreadable; saves are atomic.
+config.SECTORS' definition role is removed separately (INDEX "APEX R176's definition role", 12-12).
 
 Usage:
     from backend.ticker_config import get_sectors, set_sector_tickers
 """
 import json
+import os
+import tempfile
+import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 from loguru import logger
 
 _CONFIG_PATH = Path(__file__).parent.parent / "data" / "tickers.json"
+_LAST_GOOD_PATH = Path(__file__).parent.parent / "data" / "tickers.last_good.json"
+_TOUCH_EVERY_S = 3600
+
+
+class RosterUnavailable(RuntimeError):
+    """data/tickers.json could not be read (and, from get_sectors, no valid last good copy either)."""
+
+
+def _read(path: Path) -> dict:
+    """The roster in path; raises RosterUnavailable(cause) when it is missing, unreadable or not a roster."""
+    if not path.exists():
+        raise RosterUnavailable(f"{path.name} missing")
+    try:
+        stored = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        raise RosterUnavailable(f"{path.name} unreadable: {str(e)[:80]}")
+    if not isinstance(stored, dict) or not stored:
+        raise RosterUnavailable(f"{path.name} is not a roster (no sectors)")
+    bad = [s for s, cfg in stored.items()
+           if not isinstance(cfg, dict) or not isinstance(cfg.get("tickers"), list) or not cfg["tickers"]]
+    if bad:
+        raise RosterUnavailable(f"{path.name}: sector(s) without a ticker list: {', '.join(sorted(bad))}")
+    return stored
+
+
+def _read_primary() -> dict:
+    return _read(_CONFIG_PATH)
+
+
+def _keep_last_good(sectors: dict) -> None:
+    """The last good copy's one writer: a valid read of the file. Written when it differs; otherwise its mtime is
+    refreshed at most hourly, so the age shown is the time since the last valid read (demo_config's copy shows the
+    last change instead, found 2026-12-03)."""
+    try:
+        if _LAST_GOOD_PATH.exists() and json.loads(_LAST_GOOD_PATH.read_text()) == sectors:
+            if time.time() - _LAST_GOOD_PATH.stat().st_mtime >= _TOUCH_EVERY_S:
+                os.utime(_LAST_GOOD_PATH)
+            return
+    except (OSError, ValueError):
+        pass                                          # an unreadable copy is replaced by this valid read
+    _atomic_write(_LAST_GOOD_PATH, sectors, "last good copy")
+
+
+def _atomic_write(path: Path, data: dict, what: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f, indent=2)
+        os.replace(tmp, path)
+    except BaseException as e:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        if what == "last good copy" and isinstance(e, (OSError, TypeError, ValueError)):
+            logger.error(f"ticker_config: last good copy not written — {e}")
+            return
+        raise
+
+
+def _age(path: Path) -> str:
+    try:
+        return f"{(time.time() - path.stat().st_mtime) / 3600:.1f} h old"
+    except OSError:
+        return "age unknown"
 
 
 def get_sectors() -> dict:
-    """Return effective sector config — JSON file if present, else config.py defaults."""
-    if _CONFIG_PATH.exists():
+    """The roster: data/tickers.json, else its last good copy (logged with the cause and the copy's age). Raises
+    RosterUnavailable with both causes when neither can be read: no cycle trades a universe nobody chose (R176 a)."""
+    try:
+        sectors = _read_primary()
+    except RosterUnavailable as e:
         try:
-            with open(_CONFIG_PATH) as f:
-                stored = json.load(f)
-            # Merge with defaults so any new sectors added to config.py appear
-            from backend.config import SECTORS as defaults
-            merged = dict(defaults)
-            merged.update(stored)
-            return merged
-        except Exception as e:
-            logger.warning(f"ticker_config: failed to read {_CONFIG_PATH} — using defaults: {e}")
-    from backend.config import SECTORS
-    return dict(SECTORS)
+            sectors = _read(_LAST_GOOD_PATH)
+        except RosterUnavailable as lg:
+            raise RosterUnavailable(f"{e}; {lg}")
+        logger.error(f"ticker_config: {e} — using the last good copy ({_LAST_GOOD_PATH.name}, {_age(_LAST_GOOD_PATH)})")
+        return sectors
+    _keep_last_good(sectors)
+    return sectors
 
+
+def state() -> dict:
+    """The roster's state for the Test tab: the file, the last good copy, and what get_sectors() returns."""
+    out = {"path": f"data/{_CONFIG_PATH.name}", "last_good_path": f"data/{_LAST_GOOD_PATH.name}"}
+    try:
+        sectors = _read_primary()
+        file = {"available": True, "cause": None, "sectors": len(sectors)}
+    except RosterUnavailable as e:
+        file = {"available": False, "cause": str(e), "sectors": 0}
+    try:
+        _read(_LAST_GOOD_PATH)
+        read_at = datetime.fromtimestamp(_LAST_GOOD_PATH.stat().st_mtime, UTC).isoformat()
+        last_good = {"valid": True, "last_valid_read": read_at, "cause": None}
+    except RosterUnavailable as e:
+        last_good = {"valid": False, "last_valid_read": None, "cause": str(e)}
+    serving = "file" if file["available"] else "last_good" if last_good["valid"] else "unavailable"
+    return {**out, **file, "last_good": last_good, "serving": serving}
 
 
 def tradable_sectors() -> dict:
@@ -52,7 +143,7 @@ def set_sector_tickers(sector: str, tickers: list[str]) -> dict:
     Replace the ticker list for a sector. ETF is preserved.
     Returns the full updated sectors dict.
     """
-    current = get_sectors()
+    current = _read_primary()   # edits refuse while the file is unreadable (R176 a)
     if sector not in current:
         raise ValueError(f"Unknown sector: {sector}")
     # Validate tickers — uppercase, 1–5 letters
@@ -75,7 +166,7 @@ def add_ticker(sector: str, ticker: str) -> dict:
     ticker = ticker.upper().strip()
     if not re.compile(r"^[A-Z]{1,5}$").match(ticker):
         raise ValueError(f"Invalid ticker: '{ticker}'")
-    current = get_sectors()
+    current = _read_primary()   # refuses while the file is unreadable (R176 a)
     if sector not in current:
         raise ValueError(f"Unknown sector: {sector}")
     tickers = list(current[sector]["tickers"])
@@ -89,7 +180,7 @@ def add_ticker(sector: str, ticker: str) -> dict:
 def remove_ticker(sector: str, ticker: str) -> dict:
     """Remove a ticker from a sector."""
     ticker  = ticker.upper().strip()
-    current = get_sectors()
+    current = _read_primary()   # refuses while the file is unreadable (R176 a)
     if sector not in current:
         raise ValueError(f"Unknown sector: {sector}")
     tickers = [t for t in current[sector]["tickers"] if t != ticker]
@@ -101,7 +192,6 @@ def remove_ticker(sector: str, ticker: str) -> dict:
 
 
 def _save(sectors: dict) -> None:
-    _CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(_CONFIG_PATH, "w") as f:
-        json.dump(sectors, f, indent=2)
+    """Atomic: a reader never meets a half-written roster."""
+    _atomic_write(_CONFIG_PATH, sectors, "roster")
     logger.info(f"ticker_config: saved to {_CONFIG_PATH}")

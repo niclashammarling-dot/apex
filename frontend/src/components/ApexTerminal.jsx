@@ -14,6 +14,7 @@ import GateCapacityPanel from "./GateCapacityPanel.jsx";
 import ConfigChangesPanel from "./ConfigChangesPanel.jsx";
 import LiveConfigPanel from "./LiveConfigPanel.jsx";
 import DemoConfigPanel from "./DemoConfigPanel.jsx";
+import RosterPanel from "./RosterPanel.jsx";
 import RegimeBayes   from "./RegimeBayes.jsx";
 import Watchlist     from "./Watchlist.jsx";
 import DemoTradeLog  from "./DemoTradeLog.jsx";
@@ -736,6 +737,15 @@ function TestView({ D }) {
           </div>
           <div className="t-card-body">
             <DemoConfigPanel />
+          </div>
+        </div>
+        <div className="t-card">
+          <div className="t-card-head">
+            <div className="t-card-title">ROSTER</div>
+            <div className="t-meta">DATA/TICKERS.JSON IS THE ONLY SOURCE · UNREADABLE RUNS ON THE LAST GOOD COPY, NEITHER RAISES (R176)</div>
+          </div>
+          <div className="t-card-body">
+            <RosterPanel />
           </div>
         </div>
         <div className="t-card">

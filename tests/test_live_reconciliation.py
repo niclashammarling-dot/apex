@@ -1832,6 +1832,42 @@ class TestAuditCheck66:
         # Clean up so this row doesn't linger in the shared test DB for other tests.
         resolve_unreconciled(trade_id, "WRITTEN_OFF", "test cleanup")
 
+    @staticmethod
+    def _run_on(db_path):
+        """CHECK 66 with its DB pointed at db_path; the static sub-checks read the real tree."""
+        import pathlib
+        from audit import _audit_core
+        from audit import checks_gate
+        _audit_core.findings.clear()
+        _audit_core.triggered.clear()
+        with patch("audit.checks_gate.REPO") as repo_mock:
+            repo_mock.__truediv__ = lambda self, other: (
+                db_path if other == "data/apex.db"
+                else pathlib.Path(__file__).resolve().parent.parent / other
+            )
+            checks_gate.check66()
+        return [f for f in _audit_core.findings if f[0] == 66 and f[3] == "data/apex.db:live_trades"]
+
+    def test_check66_flags_a_database_without_live_trades(self, tmp_path):
+        """Induced: a readable database with no live_trades table. Until 2026-12-07 this returned silently."""
+        import sqlite3
+        db_path = tmp_path / "apex.db"
+        sqlite3.connect(db_path).execute("CREATE TABLE other (x)").connection.close()
+        rows = self._run_on(db_path)
+        assert len(rows) == 1
+        assert rows[0][2] == "CRITICAL"
+        assert "did not evaluate" in rows[0][4] and "no such table: live_trades" in rows[0][4]
+
+    def test_check66_flags_a_file_that_is_not_a_database(self, tmp_path):
+        """Induced: sqlite3.DatabaseError, the case the old `except sqlite3.Error: return` swallowed as harmless."""
+        db_path = tmp_path / "apex.db"
+        db_path.write_bytes(b"this is not a sqlite database" * 64)
+        rows = self._run_on(db_path)
+        assert len(rows) == 1
+        assert rows[0][2] == "CRITICAL"
+        assert "DatabaseError" in rows[0][4]
+        assert db_path.read_bytes() == b"this is not a sqlite database" * 64   # opened read-only, untouched
+
 
 class TestResolveUnreconciled:
     def test_written_off_clears_the_halt(self):

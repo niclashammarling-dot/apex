@@ -881,14 +881,23 @@ def check66() -> None:
     db = REPO / "data/apex.db"
     if not require_data_file(66, "live position/DB reconciliation integrity", db):
         return
+    # A database it cannot read must not read as "no UNRECONCILED positions" (order 12-05 item 6b, R175's form;
+    # until 2026-12-07 `except sqlite3.Error: return` gave no finding). live_trades cannot legitimately be missing,
+    # so no case is harmless here: every error is flagged at this check's own severity with its text.
     try:
-        conn = sqlite3.connect(db)
-        rows = conn.execute("""
-            SELECT ticker, timestamp, entry_price, qty, exit_reason
-            FROM live_trades WHERE outcome = 'UNRECONCILED'
-        """).fetchall()
-        conn.close()
-    except sqlite3.Error:
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            rows = conn.execute("""
+                SELECT ticker, timestamp, entry_price, qty, exit_reason
+                FROM live_trades WHERE outcome = 'UNRECONCILED'
+            """).fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        flag(66, "live position/DB reconciliation integrity", "CRITICAL",
+             "data/apex.db:live_trades",
+             f"did not evaluate: live_trades unreadable ({type(e).__name__}: {e}); "
+             "UNRECONCILED positions are unknown, not absent")
         return
 
     for ticker, ts, entry_price, qty, note in rows:

@@ -1237,15 +1237,22 @@ def check98(valid=None, floor=None, current_roster=None) -> None:
         return
     rec = floor.get("roster") or {}
     if current_roster is None:
+        # The check reads data/tickers.json itself (R176 a, built 2026-12-07): through get_sectors() it would see the
+        # last good copy and stay quiet while the roster file is unreadable and every cycle runs on the copy.
+        import hashlib
+
+        from backend import ticker_config as tc
         try:
-            import hashlib
-            from backend.ticker_config import get_sectors
-            tickers = sorted({t for cfg in get_sectors().values() for t in cfg.get("tickers", [])})
-            current_roster = {"n_tickers": len(tickers),
-                              "hash": hashlib.sha256(",".join(tickers).encode()).hexdigest()[:8]}
-        except Exception as e:  # the roster is information here, not validity
-            flag(98, name, "INFO", "backend/ticker_config.py:get_sectors", f"roster unreadable: {e}")
+            roster = tc._read(REPO / "data" / tc._CONFIG_PATH.name)
+        except tc.RosterUnavailable as e:
+            copy = REPO / "data" / tc._LAST_GOOD_PATH.name
+            flag(98, name, "WARNING", f"data/{tc._CONFIG_PATH.name}",
+                 f"roster file unreadable ({e}); cycles run on the last good copy "
+                 f"({copy.name}, {tc._age(copy) if copy.exists() else 'missing: cycles raise'}) until it is restored")
             return
+        tickers = sorted({t for cfg in roster.values() for t in cfg["tickers"]})
+        current_roster = {"n_tickers": len(tickers),
+                          "hash": hashlib.sha256(",".join(tickers).encode()).hexdigest()[:8]}
     if rec and current_roster.get("hash") != rec.get("hash"):
         flag(98, name, "INFO", "backend/backtest/optimizer.py:NOISE_FLOOR",
              f"roster {current_roster.get('n_tickers')} / {current_roster.get('hash')} differs from the measured "

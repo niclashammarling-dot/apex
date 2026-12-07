@@ -185,6 +185,10 @@ def pytest_configure(config):
     import backend.demo_config as demo_config_module
     demo_config_module._LAST_GOOD_PATH = Path(tmp) / "demo_config.last_good.json"
 
+    # The roster's last good copy (R176 a, 2026-12-07): every valid read of the tracked data/tickers.json refreshes it.
+    import backend.ticker_config as ticker_config_module
+    ticker_config_module._LAST_GOOD_PATH = Path(tmp) / "tickers.last_good.json"
+
 
 @pytest.fixture(autouse=True, scope="session")
 def _never_send_real_alerts():
@@ -229,12 +233,14 @@ def pytest_sessionstart(session):
     import backend.demo_config as demo_config_module
     import backend.gate.gate_runner as gate_runner_module
     import backend.regime.regime_bayes as regime_module
+    import backend.ticker_config as ticker_config_module
     repo_data = (Path(__file__).resolve().parent.parent / "data").resolve()
     repo_state = (Path(__file__).resolve().parent.parent / "audit" / "state").resolve()
     paths = {
         "backend.alerts.RUNTIME_CRITICALS": alerts_module.RUNTIME_CRITICALS,
         "backend.db.DB_PATH": db_module.DB_PATH,
         "backend.demo_config._LAST_GOOD_PATH": demo_config_module._LAST_GOOD_PATH,
+        "backend.ticker_config._LAST_GOOD_PATH": ticker_config_module._LAST_GOOD_PATH,
         "regime RESULT_CACHE_PATH": regime_module.RESULT_CACHE_PATH,
         "regime SIGNAL_TRACE_PATH": regime_module.SIGNAL_TRACE_PATH,
         "gate_runner _MULTIPLIER_STATS_PATH": gate_runner_module._MULTIPLIER_STATS_PATH,

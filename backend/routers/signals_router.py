@@ -1244,6 +1244,18 @@ def get_demo_config_state():
     return {"as_of": datetime.now(UTC).isoformat(), **state()}
 
 
+@router.get("/ops/roster")
+def get_roster_state():
+    """Whether data/tickers.json is readable, and what get_sectors() serves (R176 a's fallback role, 2026-12-07): an
+    unreadable roster is served from its last good copy (data/tickers.last_good.json, its age the time since the last
+    valid read); with neither, every cycle raises and nothing trades. Roster edits refuse while the file is
+    unreadable. The Test tab's ROSTER card shows it in red."""
+    from datetime import UTC, datetime
+
+    from backend.ticker_config import state
+    return {"as_of": datetime.now(UTC).isoformat(), **state()}
+
+
 @router.get("/ops/config-changes")
 def get_config_change_log(limit: int = 20):
     """The latest runtime config writes, one row per changed key (2026-11-07, Job 2): Settings saves, Promotes,
