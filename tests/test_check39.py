@@ -25,8 +25,8 @@ def run39(tmp_path, monkeypatch):
     found = []
     monkeypatch.setattr(cd, "flag", lambda num, name, sev, where, msg: found.append((sev, msg)))
 
-    def run(entry, peak, prices, days_ago=5):
-        entry_ts = (datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat()
+    def run(entry, peak, prices, days_ago=5, entry_ts=None):
+        entry_ts = entry_ts or (datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat()
         c = sqlite3.connect(dbf)
         c.execute("DELETE FROM live_trades")
         c.execute("DELETE FROM signals")
@@ -63,3 +63,10 @@ def test_no_prices_since_entry_warns(run39):
 
 def test_null_peak_reads_as_entry(run39):
     assert run39(100.0, None, [99.0]) == []
+
+
+def test_an_unparseable_entry_time_is_named_not_read_as_age_zero(run39):
+    """6b (2026-12-07), synthetic: the parent read 'garbage' as age 0, so the position could never read as unfed."""
+    out = run39(100.0, 100.0, [], entry_ts="garbage")
+    assert len(out) == 1 and out[0][0] == "WARNING"
+    assert "entry time that cannot be parsed" in out[0][1] and "TKR (trade 1, timestamp 'garbage')" in out[0][1]

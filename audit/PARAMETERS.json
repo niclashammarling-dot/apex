@@ -1606,6 +1606,20 @@
       "tier": "ops",
       "source": "How often a valid roster read refreshes the last good copy's mtime, so the copy's shown age is the time since the last valid read within an hour (R176 a, vault raw/notes/2026-12/2026-12-03-apex-6b-broad-catch-places-prep.md item 1: 'at most once an hour'). Display-only: no gate, size or exit reads it.",
       "date": "2026-12-07"
+    },
+    "audit/checks_gate.py::_C105_EVENT_DAYS": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-07",
+      "source": "CHECK 105 (audit/CHECKS.md row 105): the window, UTC dates today and yesterday, as CHECKs 101/102; a raised cycle is mailed once while it is in the window. Report-only."
+    },
+    "audit/checks_gate.py::_C105_UNFINISHED_MIN": {
+      "value": 60,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-07",
+      "source": "CHECK 105: a cycle with no outcome this long after its start never finished (killed or hung); three 20-min gate intervals, so a slow cycle still running is not flagged. Measured at build: 0 of 1,694 rows without an outcome. Report-only."
     }
   }
 }

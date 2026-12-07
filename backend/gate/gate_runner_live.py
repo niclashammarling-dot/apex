@@ -637,7 +637,11 @@ def _run(cycle: GateCycle) -> list[dict]:
             try:
                 result = future.result()
             except Exception as e:
+                # Step 1 of the 10-29 TODO (backend/gate/cycle.py; built 2026-12-07, 6b): a FILTERED_UNKNOWN row
+                # naming the exception, in this cycle's UNKNOWN mail; until then the candidate vanished.
                 logger.error(f"Live gate [{signal['ticker']}]: evaluation raised — {e}")
+                _write_live(signal, _pre_chain_result(signal, pre_states[signal["ticker"]],
+                                                      f"evaluation raised: {type(e).__name__}: {e}"[:300]), ts, unknown)
                 continue
             result["rule_states"] = {**pre_states[signal["ticker"]], **result.get("rule_states", {})}
             evaluated.append((signal, result))

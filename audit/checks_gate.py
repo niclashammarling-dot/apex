@@ -1149,7 +1149,7 @@ _C81_EVENT_DAYS = 2    # CRITICAL window: the audit reads after the close, so "t
 _C81_TALLY_DAYS = 30   # standing INFO tally
 
 
-def _l5_recovered_after(db, unavailable_prefix: str, since: str) -> str | None:
+def _l5_recovered_after(db, unavailable_prefix: str, since: str) -> tuple[str | None, str | None]:
     """
     Timestamp of the first successful L6 REVIEW answer after the most recent
     fail-closed row in the event window, or None if there has not been one.
@@ -1159,9 +1159,13 @@ def _l5_recovered_after(db, unavailable_prefix: str, since: str) -> str | None:
     i.e. Claude answered, whatever the verdict. Read across both tables,
     because the two runners share one API key and either one recovering
     proves the key works.
+
+    Returns (timestamp or None, read error or None). Since 2026-12-07 (6b) a failed read is returned as its cause,
+    not as None, which the caller read as "no recovery; restore the API": an instruction from a cause never read.
+    Only sqlite3 errors are caught; anything else raises.
     """
     try:
-        conn = sqlite3.connect(db)
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         last_fail = None
         for t in ("live_gate_history", "demo_gate_history"):
             r = conn.execute(
@@ -1170,7 +1174,8 @@ def _l5_recovered_after(db, unavailable_prefix: str, since: str) -> str | None:
             if r and (last_fail is None or r > last_fail):
                 last_fail = r
         if last_fail is None:
-            return None
+            conn.close()
+            return None, None
         first_ok = None
         for t in ("live_gate_history", "demo_gate_history"):
             r = conn.execute(
@@ -1180,9 +1185,9 @@ def _l5_recovered_after(db, unavailable_prefix: str, since: str) -> str | None:
             if r and (first_ok is None or r < first_ok):
                 first_ok = r
         conn.close()
-        return first_ok
-    except Exception:
-        return None   # never let the remediation probe fail the check
+        return first_ok, None
+    except sqlite3.Error as e:
+        return None, f"{type(e).__name__}: {e}"
 
 
 def check81(today: date | None = None) -> None:
@@ -1232,12 +1237,13 @@ def check81(today: date | None = None) -> None:
     q = ("SELECT date(timestamp), ticker, decision_reason, stop_code, gate_decision FROM {t} "
          "WHERE timestamp >= ? AND decision_reason LIKE ? ORDER BY timestamp")
     try:
-        conn = sqlite3.connect(db)
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         stored = {t: conn.execute(q.format(t=t), (since_tally, L5_UNAVAILABLE_PREFIX + "%")).fetchall()
                   for t in ("live_gate_history", "demo_gate_history")}
         conn.close()
-    except Exception as e:
-        flag(81, name, "WARNING", "data/apex.db:live_gate_history", f"could not query: {e}")
+    except sqlite3.Error as e:
+        flag(81, name, "WARNING", "data/apex.db:live_gate_history",
+             f"did not evaluate: {type(e).__name__}: {e}; fail-closed L6 REVIEW rows are unknown, not absent")
         return
 
     l6_stops = {stop_code(6, "unavailable"), stop_code(6, "unavailable_inferred")}
@@ -1276,8 +1282,11 @@ def check81(today: date | None = None) -> None:
         # still said "restore the API", i.e. told a reader to act on a condition
         # that had cleared three hours before the rows were even written. A
         # recovery is a later row that reached L6 REVIEW and was NOT fail-closed.
-        recovered_at = _l5_recovered_after(db, L5_UNAVAILABLE_PREFIX, since_event)
-        if recovered_at:
+        recovered_at, probe_error = _l5_recovered_after(db, L5_UNAVAILABLE_PREFIX, since_event)
+        if probe_error:
+            tail = (f" Whether L6 REVIEW has recovered could not be read ({probe_error}); read the latest gate rows "
+                    f"before acting.")
+        elif recovered_at:
             tail = (f" L6 REVIEW has answered normally since {recovered_at} — the outage is closed; "
                     f"no action, but these candidates were rejected by the failure, not on merit.")
         else:
@@ -1732,14 +1741,14 @@ def check85() -> None:
         conn.row_factory = sqlite3.Row
         starts = cycle_starts(conn, "demo_gate_history", sessions[0], actionable=True)
         live_starts = cycle_starts(conn, "live_gate_history", sessions[0], actionable=True)
-        try:
-            flags = {r["date"]: dict(r) for r in conn.execute(
-                "SELECT * FROM session_flags WHERE date >= ? AND kind = 'partial'", (sessions[0],))}
-        except sqlite3.OperationalError:
-            flags = {}
+        # No catch for a missing session_flags table (2026-12-07, 6b): it read as "no flags", so every partial
+        # session looked unflagged and a flagged one could not be checked. init_db creates it since 10-03.
+        flags = {r["date"]: dict(r) for r in conn.execute(
+            "SELECT * FROM session_flags WHERE date >= ? AND kind = 'partial'", (sessions[0],))}
         conn.close()
-    except Exception as e:
-        flag(85, name, "WARNING", "data/apex.db:session_flags", f"could not query: {e}")
+    except sqlite3.Error as e:
+        flag(85, name, "WARNING", "data/apex.db:session_flags",
+             f"did not evaluate: {type(e).__name__}: {e}; partial sessions are unknown, not absent")
         return
     cov = {d: (c, e) for d, c, e in _c80_session_coverage({d: starts.get(d, []) for d in sessions})}
     lcov = {d: (c, e) for d, c, e in _c80_session_coverage({d: live_starts.get(d, []) for d in sessions})}
@@ -2668,6 +2677,66 @@ def check102(rows=None, today: date | None = None) -> None:
          f"{len(hits)} executed row(s) with a failed rule in {len(rows)} executed rows with rule_states (both books)")
 
 
+_C105_EVENT_DAYS     = 2    # window (UTC dates today and yesterday), as CHECKs 101/102
+_C105_UNFINISHED_MIN = 60   # a cycle started longer ago than this with no outcome never finished
+
+
+def check105(db=None, now=None) -> None:
+    """
+    CHECK 105 — Gate cycle raised (2026-12-07, found while building R176 a's fallback role, the prerequisite read in
+    vault raw/notes/2026-12/2026-12-03-apex-6b-broad-catch-places-prep.md item 1; built the same day, riktning Niclas).
+
+    A cycle that raises records `error: …` in gate_cycles.outcome (backend/gate/cycle.run_recorded) and re-raises to
+    APScheduler; nothing read the outcome (cycle_watch reads starts, CHECKs 80/85 count starts), so a live runner
+    raising every cycle stopped trading with no mail. R176 a made one such path explicit: get_sectors() raises
+    RosterUnavailable when the roster file and its last good copy both fail. Base at build: 1,694 rows, all `ok`.
+      CRITICAL  run_live_gate raised in the trailing _C105_EVENT_DAYS UTC days, keyed job and date (mailed once).
+      WARNING   run_gate (demo) raised in the window, same key; or a cycle started more than _C105_UNFINISHED_MIN
+                minutes ago in the window with no outcome (killed or hung mid-cycle); or the table cannot be read.
+      INFO      cycles read in the window and the error count.
+    Limit: read at the evening audit, so a session's raises are mailed that evening, not at the first raise.
+    `db`/`now` for tests; SKIPPED without apex.db.
+    """
+    from collections import defaultdict
+    from datetime import datetime, timedelta, timezone
+    name = "Gate cycle raised"
+    db = db or REPO / "data/apex.db"
+    if not require_data_file(105, name, db):
+        return
+    now = now or datetime.now(timezone.utc)
+    since = (now.date() - timedelta(days=_C105_EVENT_DAYS - 1)).isoformat()
+    try:
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            rows = conn.execute("SELECT id, job, started_at, outcome FROM gate_cycles WHERE started_at >= ? "
+                                "AND trigger = 'scheduler' ORDER BY started_at", (since,)).fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        flag(105, name, "WARNING", "data/apex.db:gate_cycles",
+             f"did not evaluate: gate_cycles unreadable ({type(e).__name__}: {e}); raised cycles are unknown, not absent")
+        return
+    raised = defaultdict(list)
+    unfinished = []
+    for cid, job, started, outcome in rows:
+        if outcome and outcome.startswith("error:"):
+            raised[(job, started[:10])].append((started, outcome))
+        elif outcome is None and datetime.fromisoformat(started) < now - timedelta(minutes=_C105_UNFINISHED_MIN):
+            unfinished.append((cid, job, started))
+    for (job, day), hits in sorted(raised.items()):
+        book = "live" if job == "run_live_gate" else "demo"
+        flag(105, name, "CRITICAL" if book == "live" else "WARNING", f"data/apex.db:gate_cycles:{job}:{day}",
+             f"{book} {day}: {len(hits)} cycle(s) raised, {hits[0][0][11:16]}..{hits[-1][0][11:16]} UTC; first: "
+             f"{hits[0][1][:200]}. A cycle may raise after placing an order: read logs/ and the broker before the next session.")
+    for cid, job, started in unfinished:
+        flag(105, name, "WARNING", f"data/apex.db:gate_cycles:{cid}",
+             f"{job} cycle started {started[:16]} UTC has no outcome after {_C105_UNFINISHED_MIN} min "
+             f"(killed or hung mid-cycle)")
+    flag(105, name, "INFO", "data/apex.db:gate_cycles",
+         f"{len(rows)} scheduler cycle(s) since {since}, {sum(len(h) for h in raised.values())} raised, "
+         f"{len(unfinished)} unfinished")
+
+
 def run() -> None:
     check24()
     check25()
@@ -2700,3 +2769,4 @@ def run() -> None:
     check100()
     check101()
     check102()
+    check105()

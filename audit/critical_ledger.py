@@ -55,9 +55,32 @@ def load(path: Path | None = None) -> dict:
 
 
 def save(led: dict, path: Path | None = None) -> None:
+    """Atomic (2026-12-07, 6b): a reader (CHECK 104, the bundle) never meets a half-written ledger; a failed write
+    leaves the previous file and raises."""
+    import os
+    import tempfile
     path = path or LEDGER
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(led, indent=1))
+    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps(led, indent=1))
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def session_before(today: str) -> str:
+    """The NYSE session before `today` (ET date): the night the ledger should last have been written when CHECK 104
+    runs, since the nightly run checks first and writes the ledger last (audit/publish_state.py)."""
+    from datetime import date, timedelta
+
+    import pandas_market_calendars as mcal
+    d = date.fromisoformat(today)
+    sched = mcal.get_calendar("NYSE").schedule(start_date=d - timedelta(days=14), end_date=d - timedelta(days=1))
+    return sched.index[-1].strftime("%Y-%m-%d")
 
 
 def key_of(f) -> str:

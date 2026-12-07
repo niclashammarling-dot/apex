@@ -374,6 +374,18 @@ def alert_cycles_stale(side: str, last_local: str, age_min: int, process: str, s
     return _dispatch(title, body)
 
 
+def alert_cycle_watch_unreadable(cause: str, process: str) -> bool:
+    """The cycle watch could not read job_runs, so it cannot tell whether the gate jobs run (2026-12-07, 6b)."""
+    mode  = _mode_label()
+    title = f"[APEX {mode}] Cycle watch cannot read the database"
+    body  = (f"scripts/cycle_watch.py could not read job_runs in data/apex.db: {cause}\n"
+             f"Serving port: {process}.\n"
+             f"Whether the demo and live gate jobs are starting is unknown, not stale: no session flag was "
+             f"written. Check the database file (size, permissions, `sqlite3 data/apex.db 'PRAGMA integrity_check'`) "
+             f"before the next session. One mail per day; every run logs to logs/cycle_watch_<date>.log.")
+    return _dispatch(title, body)
+
+
 def alert_gate_blocked(reason: str) -> None:
     mode  = _mode_label()
     title = f"[APEX {mode}] Gate Blocked"
@@ -422,6 +434,7 @@ ALERT_CLASSES = {
     "backend/alerts.py:alert_eod_regime_failed":       "ledger",
     "backend/alerts.py:alert_startup_catchup_failed":  "ledger",
     "backend/alerts.py:alert_cycles_stale":            "ledger",
+    "backend/alerts.py:alert_cycle_watch_unreadable":  "ledger",   # gate freshness unknown (6b, 2026-12-07)
     "backend/alerts.py:alert_gate_blocked":            "ledger",
     "backend/alerts.py:alert_gate_unknown":            "ledger",   # FILTERED_UNKNOWN: no rule covers the outcome
     "backend/live_trades_tracker.py:_protection_first_cycle": "ledger",   # a live position without its stop

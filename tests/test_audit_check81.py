@@ -12,7 +12,7 @@ COLS = ("timestamp TEXT, ticker TEXT, decision_reason TEXT, stop_code TEXT, gate
         "l5_positioning_pass INTEGER")
 
 
-def _run81(tmp_path, monkeypatch, live_rows, demo_rows=(), today=date(2026, 11, 18)):
+def _run81(tmp_path, monkeypatch, live_rows, demo_rows=(), today=date(2026, 11, 18), demo_cols=COLS):
     from audit import _audit_core as core
     from audit import checks_gate as cg
     repo = tmp_path / "repo"
@@ -20,8 +20,9 @@ def _run81(tmp_path, monkeypatch, live_rows, demo_rows=(), today=date(2026, 11, 
     (repo / "data/apex.db").unlink(missing_ok=True)
     conn = sqlite3.connect(repo / "data/apex.db")
     for t, rows in (("live_gate_history", live_rows), ("demo_gate_history", demo_rows)):
-        conn.execute(f"CREATE TABLE {t} ({COLS})")
-        conn.executemany(f"INSERT INTO {t} VALUES (?, ?, ?, ?, ?, ?)", rows)
+        conn.execute(f"CREATE TABLE {t} ({COLS if t == 'live_gate_history' else demo_cols})")
+        if rows:
+            conn.executemany(f"INSERT INTO {t} VALUES (?, ?, ?, ?, ?, ?)", rows)
     conn.commit(); conn.close()
     monkeypatch.setattr(cg, "REPO", repo)
     monkeypatch.setattr(core, "REPO", repo)
@@ -67,3 +68,27 @@ def test_outside_the_event_window_only_lost_rows_reach_the_tally(tmp_path, monke
 def test_silent_without_prefixed_rows(tmp_path, monkeypatch):
     ok = [("2026-11-17T15:00:00+00:00", "AMT", "pass", "TRADE_EXECUTED", "TRADE_EXECUTED", 1)]
     assert _run81(tmp_path, monkeypatch, ok) == []
+
+
+def test_a_probe_that_cannot_read_names_its_failure_not_restore_the_api(tmp_path, monkeypatch):
+    """6b (2026-12-07): only the probe reads l5_positioning_pass, so a demo table without it fails the probe alone.
+    The parent swallowed the error and told the reader to restore the API."""
+    out = _run81(tmp_path, monkeypatch, DLR_L6, demo_cols=COLS.replace(", l5_positioning_pass INTEGER", ""))
+    crit = next(d for s, d in out if s == "CRITICAL")
+    assert "could not be read (OperationalError: no such column: l5_positioning_pass)" in crit
+    assert "restore the API" not in crit
+
+
+def test_an_unreadable_database_does_not_evaluate(tmp_path, monkeypatch):
+    from audit import _audit_core as core
+    from audit import checks_gate as cg
+    repo = tmp_path / "repo"
+    (repo / "data").mkdir(parents=True)
+    (repo / "data/apex.db").write_bytes(b"not a database" * 100)
+    monkeypatch.setattr(cg, "REPO", repo)
+    monkeypatch.setattr(core, "REPO", repo)
+    monkeypatch.setattr(core, "findings", [])
+    monkeypatch.setattr(cg, "flag", core.flag)
+    cg.check81(today=date(2026, 11, 18))
+    out = [(f[2], f[4]) for f in core.findings if f[0] == 81]
+    assert len(out) == 1 and out[0][0] == "WARNING" and out[0][1].startswith("did not evaluate: DatabaseError")

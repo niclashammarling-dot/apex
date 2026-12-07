@@ -96,14 +96,13 @@ def session_bounds(day) -> tuple[tuple[datetime, datetime] | None, str]:
 
 
 def read_stamps(db: Path) -> dict[str, str]:
+    """{job: started_at}. A failed read raises sqlite3.Error (2026-12-07, 6b): until then it returned {}, so an
+    unreadable database read as every job stale, mailed "no gate cycle" and flagged the session partial."""
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=10)
     try:
-        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=10)
-        try:
-            return dict(conn.execute("SELECT job, started_at FROM job_runs").fetchall())
-        finally:
-            conn.close()
-    except sqlite3.Error:
-        return {}           # no table yet (backend never started since 10-03) = no stamp
+        return dict(conn.execute("SELECT job, started_at FROM job_runs").fetchall())
+    finally:
+        conn.close()
 
 
 def process_state(port: int = PORT) -> str:
@@ -189,7 +188,11 @@ def main() -> int:
         if done:
             _log(now, day, done)
         return 0
-    rows = evaluate(now, bounds, read_stamps(REPO / "data" / "apex.db"))
+    try:
+        stamps = read_stamps(REPO / "data" / "apex.db")
+    except sqlite3.Error as e:
+        return _unreadable(now, day, f"{type(e).__name__}: {e}")
+    rows = evaluate(now, bounds, stamps)
     if not rows:
         return 0
     state = process_state()
@@ -210,6 +213,20 @@ def main() -> int:
                 alert_cycles_stale(r["side"], _local(r["last"]), r["age_min"], state, STALE_MIN)
                 sent.append(r["side"])
     _log(now, day, " · ".join(parts) + f" · {state}" + (f" · alert sent: {', '.join(sent)}" if sent else "") + note)
+    return 0
+
+
+def _unreadable(now: datetime, day, cause: str) -> int:
+    """job_runs could not be read: cycle freshness is unknown. Logged every run, mailed once a day (the latch is
+    today's log, since the database that holds the alert latch is the one that failed); no session flag is written
+    from a read that did not happen."""
+    log = REPO / "logs" / f"cycle_watch_{day.isoformat()}.log"
+    mailed = log.exists() and "job_runs unreadable" in log.read_text()
+    sent = False
+    if not mailed:
+        from backend.alerts import alert_cycle_watch_unreadable
+        sent = alert_cycle_watch_unreadable(cause, process_state())
+    _log(now, day, f"job_runs unreadable ({cause}): cycle freshness unknown" + (" · alert sent" if sent else ""))
     return 0
 
 

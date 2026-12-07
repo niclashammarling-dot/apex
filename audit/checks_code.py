@@ -1541,6 +1541,14 @@ def check104(led=None, today=None) -> None:
         flag(104, name, "CRITICAL", it["key"],
              f"open since {it['first_seen']} with no action after the bundle it reached: dispose it with a reference "
              f"(python -m audit.critical_ledger dispose KEY --action fixed|scoped|dated --ref ...)")
+    # The ledger's age (2026-12-07, 6b; prep raw/notes/2026-12/2026-12-03-apex-6b-broad-catch-places-prep.md item 3):
+    # a failed write printed to stderr only, and the bundle's act section reads the ledger as current.
+    night = cl.session_before(today)
+    if (led.get("updated") or "") < night:
+        flag(104, name, "WARNING", "audit/state/critical_ledger.json",
+             f"the ledger was last written {led.get('updated') or 'never (no updated stamp)'}, not on {night}: a "
+             f"CRITICAL that cleared or opened that night can be missing from the bundle; read the nightly run's "
+             f"stderr (write_critical_ledger)")
     flag(104, name, "INFO", "audit/state/critical_ledger.json",
          f"{len(cl.open_items(led))} open item(s), {len(late)} past the bundle they reached")
 

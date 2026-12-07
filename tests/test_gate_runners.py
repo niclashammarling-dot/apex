@@ -332,12 +332,18 @@ class TestDemoGateRunner:
         with ExitStack() as stack:
             mocks = [stack.enter_context(p) for p in patches]
             stack.enter_context(boom)
+            mail = stack.enter_context(patch("backend.alerts.alert_gate_unknown"))
             from backend.gate import gate_runner
             results = gate_runner.run()
         assert results == []
-        # Exception during evaluation — nothing should be written to DB for that ticker
+        # Since 2026-12-07 (6b, the 10-29 TODO's step 1) the raised candidate is one FILTERED_UNKNOWN row naming the
+        # exception, in the cycle's UNKNOWN mail; until then nothing was written and it vanished from the funnel.
         insert_mock = mocks[8]  # insert_demo_gate_result
-        insert_mock.assert_not_called()
+        insert_mock.assert_called_once()
+        row = insert_mock.call_args.args[0]
+        assert row["gate_decision"] == "FILTERED_UNKNOWN"
+        assert row["outcome_reason"] == "evaluation raised: RuntimeError: upstream exploded"
+        mail.assert_called_once()
 
 
 # ─────────────────────────────────────────────────────────────────────────────

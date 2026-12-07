@@ -196,3 +196,26 @@ def test_the_card_endpoint(monkeypatch, tmp_path):
 
 def test_tests_never_write_the_production_record():
     assert alerts.RUNTIME_CRITICALS.resolve().parent != (REPO / "audit" / "state").resolve()
+
+
+def test_check104_warns_when_the_ledger_missed_its_night(monkeypatch):
+    """6b (2026-12-07): written 12-02 and read at Monday 12-07's run, the 12-03 and 12-04 nights are missing."""
+    out, _ = _run104(monkeypatch, led={**_led({}), "updated": "2026-12-02"}, today="2026-12-07")
+    warn = [o for o in out if o[0] == "WARNING"]
+    assert len(warn) == 1 and warn[0][2].startswith("the ledger was last written 2026-12-02, not on 2026-12-04")
+    out, _ = _run104(monkeypatch, led={**_led({}), "updated": "2026-12-04"}, today="2026-12-07")
+    assert not [o for o in out if o[0] == "WARNING"]                    # Friday's night, read on Monday: current
+    out, _ = _run104(monkeypatch, led=_led({}), today="2026-12-07")
+    warn = [o for o in out if o[0] == "WARNING"]
+    assert len(warn) == 1 and warn[0][2].startswith("the ledger was last written never (no updated stamp)")
+
+
+def test_save_is_atomic_on_a_failed_write(monkeypatch, tmp_path):
+    p = tmp_path / "critical_ledger.json"
+    cl.save({"items": {}, "disposed": [], "updated": "2026-12-04"}, p)
+    before = p.read_bytes()
+    # The text cannot be encoded, so the write fails after the file is opened: in place, that truncates the ledger.
+    monkeypatch.setattr(cl.json, "dumps", lambda *a, **k: '{"updated": "\ud800"}')
+    with pytest.raises(UnicodeEncodeError):
+        cl.save({"items": {}, "disposed": [], "updated": "2026-12-07"}, p)
+    assert p.read_bytes() == before and [q.name for q in tmp_path.iterdir()] == ["critical_ledger.json"]

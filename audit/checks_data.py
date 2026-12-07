@@ -74,6 +74,16 @@ def check15():
 
 # ── CHECK 17 — Sentiment cache freshness ─────────────────────────────────────
 
+def _missing_table(e: Exception) -> bool:
+    """The one sqlite3 case CHECKs 17/35/44 read as "never ran" (2026-12-07, 6b, R175's form): a table that does not
+    exist. Any other database error (locked, not a database, a missing column) is "did not evaluate" with its text."""
+    return isinstance(e, sqlite3.OperationalError) and str(e).startswith("no such table")
+
+
+def _ro(db):
+    return sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+
+
 def check17():
     """
     sentiment_cache must have been populated today (Mon–Fri).
@@ -90,16 +100,15 @@ def check17():
         return
 
     try:
-        conn = sqlite3.connect(db)
-        row  = conn.execute("SELECT MAX(fetched_at) FROM sentiment_cache").fetchone()
-        conn.close()
-    except sqlite3.OperationalError:
+        conn = _ro(db)
+        try:
+            row = conn.execute("SELECT MAX(fetched_at) FROM sentiment_cache").fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
         flag(17, "Sentiment cache freshness", "WARNING", "data/apex.db:sentiment_cache",
-             "sentiment_cache table missing — pre-fetch has never run")
-        return
-    except Exception as e:
-        flag(17, "Sentiment cache freshness", "WARNING", "data/apex.db:sentiment_cache",
-             f"could not query sentiment_cache: {e}")
+             "sentiment_cache table missing — pre-fetch has never run" if _missing_table(e)
+             else f"did not evaluate: {type(e).__name__}: {e}")
         return
 
     if not row or not row[0]:
@@ -282,17 +291,16 @@ def check35():
         return
 
     try:
-        conn = sqlite3.connect(db)
-        row  = conn.execute("SELECT MAX(date) FROM lock4_pcr_history").fetchone()
-        conn.close()
-    except sqlite3.OperationalError:
+        conn = _ro(db)
+        try:
+            row = conn.execute("SELECT MAX(date) FROM lock4_pcr_history").fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
         flag(35, "PCR collection freshness", "WARNING", "data/apex.db:lock4_pcr_history",
              "lock4_pcr_history table missing — PCR collection has never run; "
-             "check that scheduler collect_pcr job is wired and backend has been restarted")
-        return
-    except Exception as e:
-        flag(35, "PCR collection freshness", "WARNING", "data/apex.db:lock4_pcr_history",
-             f"could not query lock4_pcr_history: {e}")
+             "check that scheduler collect_pcr job is wired and backend has been restarted" if _missing_table(e)
+             else f"did not evaluate: {type(e).__name__}: {e}")
         return
 
     if not row or not row[0]:
@@ -363,17 +371,20 @@ def check39():
         flag(39, name, "WARNING", "data/apex.db:live_trades", f"could not query live_trades: {e}")
         return
 
-    lagging, unfed = [], []
+    lagging, unfed, unparsed = [], [], []
     for r in rows:
         peak = r["peak_price"] or r["entry_price"]
         if r["n_since"]:
             if peak and r["max_since"] > peak * (1 + tolerance):
                 lagging.append(f"{r['ticker']} (peak {peak:.2f}, max seen {r['max_since']:.2f})")
             continue
+        # An unparseable entry time is named (2026-12-07, 6b): it read as age 0, so the position could never read
+        # as unfed.
         try:
             age = _business_days_between(datetime.fromisoformat(r["timestamp"]).date(), date.today())
-        except Exception:
-            age = 0
+        except (TypeError, ValueError):
+            unparsed.append(f"{r['ticker']} (trade {r['id']}, timestamp {r['timestamp']!r})")
+            continue
         if age > 2:
             unfed.append(f"{r['ticker']} (age {age}d)")
 
@@ -385,6 +396,10 @@ def check39():
         flag(39, name, "WARNING", "data/apex.db:signals",
              f"{len(unfed)} open position(s) with no price since entry after >2 trading days — peak tracking "
              f"has no feed: {'; '.join(unfed)}")
+    if unparsed:
+        flag(39, name, "WARNING", "data/apex.db:live_trades",
+             f"{len(unparsed)} open position(s) with no price since entry and an entry time that cannot be parsed, "
+             f"so whether peak tracking has a feed is unknown: {'; '.join(unparsed)}")
 
 
 # ── CHECK 44 — Regime-conditioned aggregator weight validation ────────────────
@@ -406,73 +421,51 @@ def check44():
     if not require_data_file(44, "Regime-conditioned aggregator weight validation", db):
         return
 
+    name44 = "Regime-conditioned aggregator weight validation"
+    # One read, opened mode=ro (2026-12-07, 6b): until then any OperationalError read as "table missing, never ran"
+    # (CRITICAL) and sub-check B skipped a date whose read failed, so a failed read could read as one bucket.
     try:
-        conn = sqlite3.connect(db)
-    except Exception as e:
-        flag(44, "Regime-conditioned aggregator weight validation", "CRITICAL",
-             "data/apex.db:sector_posterior_history",
-             f"could not open DB: {e}")
+        conn = _ro(db)
+        try:
+            rows_a = conn.execute("""
+                SELECT COUNT(DISTINCT date) AS n
+                FROM sector_posterior_history
+                WHERE date >= DATE('now', '-14 days')
+            """).fetchone()
+            all_dates = conn.execute(
+                "SELECT DISTINCT date FROM sector_posterior_history ORDER BY date DESC LIMIT 20").fetchall()
+            top3_by_date = {d: conn.execute(
+                "SELECT posterior FROM sector_posterior_history WHERE date = ? ORDER BY posterior DESC LIMIT 3",
+                (d,)).fetchall() for (d,) in all_dates}
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        if _missing_table(e):
+            flag(44, name44, "CRITICAL", "data/apex.db:sector_posterior_history",
+                 "sector_posterior_history table missing — insert_sector_posterior_history "
+                 "never ran; regime-conditioned weights have no validation data accumulating")
+        else:
+            flag(44, name44, "WARNING", "data/apex.db:sector_posterior_history",
+                 f"did not evaluate: {type(e).__name__}: {e}")
         return
+    distinct_dates = rows_a[0] if rows_a else 0
 
     # Sub-check A — persistence accumulation
-    try:
-        rows_a = conn.execute("""
-            SELECT COUNT(DISTINCT date) AS n
-            FROM sector_posterior_history
-            WHERE date >= DATE('now', '-14 days')
-        """).fetchone()
-        distinct_dates = rows_a[0] if rows_a else 0
-    except sqlite3.OperationalError:
-        conn.close()
-        flag(44, "Regime-conditioned aggregator weight validation", "CRITICAL",
-             "data/apex.db:sector_posterior_history",
-             "sector_posterior_history table missing — insert_sector_posterior_history "
-             "never ran; regime-conditioned weights have no validation data accumulating")
-        return
-    except Exception as e:
-        conn.close()
-        flag(44, "Regime-conditioned aggregator weight validation", "WARNING",
-             "data/apex.db:sector_posterior_history",
-             f"could not query posterior history: {e}")
-        return
-
     if distinct_dates < 7:
-        flag(44, "Regime-conditioned aggregator weight validation", "CRITICAL",
+        flag(44, name44, "CRITICAL",
              "data/apex.db:sector_posterior_history",
              f"only {distinct_dates} distinct date(s) in last 14 calendar days — "
              "persistence not accumulating; validation window cannot be built; "
              "check insert_sector_posterior_history call in EOD regime runner")
-        conn.close()
         return
 
     # Sub-check B — bucket switching (only once 20+ dates exist)
-    try:
-        all_dates = conn.execute(
-            "SELECT DISTINCT date FROM sector_posterior_history ORDER BY date DESC LIMIT 20"
-        ).fetchall()
-    except Exception as e:
-        conn.close()
-        flag(44, "Regime-conditioned aggregator weight validation", "WARNING",
-             "data/apex.db:sector_posterior_history",
-             f"could not query date list for bucket check: {e}")
-        return
-
-    conn.close()
-
     if len(all_dates) < 20:
         return  # not enough history yet; sub-check B deferred
 
     buckets = set()
     for (d,) in all_dates:
-        try:
-            conn2 = sqlite3.connect(db)
-            top3 = conn2.execute(
-                "SELECT posterior FROM sector_posterior_history "
-                "WHERE date = ? ORDER BY posterior DESC LIMIT 3", (d,)
-            ).fetchall()
-            conn2.close()
-        except Exception:
-            continue
+        top3 = top3_by_date[d]
         if not top3:
             continue
         mean_top3 = sum(r[0] for r in top3) / len(top3)
@@ -493,6 +486,27 @@ def check44():
 
 
 # ── CHECK 46 — Profit-lock ratchet wiring integrity ──────────────────────────
+
+def _live_keys(*keys):
+    """(values, None) from REPO/data/live_config.json, or (None, cause) when the file is missing or unreadable or a
+    key is absent (2026-12-07, 6b; prep raw/notes/2026-12/2026-12-03-apex-6b-broad-catch-places-prep.md item 2).
+    Until then CHECK 46 and 47 read an unreadable file as their own defaults (trigger 0.02 in 46, 0.04 in 47).
+    Narrow on purpose: backend.live_config.get_live_config reads production's path, not REPO, and refuses the whole
+    file when any runtime key is missing."""
+    path = REPO / "data/live_config.json"
+    if not path.exists():
+        return None, "data/live_config.json missing"
+    try:
+        cfg = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        return None, f"data/live_config.json unreadable ({type(e).__name__}: {str(e)[:80]})"
+    if not isinstance(cfg, dict):
+        return None, "data/live_config.json is not an object"
+    absent = [k for k in keys if k not in cfg]
+    if absent:
+        return None, f"data/live_config.json has no {', '.join(absent)}"
+    return {k: cfg[k] for k in keys}, None
+
 
 def check46():
     """
@@ -523,21 +537,15 @@ def check46():
     if not require_data_file(46, "Profit-lock ratchet wiring", db):
         return
 
+    cfg, cause = _live_keys("profit_lock_trigger_pct")
+    if cause:
+        flag(46, "Profit-lock ratchet wiring", "WARNING", "data/live_config.json",
+             f"did not evaluate: {cause}; the trigger the ratchet uses is unknown here")
+        return
+    trigger_pct = cfg["profit_lock_trigger_pct"]
     try:
-        conn = sqlite3.connect(db)
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
-        # profit_lock_trigger_pct from live_config.json; fall back to 0.02
-        cfg_path = REPO / "data/live_config.json"
-        trigger_pct = 0.02
-        if cfg_path.exists():
-            try:
-                import json as _json
-                trigger_pct = _json.loads(cfg_path.read_text()).get(
-                    "profit_lock_trigger_pct", 0.02
-                )
-            except Exception:
-                pass
-
         rows = conn.execute("""
             SELECT id, ticker, alpaca_order_id, peak_price, profit_lock_activated, timestamp,
                    COALESCE(NULLIF(signal_price, 0), entry_price) AS anchor
@@ -550,10 +558,10 @@ def check46():
               AND datetime(timestamp) < datetime('now', '-10 minutes')
         """, {"trigger": trigger_pct}).fetchall()
         conn.close()
-    except Exception as e:
+    except sqlite3.Error as e:
         flag(46, "Profit-lock ratchet wiring", "WARNING",
              "data/apex.db:live_trades",
-             f"could not query live_trades: {e}")
+             f"did not evaluate: live_trades unreadable ({type(e).__name__}: {e})")
         return
 
     for r in rows:
@@ -588,20 +596,15 @@ def check47():
     if not require_data_file(47, "Profit-lock SL trail vs peak", db):
         return
 
+    cfg, cause = _live_keys("profit_lock_trigger_pct", "profit_lock_trail_pct")
+    if cause:
+        flag(47, "Profit-lock SL trail vs peak", "WARNING", "data/live_config.json",
+             f"did not evaluate: {cause}; the trigger and trail the ratchet uses are unknown here")
+        return
+    trigger_pct, trail_pct = cfg["profit_lock_trigger_pct"], cfg["profit_lock_trail_pct"]
     try:
-        conn = sqlite3.connect(db)
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
-        cfg_path = REPO / "data/live_config.json"
-        trigger_pct = 0.04
-        trail_pct   = 0.01
-        if cfg_path.exists():
-            try:
-                import json as _json
-                cfg = _json.loads(cfg_path.read_text())
-                trigger_pct = cfg.get("profit_lock_trigger_pct", trigger_pct)
-                trail_pct   = cfg.get("profit_lock_trail_pct",   trail_pct)
-            except Exception:
-                pass
 
         # Sub-check A: open trades where peak gain >> trigger but flag set >30 min ago
         open_rows = conn.execute("""
@@ -647,10 +650,10 @@ def check47():
                  f"ratchet set a floor but trail did not follow peak; check replace_stop_leg log errors")
 
         conn.close()
-    except Exception as e:
+    except sqlite3.Error as e:
         flag(47, "Profit-lock SL trail vs peak", "WARNING",
              "data/apex.db:live_trades",
-             f"could not query live_trades: {e}")
+             f"did not evaluate: live_trades unreadable ({type(e).__name__}: {e})")
 
 
 # ── CHECK 55 — IPO sentiment consecutive-zero detection ──────────────────────
@@ -1029,10 +1032,10 @@ def check78():
     if not require_data_file(78, name, db):
         return
     try:
-        conn = sqlite3.connect(db)
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         have = {r[0] for r in conn.execute("SELECT DISTINCT date FROM lock4_pcr_history").fetchall()}
         conn.close()
-    except Exception as e:
+    except sqlite3.Error as e:
         flag(78, name, "WARNING", "data/apex.db:lock4_pcr_history",
              f"could not query lock4_pcr_history: {e}")
         return
@@ -1056,13 +1059,20 @@ def check78():
     # the previous one unless collect_pcr says it finished writing it. Absence of
     # the marker means "not finished yet", never "missing": an unfinished
     # collection must not be reported as an irrecoverable gap.
+    # An unreadable marker is named (2026-12-07, 6b) and keeps the drop-back: absent means "not finished" by the rule
+    # above; a corrupt one read the same way silently.
     done_path = REPO / "data/pcr_collect_done.json"
     done_date = None
     if done_path.exists():
         try:
-            done_date = json.loads(done_path.read_text()).get("date")
-        except Exception:
-            done_date = None
+            marker = json.loads(done_path.read_text())
+            if not isinstance(marker, dict):
+                raise ValueError(f"not an object: {type(marker).__name__}")
+            done_date = marker.get("date")
+        except (OSError, ValueError) as e:
+            flag(78, name, "WARNING", "data/pcr_collect_done.json",
+                 f"data/pcr_collect_done.json unreadable ({type(e).__name__}: {str(e)[:80]}); the newest session "
+                 f"is judged unfinished")
     if done_date != last_due.isoformat():
         prev = last_due_session("1630", due_offset_sessions=1)
         if prev is None:

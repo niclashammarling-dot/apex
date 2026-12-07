@@ -48,10 +48,15 @@ def test_yesterdays_stamp_counts_from_the_open():
     assert not rows[0]["stale"]                                   # at the threshold, not past it
 
 
-def test_read_stamps_without_table_is_empty(tmp_path):
+def test_read_stamps_raises_on_a_missing_table_or_a_non_database(tmp_path):
+    """6b (2026-12-07): until then both returned {}, so every job read stale."""
     db = tmp_path / "apex.db"
     sqlite3.connect(db).close()
-    assert cw.read_stamps(db) == {}
+    with pytest.raises(sqlite3.OperationalError, match="no such table: job_runs"):
+        cw.read_stamps(db)
+    db.write_bytes(b"not a database" * 100)
+    with pytest.raises(sqlite3.DatabaseError):
+        cw.read_stamps(db)
 
 
 def test_process_state_free_port():
@@ -103,6 +108,36 @@ def test_main_alerts_once_per_side_per_day_and_logs_each_run(watch_repo):
     lines = (repo / "logs" / "cycle_watch_2026-10-02.log").read_text().splitlines()
     assert len(lines) == 2 and "alert sent: demo, live" in lines[0] and "alert sent" not in lines[1]
     assert "STALE" in lines[1] and "port 8000 free" in lines[1]
+
+
+def test_main_on_an_unreadable_database_mails_the_cause_once_and_flags_nothing(watch_repo, monkeypatch):
+    """6b (2026-12-07): the parent mailed "No demo/live gate cycle" and wrote a partial session flag."""
+    from backend import db
+    run, sent, repo = watch_repo
+    at = datetime(2026, 10, 5, 17, 0, tzinfo=timezone.utc)
+
+    class _At(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return at
+    monkeypatch.setattr(cw, "datetime", _At)
+    from backend import alerts
+    monkeypatch.setattr(alerts, "_dispatch", lambda title, body: sent.append(title) or True)   # delivered
+    (repo / "data" / "apex.db").write_bytes(b"not a database" * 100)
+    cw.main()
+    cw.main()
+    assert [t.split("] ", 1)[1] for t in sent] == ["Cycle watch cannot read the database"]
+    lines = (repo / "logs" / "cycle_watch_2026-10-05.log").read_text().splitlines()
+    assert len(lines) == 2 and all("job_runs unreadable (DatabaseError" in l for l in lines)
+    assert "alert sent" in lines[0] and "alert sent" not in lines[1]
+    assert db.get_session_flags("2026-10-05") == []   # 10-02 holds the other tests' flags
+
+
+def test_get_session_flags_raises_on_a_missing_table(tmp_path, monkeypatch):
+    from backend import db
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "bare.db")
+    with pytest.raises(sqlite3.OperationalError, match="no such table: session_flags"):
+        db.get_session_flags("2026-10-02")
 
 
 def test_main_fresh_is_silent_but_logged(watch_repo):

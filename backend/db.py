@@ -2053,12 +2053,13 @@ def finalize_session_flag(date: str, kind: str, cycles: int, expected: int,
 
 
 def get_session_flags(since: str, until: str | None = None) -> list[dict]:
+    """Session flags in [since, until). A failed read raises (2026-12-07, 6b): until then any OperationalError read
+    as "no flags", so the weekly report showed a partial week as full and cycle_watch finalized nothing. init_db has
+    created the table since 10-03, so "not created yet" is no longer a case to catch."""
     conn = get_db()
     try:
         q = "SELECT * FROM session_flags WHERE date >= ?" + (" AND date < ?" if until else "") + " ORDER BY date"
         return [dict(r) for r in conn.execute(q, (since, until) if until else (since,)).fetchall()]
-    except sqlite3.OperationalError:
-        return []            # table not created yet (backend not started since 10-03)
     finally:
         conn.close()
 

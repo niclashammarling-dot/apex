@@ -49,3 +49,24 @@ def test_check47_open_subcheck_reads_the_anchor(monkeypatch, tmp_path):
     ])
     out = _run(monkeypatch, tmp_path, cd.check47)
     assert [f[4].split(" ")[0] for f in out if f[0] == 47 and f[2] == "WARNING"] == ["BBB"]
+
+
+def _broken_config(tmp_path, text):
+    _db(tmp_path, [(91, "XYZ", "p91", 141.26, 141.945, 148.00, 0)])        # would be CRITICAL at trigger 0.04
+    (tmp_path / "data" / "live_config.json").write_text(text)
+
+
+def test_a_corrupt_live_config_does_not_evaluate_in_either_check(monkeypatch, tmp_path):
+    """6b (2026-12-07): the parent read a corrupt file as its own default trigger (0.02 in 46, 0.04 in 47)."""
+    _broken_config(tmp_path, "{ not json")
+    for check, num in ((cd.check46, 46), (cd.check47, 47)):
+        out = [f for f in _run(monkeypatch, tmp_path, check) if f[0] == num]
+        assert [(f[2], f[3]) for f in out] == [("WARNING", "data/live_config.json")]
+        assert out[0][4].startswith("did not evaluate: data/live_config.json unreadable (JSONDecodeError")
+
+
+def test_a_live_config_without_the_trigger_does_not_evaluate(monkeypatch, tmp_path):
+    _broken_config(tmp_path, json.dumps({"profit_lock_trail_pct": 0.01}))
+    for check, num in ((cd.check46, 46), (cd.check47, 47)):
+        out = [f for f in _run(monkeypatch, tmp_path, check) if f[0] == num]
+        assert len(out) == 1 and "has no profit_lock_trigger_pct" in out[0][4]

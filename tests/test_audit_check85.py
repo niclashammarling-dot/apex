@@ -2,7 +2,8 @@
 import sqlite3
 
 
-def _run85(tmp_path, monkeypatch, demo_cycles: int, flag: tuple | None, day="2026-10-02", live_cycles=None):
+def _run85(tmp_path, monkeypatch, demo_cycles: int, flag: tuple | None, day="2026-10-02", live_cycles=None,
+           flags_table=True, junk=False):
     from audit import _audit_core as core
     from audit import checks_gate as cg
     repo = tmp_path / "repo"
@@ -14,8 +15,10 @@ def _run85(tmp_path, monkeypatch, demo_cycles: int, flag: tuple | None, day="202
         m = 13 * 60 + 33 + 20 * k
         ts = f"{day}T{m // 60:02d}:{m % 60:02d}:05+00:00"
         conn.execute("INSERT INTO live_gate_history VALUES (?, ?)", (ts, ts))
-    conn.execute("CREATE TABLE session_flags (date TEXT, kind TEXT, status TEXT, cause TEXT, source TEXT, "
-                 "cycles INT, expected INT, live_cycles INT, live_expected INT, first_seen_at TEXT, finalized_at TEXT)")
+    if flags_table:
+        conn.execute("CREATE TABLE session_flags (date TEXT, kind TEXT, status TEXT, cause TEXT, source TEXT, "
+                     "cycles INT, expected INT, live_cycles INT, live_expected INT, first_seen_at TEXT, "
+                     "finalized_at TEXT)")
     for k in range(demo_cycles):                       # demo grid :41/:01/:21 from 13:41 UTC
         m = 13 * 60 + 41 + 20 * k
         ts = f"{day}T{m // 60:02d}:{m % 60:02d}:05+00:00"
@@ -25,6 +28,8 @@ def _run85(tmp_path, monkeypatch, demo_cycles: int, flag: tuple | None, day="202
                      "VALUES (?, 'partial', ?, ?, 'cycle_watch', 'x')", (day, flag[0], flag[1]))
     conn.commit()
     conn.close()
+    if junk:
+        (repo / "data/apex.db").write_bytes(b"not a database" * 100)
     monkeypatch.setattr(cg, "REPO", repo)
     monkeypatch.setattr(core, "REPO", repo)
     monkeypatch.setattr(core, "findings", [])
@@ -59,3 +64,15 @@ def test_provisional_flag_on_closed_session_is_warning(tmp_path, monkeypatch):
 
 def test_full_day_without_flag_is_clean(tmp_path, monkeypatch):
     assert _run85(tmp_path, monkeypatch, 19, None) == []
+
+
+def test_a_missing_session_flags_table_does_not_evaluate(tmp_path, monkeypatch):
+    """6b (2026-12-07): a missing table read as "no flags", so this 8/19 day read as an unflagged outage."""
+    out = _run85(tmp_path, monkeypatch, 8, None, flags_table=False)
+    assert len(out) == 1 and out[0][0] == "WARNING" and out[0][1].startswith("did not evaluate: OperationalError")
+    assert "no such table: session_flags" in out[0][1]
+
+
+def test_a_file_that_is_not_a_database_does_not_evaluate(tmp_path, monkeypatch):
+    out = _run85(tmp_path, monkeypatch, 8, None, junk=True)
+    assert len(out) == 1 and out[0][1].startswith("did not evaluate: DatabaseError")

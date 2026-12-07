@@ -364,3 +364,29 @@ def test_ops_window_reports_cycle_reasons(tmp_path, monkeypatch):
     s = next(x for x in sr.get_market_window(days=10)["sessions"] if x["date"] == d)
     assert s["cycle_reasons"] == {"demo": {"no_candidates": 2}, "live": {"halt_data_quality": 1},
                                   "manual": {"demo": 1, "live": 0}}
+
+
+# ── a raised candidate is a FILTERED_UNKNOWN row (2026-12-07, 6b; the 10-29 TODO's step 1) ─────────────────────
+
+def _flaky(real):
+    def f(signal, *a, **k):
+        if signal["ticker"] == "AAPL":
+            raise KeyError("l2_risk_sector_cap_pct (induced)")
+        return real(signal, *a, **k)
+    return f
+
+
+@pytest.mark.parametrize("book", ["demo", "live"])
+def test_a_raised_candidate_writes_one_unknown_row_and_one_mail(book):
+    from backend.gate import gate_runner, gate_runner_live
+    mod, run, insert_at = ((gate_runner, _demo, 8) if book == "demo" else (gate_runner_live, _live, 9))
+    job = "run_gate" if book == "demo" else "run_live_gate"
+    with patch(f"{mod.__name__}._evaluate", side_effect=_flaky(mod._evaluate)), \
+         patch("backend.alerts.alert_gate_unknown") as mail:
+        _, mocks = run(GateCycle(job, "scheduler", T0), candidates=[_signal("NVDA", sid=1), _signal("AAPL", sid=2)])
+    rows = {c.args[0]["ticker"]: c.args[0] for c in mocks[insert_at].call_args_list}
+    assert rows["AAPL"]["gate_decision"] == "FILTERED_UNKNOWN"
+    assert rows["AAPL"]["outcome_reason"] == "evaluation raised: KeyError: 'l2_risk_sector_cap_pct (induced)'"
+    assert rows["NVDA"]["gate_decision"] != "FILTERED_UNKNOWN"             # the other candidate is unchanged
+    mail.assert_called_once()
+    assert mail.call_args.args[0] == book and [r["ticker"] for r in mail.call_args.args[1]] == ["AAPL"]
