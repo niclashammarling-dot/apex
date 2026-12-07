@@ -2,7 +2,13 @@
 responses (no network)."""
 import json
 
-from backend.backtest import s18_ipo_inventory_2026_12 as inv
+import importlib.util
+from pathlib import Path
+
+_spec = importlib.util.spec_from_file_location(
+    "s18_inv", Path(__file__).resolve().parent.parent / "scripts" / "s18_ipo_inventory_2026_12.py")
+inv = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(inv)
 
 
 def test_an_issuer_with_a_periodic_report_before_its_first_424b4_is_a_follow_on():

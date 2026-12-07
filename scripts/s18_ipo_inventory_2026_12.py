@@ -17,7 +17,7 @@ asks). For history the final prospectus itself is the confirmation: a 424B4 mean
 
 Resumable: every month and every CIK is cached under OUTDIR/cache; a rerun fetches only what is missing. Network only to
 EDGAR, at most ~6.7 requests/s (live's REQUEST_DELAY_SEC). Usage:
-    venv/bin/python -u -m backend.backtest.s18_ipo_inventory_2026_12 OUTDIR [--through 2026-11]
+    venv/bin/python -u scripts/s18_ipo_inventory_2026_12.py OUTDIR [--through 2026-11]
 """
 from __future__ import annotations
 
@@ -31,6 +31,9 @@ from pathlib import Path
 
 import requests
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # backend.* when run as a script
+# Outside backend/backtest/ on purpose: the engines never import ipo_sentiment (tests/test_engine_regime_layer.py);
+# this research producer reads only its EDGAR constants and SIC map, never IpoSentiment or its cache.
 from backend.regime.ipo_sentiment import (EDGAR_HEADERS, EDGAR_SEARCH_URL, EDGAR_SUBMIT_URL, REQUEST_DELAY_SEC,
                                           _sic_to_sector)
 
@@ -163,10 +166,10 @@ def build(outdir: Path, through: tuple[int, int]) -> dict:
         y["shares"] = {s: round(c / n, 4) for s, c in y["sectors"].most_common()} if n else {}
         y["sectors"] = dict(y["sectors"])
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-    dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "backend/backtest/s18_ipo_inventory_2026_12.py"],
+    dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "scripts/s18_ipo_inventory_2026_12.py"],
                                 capture_output=True, text=True).stdout.strip())
     return {"producer": {"repo": "apex", "commit": commit, "script_dirty": dirty,
-                         "script": "backend/backtest/s18_ipo_inventory_2026_12.py",
+                         "script": "scripts/s18_ipo_inventory_2026_12.py",
                          "run_at": datetime.now(timezone.utc).isoformat(), "through": f"{through[0]}-{through[1]:02d}"},
             "failed_months": failed_months, "unresolved_issuers": unresolved, "month_filings": month_totals,
             "issuers": len(first), "by_year": dict(sorted(by_year.items())), "events": events}
