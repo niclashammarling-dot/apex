@@ -15,6 +15,13 @@ Found because the entry-floor investigation (CHECK 71, 2026-09-15) went
 looking for one lever and it wasn't there. Nobody knew where the boundary
 sat; this file is the boundary.
 
+**The rule for closing a row (R179, ruled 2026-12-07).** The engines simulate live: where they differ, the engine
+moves to what live's code does (Niclas: "alla motorer behöver simulera live, annars testar vi hur en Ferrari fungerar
+när vi själva kör Tesla"). One exception (Niclas, same day): "om någon funktion i live är uppenbarligen fel … självklart
+ska de rättas." Where live's own function is plainly wrong, the engine does not copy the defect: live is fixed (its own
+commit, test and ruling where it changes trading), and the engine follows the fixed live. A row closed by copying live
+states which of the two it is.
+
 ## Live gate path (what production runs per candidate)
 
 `gate/chain.py` order: L1 eligibility → penalties → L2 quant → L3 sentiment →

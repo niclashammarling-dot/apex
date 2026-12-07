@@ -6,7 +6,6 @@ backend/code_identity.py::read_code_identity#1
 backend/data/fetcher_rss.py::fetch_headlines#1
 backend/db.py::_ticker_gate_fails#1
 backend/db.py::get_latest_sector_scores#1
-backend/db.py::get_ticker_thresholds#1
 backend/demo_config.py::_write_atomic#1
 backend/drift_monitor.py::_compute_metrics#1
 backend/gate/gate_runner.py::_persist_multiplier_stats#1

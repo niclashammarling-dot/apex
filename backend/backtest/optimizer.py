@@ -268,17 +268,28 @@ def _date_range() -> tuple[str, str]:
 # exactly the stale-fact shape this codebase keeps digging out.
 NOISE_FLOOR = {
     "measured":  "2026-12-07",
-    "n_runs":    6,
-    "mean":      0.513,
-    "sigma":     0.145,
-    "range":     0.414,
-    "threshold": 0.41,
-    "kept_mean": 6.8,
+    "n_runs":    20,
+    "start":     "warm",            # every run from data/optimizer_results.json's best params, as the weekly series
+    "mean":      0.723,
+    "sigma":     0.153,
+    "range":     0.554,
+    "threshold": 0.43,              # 2σ√2 alone (route two_sigma)
+    "threshold_route": "two_sigma",
+    "kept_mean": 5.3,
     "kept_sigma": 2.9,
-    "discarded": [0, 0, 0, 22, 1, 0],   # per run, all FLOOR_WIN_RATE
+    "discarded": [0] * 20,
     "roster": {"n_tickers": 103, "hash": "6fa09571"},   # scripts/noise_floor_runs.py roster(); not in the key
-    "objective_hash": "5adf09be",   # set by _objective_hash() at measurement time
+    "objective_hash": "32d854b2",   # set by _objective_hash() at measurement time
 }
+# Re-measured 2026-12-07 a second time, after R179 (b) changed engine_fast (row 35), by the method Niclas directed the
+# same day: 20 seeds, warm-started as the weekly series is (each from the series' last best params, frozen; start
+# score 0.4169 in all 20), threshold 2σ√2 alone, since the range only grows with the number of runs and the difference
+# of two independent runs has spread σ√2. Controls OK (hash 32d854b2 unchanged across runs, 0 discarded = 0 traced).
+# Result: σ 0.153, threshold 0.43 (range 0.554). Warm starts do not narrow it: two of 20 runs never improved on the
+# start in 200 experiments (0.4169), five reached 0.90-0.97. So the optimizer's best score itself moves this much
+# between runs on identical data, and a week-over-week move below 0.43 is not distinguishable from search noise.
+# Output /home/promenix/apex-battery/noise-floor-warm-2026-12-07/summary.json (producer a4c25f5).
+# The cold measurement of earlier the same day (below) is kept as history.
 # Re-measured 2026-12-07 (was 0.19 / σ 0.067 from 2026-11-08, hash f1655df1): the engine fix of PRODUCTION_GAP rows
 # 36, 37 and 39 changes every run (time stop on NYSE sessions, sector exposure over the starting balance, stop fills
 # floored at the bar's low), so a re-key without a measurement would not hold. Six cold starts, seeds 0-5, 200

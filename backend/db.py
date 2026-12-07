@@ -2810,8 +2810,11 @@ def get_existing_ticker_history_dates(start_date: str, end_date: str) -> set[str
 def get_ticker_thresholds() -> dict[str, float]:
     """
     Return per-sector calibrated thresholds from ticker_history.
-    Falls back to empty dict if not enough data.
-    Thresholds are stored in a simple key-value table.
+    Empty when no calibration has been saved yet: the table is created by save_ticker_thresholds, so "no such table"
+    is that state. Any other database error raises (R175's form, 2026-12-07; riktning Niclas the same day, after the
+    handled-exception census probe found this catch returning {} 27 times, all "no such table"): before, a locked or
+    corrupt database read as "no calibration" and both gate runners and L3 SCORE ran on the default threshold with
+    no word why; now the cycle raises, gate_cycles records it and the first-raise mail reaches Niclas.
     """
     conn = get_db()
     try:
@@ -2819,8 +2822,10 @@ def get_ticker_thresholds() -> dict[str, float]:
             "SELECT sector, threshold FROM ticker_thresholds"
         ).fetchall()
         return {r["sector"]: r["threshold"] for r in rows}
-    except Exception:
-        return {}
+    except sqlite3.OperationalError as e:
+        if str(e).startswith("no such table"):
+            return {}
+        raise
     finally:
         conn.close()
 
