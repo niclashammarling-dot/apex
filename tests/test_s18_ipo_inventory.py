@@ -66,3 +66,54 @@ def test_build_counts_ipos_spacs_and_survivors_and_keeps_unresolved(tmp_path, mo
     assert (y["ipo"], y["spac"], y["follow_on"]) == (1, 1, 1)
     assert y["ipo_not_listed_now"] == 0 and len(res["unresolved_issuers"]) == 1
     assert json.dumps(res)                                              # serialisable
+
+
+class _Resp:
+    def __init__(self, code, body=None):
+        self.status_code, self._body = code, body
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise inv.requests.HTTPError(str(self.status_code))
+
+    def json(self):
+        return self._body
+
+
+def test_get_backs_off_on_a_rate_limit_and_raises_after_the_last_try(monkeypatch):
+    monkeypatch.setattr(inv.time, "sleep", lambda s: None)
+    seq = [_Resp(429), _Resp(200, {"ok": 1})]
+    monkeypatch.setattr(inv.requests, "get", lambda *a, **k: seq.pop(0))
+    assert inv._get("u") == {"ok": 1}
+    monkeypatch.setattr(inv.requests, "get", lambda *a, **k: _Resp(503))
+    try:
+        inv._get("u", tries=2)
+        raise AssertionError("a persistent 503 must raise")
+    except inv.requests.HTTPError:
+        pass
+
+
+def test_submissions_reads_older_pages_and_caches(tmp_path, monkeypatch):
+    calls = []
+
+    def get(url, params=None):
+        calls.append(url)
+        if "submissions-" not in url:
+            return {"sic": "2834", "name": "Bio", "tickers": [],
+                    "filings": {"recent": {"form": ["424B4"], "filingDate": ["2016-05-01"]},
+                                "files": [{"name": "CIK0000000001-submissions-001.json"}]}}
+        return {"form": ["S-1"], "filingDate": ["2016-01-01"]}
+    monkeypatch.setattr(inv, "_get", get)
+    s = inv.submissions("1", tmp_path)
+    assert s["forms"] == [["424B4", "2016-05-01"], ["S-1", "2016-01-01"]] or \
+        [tuple(f) for f in s["forms"]] == [("424B4", "2016-05-01"), ("S-1", "2016-01-01")]
+    assert inv.submissions("1", tmp_path)["sic"] == "2834" and len(calls) == 2      # second read from the cache
+
+
+def test_main_refuses_without_an_outdir_and_writes_the_inventory(tmp_path, monkeypatch):
+    assert inv.main([]) == 2
+    monkeypatch.setattr(inv, "build", lambda out, through: {
+        "producer": {"through": f"{through[0]}-{through[1]:02d}"}, "failed_months": [], "unresolved_issuers": [],
+        "issuers": 0, "by_year": {}})
+    assert inv.main([str(tmp_path), "--through", "2015-03"]) == 0
+    assert json.loads((tmp_path / "inventory.json").read_text())["producer"]["through"] == "2015-03"
