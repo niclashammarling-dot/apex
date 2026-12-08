@@ -16,7 +16,7 @@ from pathlib import Path
 from audit.mechanical_checks import registry_cells
 
 REPO = Path(__file__).resolve().parent.parent
-UNCONTROLLED_BASELINE = 48
+UNCONTROLLED_BASELINE = 47
 
 
 def _rows():

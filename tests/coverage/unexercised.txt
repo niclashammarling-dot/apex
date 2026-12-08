@@ -49,7 +49,6 @@ audit/checks_sector.py::check36	money
 audit/checks_sector.py::check41	money
 audit/checks_sector.py::check42	money
 audit/checks_sector.py::check43	money
-audit/checks_sector.py::check5	money
 audit/checks_sector.py::check57	money
 audit/checks_sector.py::check68	money
 audit/checks_sector.py::check69	money

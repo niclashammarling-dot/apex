@@ -19,9 +19,18 @@ from audit._audit_core import REPO, flag, require_data_file
 def check5():
     cfg = REPO / "backend/config.py"
     if not cfg.exists():
+        flag(5, "Sector name strings", "WARNING", "backend/config.py",
+             "CHECK 5 did not evaluate: backend/config.py missing")
         return
     m = re.search(r'SECTORS\s*=\s*\[([^\]]+)\]', cfg.read_text())
     if not m:
+        # Blind since it was written: config.SECTORS has always been a dict, so this list regex never matched and the
+        # check returned here every run, which the pyramid showed as clean (found 2026-12-08, vault
+        # raw/notes/2026-12/2026-12-08-apex-r176-definition-role-prep.md). Its port or retirement is R176's
+        # definition-role build (INDEX, 12-12); until then it says it is blind instead of passing.
+        flag(5, "Sector name strings", "WARNING", "backend/config.py",
+             "CHECK 5 did not evaluate: no `SECTORS = [...]` list in config.py (SECTORS is a dict); blind, not clean "
+             "- port or retire at R176's definition role (12-12)")
         return
     canonical = set(re.findall(r'"([^"]+)"', m.group(1)))
 
