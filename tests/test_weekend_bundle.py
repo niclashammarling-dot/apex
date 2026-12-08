@@ -59,6 +59,9 @@ class TestBuild:
         monkeypatch.setattr(bundle, "BUNDLE", tmp_path / "bundle.json")
         self.items = []
         self.snap = {"SECTOR_THRESHOLD_FLOORS": {}}
+        # The host's act ledger (2026-12-08): a local run read its 12-07 runtime row into these builds and 5 tests went
+        # red on the host only; CI has no ledger, so CI stayed green.
+        monkeypatch.setattr(bundle, "act_items", lambda ledger_path=None: [])
         monkeypatch.setattr(bundle, "findings_items", lambda: list(self.items))
         monkeypatch.setattr(bundle, "todo_items", lambda: [])
         monkeypatch.setattr(bundle, "parity_items", lambda db=None: [])
@@ -286,6 +289,7 @@ class TestWeeklyRead:
         state = env / "audit" / "state"
         monkeypatch.setattr(bundle, "STATE", state)
         monkeypatch.setattr(bundle, "BUNDLE", state / "bundle.json")
+        monkeypatch.setattr(bundle, "act_items", lambda ledger_path=None: [])   # the host's ledger (2026-12-08)
         monkeypatch.setattr(bundle, "findings_items", lambda: [])
         monkeypatch.setattr(bundle, "todo_items", lambda: [])
         monkeypatch.setattr(bundle, "parity_items", lambda db=None: [])
