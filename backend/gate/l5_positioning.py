@@ -610,7 +610,11 @@ def _check_unusual_call_volume(chains: list[tuple], fetch_err: str | None = None
         if c is None or p is None:
             return {"pass": False, "error": True,
                     "reason": "options chain has no lastTradeDate: today's volume cannot be told from earlier days'"}
-        call_vol += c[0]; call_all += c[1]; put_vol += p[0]; put_all += p[1]; n_today += c[2] + p[2]
+        call_vol += c[0]
+        call_all += c[1]
+        put_vol += p[0]
+        put_all += p[1]
+        n_today += c[2] + p[2]
     days = {"call_vol_all_days": call_all, "put_vol_all_days": put_all, "n_contracts_today": n_today}
 
     if call_vol + put_vol == 0:

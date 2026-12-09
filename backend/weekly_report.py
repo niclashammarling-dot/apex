@@ -701,7 +701,8 @@ def _b3_slots(until: str) -> dict:
 
 
 def _b3_text(b: dict) -> str:
-    f = lambda x: "—" if x is None else f"{x * 100:+.2f}%"
+    def f(x):
+        return "—" if x is None else f"{x * 100:+.2f}%"
     share = "—" if b["share_at_cap"] is None else f"{b['share_at_cap']:.0%}"
     return (f"stored since {b['since']}: slots 1-7 n {b['n_1_7']} mean {f(b['mean_1_7'])}, slots 8+ n {b['n_8_plus']} "
             f"mean {f(b['mean_8_plus'])}, difference {f(b['diff'])}"

@@ -30,7 +30,6 @@ from alpaca.trading.requests import (
     MarketOrderRequest,
     ReplaceOrderRequest,
     StopLossRequest,
-    StopOrderRequest,
     TakeProfitRequest,
 )
 
