@@ -143,6 +143,27 @@ def get_orders(limit: int = 50, nested: bool = False) -> list[dict]:
         raise
 
 
+# The raw keys get_activities reads (CHECK 72, built 2026-12-09; Niclas: "bygg den nu, och lås versionen"). The call
+# goes through the REST client's generic .get(), so no SDK model holds the response shape: a renamed key read with
+# .get() would map every ticker to None, the sell fills would come back empty, and _find_exit_from_orders would
+# record a false "both_feeds_empty" (CONFIRMED ABSENT). A row missing one of these raises instead, naming the keys,
+# and the caller takes its visible "activities_unavailable" path. `id` is the next page's token for every type.
+ACTIVITY_PAGE_KEY = "id"
+FILL_REQUIRED_KEYS = ("id", "symbol", "side", "qty", "price", "transaction_time", "order_id", "leaves_qty")
+CONTRACT_ERROR = "activities contract"
+
+
+class ActivitiesContractError(ValueError):
+    """An activities row lacks a key get_activities reads (CHECK 72)."""
+
+
+def activities_contract_missing(rows: list[dict], activity_type: str) -> list[str]:
+    """The required keys absent from at least one row, in FILL_REQUIRED_KEYS order (only the page key for other
+    types). Empty when the contract holds."""
+    required = FILL_REQUIRED_KEYS if activity_type == "FILL" else (ACTIVITY_PAGE_KEY,)
+    return [k for k in required if any(k not in a for a in rows)]
+
+
 def get_activities(activity_type: str = "FILL", after: str | None = None,
                     page_size: int = 100) -> list[dict]:
     """
@@ -199,8 +220,14 @@ def get_activities(activity_type: str = "FILL", after: str | None = None,
             page = _client().get(f"/account/activities/{activity_type}", params) or []
             if not page:
                 break
+            missing = activities_contract_missing(page, activity_type)
+            if missing:
+                import alpaca
+                raise ActivitiesContractError(
+                    f"{CONTRACT_ERROR}: /account/activities/{activity_type} rows lack {missing} "
+                    f"(alpaca-py {getattr(alpaca, '__version__', '?')}; keys seen {sorted(set().union(*map(set, page)))})")
             activities.extend(page)
-            page_token = page[-1].get("id")
+            page_token = page[-1][ACTIVITY_PAGE_KEY]
         return [
             {
                 # alpaca-py's TradeActivity pydantic model has no alias

@@ -12,7 +12,7 @@ requests>=2.31.0
 openai>=1.30.0
 loguru>=0.7.2
 httpx>=0.27.0
-alpaca-py>=0.26.0
+alpaca-py==0.43.2  # pinned 2026-12-09 (CHECK 72, Niclas: "lås versionen"): get_activities reads a raw response no SDK model holds; an upgrade is a choice, made here. All packages: the lock file on the interpreter row (INDEX, review 2026-12-19).
 anthropic>=0.89.0
 pytest>=9.0.0
 pytest-mock>=3.15.0

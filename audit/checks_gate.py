@@ -13,7 +13,7 @@ from datetime import date
 from itertools import pairwise
 from pathlib import Path
 
-from audit._audit_core import REPO, flag, require_data_file
+from audit._audit_core import REPO, flag, require_data_file, skipped
 from backend.gate.lock_codes import upgrade_keys
 
 
@@ -2207,6 +2207,68 @@ def check92(fetch=None) -> None:
         flag(92, name, f["severity"], f"Alpaca:{f['ticker']}", f["what"])
 
 
+# ── CHECK 72 — the activities feed's raw contract ────────────────────────────
+# Built 2026-12-09 (registered 2026-09-01, "ready to implement" since 09-10; Niclas 12-09: "bygg den nu, och lås
+# versionen"). get_activities reads /account/activities through the REST client's generic .get(), so no SDK model
+# holds the shape; its guard (alpaca.activities_contract_missing) raises on a row missing a key it reads. This check
+# runs the guard every night against the paper account, so a drift is seen without waiting for an exit to need the
+# feed, and counts the production hits (exits that fell to activities_unavailable on the guard) in the last 3 logs.
+C72_CALLER_HIT = "activities corroboration unavailable"
+
+
+def check72(fetch=None, log_dir: Path | None = None) -> None:
+    """
+    CHECK 72 — activities contract.
+      CRITICAL  the guard raised on tonight's read (the exit corroboration path is down until it is fixed), or a
+                production exit fell to activities_unavailable on the guard in the last 3 log days.
+      WARNING   tonight's read failed for another reason (did not evaluate), or it returned no FILL rows
+                (nothing to judge: zero rows is not a held contract).
+      INFO      rows read, the keys held, alpaca-py's version.
+    `fetch`: a callable standing in for get_activities("FILL") in tests; None reads Alpaca.
+    `log_dir`: the app logs (host-only; absent in CI, where only the production-hit count is skipped).
+    """
+    name = "Activities feed contract"
+    from backend.brokers import alpaca as broker
+    import alpaca as sdk
+    version = getattr(sdk, "__version__", "?")
+    log_dir = log_dir if log_dir is not None else REPO / "logs"
+    hits = []
+    if log_dir.exists():
+        for path in sorted(log_dir.glob("apex_*.log"))[-3:]:
+            try:
+                text = path.read_text(errors="replace")
+            except OSError:
+                continue
+            hits += [ln for ln in text.splitlines() if C72_CALLER_HIT in ln and broker.CONTRACT_ERROR in ln]
+    else:
+        skipped.append((72, name, "logs/", "app log directory is host-only: production hits not counted"))
+    if hits:
+        flag(72, name, "CRITICAL", "backend/live_trades_tracker.py:_find_exit_from_orders",
+             f"{len(hits)} exit corroboration(s) fell to activities_unavailable on the contract guard in the last "
+             f"3 log days; first: {hits[0][-300:]}")
+    if fetch is None and not (REPO / "data/apex.db").exists():
+        skipped.append((72, name, "Alpaca", "no apex.db: not the host, the paper account is not read here"))
+        return
+    try:
+        rows = (fetch or (lambda: broker.get_activities("FILL")))()
+    except broker.ActivitiesContractError as e:
+        flag(72, name, "CRITICAL", "backend/brokers/alpaca.py:get_activities",
+             f"{e} — every exit corroboration reads activities_unavailable until the mapping follows the new keys "
+             f"or alpaca-py is pinned back")
+        return
+    except Exception as e:
+        flag(72, name, "WARNING", "backend/brokers/alpaca.py:get_activities",
+             f"did not evaluate: {type(e).__name__}: {e}")
+        return
+    if not rows:
+        flag(72, name, "WARNING", "backend/brokers/alpaca.py:get_activities",
+             "the FILL feed returned no rows: nothing to judge, the contract is not shown to hold")
+        return
+    flag(72, name, "INFO", "backend/brokers/alpaca.py:get_activities",
+         f"{len(rows)} FILL row(s) read, keys {list(broker.FILL_REQUIRED_KEYS)} held (alpaca-py {version}); "
+         f"production guard hits in the last 3 log days: {len(hits) if log_dir.exists() else 'not counted'}")
+
+
 # ── CHECK 93 — live stop-fill slippage against the engine's model ────────────
 # Ruling Niclas 2026-10-20. Three consumers rest on how far live stops fill below their
 # level: the engine's R7 stop slip (EXIT_PARITY.md R7, measured once 10-17 on 44 legs),
@@ -2766,6 +2828,7 @@ def run() -> None:
     check90()
     check91()
     check92()
+    check72()
     check93()
     check94()
     check96()
