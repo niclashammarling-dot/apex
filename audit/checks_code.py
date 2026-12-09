@@ -1483,7 +1483,8 @@ def audit_orphans(repo: Path | None = None) -> list[str]:
     """audit/*.py modules nothing references: backend/, scripts/, audit/ (other modules), tests/, and the workflows that
     are not disabled (GitHub's state is not readable offline, so the disabled ones are named in DISABLED_WORKFLOWS).
     In tests/ only a module reference counts (audit.x, from audit import x): a test that exercises a module imports it,
-    and a path string there is a name in an assertion, not a reader (this check's own test names fixer.py by path)."""
+    and a path string there is a name in an assertion, not a reader (this check's own test names fixer.py by path).
+    The same holds in audit/bundle_scopes.py, whose scopes are prose about the items they scope."""
     repo = repo or REPO
     mods = sorted(p for p in (repo / "audit").glob("*.py") if p.stem != "__init__")
     files = [p for d in ("backend", "scripts", "audit", "tests") for p in (repo / d).rglob("*.py")]
@@ -1491,11 +1492,15 @@ def audit_orphans(repo: Path | None = None) -> list[str]:
               if p.relative_to(repo).as_posix() not in DISABLED_WORKFLOWS]
     texts = {p: p.read_text(encoding="utf-8", errors="replace") for p in files}
     tests = repo / "tests"
+    # The bundle's scopes are prose: a path named there is the item being scoped, not a reader (2026-12-09: CHECK 18's
+    # own scope named the fixer module by path and silenced the finding it was written for). Only a module reference
+    # counts.
+    prose = repo / "audit" / "bundle_scopes.py"
     out = []
     for m in mods:
         path_or_module = re.compile(rf"\baudit[./]{m.stem}\b|from audit import [^\n]*\b{m.stem}\b")
         module_only = re.compile(rf"\baudit\.{m.stem}\b|from audit import [^\n]*\b{m.stem}\b")
-        if not any((module_only if tests in p.parents else path_or_module).search(t)
+        if not any((module_only if tests in p.parents or p == prose else path_or_module).search(t)
                    for p, t in texts.items() if p != m):
             out.append(m.relative_to(repo).as_posix())
     return out

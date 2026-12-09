@@ -75,6 +75,20 @@ def test_check18_fires_on_fixer_today_and_not_on_a_read_module(monkeypatch):
     assert ".github/workflows/nightly-audit.yml" in cc.DISABLED_WORKFLOWS
 
 
+def test_check18_a_path_named_in_a_bundle_scope_is_not_a_reader(tmp_path):
+    """2026-12-09: CHECK 18's own scope named the fixer module by path, and the scope file counted as its reader. A
+    scope is prose about the item; only a module reference there counts, as in tests/."""
+    (tmp_path / "audit").mkdir()
+    (tmp_path / "audit" / "lonely.py").write_text("x = 1\n")
+    (tmp_path / "audit" / "bundle_scopes.py").write_text('BY_CHECK = {18: "retire audit/lonely.py"}\n')
+    assert cc.audit_orphans(tmp_path) == ["audit/bundle_scopes.py", "audit/lonely.py"]
+    (tmp_path / "audit" / "bundle_scopes.py").write_text("from audit import lonely\n")
+    assert cc.audit_orphans(tmp_path) == ["audit/bundle_scopes.py"]
+    (tmp_path / "audit" / "other.py").write_text("subprocess.run(['python', 'audit/lonely.py'])\n")  # a real caller
+    (tmp_path / "audit" / "bundle_scopes.py").write_text("x = 1\n")
+    assert "audit/lonely.py" not in cc.audit_orphans(tmp_path)
+
+
 def test_the_ports_are_in_the_nightly_run_and_the_llm_files_are_gone():
     src = inspect.getsource(cc.run)
     assert all(f"check{n}()" in src for n in (1, 2, 8, 18, 20))
