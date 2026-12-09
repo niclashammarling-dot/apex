@@ -78,10 +78,10 @@ def _resolve(mod, name, defs, consts, imports):
     return (mod, name)
 
 
-def written(book: str) -> set[str]:
+def _walk(book: str, idents: set[str]):
+    """Every AST node in the functions reachable from the book's run(), with the rule identifiers it names."""
     defs, consts, imports = _index()
-    idents = {i for r in lock_codes.RULES for i in r.emitted_as}
-    seen, todo, out = set(), [ENTRIES[book]], set()
+    seen, todo = set(), [ENTRIES[book]]
     while todo:
         key = todo.pop()
         if key in seen or key not in defs:
@@ -89,21 +89,34 @@ def written(book: str) -> set[str]:
         seen.add(key)
         mod = key[0]
         for node in ast.walk(defs[key]):
+            named = None
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in idents:
-                out.add(node.value)
+                named = node.value
             elif isinstance(node, ast.Name):
                 r = _resolve(mod, node.id, defs, consts, imports)
                 if r in consts and consts[r] in idents:
-                    out.add(consts[r])
+                    named = consts[r]
                 elif r in defs:
                     todo.append(r)
             elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in MODULES:
                 tgt = (node.value.id, node.attr)
                 if tgt in consts and consts[tgt] in idents:
-                    out.add(consts[tgt])
+                    named = consts[tgt]
                 elif tgt in defs:
                     todo.append(tgt)
-    return out
+            yield node, named
+
+
+def written(book: str) -> set[str]:
+    idents = {i for r in lock_codes.RULES for i in r.emitted_as}
+    return {named for _node, named in _walk(book, idents) if named}
+
+
+def calls_chain(book: str) -> bool:
+    """Whether the book's run() reaches a call of evaluate_chain (CHECK 23 folded here, R010: the chain is shared, so
+    the rule read above skips it, and a runner that stopped calling it would read as parity)."""
+    return any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "evaluate_chain"
+               for n, _ in _walk(book, set()))
 
 
 def test_each_rule_written_by_one_book_only_is_a_written_difference():
@@ -140,3 +153,24 @@ def test_a_rule_added_to_one_runner_only_is_caught(monkeypatch):
     assert {"halt_m4_drawdown", "halt_m4_expectancy"} <= live - demo
     with pytest.raises(AssertionError, match="no entry in DIFFERENCES"):
         test_each_rule_written_by_one_book_only_is_a_written_difference()
+
+
+@pytest.mark.parametrize("book", ["demo", "live"])
+def test_each_runner_calls_the_shared_chain(book):
+    """CHECK 23 (2026-04-18: chain.py written for the 04-13 restructuring but never wired, the runners calling the old
+    lock modules for a week), folded into M9 under R010's condition: a test that fires on a missing evaluate_chain
+    call. Wired since b5681e4 (2026-05-09)."""
+    assert calls_chain(book)
+
+
+def test_a_runner_that_stops_calling_the_chain_is_caught(monkeypatch):
+    # Positive control: the 04-18 shape, the live runner's _evaluate calling something else.
+    real = Path.read_text
+
+    def unwired(self, *a, **k):
+        text = real(self, *a, **k)
+        if self.name == "gate_runner_live.py":
+            text = text.replace("evaluate_chain(ticker,", "old_locks(ticker,")
+        return text
+    monkeypatch.setattr(Path, "read_text", unwired)
+    assert calls_chain("demo") and not calls_chain("live")
