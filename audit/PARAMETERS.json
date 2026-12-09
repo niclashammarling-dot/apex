@@ -1043,14 +1043,14 @@
       "value": 10.0,
       "kind": "chosen",
       "tier": "money",
-      "source": "Live minimum order: the literal `notional < 10` in gate_runner_live since eda5851 (2026-03-26), never measured. Named 2026-10-29 (lock labels phase 2) when L1's affordability check also runs before the chain on the largest possible notional, together with one whole share.",
+      "source": "Live minimum order: the literal `notional < 10` in gate_runner_live since eda5851 (2026-03-26), never measured. Named 2026-10-29 (lock labels phase 2) when L1's affordability check also runs before the chain on the largest possible notional, together with one whole share. Measured 2026-12-09 (scripts/affordability_split_probe.py, by ticker-day, 10-12..12-08): the floor refused 0 of the 58 live notional_too_small ticker-days; 50 were one whole share above the cash left (max_position_size x cash), 5 one share above max_position_size x equity (NVR), 3 at execution before the pre-chain check (LLY 10-12..10-16). Smallest logged largest notional $414.17, $404.17 above the floor. Kind unchanged until the 12-12 item 6 ruling (measured or kept).",
       "review": "INDEX \"APEX money parameter reviews (R132)\""
     },
     "backend/wallet.py::MIN_ORDER": {
       "value": 50.0,
       "kind": "chosen",
       "tier": "money",
-      "source": "Demo minimum order: the literal `amount < 50` in wallet.execute_trade since 0660e4a (2026-03-25), never measured. Named 2026-10-29 (lock labels phase 2) when L1's affordability check also runs before the chain on the largest possible notional.",
+      "source": "Demo minimum order: the literal `amount < 50` in wallet.execute_trade since 0660e4a (2026-03-25), never measured. Named 2026-10-29 (lock labels phase 2) when L1's affordability check also runs before the chain on the largest possible notional. Measured 2026-12-09 (scripts/affordability_split_probe.py): 0 demo stops; demo's lowest cash since 10-12 was $405.94 (12-03), largest notional $81.19, $31.19 above the floor. Kind unchanged until the 12-12 item 6 ruling.",
       "review": "INDEX \"APEX money parameter reviews (R132)\""
     },
     "backend/gate/history_classify.py::L1_ELIGIBILITY_COOLOFF_HOURS": {
