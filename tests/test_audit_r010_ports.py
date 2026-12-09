@@ -1,7 +1,8 @@
 """R010 ports (2026-11-29; 11-28 order item 9; R010, R158 b, R159 b): CHECKs 1, 2, 8 (a), 18 and 20 run mechanically.
 
-Each has a planted positive control; CHECK 18's real one is audit/fixer.py, whose only reader is the disabled
-nightly-audit.yml (R010: "a test where the check fires on it today").
+Each has a planted positive control. CHECK 18's is a fixture tree holding a module deliberately without a reader
+(R184 a, 2026-12-09); before that it was the fixer module, whose only reader was the disabled nightly-audit.yml
+(R010: "a test where the check fires on it today").
 """
 import inspect
 
@@ -69,9 +70,12 @@ def test_check20_fires_on_a_bare_gate_import(monkeypatch):
     assert not [o for o in out if o[1] == "WARNING"]
 
 
-def test_check18_fires_on_fixer_today_and_not_on_a_read_module(monkeypatch):
+def test_check18_fires_on_the_fixture_orphan_and_not_on_a_read_module(monkeypatch):
+    # R184 a: the control is a module deliberately without a reader, in a tree CHECK 18 never scans on the real repo.
+    fixture = cc.REPO / "tests" / "fixtures" / "check18_repo"
+    assert cc.audit_orphans(fixture) == ["audit/deliberately_unread.py"]
     out, _ = _run(monkeypatch, cc.check18)
-    assert [o[2] for o in out if o[1] == "WARNING"] == ["audit/fixer.py"]          # R010's positive control
+    assert not [o for o in out if o[1] == "WARNING"]                                 # the real repo: no orphan
     assert ".github/workflows/nightly-audit.yml" in cc.DISABLED_WORKFLOWS
 
 

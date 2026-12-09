@@ -20,13 +20,10 @@ BY_CHECK: dict[int, str] = {
          "scope, or a parity scan that failed its known-present control. Scope: write each missing scope where its "
          "item comes from (BY_CHECK / BY_KEY here, or the TODO's '— scope:' segment) while the context is live; a "
          "broken scan is fixed in audit/bundle.py with its control test before the next bundle day. ~15 min each."),
-    18: ("An audit/*.py with no reader (host chain, bundle, test or live workflow). Standing case: audit/fixer.py "
-         "(last changed 06-12; adds a log line to INFO bare excepts and opens a PR), whose only reader is the step in "
-         "the disabled .github/workflows/nightly-audit.yml. Its job has since moved to the broad-catch sweeps in "
-         "R175's form (6b, 12-07) and the 12-19 handled-exception census, which turn a catch into an event with a "
-         "reader rather than a log line. Options for Niclas: (a) retire, deleting fixer.py and its workflow step, "
-         "and moving tests/test_audit_r010_ports.py::test_check18_fires_on_fixer_today_and_not_on_a_read_module's positive control from the real fixer.py to a fixture module, so CHECK 18 reads clean and still has its control; (b) run it from the host chain and "
-         "read its PRs. Proposed: (a). Verify: CHECK 18 clean the next night. ~10 min."),
+    18: ("An audit module with no reader (host chain, bundle, test or live workflow). Scope: find what wrote it and "
+         "whether anything was meant to run it; options are run it (a host-chain step and a reader for its output) or "
+         "retire it (the module, its workflow steps, its coverage-list rows), never a mention added to make it read. "
+         "Precedent: the fixer module, retired by R184 a (2026-12-09). Verify: CHECK 18 clean the next night. ~15 min."),
     4: ("Config parity flags `live_account_since` as live-only. backend/maintenance.py already lists it in "
         "_LIVE_ONLY_KEYS with a reason; audit/checks_config.py CHECK 4 has no exception list, so the two disagree. "
         "Scope: make CHECK 4 read maintenance._LIVE_ONLY_KEYS (one exception list), suite. ~15 min."),

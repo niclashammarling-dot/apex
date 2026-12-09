@@ -63,7 +63,3 @@ jobs:
           ALERT_SMTP_PASS:  ${{ secrets.ALERT_SMTP_PASS }}
         run: python audit/alert_criticals.py
 
-      - name: Run Fixer Agent
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: python audit/fixer.py

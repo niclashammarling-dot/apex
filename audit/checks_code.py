@@ -1483,7 +1483,7 @@ def audit_orphans(repo: Path | None = None) -> list[str]:
     """audit/*.py modules nothing references: backend/, scripts/, audit/ (other modules), tests/, and the workflows that
     are not disabled (GitHub's state is not readable offline, so the disabled ones are named in DISABLED_WORKFLOWS).
     In tests/ only a module reference counts (audit.x, from audit import x): a test that exercises a module imports it,
-    and a path string there is a name in an assertion, not a reader (this check's own test names fixer.py by path).
+    and a path string there is a name in an assertion, not a reader.
     The same holds in audit/bundle_scopes.py, whose scopes are prose about the items they scope."""
     repo = repo or REPO
     mods = sorted(p for p in (repo / "audit").glob("*.py") if p.stem != "__init__")
@@ -1511,8 +1511,8 @@ def check18(repo: Path | None = None) -> None:
     CHECK 18 — audit pipeline completeness, the reader-writer gate (R010, 2026-11-29). Founding defect (2026-04-07):
     verify_llm_findings.py existed for weeks without being called. An audit module that nothing runs or reads is a
     writer without a reader (vault R146 c).
-      WARNING  per audit/*.py no host chain, bundle, test or live workflow references; fixer.py fires today
-               (its only reader is the disabled nightly-audit.yml): R010's positive control, kept for Niclas's ruling.
+      WARNING  per audit/*.py no host chain, bundle, test or live workflow references. Positive control: the fixture
+               tree tests/fixtures/check18_repo (R184 a, 2026-12-09: the fixer module it fired on was retired).
       INFO     the modules read.
     """
     name = "Audit pipeline completeness"

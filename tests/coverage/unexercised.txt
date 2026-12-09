@@ -54,13 +54,6 @@ audit/checks_sector.py::check69	money
 audit/checks_sector.py::check71	money
 audit/checks_sector.py::run	money
 audit/fill_reconcile.py::write	money
-audit/fixer.py::apply_pattern_a	money
-audit/fixer.py::find_today_report	money
-audit/fixer.py::gh	money
-audit/fixer.py::git	money
-audit/fixer.py::is_pattern_a	money
-audit/fixer.py::main	money
-audit/fixer.py::parse_info_findings	money
 audit/mechanical_checks.py::_git_stdout_or_raise	money
 audit/mechanical_checks.py::check32	money
 audit/mechanical_checks.py::emit_state	money

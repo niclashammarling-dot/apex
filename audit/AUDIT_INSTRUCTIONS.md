@@ -290,11 +290,6 @@ git push
 
 ---
 
-## Phase 2 — Fixer Agent
+## Phase 2 — Fixer Agent (retired 2026-12-09, R184 a)
 
-After committing the audit report, run:
-```
-python3 audit/fixer.py
-```
-
-This reads today's report, applies Pattern A fixes (bare except with no logging) to INFO findings, and opens a PR if anything was fixed. It will not push to master. Let it run to completion without intervention.
+The fixer module (Pattern A: a log line on an INFO bare except, opened as a PR) was retired: a caught exception becomes an event with a reader in the handled-exception census, not a log line. Nothing runs here.
