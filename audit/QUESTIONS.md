@@ -29,6 +29,12 @@ the questions themselves, and each go group's threshold status, which changes on
 - `PARAM-money`, `PARAM-ops`: every entry of `audit/PARAMETERS.json` in that tier, answered by its kind. Since
   R132 (2026-11-23) no review date is read here: a money value's review is a dated vault INDEX line ("APEX money
   parameter reviews (R132)") that its `review` field points to; an ops value is a record with no review.
+  Except (R183 a, 2026-12-09, Niclas: "Ett mått som inte kan sjunka säger ingenting"): a money-tier **chosen**
+  value reads `unmeasured`, open, until its review records a measurement (kind measured) or a ruling keeps it as
+  chosen (`"kept": "R-nnn (why)"`, why unmeasurable / cost / covered; `kept`, answered). The ruling's vault position
+  row must be ruled and name the parameter, else `kept-unconfirmed`, open ("Då är kept ett svar och inte en
+  stämpel"). Founding row: VOL_ACCUM_THRESHOLD, read off the universe, not the L5 rows. G6 read 94.7 % before, 36.8 %
+  after, over the same eleven unmeasured values.
 - `PARAM:<name>`: one named entry of `audit/PARAMETERS.json`, same states (2026-11-23, for a missing row that
   was one parameter: M11, replaced by VOL_ACCUM_THRESHOLD's entry; its measurements are in vault
   `raw/notes/2026-11/2026-11-12-apex-vol-accum-threshold-measured-against-gate-data.md` and the entry's source).
@@ -41,7 +47,9 @@ the questions themselves, and each go group's threshold status, which changes on
   (split-exit booking, CHECK-100 since 2026-11-21, already in Q-EXE's list).
 
 ## Derivation (for `/api/ops/pyramid`, to build)
-- A row is **answered** when it has reached a verdict: S `adopted`/`discarded`; GAP `yes`/`closed`/`n/a`;
+- A row is **answered** when it has reached a verdict: S `adopted`/`discarded`; GAP `yes`/`closed`/`n/a`, or
+  `kept` when its parity cell carries `kept: R-nnn (bounded)` (R183: a ruling accepted its measured bound, GAP-29;
+  `backend/backtest/gap_bounds.py` still names it in every result, since the engine does not model it);
   CHECK clean on its latest run (`audit/state/latest.json`: evaluated, no WARNING or CRITICAL
   finding); PARAM as above. An `M` row is never answered.
 - A question is **answered** when every reference is answered, **open** when none is, **partial**

@@ -23,6 +23,11 @@ Review (R132, Niclas 2026-11-23: "samma klass som R120 … datum bara finns på 
 value's review is a dated INDEX line, and its `review` field holds a pointer to it ("INDEX \"…\""), never a
 date. An ops-tier value is a record and carries no review. Found the same day: 27 of 47 chosen entries were past
 a review date nothing read, and the M4 entries' date had drifted from INDEX's M4 review (11-21 against 11-25).
+Kept (R183 a, Niclas 2026-12-09: "Ett mått som inte kan sjunka säger ingenting"): a money-tier chosen value is an
+open row in the pyramid until its review records a measurement (kind measured) or a ruling keeps it as chosen, written
+`"kept": "R-nnn (why)"`, why one of KEPT_WHY. The ruling's position row names this parameter and says why it is kept
+unmeasured ("Då är kept ett svar och inte en stämpel"); audit/question_map.py confirms that against the vault's
+ruling-positions.tsv where it is reachable. The same grammar marks a PRODUCTION_GAP row whose bound a ruling accepts.
 Tiers (ruled 2026-10-14): money = compared against or multiplying something in the
 entry, size or exit chain, and any audit threshold whose action changes configuration;
 ops = timing or freshness only.
@@ -50,6 +55,10 @@ KINDS = {
     "chosen":     ("source",),
 }
 TIERS = ("money", "ops")
+# Why a value or a gap row is kept without (further) measurement (R183): it cannot be measured, the measurement is not
+# worth its cost, another ruling covers it, or (a gap row) its size is measured and accepted.
+KEPT_WHY = ("unmeasurable", "cost", "covered", "bounded")
+KEPT = re.compile(r"kept: (R\d{3}) \((" + "|".join(KEPT_WHY) + r")\)")
 _NAME = re.compile(r"_?[A-Z][A-Z0-9_]+")
 
 
@@ -137,7 +146,20 @@ def problems(registry: dict[str, dict], values: dict[str, object]) -> list[str]:
         if e.get("tier") not in TIERS:
             out.append(f"{key}: tier {e.get('tier')!r} not one of {list(TIERS)}")
         out += review_problems(key, e)
+        out += kept_problems(key, e)
     return out
+
+
+def kept_problems(key: str, e: dict) -> list[str]:
+    """R183: `kept` only on a money-tier chosen value, in the form 'R-nnn (why)'."""
+    kept = e.get("kept")
+    if kept is None:
+        return []
+    if not (e.get("kind") == "chosen" and e.get("tier") == "money"):
+        return [f"{key}: kept is for a money-tier chosen value (R183); this one is {e.get('tier')} {e.get('kind')}"]
+    if not KEPT.fullmatch(f"kept: {kept}"):
+        return [f"{key}: kept {kept!r} is not 'R-nnn (why)', why one of {list(KEPT_WHY)} (R183)"]
+    return []
 
 
 _ISO = re.compile(r"\d{4}-\d{2}-\d{2}")

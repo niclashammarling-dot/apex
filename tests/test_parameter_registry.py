@@ -122,3 +122,18 @@ def test_review_is_a_pointer_never_a_date(tmp_path):
     assert any("needs review = 'INDEX" in p for p in P.problems(missing, vals))
     ops = {"backend/m.py::THRESH": {**ok["backend/m.py::THRESH"], "tier": "ops"}}
     assert any("carries no review" in p for p in P.problems(ops, vals))
+
+
+def test_kept_is_a_ruling_and_a_reason_on_a_money_chosen_value_only(tmp_path):
+    """R183 a (2026-12-09): `kept` makes a money-tier chosen value answered in the pyramid, so its form is held:
+    'R-nnn (why)', why one of KEPT_WHY, and only where an unmeasured value can be open."""
+    vals = P.applied(_repo(tmp_path))
+    base = {"value": 0.70, "kind": "chosen", "tier": "money", "source": "x",
+            "review": 'INDEX "APEX money parameter reviews (R132)"'}
+    assert not P.problems({"backend/m.py::THRESH": {**base, "kept": "R183 (unmeasurable)"}}, vals)
+    for stamp in ("R183", "R183 (because)", "kept R183 (cost)", "R18 (cost)"):
+        assert any("is not 'R-nnn (why)'" in p for p in P.problems({"backend/m.py::THRESH": {**base, "kept": stamp}},
+                                                                     vals)), stamp
+    measured = {**base, "kind": "structural", "kept": "R183 (covered)"}
+    assert any("kept is for a money-tier chosen value" in p for p in P.problems({"backend/m.py::THRESH": measured},
+                                                                                 vals))

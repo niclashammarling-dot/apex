@@ -47,11 +47,11 @@ def test_rollup_answered_partial_open_and_missing():
 
 
 def test_parameter_state_is_its_kind_and_no_review_date_is_read():
-    """R132 (2026-11-23): the review lives on INDEX; the map reads the kind only."""
+    """R132 (2026-11-23): the review lives on INDEX; the map reads the kind only (a money-tier chosen value: R183)."""
     params = qm.param_states({"a::X": {"kind": "chosen", "tier": "ops"},
                               "a::Y": {"kind": "measured", "tier": "ops"},
                               "a::Z": {"kind": "chosen", "tier": "money", "review": 'INDEX "e"'}}, date(2026, 10, 21))
-    assert params == {"a::X": ("ops", "chosen"), "a::Y": ("ops", "measured"), "a::Z": ("money", "chosen")}
+    assert params == {"a::X": ("ops", "chosen"), "a::Y": ("ops", "measured"), "a::Z": ("money", "unmeasured")}
     rows = {"S1": "open", "S2": "open", "GAP-1": "no", "CHECK-1": "clean", "CHECK-2": "clean"}
     o = _derive(rows, params)["questions"]["Q-B"]
     assert o["state"] == "answered" and o["counts"] == {"CHECK:clean": 2, "PARAM:chosen": 1, "PARAM:measured": 1}
@@ -63,7 +63,7 @@ def test_one_named_parameter_resolves_alone_and_an_unknown_name_is_unresolved():
     m = qm.parse_map(MAP.replace("S1, S2, GAP-1", "S1, PARAM:a.py::X"))
     o = qm.derive(m, {"S1": "adopted", "CHECK-1": "clean", "CHECK-2": "clean"}, ["CHECK-1", "CHECK-2"], params)
     assert [r["ref"] for r in o["questions"]["Q-A"]["rows"]] == ["S1", "PARAM:a.py::X"]   # not Y: no tier pulled in
-    assert o["questions"]["Q-A"]["state"] == "answered" and o["unresolved"] == []
+    assert o["questions"]["Q-A"]["state"] == "partial" and o["unresolved"] == []   # X unmeasured (R183)
     m = qm.parse_map(MAP.replace("S1, S2, GAP-1", "S1, PARAM:a.py::Z"))
     o = qm.derive(m, {"S1": "adopted", "CHECK-1": "clean", "CHECK-2": "clean"}, ["CHECK-1", "CHECK-2"], params)
     assert o["unresolved"] == ["PARAM:a.py::Z"]
@@ -162,3 +162,83 @@ def test_a_gap_ref_no_register_holds_is_unresolved_not_port_regime():
     d = _derive({"S1": "adopted", "S2": "discarded", "CHECK-1": "clean", "CHECK-2": "clean"})
     assert d["unresolved"] == ["GAP-1"]
     assert {"ref": "GAP-1", "state": "unresolved", "answered": False} in d["questions"]["Q-A"]["rows"]
+
+
+# ── R183 a (2026-12-09): a money-tier chosen value is open until measured or kept; a gap row's bound kept ──────────
+
+def test_a_chosen_money_value_is_open_until_a_ruling_keeps_it():
+    """The parent counted every PARAM row answered (`return True`), so G6 read 94.7 % over 11 values nobody measured."""
+    params = qm.param_states({
+        "a::OPS": {"kind": "chosen", "tier": "ops"},
+        "a::MEAS": {"kind": "measured", "tier": "money"},
+        "a::OPEN": {"kind": "chosen", "tier": "money", "review": 'INDEX "e"'},
+        "a::KEPT": {"kind": "chosen", "tier": "money", "review": 'INDEX "e"', "kept": "R183 (unmeasurable)"},
+        "a::BAD": {"kind": "chosen", "tier": "money", "review": 'INDEX "e"', "kept": "R183"},   # no why: a stamp
+    }, date(2026, 12, 9))
+    assert {n: s for n, (_, s) in params.items()} == {
+        "a::OPS": "chosen", "a::MEAS": "measured", "a::OPEN": "unmeasured", "a::KEPT": "kept", "a::BAD": "unmeasured"}
+    m = qm.parse_map(MAP.replace("CHECK-*, PARAM-ops", "PARAM-money"))
+    rows = {"S1": "open", "S2": "open", "GAP-1": "no"}
+    o = qm.derive(m, rows, [], params)["questions"]["Q-B"]
+    assert (o["rows_answered"], o["rows_total"]) == (2, 4) and o["state"] == "partial"
+    assert o["counts"] == {"PARAM:measured": 1, "PARAM:unmeasured": 2, "PARAM:kept": 1}
+
+
+GAP_TABLE = """## Live gate path
+
+| # | component | live | parity | note |
+|---|---|---|---|---|
+| 1 | a | x | **partial**, kept: R183 (bounded) — measured | n |
+| 2 | b | x | **partial** — kept as is, no ruling form | n |
+| 3 | c | x | **yes**, kept: R183 (bounded) | n |
+"""
+
+
+def test_a_gap_row_whose_bound_a_ruling_keeps_reads_kept_and_answered():
+    states = qm.gap_states(GAP_TABLE)
+    assert states == {"GAP-1": "kept", "GAP-2": "partial", "GAP-3": "yes"}
+    assert [qm.answered(k, v) for k, v in states.items()] == [True, False, True]
+
+
+def _tsv(tmp_path, rows):
+    f = tmp_path / "ruling-positions.tsv"
+    head = "id\tsealed_at\tdomain\tquestion\tposition\tgrounds\tshown\truling\truled_at\tmatch\trevised\tnote\n"
+    f.write_text(head + "".join(f"{i}\t\tapex\t{q}\t(a)\t\tyes\t{r}\t\t\t\t\n" for i, q, r in rows))
+    return f
+
+
+def test_a_kept_row_is_confirmed_against_the_ruling_that_names_it(tmp_path):
+    """Niclas 2026-12-09: 'Då är kept ett svar och inte en stämpel' -- the ruling must be ruled and name the row."""
+    registry = {"a.py::NAMED": {"kind": "chosen", "tier": "money", "kept": "R183 (covered)"},
+                "a.py::OTHER": {"kind": "chosen", "tier": "money", "kept": "R183 (covered)"},
+                "a.py::UNRULED": {"kind": "chosen", "tier": "money", "kept": "R184 (cost)"}}
+    params = qm.param_states(registry, date(2026, 12, 9))
+    gaps = qm.gap_states(GAP_TABLE)
+    f = _tsv(tmp_path, [("R183", "NAMED and GAP-1, each with its reason", "(a)"), ("R184", "UNRULED", "")])
+    bad, unread = qm.confirm_kept(GAP_TABLE, registry, gaps, params, f)
+    assert unread is None
+    assert sorted(bad) == ["PARAM:a.py::OTHER: R183 does not name OTHER",
+                           "PARAM:a.py::UNRULED: R184 is not ruled or not in the log"]
+    assert {n: s for n, (_, s) in params.items()} == {
+        "a.py::NAMED": "kept", "a.py::OTHER": "kept-unconfirmed", "a.py::UNRULED": "kept-unconfirmed"}
+    assert gaps["GAP-1"] == "kept" and not qm.answered("PARAM:a.py::OTHER", "kept-unconfirmed")
+    # GAP-1 named only as GAP-10 is not a name of GAP-1
+    gaps = qm.gap_states(GAP_TABLE)
+    qm.confirm_kept(GAP_TABLE, {}, gaps, {}, _tsv(tmp_path, [("R183", "GAP-10 only", "(a)")]))
+    assert gaps["GAP-1"] == "kept-unconfirmed"
+
+
+def test_an_unreachable_ruling_log_is_said_not_silently_passed(tmp_path):
+    gaps = qm.gap_states(GAP_TABLE)
+    bad, unread = qm.confirm_kept(GAP_TABLE, {}, gaps, {}, tmp_path / "absent.tsv")
+    assert bad == [] and "not read" in unread and gaps["GAP-1"] == "kept"
+
+
+def test_real_registers_vol_accum_is_open_and_gap29_is_kept():
+    """Founding rows (R183): VOL_ACCUM_THRESHOLD 1.2 was read off the universe, not the L5 rows, and counted answered;
+    GAP-29's 11-23 bound was ruled and counted open."""
+    out = qm.build(date(2026, 12, 9))
+    rows = {r["ref"]: r for r in out["questions"]["Q-DAT"]["rows"]}
+    assert rows["PARAM:backend/gate/l5_positioning.py::VOL_ACCUM_THRESHOLD"]["state"] == "unmeasured"
+    assert rows["GAP-29"]["state"] in ("kept", "kept-unconfirmed") and out["kept_unconfirmed"] == []
+    assert rows["GAP-29"]["answered"] is (rows["GAP-29"]["state"] == "kept")

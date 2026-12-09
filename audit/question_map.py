@@ -9,9 +9,15 @@ state of its own: the map holds the questions, the registers hold the rows.
 
 Row states (QUESTIONS.md § Derivation):
   S        signal register first status word; adopted/discarded answered
-  GAP      PRODUCTION_GAP parity column first word; yes/closed/n/a answered
+  GAP      PRODUCTION_GAP parity column first word; yes/closed/n/a answered; a row whose parity cell carries
+           `kept: R-nnn (why)` reads "kept", answered (R183: a ruling accepted its measured bound)
   CHECK    audit/state/latest.json: evaluated with no WARNING/CRITICAL finding answered
-  PARAM    PARAMETERS.json kind, answered (PARAM-<tier> or PARAM:<name>); reviews live on INDEX (R132)
+  PARAM    PARAMETERS.json kind (PARAM-<tier> or PARAM:<name>); reviews live on INDEX (R132). Answered by kind except a
+           money-tier chosen value (R183 a, 2026-12-09): "unmeasured", open, until its review records a measurement or
+           a ruling keeps it ("kept", answered; PARAMETERS.json `kept: "R-nnn (why)"`)
+  kept     where the vault's ruling-positions.tsv is reachable, each kept row is confirmed against it: the ruling is
+           ruled and its row names the parameter or GAP row, else "kept-unconfirmed", open (R183: "kept ett svar och
+           inte en stämpel"); unreachable, the map says so in kept_unread
   M        never answered
 An unreadable register raises RegisterUnread: a pyramid of zeros is never shown for a broken reader.
 """
@@ -22,6 +28,8 @@ import re
 from datetime import date
 from pathlib import Path
 
+from audit.parameters import KEPT
+
 REPO = Path(__file__).resolve().parent.parent
 MAP = REPO / "audit" / "QUESTIONS.md"
 SIGNALS = REPO / "backend" / "backtest" / "SIGNAL_REGISTER.md"
@@ -30,6 +38,7 @@ CHECKS = REPO / "audit" / "CHECKS.md"
 STATE = REPO / "audit" / "state" / "latest.json"
 PARAMS = REPO / "audit" / "PARAMETERS.json"
 VAULT_NOTES = Path("/mnt/c/Users/Nix/Niclas-KB/raw/notes")
+RULINGS = Path("/mnt/c/Users/Nix/Niclas-KB/Vault/data/ruling-positions.tsv")
 
 # Card verdicts (2026-10-31, pyramid ruling A of 2026-10-24): one word in the card's frontmatter. A question whose
 # cards all carry an unanswered verdict is a break in the chain, shown as such.
@@ -39,6 +48,7 @@ CARD_FIELDS_FROM = "2026-10-24"   # cards from the 10-24 backfill on carry the f
 
 S_ANSWERED = {"adopted", "discarded"}
 GAP_ANSWERED = {"yes", "closed", "n/a"}
+PARAM_OPEN = {"unmeasured", "kept-unconfirmed"}
 REF = re.compile(r"^(S\d+|GAP-\d+b?|CHECK-\d+|CHECK-\*|PARAM-(?:money|ops)|Q-[A-Z]+|G\d|O3|M\d+)$")
 
 
@@ -99,7 +109,8 @@ def gap_states(text: str) -> dict[str, str]:
     for line in section.splitlines():
         c = _cells(line) if line.startswith("| ") else []
         if c and re.fullmatch(r"\d+b?", c[0]) and len(c) >= 4:
-            out[f"GAP-{c[0]}"] = _first_word(c[3])
+            word = _first_word(c[3])
+            out[f"GAP-{c[0]}"] = "kept" if word not in GAP_ANSWERED and KEPT.search(c[3]) else word
     if not out:
         raise RegisterUnread(f"{GAPS}: no numbered rows parsed")
     return out
@@ -137,10 +148,59 @@ def check_states(state: dict, ids: list[int]) -> dict[str, str]:
 
 
 def param_states(params: dict, today: date) -> dict[str, tuple[str, str]]:
-    """{name: (tier, state)}; state is the kind. No review date is read here (R132, 2026-11-23): a money value's
-    review is a dated INDEX line, which the opener, CAPACITY and the age reader read; PARAMETERS.json holds only a
-    pointer, so the date exists in one place. `today` is kept for callers."""
-    return {name: (p.get("tier", ""), p.get("kind", "")) for name, p in params.items()}
+    """{name: (tier, state)}; state is the kind, except a money-tier chosen value: "unmeasured", or "kept" when a
+    well-formed `kept` names the ruling that keeps it (R183 a). No review date is read here (R132, 2026-11-23): a
+    money value's review is a dated INDEX line, which the opener, CAPACITY and the age reader read; PARAMETERS.json
+    holds only a pointer, so the date exists in one place. `today` is kept for callers."""
+    def state(p: dict) -> str:
+        if p.get("tier") == "money" and p.get("kind") == "chosen":
+            return "kept" if KEPT.fullmatch(f"kept: {p.get('kept', '')}") else "unmeasured"
+        return p.get("kind", "")
+    return {name: (p.get("tier", ""), state(p)) for name, p in params.items()}
+
+
+def _ruling_rows(path: Path) -> dict[str, str]:
+    """{R-id: question, position, ruling and note text} for ruled rows of the vault's ruling-positions.tsv."""
+    import csv
+    with path.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+    if not rows or "ruling" not in rows[0]:
+        raise RegisterUnread(f"{path}: no ruling rows parsed")
+    return {r["id"]: " ".join(r.get(k) or "" for k in ("question", "position", "ruling", "note"))
+            for r in rows if (r.get("ruling") or "").strip()}
+
+
+def confirm_kept(gap_text: str, params: dict, gap_rows: dict[str, str], param_rows: dict[str, tuple[str, str]],
+                 rulings: Path = RULINGS) -> tuple[list[str], str | None]:
+    """R183: a kept row is answered only when its ruling is ruled and names it (the parameter's NAME, or GAP-n).
+    Downgrades unconfirmed rows in place to "kept-unconfirmed" and returns (their refs, None), or ([], why) when the
+    vault is unreachable, in which case kept rows stay kept and the map says the confirmation was not read."""
+    claims: list[tuple[str, str, str]] = []           # (ref, ruling id, subject the ruling row must name)
+    for line in gap_text.splitlines():
+        c = _cells(line) if line.startswith("| ") else []
+        if c and re.fullmatch(r"\d+b?", c[0]) and gap_rows.get(f"GAP-{c[0]}") == "kept":
+            claims.append((f"GAP-{c[0]}", KEPT.search(c[3]).group(1), f"GAP-{c[0]}"))
+    for name, (tier, st) in param_rows.items():
+        if st == "kept":
+            claims.append((f"PARAM:{name}", KEPT.fullmatch(f"kept: {params[name]['kept']}").group(1),
+                           name.rsplit("::", 1)[-1].rsplit(":", 1)[-1]))
+    if not claims:
+        return [], None
+    try:
+        ruled = _ruling_rows(rulings)
+    except (OSError, RegisterUnread) as e:
+        return [], f"ruling positions not read at {rulings} ({type(e).__name__}); kept rows taken as written"
+    bad = []
+    for ref, rid, subject in claims:
+        if not re.search(rf"(?<![\w-]){re.escape(subject)}(?![\w-])", ruled.get(rid, "")):
+            bad.append(f"{ref}: {rid} " + ("is not ruled or not in the log" if rid not in ruled
+                                           else f"does not name {subject}"))
+            if ref.startswith("GAP-"):
+                gap_rows[ref] = "kept-unconfirmed"
+            else:
+                name = ref[len("PARAM:"):]
+                param_rows[name] = (param_rows[name][0], "kept-unconfirmed")
+    return bad, None
 
 
 def kind_of(ref: str) -> str:
@@ -151,11 +211,11 @@ def answered(ref: str, state: str) -> bool:
     if ref.startswith("S"):
         return state in S_ANSWERED
     if ref.startswith("GAP-"):
-        return state in GAP_ANSWERED
+        return state in GAP_ANSWERED or state == "kept"
     if ref.startswith("CHECK-"):
         return state == "clean"
     if ref.startswith("PARAM:"):
-        return True        # answered by its kind; a money value's review is a dated INDEX line (R132)
+        return state not in PARAM_OPEN    # by its kind, but a money-tier chosen value is open until measured or kept
     return False
 
 
@@ -288,10 +348,14 @@ def build(today: date | None = None) -> dict:
     m = parse_map(MAP.read_text(encoding="utf-8"))
     ids = check_ids(CHECKS.read_text(encoding="utf-8"))
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
-    rows = {**signal_states(SIGNALS.read_text(encoding="utf-8")), **gap_states(GAPS.read_text(encoding="utf-8")),
-            **check_states(state, ids)}
-    params = param_states(json.loads(PARAMS.read_text())["parameters"], today)
+    gap_text = GAPS.read_text(encoding="utf-8")
+    gaps = gap_states(gap_text)
+    registry = json.loads(PARAMS.read_text())["parameters"]
+    params = param_states(registry, today)
+    kept_bad, kept_unread = confirm_kept(gap_text, registry, gaps, params)
+    rows = {**signal_states(SIGNALS.read_text(encoding="utf-8")), **gaps, **check_states(state, ids)}
     out = derive(m, rows, [f"CHECK-{n}" for n in ids], params)
+    out["kept_unconfirmed"], out["kept_unread"] = kept_bad, kept_unread
     try:
         ci = card_index()
         for qid, q in out["questions"].items():

@@ -44,8 +44,12 @@ def test_open_set_equals_the_question_maps_unanswered_gap_rows():
     from backend.backtest.gap_bounds import ANSWERED, GAP_FILE
     assert ANSWERED == q.GAP_ANSWERED
     states = q.gap_states(GAP_FILE.read_text(encoding="utf-8"))
-    unanswered = {k.removeprefix("GAP-") for k, v in states.items() if v not in q.GAP_ANSWERED}
-    assert {r["row"] for r in open_rows(regime_layer=True)} == unanswered
+    unanswered = {k.removeprefix("GAP-") for k, v in states.items() if not q.answered(k, v)}
+    kept = {k.removeprefix("GAP-") for k, v in states.items() if v == "kept"}
+    # A kept row (R183, 2026-12-09) is answered in the pyramid, since a ruling accepted its measured bound, but the
+    # engine still does not model it, so every result keeps naming it.
+    assert {r["row"] for r in open_rows(regime_layer=True)} == unanswered | kept
+    assert "29" in kept
     assert {"16", "22b", "25"} <= unanswered                         # the founding rows, positive control
 
 
