@@ -23,6 +23,10 @@ BY_CHECK: dict[int, str] = {
     4: ("Config parity flags `live_account_since` as live-only. backend/maintenance.py already lists it in "
         "_LIVE_ONLY_KEYS with a reason; audit/checks_config.py CHECK 4 has no exception list, so the two disagree. "
         "Scope: make CHECK 4 read maintenance._LIVE_ONLY_KEYS (one exception list), suite. ~15 min."),
+    36: ("An L5 POSITIONING sub-check under 5 % of a book's ticker-days (first evaluation of each day). Scope: "
+         "read the finding's book and PCR mode first; for put_call_ratio on demo, compare the gate rate with the "
+         "universe rate on CHECK 36's INFO line (a gap between them is the gate's selection or the estimator, "
+         "not the market); then the sub-check's inputs on a failing day (fetch errors, zero OI). ~20 min."),
     39: ("Open position whose peak_price lags prices seen since entry (tracker missed a higher price), or "
          "no price since entry (no feed). Scope: read live_trades_tracker's peak update for the ticker "
          "(check_live_exits → update_live_trade_peak_price) and the exit-check job's runs; if the tracker missed "

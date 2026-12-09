@@ -152,66 +152,154 @@ def check27():
 
 # ── CHECK 36 — L5 POSITIONING sub-check pass rates ────────────────────────────
 
-def check36():
+_C36_NAME = "L5 POSITIONING sub-check pass rates"
+_C36_BOOKS = (("live", "live_gate_history"), ("demo", "demo_gate_history"))
+
+
+def _c36_first_of_day(rows) -> tuple[dict, dict, int, int]:
+    """Each (ticker, day)'s first L5 evaluation: ({sub: [ticker-days, passes]}, {pcr mode: ticker-days}, ticker-days, rows).
+
+    A candidate that fails L5 stays a candidate and is evaluated again every cycle; one that passes
+    moves on. Measured 2026-12-09 on demo since 09-18: passing ticker-days median 1 row, failing ones
+    5.5, so a rate over rows reads 6.1 % where the first evaluation of each day passes 26 %. The unit
+    is the ticker-day's first evaluation, the decision the candidate first meets.
     """
-    L5 POSITIONING sub-check pass rates must all be above a dead-weight floor.
+    first: dict = {}
+    for ts, ticker, raw in rows:                       # ordered by timestamp
+        key = (ticker, str(ts)[:10])
+        if key in first:
+            continue
+        try:
+            checks = json.loads(raw)
+        except Exception:
+            continue
+        if isinstance(checks, dict):
+            first[key] = checks
+    counts: dict = {}
+    modes: dict = {}
+    for checks in first.values():
+        for name, result in checks.items():
+            c = counts.setdefault(name, [0, 0])
+            c[0] += 1
+            if isinstance(result, dict) and result.get("pass"):
+                c[1] += 1
+        pcr = checks.get("put_call_ratio")
+        if isinstance(pcr, dict) and pcr.get("pc_ratio") is not None:
+            m = pcr.get("threshold_mode") or "unlabelled (before 2026-09-17)"
+            modes[m] = modes.get(m, 0) + 1
+    return counts, modes, len(first), len(rows)
+
+
+def _c36_universe_below_p25(conn, since: str) -> tuple[int, int]:
+    """Collector rows dated `since` onward below pcr_baseline's estimator built from the rows before
+    their day: the share the per-ticker P25 passes across the whole universe, beside the gate's."""
+    from backend.gate.pcr_baseline import PCR_DESIGN_PCT, PCR_SHRINK_K
+    import numpy as np
+    hist = conn.execute(
+        "SELECT ticker, date, pcr FROM lock4_pcr_history "
+        "WHERE is_dislocation = 0 AND pcr IS NOT NULL ORDER BY date").fetchall()
+    tables: dict = {}
+    below = n = 0
+    for ticker, day, pcr in hist:
+        if day < since:
+            continue
+        if day not in tables:
+            before = [(t, p) for t, d, p in hist if d < day]
+            if not before:
+                tables[day] = None
+            else:
+                pooled = float(np.percentile([p for _, p in before], PCR_DESIGN_PCT))
+                by: dict = {}
+                for t, p in before:
+                    by.setdefault(t, []).append(p)
+                tables[day] = (pooled, {
+                    t: (len(x) / (len(x) + PCR_SHRINK_K)) * float(np.percentile(x, PCR_DESIGN_PCT))
+                    + (PCR_SHRINK_K / (len(x) + PCR_SHRINK_K)) * pooled for t, x in by.items()})
+        if tables[day] is None:
+            continue
+        pooled, tab = tables[day]
+        n += 1
+        below += pcr < tab.get(ticker, pooled)
+    return below, n
+
+
+def check36(today: date | None = None):
+    """
+    L5 POSITIONING sub-check pass rates must all be above a dead-weight floor, per book.
 
     A 2-of-N gate can absorb a permanently-failing sub-check without surfacing
     it in aggregate pass rate. L5 POSITIONING ran as 2-of-3 for its entire operational life
     while the architecture said 2-of-4 — insider_cluster had 0% pass rate over
     101 evaluations, invisible at the gate level.
 
-    Flag any sub-check with <5% pass rate when at least MIN_OBS observations exist.
+    Rewritten 2026-12-09 (Niclas: "rätta den nu, inte 12-19"). Until then it read `signals`,
+    which only the demo runner writes (backend/gate/gate_runner.py:115), named no book or PCR
+    mode, and counted cycle rows: the 12-08 WARNING "put_call_ratio passed 9/196 (4.6 %)" was
+    demo's per-ticker P25 on 31 ticker-days, of which 8 passed. Now:
+      - each book from its own gate history (live_gate_history, demo_gate_history), read-only;
+      - the unit is each ticker-day's first L5 evaluation (_c36_first_of_day);
+      - the INFO line names the book and the PCR threshold modes it measured;
+      - demo's per-ticker P25 rate sits beside the universe's share under the same estimator
+        over the same window (lock4_pcr_history), so a gap between the two is visible;
+      - a book with no L5 row in the window says so (nothing to judge), never a silent return.
+    WARNING: a sub-check under 5 % of at least 10 ticker-days in a book, or a table it cannot read.
     """
-    MIN_OBS        = 10
+    MIN_DAYS       = 10
     DEAD_THRESHOLD = 0.05
     WINDOW_DAYS    = 30
 
     db = REPO / "data/apex.db"
-    if not require_data_file(36, "L5 POSITIONING sub-check pass rates", db):
+    if not require_data_file(36, _C36_NAME, db):
         return
-
-    cutoff = (date.today() - timedelta(days=WINDOW_DAYS)).isoformat()
+    cutoff = ((today or date.today()) - timedelta(days=WINDOW_DAYS)).isoformat()
 
     try:
-        conn = sqlite3.connect(db)
-        rows = conn.execute(
-            "SELECT l5_positioning_checks FROM signals "
-            "WHERE l5_positioning_checks IS NOT NULL AND timestamp >= ?",
-            (cutoff,)
-        ).fetchall()
-        conn.close()
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     except Exception as e:
-        flag(36, "L5 POSITIONING sub-check pass rates", "WARNING", "data/apex.db:signals",
-             f"could not query signals table: {e}")
+        flag(36, _C36_NAME, "WARNING", "data/apex.db", f"could not open apex.db read-only: {e!r}")
         return
-
-    if not rows:
-        return
-
-    counts: dict = {}
-    for (raw,) in rows:
-        try:
-            checks = json.loads(raw)
-        except Exception:
-            continue
-        for name, result in checks.items():
-            if name not in counts:
-                counts[name] = [0, 0]
-            counts[name][0] += 1
-            if isinstance(result, dict) and result.get("pass"):
-                counts[name][1] += 1
-
-    for name, (total, passes) in counts.items():
-        if total < MIN_OBS:
-            continue
-        rate = passes / total
-        if rate < DEAD_THRESHOLD:
-            flag(36, "L5 POSITIONING sub-check pass rates", "WARNING",
-                 "data/apex.db:signals",
-                 f"L5 POSITIONING sub-check '{name}' passed {passes}/{total} times "
-                 f"({rate*100:.1f}%) over {WINDOW_DAYS}d — likely dead weight; "
-                 f"review base-rate assumption for the APEX universe")
+    try:
+        for book, table in _C36_BOOKS:
+            try:
+                rows = conn.execute(
+                    f"SELECT timestamp, ticker, l5_positioning_checks FROM {table} "
+                    "WHERE l5_positioning_checks IS NOT NULL AND timestamp >= ? ORDER BY timestamp",
+                    (cutoff,)).fetchall()
+            except Exception as e:
+                flag(36, _C36_NAME, "WARNING", f"data/apex.db:{table}",
+                     f"{book}: did not evaluate, could not query {table}: {e!r}")
+                continue
+            counts, modes, days, n_rows = _c36_first_of_day(rows)
+            if not counts:
+                flag(36, _C36_NAME, "INFO", f"data/apex.db:{table}",
+                     f"{book}: no L5 POSITIONING evaluation since {cutoff}, nothing to judge")
+                continue
+            mode_txt = ", ".join(f"{m} {k}" for m, k in sorted(modes.items())) or "no PCR value"
+            rates = "; ".join(f"{name} {p}/{t} ({100 * p / t:.0f}%)"
+                              for name, (t, p) in sorted(counts.items()))
+            line = (f"{book} (PCR mode by ticker-day: {mode_txt}): {days} ticker-days, {n_rows} rows "
+                    f"since {cutoff}; first evaluation of each day passed: {rates}")
+            if book == "demo" and modes.get("per_ticker_p25"):
+                try:
+                    below, n_u = _c36_universe_below_p25(conn, cutoff)
+                    t, p = counts.get("put_call_ratio", [0, 0])
+                    line += (f". PCR per-ticker P25: gate {p}/{t}"
+                             f"{f' ({100 * p / t:.0f}%)' if t else ''}, universe {below}/{n_u}"
+                             f"{f' ({100 * below / n_u:.0f}%)' if n_u else ''} below the same estimator "
+                             f"(lock4_pcr_history)")
+                except Exception as e:
+                    flag(36, _C36_NAME, "WARNING", "data/apex.db:lock4_pcr_history",
+                         f"demo: the universe comparison did not evaluate: {e!r}")
+            flag(36, _C36_NAME, "INFO", f"data/apex.db:{table}", line)
+            for name, (total, passes) in sorted(counts.items()):
+                if total >= MIN_DAYS and passes / total < DEAD_THRESHOLD:
+                    mode_note = f", PCR mode {mode_txt}" if name == "put_call_ratio" else ""
+                    flag(36, _C36_NAME, "WARNING", f"data/apex.db:{table}",
+                         f"{book}{mode_note}: L5 POSITIONING sub-check '{name}' passed {passes}/{total} "
+                         f"ticker-days ({100 * passes / total:.1f}%, first evaluation of each day) over "
+                         f"{WINDOW_DAYS}d — likely dead weight; review base-rate assumption for the APEX universe")
+    finally:
+        conn.close()
 
 
 # ── CHECK 41 — New-sector integrity (Semiconductors, Defense) ─────────────────
