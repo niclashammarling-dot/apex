@@ -53,3 +53,38 @@ def test_no_clock_read_flags_nothing(monkeypatch, tmp_path):
     # Control: the same tree with a constant date is not a decaying shape.
     _tree(tmp_path, "datetime(2026, 1, 2)")
     assert _flagged(monkeypatch, tmp_path) == []
+
+
+# 2026-12-10 (T4 of the 12-12 order): two detector fixes, each with its control.
+def _test_file(tmp_path, body: str):
+    (tmp_path / "tests" / "test_book.py").write_text(body)
+
+
+def test_a_clock_frozen_by_monkeypatch_setattr_is_not_flagged(monkeypatch, tmp_path):
+    _tree(tmp_path, "datetime.now(NY)")
+    for target in ('book, "_held"', 'cal, "datetime"', '"backend.cal.datetime"'):
+        _test_file(tmp_path, "def test_time_stop(monkeypatch):\n"
+                             f"    monkeypatch.setattr({target}, lambda *a: 30)\n"
+                             "    assert check_stops({'ts': \"2026-01-02T15:00:00\"}, 25) == 'TIME'\n")
+        assert _flagged(monkeypatch, tmp_path) == [], target
+
+
+def test_stubbing_a_clock_reader_no_comparison_reads_stays_flagged(monkeypatch, tmp_path):
+    # held_since reads the clock, but check_stops compares _held's result, not held_since's.
+    _tree(tmp_path, "datetime.now(NY)")
+    _test_file(tmp_path, "def test_time_stop(monkeypatch):\n"
+                         "    monkeypatch.setattr(book, \"held_since\", lambda ts: 30)\n"
+                         "    assert check_stops({'ts': \"2026-01-02T15:00:00\"}, 25) == 'TIME'\n")
+    assert _flagged(monkeypatch, tmp_path) == ["tests/test_book.py"]
+
+
+def test_a_date_only_in_a_docstring_is_not_a_fixture_date(monkeypatch, tmp_path):
+    _tree(tmp_path, "datetime.now(NY)")
+    _test_file(tmp_path, "def test_time_stop():\n"
+                         "    \"\"\"2026-09-22: the stop moved.\"\"\"\n"
+                         "    assert check_stops({'ts': TS}, 25) == 'TIME'\n")
+    assert _flagged(monkeypatch, tmp_path) == []
+    _test_file(tmp_path, "def test_time_stop():\n"                                 # control: the same date in code
+                         "    \"\"\"The stop moved.\"\"\"\n"
+                         "    assert check_stops({'ts': \"2026-09-22\"}, 25) == 'TIME'\n")
+    assert _flagged(monkeypatch, tmp_path) == ["tests/test_book.py"]

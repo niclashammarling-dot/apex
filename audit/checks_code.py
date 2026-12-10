@@ -724,11 +724,45 @@ _C74_REVIEWED: dict[str, tuple[str, str, str]] = {
         "reviewed 2026-10-13: exit-check entries are an hour before now (_open_trade default); the fixed "
         "dates are fill timestamps and CHECK 89 entries read with a fixed now; re-reviewed 2026-10-31 after the "
         "wide-fill tests (an entry on 2026-10-01 read with the same fixed now 2026-10-13: 12 days, never decays "
-        "into the 7-day window); re-reviewed 2026-11-28 after the config stubs were built through tests/book_cfg.py from the tracked live file (R150 b; measured, no test in the population depends on a value it does not state; no date change)", "2027-04-13", "3790d3a1e28a0c56"),
+        "into the 7-day window); re-reviewed 2026-11-28 after the config stubs were built through tests/book_cfg.py from the tracked live file (R150 b; measured, no test in the population depends on a value it does not state; no date change); re-reviewed 2026-12-10 (T4 of the 12-12 order) after 17a7682 added one stub line (`_check89_entry_status`, R163 a; no date change)", "2027-04-13", "a9ac8c27c39469f7"),
     "tests/test_time_stop_fresh_reread.py": (
         "a time-stop test with an old fixed entry (2026-08-04): it only moves further past max_hold_days, "
         "never back into another branch; re-reviewed 2026-11-28 after the config stubs were built through tests/book_cfg.py from the tracked live file (R150 b; measured, no test in the population depends on a value it does not state; no date change)", "2027-04-10", "3ea21e824dd47551"),
+    "tests/test_lock_codes.py": (
+        "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the cooloff rows are written at now; the absolute dates feed the funnel counts (2099) and "
+        "decorate_rows, compared to nothing that reads the clock", "2027-06-10", "eaf314a84885cca5"),
+    "tests/test_demo_exit_catch_up.py": (
+        "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the trade's timestamp is now minus at most 150 minutes against max_hold_days 25; the dated "
+        "bars feed _walk_bars, which reads no clock", "2027-06-10", "d9ce476cb2910c9e"),
+    "tests/test_e1_remainder.py": (
+        "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the cooloff rows are now minus 30 h; CYCLE feeds only the client order id; the 2031 trades "
+        "are read with an injected now", "2027-06-10", "b45a5756f1a3efe1"),
+    "tests/test_gate_slot_evidence.py": (
+        "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the capacity test deletes the live cycles and writes its own at now; the 2026-11-07 cycles "
+        "belong to other tests", "2027-06-10", "46dbb904a39dd420"),
+    "tests/test_audit_check93.py": (
+        "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): get_daily_open's end = min(start + 1 day, now - 16 min) for 2026-09-10/11 has been settled "
+        "at start + 1 day since 09-11 and stays there (one-way, the shape the check excludes for ==)",
+        "2027-06-10", "8ed033ab58a4ea8c"),
 }
+
+
+def _c74_without_docstrings(text: str) -> str:
+    """The test file with its docstrings blanked (module, class, function), so a date written in prose is not
+    read as a fixture date. Unparseable text is returned whole: the scan stays as wide as before."""
+    import ast
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return text
+    lines = text.split("\n")
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                for i in range(first.lineno - 1, first.end_lineno):
+                    lines[i] = ""
+    return "\n".join(lines)
 
 
 def check74():
@@ -840,6 +874,7 @@ def check74():
     # even though the caller's own body never mentions date.today()/
     # datetime.now() by name.
     tier_b = set()
+    compared_callees = set()   # clock-reading functions whose result a decaying comparison reads (2026-12-10)
     if clock_reading_functions:
         for name in clock_reading_functions:
             call_adjacent_compare = re.compile(
@@ -851,6 +886,7 @@ def check74():
                     continue
                 if call_adjacent_compare.search(segment):
                     tier_b.add(caller)
+                    compared_callees.add(name)
 
     decaying_functions = tier_a | tier_b
     if not decaying_functions:
@@ -858,6 +894,15 @@ def check74():
 
     iso_date   = re.compile(r'"20\d\d-\d\d-\d\d')
     clock_mock = re.compile(r'patch\([^)]*(date\.today|datetime\.now)')
+    # 2026-12-10 (T4 of the 12-12 order): a clock frozen by monkeypatch.setattr is patched too, whether the
+    # target is the module's `datetime`/`date` name or a clock-reading function by name (a stubbed
+    # `sessions_since` or `_trading_days_since` never reads the wall clock). Three of the 12-04 bundle's ten.
+    # Only a function whose result a decaying comparison reads (Tier A, or a Tier B callee) counts: stubbing
+    # some other clock reader (wallet._bars_since) leaves the compared read live.
+    _patched = r'datetime|date|' + '|'.join(map(re.escape, sorted(tier_a | compared_callees)))
+    setattr_mock = re.compile(
+        rf'monkeypatch\.setattr\(\s*[\w.]+\s*,\s*["\']({_patched})["\']'
+        rf'|monkeypatch\.setattr\(\s*["\'][\w.]*\.({_patched})["\']')
     tests_dir  = REPO / "tests"
     if not tests_dir.exists():
         return
@@ -870,12 +915,14 @@ def check74():
             text = path.read_text(errors="ignore")
         except Exception:
             continue
-        if not iso_date.search(text):
+        # A date inside a docstring is prose, compared to nothing (2026-12-10: test_scheduler_registration's
+        # only date opens a docstring, `"""2026-09-22: moved ...`).
+        if not iso_date.search(_c74_without_docstrings(text)):
             continue
         referenced = sorted(n for n, pat in call_patterns.items() if pat.search(text))
         if not referenced:
             continue
-        if clock_mock.search(text):
+        if clock_mock.search(text) or setattr_mock.search(text):
             continue  # clock is patched somewhere in this file — not exposed
         rel = str(path.relative_to(REPO))
         rev = _C74_REVIEWED.get(rel)

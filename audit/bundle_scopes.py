@@ -66,8 +66,11 @@ BY_CHECK: dict[int, str] = {
     68: ("Defense composite 0.27 vs floor 0.6 after AXON/HWM. Scope: as CHECK 63; also no allocation this week."),
     69: ("Technology composite below 0.56 after ANET. Scope: as CHECK 63 — Technology holds 5 of 9 live positions, "
          "so read this one first."),
-    74: ("Tests with hardcoded absolute dates calling check_live_exits (wall-clock). Scope: make fixture dates "
-         "relative to now (the d02f8ab FRZ pattern) and assert the branch the test means; suite. ~30 min."),
+    74: ("A test with a hardcoded absolute date calling a decaying wall-clock function (the finding names it). "
+         "Scope per file: run it and read whether it still exercises its branch; a clock frozen in a form the "
+         "detector misses → widen the detector with a control (tests/test_check74_transitive.py); else make "
+         "the dates relative to now (the d02f8ab FRZ pattern), or add a _C74_REVIEWED entry (reason, expiry, "
+         "digest). ~15 min a file."),
     92: ("Live position protection fault. Scope: read the finding's ticker on Alpaca (get_positions, the bracket "
          "via get_order_by_id). No resting STOP leg → place_oco_exit at the trade's TP/SL and update_live_trade_order_id; "
          "stop at or above the last trade → check for a split or corporate action, re-level the leg with replace_stop_leg; "
