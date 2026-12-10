@@ -10,9 +10,10 @@ def _run90(tmp_path, monkeypatch, gate_rows, trade_rows, today):
     (repo / "data").mkdir(parents=True, exist_ok=True)
     (repo / "data/apex.db").unlink(missing_ok=True)
     conn = sqlite3.connect(repo / "data/apex.db")
-    conn.execute("CREATE TABLE live_gate_history (timestamp TEXT, l6_review_pass INTEGER, stop_code TEXT)")
+    conn.execute("CREATE TABLE live_gate_history (timestamp TEXT, l6_review_pass INTEGER, stop_code TEXT, ticker TEXT)")
     conn.execute("CREATE TABLE live_trades (timestamp TEXT, notional REAL)")
-    conn.executemany("INSERT INTO live_gate_history VALUES (?, ?, ?)", gate_rows)
+    conn.executemany("INSERT INTO live_gate_history VALUES (?, ?, ?, ?)",
+                     [r if len(r) == 4 else (*r, f"T{i}") for i, r in enumerate(gate_rows)])   # one ticker per row unless named
     conn.executemany("INSERT INTO live_trades VALUES (?, ?)", trade_rows)
     conn.commit(); conn.close()
     monkeypatch.setattr(cg, "REPO", repo)
@@ -41,7 +42,7 @@ TRADES = [("2026-10-01T15:00:00", 1200.0), ("2026-10-20T15:00:00", 900.0), ("202
 def test_compares_before_and_after_and_excludes_fail_closed(tmp_path, monkeypatch):
     out = _run90(tmp_path, monkeypatch, GATE, TRADES, date(2026, 10, 23))
     assert len(out) == 1 and out[0][0] == "WARNING"
-    assert "1/2 (50%) in the 4 weeks before 2026-10-19 vs 2/2 (100%) since" in out[0][1]
+    assert "1/2 (50%) ticker-days in the 4 weeks before 2026-10-19 vs 2/2 (100%) since" in out[0][1]
     assert "$1,200 (n=1) vs $1,000 (n=2)" in out[0][1]
 
 
@@ -62,7 +63,35 @@ def test_the_lock_labels_prompt_is_read_against_the_window_since_the_previous_ch
     out = _run90(tmp_path, monkeypatch, GATE2, TRADES2, date(2026, 11, 5))
     assert len(out) == 1 and out[0][0] == "WARNING"
     # 10-01/10-02 sit before the 10-19 change and stay out; 10-20 and 10-21 are the before-window
-    assert "2/2 (100%) in the 14 days before 2026-11-02 vs 1/2 (50%) since" in out[0][1]
+    assert "2/2 (100%) ticker-days in the 14 days before 2026-11-02 vs 1/2 (50%) since" in out[0][1]
     assert "$1,000 (n=2) vs $700 (n=1)" in out[0][1]
     assert "Review 2026-12-07" in out[0][1] and "lock labels" in out[0][1]
     assert [s for s, _ in _run90(tmp_path, monkeypatch, GATE2, TRADES2, date(2026, 12, 8))] == ["INFO"]   # after the 12-07 review
+
+
+# 2026-12-10 (T7 of the 12-12 order): an approval execution refused leaves the ticker unheld and uncooled, so L6 REVIEW
+# approves it again every cycle (VTR 11-04, SPG 11-17: six rows each); the share counts the ticker-day's first decision.
+REPEAT = [("2026-11-04T14:53:00", 1, "FILTERED_L2_RISK_SECTOR_CAP", "VTR")] + \
+         [(f"2026-11-04T{h}:13:00", 1, "FILTERED_L2_RISK_SECTOR_CAP", "VTR") for h in (15, 16, 17, 18, 19)] + \
+         [("2026-11-05T15:00:00", 0, "FILTERED_L6_REVIEW_CLAUDE", "AAA"), ("2026-11-06T15:00:00", 1, "TRADE_EXECUTED", "BBB")]
+
+
+def test_the_share_counts_ticker_days_and_names_the_repeated_approvals(tmp_path, monkeypatch):
+    out = _run90(tmp_path, monkeypatch, GATE2 + REPEAT, TRADES2, date(2026, 11, 7))
+    text = out[0][1]
+    assert "vs 3/5 (60%) since (first decision of each ticker-day; rows 2/2 (100%) vs 8/10 (80%))" in text
+    assert "5 L6 call(s) on 1 ticker-day(s) whose approval execution refused" in text
+
+
+# R124 a, addition 3 (2026-11-21): pre-rotation candidates ran L3-L6 past a failed L1 rule until phase 4a M5, so an
+# approval can sit on a row L1 had already stopped (SPG 2026-11-17, exit cooloff on a win). It is not Claude's
+# approval of a candidate that could enter, and is not counted; an approval execution refused still is.
+EARLIER = [(f"2026-11-17T1{m}:08:00", 1, "FILTERED_L1_ELIGIBILITY_EXIT_COOLOFF_WIN", "SPG") for m in range(6)] + \
+          [("2026-11-18T15:00:00", 1, "FILTERED_L1_ELIGIBILITY_NOTIONAL_TOO_SMALL", "NVR")]
+
+
+def test_an_approval_on_a_row_an_earlier_rule_stopped_is_not_counted(tmp_path, monkeypatch):
+    out = _run90(tmp_path, monkeypatch, GATE2 + EARLIER, TRADES2, date(2026, 11, 19))
+    text = out[0][1]
+    assert "vs 2/3 (67%) since" in text                                # 11-02 hold, 11-03 approval, NVR's approval
+    assert "approvals on rows an earlier rule stopped, not counted (R124 a): 6" in text

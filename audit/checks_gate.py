@@ -2050,6 +2050,17 @@ _C90_CHANGES = (
      "kept by Niclas 2026-12-07; next read by the sealed criterion, vault 2026-12-07-apex-lock5-read-criterion-sealed"),
 )
 _C90_PRIOR_DAYS = 28         # at most four weeks before the change
+# Rules that can stop a row after L6 REVIEW has approved it: the execution phase's checks (lock_codes.RULES source).
+# An approval stopped by one of them is still Claude's approval. An approval on a row stopped by any other lock 0-5
+# rule was given to a candidate an earlier rule had already stopped (pre-rotation past L1 until phase 4a M5,
+# 2026-11-28; SPG 2026-11-17, six rows), and is not counted (R124 a, addition 3, 2026-11-21).
+_C90_AFTER_L6 = ("position_open", "notional_too_small", "price_missing", "broker_holds", "broker_read_failed",
+                 "overflow", "max_positions", "sector_cap")
+
+
+def _c90_pre_l6_stops() -> set[str]:
+    from backend.gate.lock_codes import RULES, stop_code
+    return {stop_code(r.owner, r.name) for r in RULES if r.owner <= 5 and r.name not in _C90_AFTER_L6}
 
 
 def check90(today: date | None = None) -> None:
@@ -2073,6 +2084,12 @@ def check90(today: date | None = None) -> None:
         same rows are Claude's decisions, plus approvals the execution phase then refused (sector cap, too small
         a notional), which were left out before. Both windows use the same definition;
       - median live_trades.notional of entries.
+    The share's unit is the ticker-day's first L6 decision (2026-12-10, the class of CHECK 36's 12-09 fix; the unit the
+    sealed Lock 5 read counts, vault 2026-12-07-apex-lock5-read-criterion-sealed): an approval that execution then
+    refused leaves the ticker unheld and uncooled, so L6 REVIEW approves it again every cycle (VTR 2026-11-04 and SPG
+    2026-11-17, six rows each), and a count over rows read 86 % where the ticker-days read 81 %. The rows stay beside
+    it, with the repeated approvals named as what they are: L6 calls on candidates execution refused. Approvals on rows
+    an earlier rule stopped are left out (R124 a, addition 3; _C90_AFTER_L6) and counted in the detail.
     WARNING (Friday bundle) from the change date to its review, INFO after — the review decides keep /
     re-evaluate / retire. Silent before the first change. n is small (about 18 L6 REVIEW decisions a week (71 in
     the four weeks to 10-16)): a direction, not a test, and the detail says so.
@@ -2099,9 +2116,9 @@ def check90(today: date | None = None) -> None:
     end   = (today + timedelta(days=1)).isoformat()
     try:
         conn = sqlite3.connect(db)
-        rows = conn.execute(
-            "SELECT date(timestamp), l6_review_pass FROM live_gate_history "
-            "WHERE timestamp >= ? AND timestamp < ? AND (l6_review_pass = 1 OR stop_code = ?)",
+        stored = conn.execute(
+            "SELECT date(timestamp), l6_review_pass, ticker, stop_code FROM live_gate_history "
+            "WHERE timestamp >= ? AND timestamp < ? AND (l6_review_pass = 1 OR stop_code = ?) ORDER BY timestamp",
             (start, end, stop_code(6, "claude"))).fetchall()
         trades = conn.execute(
             "SELECT date(timestamp), notional FROM live_trades WHERE timestamp >= ? AND timestamp < ?",
@@ -2111,19 +2128,32 @@ def check90(today: date | None = None) -> None:
         flag(90, name, "WARNING", "data/apex.db:live_gate_history", f"could not query: {e}")
         return
 
-    def share(part):
-        ok = sum(1 for _, approved in part if approved == 1)
-        return ok, len(part)
+    pre_l6 = _c90_pre_l6_stops()
+    earlier = [r for r in stored if r[1] == 1 and r[3] in pre_l6]
+    rows = [r for r in stored if not (r[1] == 1 and r[3] in pre_l6)]
 
-    b_ok, b_n = share([r for r in rows if r[0] < change])
-    a_ok, a_n = share([r for r in rows if r[0] >= change])
+    def share(part):
+        """(approved ticker-days, ticker-days, approved rows, rows, repeated approval rows, ticker-days repeating)."""
+        from collections import Counter
+        first: dict = {}
+        for d, approved, ticker, _ in part:
+            first.setdefault((d, ticker), approved == 1)
+        per_day = Counter((d, t) for d, approved, t, _ in part if approved == 1)
+        return (sum(first.values()), len(first), sum(per_day.values()), len(part),
+                sum(n - 1 for n in per_day.values()), sum(1 for n in per_day.values() if n > 1))
+
+    b = share([r for r in rows if r[0] < change])
+    a = share([r for r in rows if r[0] >= change])
     b_sz = [n for d, n in trades if d < change and n]
     a_sz = [n for d, n in trades if d >= change and n]
     pct  = lambda ok, n: f"{ok}/{n} ({ok / n:.0%})" if n else "0/0"
     med  = lambda xs: f"${median(xs):,.0f} (n={len(xs)})" if xs else "none"
     sev  = "WARNING" if today.isoformat() <= review else "INFO"
     flag(90, name, sev, "backend/gate/l6_review.py:SYSTEM_PROMPT",
-         f"L6 REVIEW approval {pct(b_ok, b_n)} in the {span} before {change} vs {pct(a_ok, a_n)} since; "
+         f"L6 REVIEW approval {pct(b[0], b[1])} ticker-days in the {span} before {change} vs {pct(a[0], a[1])} since "
+         f"(first decision of each ticker-day; rows {pct(b[2], b[3])} vs {pct(a[2], a[3])}); "
+         f"repeated approvals since {change}: {a[4]} L6 call(s) on {a[5]} ticker-day(s) whose approval execution "
+         f"refused; approvals on rows an earlier rule stopped, not counted (R124 a): {len(earlier)}; "
          f"median entry notional {med(b_sz)} vs {med(a_sz)}. Change: {what}. Small n — a direction, "
          f"not a test. Review {review} ({who}): keep, re-evaluate or retire this check.")
 
