@@ -2085,7 +2085,7 @@ def check90(today: date | None = None) -> None:
         a notional), which were left out before. Both windows use the same definition;
       - median live_trades.notional of entries.
     The share's unit is the ticker-day's first L6 decision (2026-12-10, the class of CHECK 36's 12-09 fix; the unit the
-    sealed Lock 5 read counts, vault 2026-12-07-apex-lock5-read-criterion-sealed): an approval that execution then
+    sealed read of the 11-02 L6 REVIEW prompt counts, vault 2026-12-07-apex-lock5-read-criterion-sealed): an approval that execution then
     refused leaves the ticker unheld and uncooled, so L6 REVIEW approves it again every cycle (VTR 2026-11-04 and SPG
     2026-11-17, six rows each), and a count over rows read 86 % where the ticker-days read 81 %. The rows stay beside
     it, with the repeated approvals named as what they are: L6 calls on candidates execution refused. Approvals on rows
