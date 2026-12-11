@@ -326,7 +326,8 @@ def _protection_first_cycle(positions: list[dict], open_trades: list[dict], brok
     Read-only: logs and alerts, never touches an order. Marked done for the day only
     after a full evaluation; a failure is logged as an error and retried next cycle.
     A "price through the stop, fill pending" WARNING (2026-11-07) keeps the check open: it is re-read next cycle,
-    and the same ticker still pending then is escalated to CRITICAL (a crossed stop that did not fill)."""
+    and the same ticker still pending then is escalated to CRITICAL (a crossed stop that did not fill). Since
+    2026-12-11 (WELL 12-07) the same holds for a triggered take-profit whose stop the bracket cancelled."""
     global _protection_checked_on
     from datetime import datetime as _dt
     from zoneinfo import ZoneInfo
@@ -346,7 +347,8 @@ def _protection_first_cycle(positions: list[dict], open_trades: list[dict], brok
     for f in found:
         if f.get("kind") == "fill_pending" and _fill_pending.get(f["ticker"]) == today:
             f["severity"] = "CRITICAL"
-            f["what"] = "crossed stop still unfilled at the next cycle — " + f["what"].split(": ", 1)[1]
+            what = "triggered take-profit" if f.get("leg") == "take-profit" else "crossed stop"
+            f["what"] = f"{what} still unfilled at the next cycle — " + f["what"].split(": ", 1)[1]
     for t in list(_fill_pending):
         if t not in pending_now:
             del _fill_pending[t]

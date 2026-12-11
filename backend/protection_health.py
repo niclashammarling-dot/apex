@@ -26,6 +26,16 @@ matching neither, or a crossed leg still resting with the market closed, stays C
 
 A position whose bracket has no resting take-profit leg is a WARNING (2026-11-09, R024): the stop still protects,
 but the exit the strategy expects is gone.
+
+One class, three cases: a leg that triggers cancels its sibling before it has filled, and in the session's first
+minutes the fill can lag by minutes. Read in that gap, the bracket looks broken and is not.
+  - OXY 2026-11-04 (live_trades 94): the stop crossed, its fill 287 s after the sibling was cancelled (above).
+  - MRNA 2026-11-13 (live_trades 109): the same, and the cancelled take-profit raised "no resting take-profit leg"
+    beside the fill-pending line; that WARNING is not raised beside it (R091 a).
+  - WELL 2026-12-07 (live_trades 105): the mirror. The take-profit triggered, the stop was cancelled, the fill came
+    310 s later, and the mail said "unprotected". A cancelled stop with the take-profit leg still live is "take-profit
+    triggered, fill pending" while the market is open, on the same re-read and escalation. Cancelling a stop by
+    hand takes the take-profit with it (R024), so a live take-profit is what tells the two apart.
 """
 from __future__ import annotations
 
@@ -72,17 +82,21 @@ def evaluate(positions: list[dict], open_trades: list[dict],
         stops = [leg for leg in (order.get("legs") or [])
                  if "stop" in (leg.get("order_type") or "").lower()
                  and leg.get("status") not in TERMINAL]
+        tps = [leg for leg in (order.get("legs") or [])
+               if "limit" == (leg.get("order_type") or "").lower() and leg.get("status") not in TERMINAL]
+        stop_cancelled = any("stop" in (leg.get("order_type") or "").lower() and leg.get("status") == "canceled"
+                             for leg in (order.get("legs") or []))
+        if not stops and stop_cancelled and tps and market_open:
+            out.append({"severity": "WARNING", "ticker": ticker, "kind": "fill_pending", "leg": "take-profit",
+                        "what": f"take-profit triggered, fill pending: its limit {tps[0].get('limit_price')}, last "
+                                f"trade {p.get('current_price')}; the bracket cancelled the stop, so no stop rests "
+                                f"until it fills; re-read next cycle"})
+            continue
         if not stops:
             out.append({"severity": "CRITICAL", "ticker": ticker,
                         "what": f"no resting STOP leg on order {t['alpaca_order_id']}: the position is unprotected"})
             continue
-        # The take-profit leg (2026-11-09, R024): Alpaca cancels the rest of a bracket group when one order is
-        # cancelled, so a cancelled stop leg took the TP with it; the stop-move fallback that did so is removed.
-        if not any("limit" == (leg.get("order_type") or "").lower() and leg.get("status") not in TERMINAL
-                   for leg in (order.get("legs") or [])):
-            out.append({"severity": "WARNING", "ticker": ticker,
-                        "what": f"no resting take-profit leg on order {t['alpaca_order_id']}: the stop protects, "
-                                f"nothing takes the profit"})
+        fill_pending = False
         stop, price = stops[0].get("stop_price"), p.get("current_price")
         if stop is None or price is None:
             out.append({"severity": "WARNING", "ticker": ticker,
@@ -92,6 +106,7 @@ def evaluate(positions: list[dict], open_trades: list[dict],
             expected = levels.get(t.get("id"), t.get("sl_price"))
             levelled = expected is not None and abs(stop - expected) < _LEVEL_TOL
             if levelled and market_open:
+                fill_pending = True
                 out.append({"severity": "WARNING", "ticker": ticker, "kind": "fill_pending",
                             "what": f"price through the stop, fill pending: last trade {price:.2f} under the stop "
                                     f"{stop:.2f}, which is the trade's levelled stop; re-read next cycle"})
@@ -103,4 +118,11 @@ def evaluate(positions: list[dict], open_trades: list[dict],
                 out.append({"severity": "CRITICAL", "ticker": ticker,
                             "what": f"stop {stop:.2f} at or above the last trade {price:.2f}, and not the trade's "
                                     f"stop ({expected}): a split or corporate action, or a mis-levelled leg"})
+        # The take-profit leg (2026-11-09, R024): Alpaca cancels the rest of a bracket group when one order is
+        # cancelled, so a cancelled stop leg took the TP with it; the stop-move fallback that did so is removed.
+        # Not beside a fill-pending stop, whose trigger is what cancelled the TP (R091 a, MRNA 11-13).
+        if not tps and not fill_pending:
+            out.append({"severity": "WARNING", "ticker": ticker,
+                        "what": f"no resting take-profit leg on order {t['alpaca_order_id']}: the stop protects, "
+                                f"nothing takes the profit"})
     return out

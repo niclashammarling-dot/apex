@@ -171,3 +171,60 @@ def test_first_cycle_closes_once_the_stop_filled(hook, monkeypatch):
         hook([CROSSED], [LEVELLED], broker)
         hook([], [LEVELLED], broker)                     # filled: the position is gone, nothing pending
     assert dispatch.call_count == 0 and ltt._protection_checked_on is not None and ltt._fill_pending == {}
+
+
+# 2026-12-11, from WELL 12-07 (live_trades 105), the mirror of OXY 11-04: the take-profit (257.19) triggered at the
+# open, the bracket cancelled the stop at 14:30:50 UTC, the check read it at 14:31:35, the fill came at 14:36:00, and
+# the mail said "unprotected". The last trade is the 14:31 minute bar's close: under the limit, so the rule must not
+# lean on the price. The take-profit leg's status in that read was not logged; "new" is inferred (no filled leg was
+# found four seconds later).
+WELL_POS = {"ticker": "WELL", "qty": 4.0, "side": "long", "current_price": 257.135}
+WELL_TRADE = {"ticker": "WELL", "alpaca_order_id": "8bfb58e5", "id": 105, "sl_price": 228.07}
+
+
+def _well(stop="canceled", tp="new"):
+    return {"legs": [{"order_type": "limit", "status": tp, "limit_price": 257.19, "stop_price": None},
+                     {"order_type": "stop", "status": stop, "limit_price": None, "stop_price": 252.34}]}
+
+
+def test_a_triggered_take_profit_is_fill_pending_not_unprotected():
+    for tp in ("new", "partially_filled"):
+        found = evaluate([WELL_POS], [WELL_TRADE], lambda _id, s=tp: _well(tp=s))
+        assert [(f["severity"], f.get("kind")) for f in found] == [("WARNING", "fill_pending")]
+        assert "take-profit triggered, fill pending" in found[0]["what"]
+
+
+def test_a_cancelled_stop_stays_critical_without_a_live_take_profit_or_an_open_market():
+    both_gone = evaluate([WELL_POS], [WELL_TRADE], lambda _id: _well(tp="canceled"))     # R024: a cancel takes both
+    closed = evaluate([WELL_POS], [WELL_TRADE], lambda _id: _well(), market_open=False)  # the nightly read
+    rejected = evaluate([WELL_POS], [WELL_TRADE], lambda _id: _well(stop="rejected"))    # never protected
+    for found in (both_gone, closed, rejected):
+        assert [f["severity"] for f in found] == ["CRITICAL"] and "no resting STOP" in found[0]["what"]
+
+
+def test_first_cycle_escalates_a_take_profit_still_unfilled_and_closes_once_it_filled(hook, monkeypatch):
+    import backend.live_trades_tracker as ltt
+    monkeypatch.setattr(ltt, "_fill_pending", {})
+    broker = _Broker(_well())
+    with patch("backend.alerts._dispatch") as dispatch:
+        hook([WELL_POS], [WELL_TRADE], broker)           # WELL's first cycle: WARNING, no mail, check stays open
+        assert dispatch.call_count == 0 and ltt._protection_checked_on is None
+        hook([WELL_POS], [WELL_TRADE], broker)           # still unfilled five minutes on: no stop, so CRITICAL
+        assert dispatch.call_count == 1
+        assert "triggered take-profit still unfilled at the next cycle" in dispatch.call_args[0][1]
+        hook([], [WELL_TRADE], broker)                   # filled: the position is gone
+    assert dispatch.call_count == 1 and ltt._protection_checked_on is not None and ltt._fill_pending == {}
+
+
+def test_no_take_profit_warning_is_not_raised_beside_a_fill_pending_stop():
+    # R091 a, MRNA 11-13 (live_trades 109): TP cancelled 14:30:02 UTC by the stop's trigger, read 14:30:56 at 224.69
+    # under the 224.89 stop, filled 14:32:07
+    pos = {"ticker": "MRNA", "qty": 4.0, "side": "long", "current_price": 224.69}
+    trade = {"ticker": "MRNA", "alpaca_order_id": "f3c556f0", "id": 109, "sl_price": 224.89}
+    legs = {"legs": [{"order_type": "limit", "status": "canceled", "stop_price": None},
+                     {"order_type": "stop", "status": "new", "stop_price": 224.89}]}
+    found = evaluate([pos], [trade], lambda _id: legs)
+    assert [(f["severity"], f.get("kind")) for f in found] == [("WARNING", "fill_pending")]
+    # a mis-levelled stop did not trigger the cancel: both findings stand
+    found = evaluate([pos], [{**trade, "sl_price": 200.0}], lambda _id: legs)
+    assert [f["severity"] for f in found] == ["CRITICAL", "WARNING"]
