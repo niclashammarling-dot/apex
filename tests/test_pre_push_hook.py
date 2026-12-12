@@ -24,6 +24,7 @@ def _stub_ci_local(tmp_path, monkeypatch):
                     'exit ${STUB_RC:-0}\n')
     stub.chmod(0o755)
     monkeypatch.setenv("APEX_CI_LOCAL", str(stub))
+    monkeypatch.setenv("APEX_CI_LOCAL_LAST", str(tmp_path / "ci_local_last"))   # never the host's logs/
     monkeypatch.delenv("APEX_CI_LOCAL_ACTIVE", raising=False)
     return stub
 
@@ -164,7 +165,7 @@ def test_a_code_push_runs_ci_local_on_the_remote_tip_and_records_its_line(tmp_pa
     r = subprocess.run([str(HOOK)], cwd=HOOK.parent, capture_output=True, text=True, timeout=120, env=env,
                        input=f"refs/heads/master {'d' * 40} refs/heads/master {tip}\n")
     assert r.returncode == 0, r.stderr
-    assert (tmp_path / "ci_local_args").read_text().split() == ["--changed", tip]
+    assert (tmp_path / "ci_local_args").read_text().split() == ["--changed", tip, "--no-full"]
     assert "ci_local: changed rc=0, stub" in hist.read_text()
 
 
@@ -184,3 +185,25 @@ def test_ci_local_is_not_run_for_data_branches_or_inside_a_ci_local_run(tmp_path
     monkeypatch.setenv("APEX_CI_LOCAL_ACTIVE", "1")
     r, _ = _guard(tmp_path, GREEN)
     assert r.returncode == 0 and not (tmp_path / "ci_local_args").exists()
+
+
+def test_a_whole_suite_selection_refuses_at_once_and_names_the_command(tmp_path, monkeypatch):
+    monkeypatch.setenv("STUB_RC", "3")
+    r, hist = _guard(tmp_path, GREEN)
+    assert r.returncode == 1 and "rc 3" in r.stderr and "push blocked" in r.stderr
+
+
+def test_a_green_run_at_this_head_is_reused_and_another_head_is_not(tmp_path, monkeypatch):
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=HOOK.parent, capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=HOOK.parent,
+                           capture_output=True, text=True).stdout.strip()
+    (tmp_path / "ci_local_last").write_text(f"{head} full \n")
+    r, hist = _guard(tmp_path, GREEN)
+    assert r.returncode == 0, r.stderr
+    if dirty:   # a dirty working tree is never covered by a recorded run: the stub runs
+        assert (tmp_path / "ci_local_args").exists()
+    else:
+        assert "ci_local: reused green full run" in hist and not (tmp_path / "ci_local_args").exists()
+    (tmp_path / "ci_local_last").write_text(f"{'0' * 40} full \n")
+    r, hist = _guard(tmp_path, GREEN)
+    assert (tmp_path / "ci_local_args").exists()

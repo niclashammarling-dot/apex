@@ -104,20 +104,32 @@ fi
 # the first pushed ref's remote tip when it is a commit here, else origin/master. Skipped when only data branches are
 # pushed (the 14:25 heartbeat), and inside a ci_local run (APEX_CI_LOCAL_ACTIVE: a test that pushes through this hook
 # must not start a second run). APEX_CI_LOCAL overrides the script (the hook's own tests point it at a stub).
+# A green ci_local run on a clean tree at this HEAD (logs/ci_local_last, written by ci_local.sh) is reused, so a whole
+# run made before the push is not repeated inside it (2026-12-12: the SSH connection closed during a 15-min hook).
+# When the selection needs the whole suite, the hook refuses at once (rc 3) and names the command to run first.
+last_ok="${APEX_CI_LOCAL_LAST:-$repo/logs/ci_local_last}"
 if [ "$code_refs" -gt 0 ] && [ -z "${APEX_CI_LOCAL_ACTIVE:-}" ]; then
     [ -n "$ci_base" ] || ci_base=$(git -C "$repo" rev-parse --verify -q origin/master)
-    cil="${APEX_CI_LOCAL:-$repo/scripts/ci_local.sh}"
-    t0=$(date +%s.%N)
-    "$cil" --changed "$ci_base" > /tmp/apex-ci-local.log 2>&1
-    rc=$?
-    secs=$(awk -v a="$t0" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}')
-    last=$(grep -E '^ci_local:' /tmp/apex-ci-local.log | tail -1)
-    record "$rc" "$secs" "${last:-ci_local: no result line (rc $rc)}"
-    if [ $rc -ne 0 ]; then
-        grep -E '^(FAILED|ERROR|FAIL|ci_local:)' /tmp/apex-ci-local.log >&2
-        echo "pre-push: ci_local --changed $ci_base failed — push blocked (full log /tmp/apex-ci-local.log)" >&2
-        exit 1
+    head=$(git -C "$repo" rev-parse HEAD)
+    if [ -f "$last_ok" ] && [ "$(cut -d' ' -f1 "$last_ok")" = "$head" ] \
+            && [ -z "$(git -C "$repo" status --porcelain --untracked-files=no)" ]; then
+        record 0 0 "ci_local: reused green $(cut -d' ' -f2 "$last_ok") run on ${head:0:7}"
+        echo "pre-push: ci_local reused: a green $(cut -d' ' -f2 "$last_ok") run on ${head:0:7}" >&2
+    else
+        cil="${APEX_CI_LOCAL:-$repo/scripts/ci_local.sh}"
+        cilog=$(mktemp "${TMPDIR:-/tmp}/apex-ci-local.XXXXXX")
+        t0=$(date +%s.%N)
+        "$cil" --changed "$ci_base" --no-full > "$cilog" 2>&1
+        rc=$?
+        secs=$(awk -v a="$t0" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}')
+        last=$(grep -a -E '^ci_local:' "$cilog" | tail -1)
+        record "$rc" "$secs" "${last:-ci_local: no result line (rc $rc)}"
+        if [ $rc -ne 0 ]; then
+            grep -a -E '^(FAILED|ERROR|FAIL|ci_local:)' "$cilog" >&2
+            echo "pre-push: ci_local --changed $ci_base failed (rc $rc) — push blocked (full log $cilog)" >&2
+            exit 1
+        fi
+        echo "pre-push: ${last}" >&2
     fi
-    echo "pre-push: ${last}" >&2
 fi
 exit 0

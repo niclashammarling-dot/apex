@@ -156,7 +156,11 @@ def test_every_opt_in_marker_has_a_runner_in_ci_local():
     markers = [m.groups() for t in texts if (m := re.match(r"(\w+): .*?(APEX_\w+)=1", t, re.S))]
     assert {m for m, _ in markers} >= {"real_broker", "real_yahoo"}, markers
     for name, var in markers:
-        assert f"export {var}=1" in script or f"no runner: {name}" in script, (name, var)
+        assert f"{var}=1" in script or f"no runner: {name}" in script, (name, var)
+    # and only outside the recorded pass (2026-12-12: under the recorder the real-broker test reached alpaca._client,
+    # which CI never runs, and the ratchet failed "exercised now")
+    assert "unset APEX_REAL_BROKER_TESTS APEX_REAL_YAHOO_TESTS" in script
+    assert "APEX_CALLMON_OUT= APEX_CALLMAP_OUT=" in script
 
 
 def test_ci_local_refuses_without_a_mode_or_a_base():

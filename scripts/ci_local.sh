@@ -13,32 +13,53 @@
 # "no runner: <why>" line below; tests/test_ci_local.py holds that true. The real-broker pagination test had been unrun
 # since 10-08 because nothing set its variable.
 #   real_broker -> APEX_REAL_BROKER_TESTS=1 ; real_yahoo -> APEX_REAL_YAHOO_TESTS=1
+# They run in a second pass, outside the call recorder (found 2026-12-12 on the first run: with the variable set under
+# the recorder, the real-broker test exercised backend/brokers/alpaca.py::_client, which CI never runs, and the ratchet
+# failed "exercised now"; dropping the line would have turned CI red). The recorded pass sees what CI sees.
+#
+# Reuse (2026-12-12, same first run: the SSH connection to GitHub closed during a 15-min hook, so a whole run cannot sit
+# inside pre-push): a green run on a clean tree writes logs/ci_local_last (HEAD, mode, base); the hook reuses it for the
+# same HEAD. --changed BASE --no-full exits 3 instead of running the whole suite (the hook's form): run
+# scripts/ci_local.sh --changed BASE yourself, then push.
 # The last line is the record: "ci_local: <mode> rc=N, Ns, <selection>, <pytest summary>, ratchet rc=N". The pre-push
 # history line carries it; the APEX close's audit carries the --full line (prep item 5).
-# Usage: scripts/ci_local.sh --changed BASE | --full [BASE]
+# Usage: scripts/ci_local.sh --changed BASE [--no-full] | --full [BASE]
 set -o pipefail
 repo=$(git rev-parse --show-toplevel) || exit 2
 cd "$repo" || exit 2
 py="$repo/.venv/bin/python"
 [ -x "$py" ] || py=$(command -v python3)
 export PYTHONPATH=.
-export APEX_REAL_BROKER_TESTS=1
-export APEX_REAL_YAHOO_TESTS=1
+unset APEX_REAL_BROKER_TESTS APEX_REAL_YAHOO_TESTS   # the recorded pass sees what CI sees
 export APEX_CI_LOCAL_ACTIVE=1       # a hook reached from inside this run does not start a second ci_local
 mode=${1:-}
 base=${2:-}
+nofull=${3:-}
 logdir="$repo/logs"; mkdir -p "$logdir"
 out="$logdir/ci_local.out"
 t0=$(date +%s)
 summary() { grep -E '[0-9]+ (passed|failed|error)|no tests ran' "$out" | tail -1; }
+opt_in() {  # the opt-in markers' pass, unrecorded; $@ = the selection (none: the whole suite)
+    APEX_REAL_BROKER_TESTS=1 APEX_REAL_YAHOO_TESTS=1 APEX_CALLMON_OUT= APEX_CALLMAP_OUT= \
+        "$py" -m pytest -q -rsfE -p no:cacheprovider -m "real_broker or real_yahoo" "$@" > "$logdir/ci_local_opt_in.out" 2>&1 < /dev/null \
+        && orc=0 || orc=$?
+    [ "$orc" -eq 5 ] && orc=0
+    [ "$orc" -ne 0 ] && grep -a -E '^(FAILED|ERROR) ' "$logdir/ci_local_opt_in.out" >&2
+}
 finish() {  # $1 rc, $2 selection text, $3 ratchet rc
-    echo "ci_local: ${mode#--} rc=$1, $(( $(date +%s) - t0 ))s, $2, $(summary), ratchet rc=$3"
-    [ "$1" -eq 0 ] && [ "$3" -eq 0 ]
+    local orcv=${orc:-0} ok=1
+    echo "ci_local: ${mode#--} rc=$(( $1 > 0 ? $1 : orcv )), $(( $(date +%s) - t0 ))s, $2, $(summary), opt-in rc=$orcv, ratchet rc=$3"
+    { [ "$1" -eq 0 ] && [ "$3" -eq 0 ] && [ "$orcv" -eq 0 ]; } || ok=0
+    if [ $ok -eq 1 ] && [ -z "$(git status --porcelain --untracked-files=no)" ]; then
+        printf '%s %s %s\n' "$(git rev-parse HEAD)" "${mode#--}" "${base:-}" > "$logdir/ci_local_last"
+    fi
+    [ $ok -eq 1 ]
 }
 run_full() {  # $1 change-gate base
     "$py" -m pytest -q -rsfE -p no:cacheprovider \
         > "$out" 2>&1 < /dev/null \
         && prc=0 || prc=$?
+    ( unset APEX_CALLMON_OUT APEX_CALLMAP_OUT; opt_in; exit $orc ) && orc=0 || orc=$?
     rrc=0
     "$py" -m tests.coverage.ratchet check --seen "$logdir/ci_local_seen.json" --base "$1" > "$logdir/ci_local_ratchet.out" 2>&1 || rrc=$?
     grep -E '^(FAIL|RATCHET)' "$logdir/ci_local_ratchet.out" >&2
@@ -57,6 +78,10 @@ case "$mode" in
             || { cat "$logdir/ci_local_selection.err" >&2; echo "ci_local: the selection failed" >&2; exit 2; }
         cat "$logdir/ci_local_selection.err" >&2
         if [ "${sel%% *}" = "FULL" ]; then
+            if [ "$nofull" = "--no-full" ]; then
+                echo "ci_local: ${sel#FULL } — the whole suite is needed (about 16 min); run scripts/ci_local.sh --changed $base, then push" >&2
+                exit 3
+            fi
             echo "ci_local: ${sel#FULL } — the whole suite runs" >&2
             export APEX_CALLMON_OUT="$logdir/ci_local_seen.json" APEX_CALLMAP_OUT="$logdir/callmap.json.tmp"
             run_full "$base"
@@ -75,7 +100,8 @@ case "$mode" in
                 APEX_CALLMON_OUT="$seen" "$py" -m pytest -q -rsfE -p no:cacheprovider "${args[@]}" > "$out" 2>&1 < /dev/null || prc=$?
             fi
             [ "$prc" -eq 5 ] && prc=0   # nothing collected is not a failure
-            [ "$prc" -ne 0 ] && grep -E '^(FAILED|ERROR) ' "$out" | head -20 >&2
+            [ "$prc" -ne 0 ] && grep -a -E '^(FAILED|ERROR) ' "$out" | head -20 >&2
+            opt_in "${args[@]}"
         else
             echo "no tests ran (nothing selected)" > "$out"
         fi
@@ -84,5 +110,5 @@ case "$mode" in
         grep -E '^(FAIL|RATCHET)' "$logdir/ci_local_ratchet.out" >&2
         finish "$prc" "selected $n" "$rrc"; exit $? ;;
     *)
-        echo "Usage: scripts/ci_local.sh --changed BASE | --full [BASE]" >&2; exit 2 ;;
+        echo "Usage: scripts/ci_local.sh --changed BASE [--no-full] | --full [BASE]" >&2; exit 2 ;;
 esac
