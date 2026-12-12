@@ -121,15 +121,20 @@ def test_demo_runs_per_ticker_p25_from_its_file_and_neither_book_has_defaults():
 # ── CHECK 80 ──────────────────────────────────────────────────────────────────
 
 def _c80_db(path, base, post, hist):
+    """Each row is its own ticker-day unless it names a timestamp (CHECK 80 counts each ticker-day's first evaluation
+    since 2026-12-12): base rows from 2026-05-22 a day apart, post rows from 2026-09-18 at 14:00, a day apart."""
+    from datetime import date, timedelta
     conn = sqlite3.connect(path)
     conn.execute("CREATE TABLE demo_gate_history (id INTEGER PRIMARY KEY, timestamp TEXT, ticker TEXT, l5_positioning_checks TEXT)")
     conn.execute("CREATE TABLE lock4_pcr_history (ticker TEXT, pcr REAL, is_dislocation INTEGER DEFAULT 0)")
-    for t, passed in base:
+    for i, (t, passed, *ts) in enumerate(base):
+        day = ts[0] if ts else f"{date(2026, 5, 22) + timedelta(days=i)}T14:00:00"
         conn.execute("INSERT INTO demo_gate_history (timestamp, ticker, l5_positioning_checks) VALUES (?, ?, ?)",
-                     ("2026-08-01T14:00:00", t, json.dumps({"put_call_ratio": {"pass": passed, "pc_ratio": 0.7}})))
-    for t, passed, mode in post:
+                     (day, t, json.dumps({"put_call_ratio": {"pass": passed, "pc_ratio": 0.7}})))
+    for i, (t, passed, mode, *ts) in enumerate(post):
+        day = ts[0] if ts else f"{date(2026, 9, 18) + timedelta(days=i)}T14:00:00"
         conn.execute("INSERT INTO demo_gate_history (timestamp, ticker, l5_positioning_checks) VALUES (?, ?, ?)",
-                     ("2026-09-18T14:00:00", t, json.dumps({"put_call_ratio": {"pass": passed, "pc_ratio": 0.7, "threshold_mode": mode}})))
+                     (day, t, json.dumps({"put_call_ratio": {"pass": passed, "pc_ratio": 0.7, "threshold_mode": mode}})))
     conn.executemany("INSERT INTO lock4_pcr_history (ticker, pcr) VALUES (?, ?)", hist)
     conn.commit()
     conn.close()
@@ -199,6 +204,20 @@ def test_check80_clean_read_is_info_with_numbers(tmp_path, monkeypatch):
     out = _run80(tmp_path, monkeypatch, base, post, HIST)
     assert len(out) == 1 and out[0][0] == "INFO"
     assert "32/232 = 13.8%" in out[0][1] and "blocked-under-0.85 names: 38% of passes" in out[0][1]
+
+
+def test_check80_counts_each_ticker_days_first_evaluation_with_rows_beside(tmp_path, monkeypatch):
+    """2026-12-12 (CHECK 36's 12-09 class): a failing ticker is evaluated again every cycle, a passing one moves on.
+    OPN passes once a day on 10 days; BLK fails five cycles a day on 10 days: rows read 10/60 (16.7 %), the
+    ticker-days 10/20 (50 %)."""
+    post = []
+    for d in range(10):
+        day = f"2026-09-{18 + d:02d}"
+        post.append(("OPN", True, "per_ticker_p25", f"{day}T14:00:00"))
+        post += [("BLK", False, "per_ticker_p25", f"{day}T{14 + h}:20:00") for h in range(5)]
+    out = _run80(tmp_path, monkeypatch, [("OPN", True)], post, HIST, last="2026-09-18")
+    line = next(t for _, t in out if "per_ticker_p25:" in t)
+    assert "10/20 = 50.0%" in line and "of ticker-days" in line and "(rows 10/60)" in line, line
 
 
 def test_check80_reports_session_coverage_against_the_calendar(tmp_path, monkeypatch):

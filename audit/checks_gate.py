@@ -911,7 +911,7 @@ def check66() -> None:
 
 _C80_BUILD_TS   = "2026-09-17"   # first demo rows carrying threshold_mode
 _C80_BASE_SINCE = "2026-05-21"   # collector series start; the decision's measurement window
-_C80_MIN_ROWS   = 100            # rate read needs this many per_ticker_p25 rows
+_C80_MIN_ROWS   = 100            # rate read needs this many per_ticker_p25 ticker-days (rows until 2026-12-12)
 _C80_GATE_MIN   = 20             # backend.config.GATE_INTERVAL; the audit runs without backend imports
 
 
@@ -1040,7 +1040,7 @@ def check80() -> None:
         starts = cycle_starts(conn, "demo_gate_history", _C80_BUILD_TS, actionable=True)
         rows = conn.execute(
             "SELECT timestamp, ticker, l5_positioning_checks FROM demo_gate_history "
-            "WHERE timestamp >= ? AND l5_positioning_checks LIKE '%pc_ratio%'",
+            "WHERE timestamp >= ? AND l5_positioning_checks LIKE '%pc_ratio%' ORDER BY timestamp",
             (_C80_BASE_SINCE,),
         ).fetchall()
         hist = conn.execute(
@@ -1057,7 +1057,13 @@ def check80() -> None:
     blocked = {t for t, xs in by_t.items() if sorted(xs)[len(xs) // 4] > 0.85}
     opened  = {t for t, xs in by_t.items() if sorted(xs)[len(xs) // 2] < 0.85}
 
-    base, post, fallback = [], [], 0
+    # The unit is each ticker-day's first evaluation (2026-12-12, CHECK 36's 12-09 form, 12-12 order item 0): a ticker
+    # that fails L5 is evaluated again every cycle and one that passes moves on, so a rate over rows reads low
+    # (demo per_ticker_p25 on 12-11: 60/1032 rows = 5.8 %, under the 5 % WARNING line's neighbourhood, while CHECK 36
+    # read 9/33 ticker-days = 27 %). Rows stay beside the ticker-days on the line; the fallback count stays in rows,
+    # since each fallback row is a hit of the logged fallback.
+    base, post, fallback, seen_day = [], [], 0, set()
+    rows_base = rows_post = pass_base = pass_post = 0
     for ts, ticker, blob in rows:
         try:
             pcr = json.loads(blob).get("put_call_ratio") or {}
@@ -1066,12 +1072,22 @@ def check80() -> None:
         if "pc_ratio" not in pcr:
             continue
         m = pcr.get("threshold_mode")
-        if m is None:
-            base.append((ticker, bool(pcr.get("pass"))))
-        elif m == "per_ticker_p25":
-            post.append((ticker, bool(pcr.get("pass"))))
-        elif m == "pooled_scalar_fallback":
+        if m == "pooled_scalar_fallback":
             fallback += 1
+            continue
+        passed = bool(pcr.get("pass"))
+        if m is None:
+            rows_base += 1; pass_base += passed
+        elif m == "per_ticker_p25":
+            rows_post += 1; pass_post += passed
+        key = (ticker, str(ts)[:10])
+        if key in seen_day:
+            continue
+        seen_day.add(key)
+        if m is None:
+            base.append((ticker, passed))
+        elif m == "per_ticker_p25":
+            post.append((ticker, passed))
 
     if fallback:
         flag(80, name, "WARNING", "backend/gate/l5_positioning.py:_check_put_call_ratio",
@@ -1116,8 +1132,10 @@ def check80() -> None:
 
     summary = (
         cov_line
-        + f"baseline (0.85, demo since {_C80_BASE_SINCE}): {kb}/{nb} PCR passes = {rb:.1%}. "
-        f"per_ticker_p25: {k}/{n} = {r:.1%} [{lo:.1%}, {hi:.1%}]. "
+        + f"baseline (0.85, demo since {_C80_BASE_SINCE}): {kb}/{nb} PCR passes = {rb:.1%} of ticker-days "
+        f"(rows {pass_base}/{rows_base}). "
+        f"per_ticker_p25: {k}/{n} = {r:.1%} [{lo:.1%}, {hi:.1%}] of ticker-days, first evaluation of each day "
+        f"(rows {pass_post}/{rows_post}). "
         f"Composition of passes — blocked-under-0.85 names: {ps_blocked:.0%} of passes vs "
         f"{ev_blocked:.0%} of evaluations (baseline 0% by construction); "
         f"open-under-0.85 names: {ps_opened:.0%} of passes vs {ev_opened:.0%} of evaluations "
@@ -1126,7 +1144,7 @@ def check80() -> None:
 
     if n < _C80_MIN_ROWS:
         flag(80, name, "INFO", "data/apex.db:demo_gate_history",
-             f"accumulating — {n}/{_C80_MIN_ROWS} per_ticker_p25 rows for the rate read, "
+             f"accumulating — {n}/{_C80_MIN_ROWS} per_ticker_p25 ticker-days for the rate read, "
              f"{k}/{_C80_MIN_PASSES} passes for the composition read. {summary}")
         return
 
