@@ -1,5 +1,6 @@
 #!/bin/bash
-# Pre-push: the CI guard (below) and the parameter-registry ratchet (0.7 s) before anything reaches origin.
+# Pre-push: the CI guard (below), the parameter-registry ratchet (0.7 s) and, since 2026-12-12 (R180 d),
+# scripts/ci_local.sh --changed: the tests that reach the change and the ratchet on the changed functions.
 # Niclas 2026-10-15, after CI run #139: fcf96e8 added REFERENCE_WEEKS without a
 # registry entry and was pushed with only the weekly-report tests run; CI mailed the
 # red five minutes later. The full suite (~3.5 min) stays in CI.
@@ -48,9 +49,12 @@ ci_runs() {  # $1 = sha
 # "CI state unknown"). Names: scripts/push_heartbeat.py BRANCH, audit/publish_state.py BRANCH and WATCH_BRANCH; a
 # test holds this list equal to them.
 DATA_BRANCHES="heartbeat heartbeat-watch audit-state"
+code_refs=0; ci_base=""
 while read -r _lref _lsha _rref rsha; do
-    [ -z "$rsha" ] || [ "$rsha" = "0000000000000000000000000000000000000000" ] && continue   # a new branch
     case " $DATA_BRANCHES " in *" ${_rref#refs/heads/} "*) continue ;; esac
+    [ -n "$_lsha" ] && [ "$_lsha" != "0000000000000000000000000000000000000000" ] && code_refs=$((code_refs + 1))
+    [ -z "$rsha" ] || [ "$rsha" = "0000000000000000000000000000000000000000" ] && continue   # a new branch
+    [ -z "$ci_base" ] && git -C "$repo" cat-file -e "$rsha^{commit}" 2>/dev/null && ci_base=$rsha
     state=$(ci_runs "$rsha" | "$py" -c '
 import json, sys
 try:
@@ -94,5 +98,26 @@ if [ $rc -ne 0 ]; then
     grep -E 'AssertionError|new parameter|delete their lines|failed' /tmp/apex-pre-push.log >&2
     echo "pre-push: parameter registry ratchet failed — push blocked (full log /tmp/apex-pre-push.log)" >&2
     exit 1
+fi
+
+# The tests that reach what this push changes, and the ratchet on the changed functions (2026-12-12, R180 d): base is
+# the first pushed ref's remote tip when it is a commit here, else origin/master. Skipped when only data branches are
+# pushed (the 14:25 heartbeat), and inside a ci_local run (APEX_CI_LOCAL_ACTIVE: a test that pushes through this hook
+# must not start a second run). APEX_CI_LOCAL overrides the script (the hook's own tests point it at a stub).
+if [ "$code_refs" -gt 0 ] && [ -z "${APEX_CI_LOCAL_ACTIVE:-}" ]; then
+    [ -n "$ci_base" ] || ci_base=$(git -C "$repo" rev-parse --verify -q origin/master)
+    cil="${APEX_CI_LOCAL:-$repo/scripts/ci_local.sh}"
+    t0=$(date +%s.%N)
+    "$cil" --changed "$ci_base" > /tmp/apex-ci-local.log 2>&1
+    rc=$?
+    secs=$(awk -v a="$t0" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}')
+    last=$(grep -E '^ci_local:' /tmp/apex-ci-local.log | tail -1)
+    record "$rc" "$secs" "${last:-ci_local: no result line (rc $rc)}"
+    if [ $rc -ne 0 ]; then
+        grep -E '^(FAILED|ERROR|FAIL|ci_local:)' /tmp/apex-ci-local.log >&2
+        echo "pre-push: ci_local --changed $ci_base failed — push blocked (full log /tmp/apex-ci-local.log)" >&2
+        exit 1
+    fi
+    echo "pre-push: ${last}" >&2
 fi
 exit 0

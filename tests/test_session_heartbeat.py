@@ -122,10 +122,12 @@ def remote(tmp_path):
 
 
 def _push(remote, session_date):
-    # The push runs the repo's pre-push hook; its history goes to tmp, never logs/ (2026-11-24: each suite run had
-    # written 4 lines into the production logs/pre-push-history.log, the R123 mechanism review's input).
+    # The push runs without the repo's hooks (2026-12-12, INDEX "APEX test_session_heartbeat runs the real pre-push
+    # guard"): a test whose result depended on the hook's CI read (CI 329) or its .venv ratchet is not isolated.
+    # core.hooksPath=/dev/null through git's env config; the history path stays in tmp so a regression shows as a file.
     env = {**os.environ, "APEX_HEARTBEAT_REMOTE": str(remote), "APEX_HEARTBEAT_DATE": session_date,
            "APEX_PRE_PUSH_HISTORY": str(Path(remote).parent / "pre-push-history.log"),
+           "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": "/dev/null",
            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
            "GIT_COMMITTER_EMAIL": "t@t"}
     return subprocess.run([sys.executable, str(REPO / "scripts" / "push_heartbeat.py")],
@@ -135,6 +137,7 @@ def _push(remote, session_date):
 def test_push_is_a_single_orphan_commit(remote):
     assert _push(remote, "2026-09-25").returncode == 0
     assert _push(remote, "2026-09-28").returncode == 0
+    assert not (Path(remote).parent / "pre-push-history.log").exists()   # the hook was not reached
     assert _git(remote, "rev-list", "--count", "heartbeat") == "1"
     assert _git(remote, "ls-tree", "--name-only", "heartbeat") == "heartbeat.json"
     hb = json.loads(_git(remote, "show", "heartbeat:heartbeat.json"))
@@ -158,7 +161,9 @@ def _launch(tmp_path, remote, owner, timeout="20", with_remote=True):
            # "launcher lock held" whenever the real backend ran, and took the real lock otherwise,
            # so a scheduled launch during the suite would have exited on the test's lock.
            "APEX_LAUNCH_LOCK": str(tmp_path / "launcher.lock"),
-           "APEX_PRE_PUSH_HISTORY": str(tmp_path / "pre-push-history.log"),   # the push runs the repo's hook
+           "APEX_PRE_PUSH_HISTORY": str(tmp_path / "pre-push-history.log"),
+           # the push runs without the repo's hooks (2026-12-12, as _push above)
+           "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": "/dev/null",
            "MARKET_WINDOW_TEST_SECONDS": "1", "FAKE_DELAY": "1", "FAKE_OWNER": owner,
            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
            "GIT_COMMITTER_EMAIL": "t@t"}

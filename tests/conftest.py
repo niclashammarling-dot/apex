@@ -96,7 +96,7 @@ def pytest_configure(config):
     _refuse_incomplete_interpreter()
     # Opt-in call recorder for the function ratchet (2026-11-07, tests/coverage): only with APEX_CALLMON_OUT set,
     # registered here, in the one pytest_configure (see below), before collection imports any code.
-    if os.environ.get("APEX_CALLMON_OUT"):
+    if os.environ.get("APEX_CALLMON_OUT") or os.environ.get("APEX_CALLMAP_OUT"):   # map mode: R180 d, 2026-12-12
         import importlib.util
         spec = importlib.util.spec_from_file_location("apex_callmon", Path(__file__).parent / "coverage/callmon.py")
         callmon = importlib.util.module_from_spec(spec)

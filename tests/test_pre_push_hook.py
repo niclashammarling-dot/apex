@@ -10,7 +10,22 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 HOOK = Path(__file__).resolve().parent.parent / "scripts" / "git-hooks" / "pre-push"
+
+
+@pytest.fixture(autouse=True)
+def _stub_ci_local(tmp_path, monkeypatch):
+    """The hook calls scripts/ci_local.sh --changed for a code push (2026-12-12, R180 d). These tests pin the hook, not
+    the selection (tests/test_ci_local.py), so a stub stands in; a real run here would start pytest inside pytest."""
+    stub = tmp_path / "ci_local_stub.sh"
+    stub.write_text('#!/bin/sh\necho "$@" > "$(dirname "$0")/ci_local_args"\necho "ci_local: changed rc=${STUB_RC:-0}, stub"\n'
+                    'exit ${STUB_RC:-0}\n')
+    stub.chmod(0o755)
+    monkeypatch.setenv("APEX_CI_LOCAL", str(stub))
+    monkeypatch.delenv("APEX_CI_LOCAL_ACTIVE", raising=False)
+    return stub
 
 
 def test_hook_is_executable_and_runs_the_ratchet():
@@ -135,3 +150,37 @@ def test_data_branches_are_not_read_and_the_list_matches_their_writers(tmp_path)
 def test_a_new_branch_has_no_remote_tip_to_read(tmp_path):
     r, _ = _guard(tmp_path, "0" * 40)
     assert r.returncode == 0 and "CI" not in r.stderr
+
+
+# ci_local --changed in the hook (2026-12-12, R180 d)
+
+def test_a_code_push_runs_ci_local_on_the_remote_tip_and_records_its_line(tmp_path, _stub_ci_local):
+    tip = subprocess.run(["git", "rev-parse", "HEAD~1"], cwd=HOOK.parent, capture_output=True, text=True).stdout.strip()
+    runs = tmp_path / "runs"; runs.mkdir()
+    (runs / f"{tip}.json").write_text(json.dumps({"workflow_runs": [
+        {"name": "APEX Tests", "run_number": 1, "conclusion": "success", "status": "completed"}]}))
+    hist = tmp_path / "hist.log"
+    env = dict(os.environ, APEX_PRE_PUSH_HISTORY=str(hist), APEX_CI_API=str(runs))
+    r = subprocess.run([str(HOOK)], cwd=HOOK.parent, capture_output=True, text=True, timeout=120, env=env,
+                       input=f"refs/heads/master {'d' * 40} refs/heads/master {tip}\n")
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "ci_local_args").read_text().split() == ["--changed", tip]
+    assert "ci_local: changed rc=0, stub" in hist.read_text()
+
+
+def test_a_red_ci_local_blocks_the_push(tmp_path, monkeypatch):
+    monkeypatch.setenv("STUB_RC", "1")
+    r, hist = _guard(tmp_path, GREEN)
+    assert r.returncode == 1 and "ci_local --changed" in r.stderr and "push blocked" in r.stderr
+    assert " | rc=1 | " in hist and "ci_local: changed rc=1" in hist
+
+
+def test_ci_local_is_not_run_for_data_branches_or_inside_a_ci_local_run(tmp_path, monkeypatch):
+    hist = tmp_path / "hist.log"
+    env = dict(os.environ, APEX_PRE_PUSH_HISTORY=str(hist))
+    r = subprocess.run([str(HOOK)], cwd=HOOK.parent, capture_output=True, text=True, timeout=120, env=env,
+                       input=f"refs/heads/heartbeat {'d' * 40} refs/heads/heartbeat {'e' * 40}\n")
+    assert r.returncode == 0 and not (tmp_path / "ci_local_args").exists()
+    monkeypatch.setenv("APEX_CI_LOCAL_ACTIVE", "1")
+    r, _ = _guard(tmp_path, GREEN)
+    assert r.returncode == 0 and not (tmp_path / "ci_local_args").exists()

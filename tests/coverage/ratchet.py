@@ -17,8 +17,16 @@ check fails when
     numbers ignored) while it is still unexercised (an edit with no test).
 `other` is reported, never failed.
 
+Changed-only mode (2026-12-12, R180 d: the tests that reach the changed functions before each push; prep vault
+raw/notes/2026-12/2026-12-08-apex-r180-ci-local-prep.md item 4): `check --changed --base REV` reads a partial recording.
+`new_money` and `edited_untested` are judged only for functions whose body differs from REV (or that REV lacks);
+`now_exercised` and `gone` stay judged over the whole baseline, since a partial recording is a subset of the full one, so
+a baseline function it reaches is truly exercised now (the CI 453/455/456 class is still caught before the push). An
+empty recording is accepted in this mode: 19 of 40 measured pushes changed no function. Measured at the prep: 581
+false new_money FAILs from the whole ratchet on a selective run, 0 from this reading.
+
 CLI:  python -m tests.coverage.ratchet baseline --seen SEEN.json        (writes unexercised.txt)
-      python -m tests.coverage.ratchet check --seen SEEN.json [--base REV]
+      python -m tests.coverage.ratchet check --seen SEEN.json [--base REV] [--changed]
 """
 from __future__ import annotations
 
@@ -139,6 +147,28 @@ def evaluate(funcs: dict[Key, ast.AST], seen: set[Key], baseline: dict[Key, str]
     return res
 
 
+def changed_functions(base: str, funcs: dict[Key, ast.AST], root: Path = ROOT) -> set[Key]:
+    """Functions in scope whose body differs from `base`, or that `base` lacks (the working tree against base)."""
+    files = subprocess.run(["git", "-C", str(root), "diff", "--name-only", base, "--", "*.py"],
+                           capture_output=True, text=True, check=True).stdout.split()
+    out: set[Key] = set()
+    for f in files:
+        if not f.startswith(SCOPE):
+            continue
+        src = source_at(base, f, root)
+        old = functions_in(src) if src else {}
+        for (ff, q), node in funcs.items():
+            if ff == f and (q not in old or body_hash(old[q]) != body_hash(node)):
+                out.add((ff, q))
+    return out
+
+
+def changed_only(res: dict[str, list], changed: set[Key]) -> dict[str, list]:
+    return {"new_money": [k for k in res["new_money"] if k in changed], "new_other": [k for k in res["new_other"] if k in changed],
+            "now_exercised": res["now_exercised"], "gone": res["gone"],
+            "edited_untested": [k for k in res["edited_untested"] if k in changed]}
+
+
 def failing(res: dict[str, list]) -> bool:
     return bool(res["new_money"] or res["now_exercised"] or res["gone"] or res["edited_untested"])
 
@@ -152,10 +182,14 @@ def main(argv=None) -> int:
     ap.add_argument("cmd", choices=("baseline", "check"))
     ap.add_argument("--seen", required=True)
     ap.add_argument("--base")
+    ap.add_argument("--changed", action="store_true")
     a = ap.parse_args(argv)
-    seen = {tuple(x) for x in json.loads(Path(a.seen).read_text())}
+    if a.changed and (a.cmd != "check" or not a.base):
+        print("RATCHET: --changed needs check and --base")
+        return 2
+    seen = {tuple(x) for x in json.loads(Path(a.seen).read_text())} if Path(a.seen).exists() or not a.changed else set()
     funcs, rules = defined(), load_tiers()
-    if not seen:
+    if not seen and not a.changed:
         print("RATCHET: the recorder saw nothing — the suite did not run under tests/coverage/callmon.py")
         return 2
     if a.cmd == "baseline":
@@ -167,6 +201,10 @@ def main(argv=None) -> int:
         return 0
     res = evaluate(funcs, seen, load_baseline(), rules,
                    (lambda p: source_at(a.base, p)) if a.base else None)
+    if a.changed:
+        ch = changed_functions(a.base, funcs)
+        res = changed_only(res, ch)
+        print(f"RATCHET (changed-only, base {a.base[:10]}): {len(ch)} changed functions judged")
     for line in report(res, a.base, annotate=os.environ.get("GITHUB_ACTIONS") == "true"):
         print(line)
     print(f"RATCHET: {len(funcs)} functions, {len(funcs) - len([k for k in funcs if k not in seen])} exercised; "
