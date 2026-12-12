@@ -162,3 +162,16 @@ class TestCheck89QuoteExit:
         tid = _open("OK", ts="2026-11-02T14:40:00+00:00")
         close_live_trade(tid, 98.4, -6.4, "LOSS", "TIME", "2026-11-19T15:30:00+00:00")
         assert not [m for s, m in run89() if QUOTE_EXIT in m]
+
+
+    def test_a_quote_exit_corrected_to_its_fill_is_reconciled_not_warned(self, run89):
+        """2026-12-12, VTR row 107: correct_exit_fill on a QUOTE_EXIT row marks it RECONCILED, so CHECK 89 stops
+        asking for a reconcile already done; the row is counted as reconciled, never silently dropped."""
+        from backend.db import RECONCILED, correct_exit_fill
+        tid = self._quoted("2026-11-19T15:30:00+00:00")
+        assert correct_exit_fill(tid, 97.0, 96.9, "2026-11-19T15:30:02+00:00") == 1
+        conf = _row(tid)["exit_confidence"]
+        assert conf.startswith(RECONCILED) and "96.9" in conf and "close-7" in conf   # the old text is kept
+        f = run89()
+        assert not [m for s, m in f if s == "WARNING" and QUOTE_EXIT in m]
+        assert [m for s, m in f if s == "INFO" and "reconciled to the broker's fill" in m]

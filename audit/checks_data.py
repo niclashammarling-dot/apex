@@ -1132,7 +1132,7 @@ def check89(now: datetime | None = None) -> None:
     (data/live_config.json), any outcome. SKIPPED without apex.db.
     """
     from backend.db import ENTRY_FILL_EXCEPTED as C89_EXCEPTED
-    from backend.db import QUOTE_EXIT
+    from backend.db import QUOTE_EXIT, RECONCILED
     name = "live entry recorded at the fill"
     db = REPO / "data/apex.db"
     if not require_data_file(89, name, db):
@@ -1201,6 +1201,11 @@ def check89(now: datetime | None = None) -> None:
                  + " — reconcile each against the broker's fill")
         flag(89, name, "INFO", "data/apex.db:live_trades",
              f"{len(quoted)} close(s) booked at the quote since {since} ({QUOTE_EXIT}, audit finding 5)")
+    reconciled = [r for r in rows if (r["exit_confidence"] or "").startswith(RECONCILED)]
+    if reconciled:   # 2026-12-12: a QUOTE_EXIT row corrected to its fill (db.correct_exit_fill) is counted, not warned
+        flag(89, name, "INFO", "data/apex.db:live_trades",
+             f"{len(reconciled)} quote-booked close(s) since {since} reconciled to the broker's fill: "
+             + ", ".join(f"{r['ticker']} id={r['id']}" for r in reconciled[:8]))
     _check89_broker_unknown(db, since, now)
     _check89_broker_reads(db, since, now)
     _check89_entry_status(db, since, now)

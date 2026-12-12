@@ -1895,13 +1895,20 @@ def correct_exit_fill(trade_id: int, old_exit_price: float, exit_price: float, e
     exit_price so a row changed since the plan is left alone; pnl and WIN/LOSS are recomputed. Found
     2026-10-31: TER row 70 and MSFT row 47 were booked at the first of two slices of one sell order
     ($4.84 together). Returns the rowcount (0 = the row no longer holds old_exit_price).
+    A row booked at the quote (exit_confidence QUOTE_EXIT…) is marked RECONCILED, keeping the old text after it
+    (2026-12-12: VTR row 107 took its two-slice fill, but CHECK 89 still read the QUOTE_EXIT prefix and would have
+    kept its "reconcile each against the broker's fill" WARNING standing for a row already reconciled).
     """
     conn = get_db()
     try:
         cur = conn.execute("""
-            UPDATE live_trades SET exit_price = ?, exited_at = ?
+            UPDATE live_trades SET exit_price = ?, exited_at = ?,
+                exit_confidence = CASE WHEN exit_confidence LIKE ? || '%'
+                                       THEN ? || exit_confidence ELSE exit_confidence END
             WHERE id = ? AND exit_price = ? AND outcome IN ('WIN', 'LOSS')
-        """, (exit_price, exited_at, trade_id, old_exit_price))
+        """, (exit_price, exited_at, QUOTE_EXIT,
+              f"{RECONCILED} {datetime.now(timezone.utc).date().isoformat()} at the broker's fill "
+              f"{exit_price} (was {old_exit_price}); ", trade_id, old_exit_price))
         if cur.rowcount:
             conn.execute("""
                 UPDATE live_trades
@@ -1930,6 +1937,7 @@ LIVE_VERIFIED_EXIT = "COALESCE(exit_confidence, 'confirmed') != 'unverified'"
 # (audit finding 5, R064 a, 2026-11-14). exit_confidence starts with this and names the close order; CHECK 89
 # counts the rows. Such a row stays in the sample, as quote-booked closes did before.
 QUOTE_EXIT = "QUOTE_EXIT"
+RECONCILED = "RECONCILED"   # a QUOTE_EXIT row corrected to its broker fill (correct_exit_fill, 2026-12-12)
 
 
 def live_sample_predicate() -> str:
