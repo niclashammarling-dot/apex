@@ -167,6 +167,16 @@ elif kill -0 "$PID" 2>/dev/null; then
     log "not ready: no scheduler_owner=true from /health within ${READY_TIMEOUT}s — no heartbeat pushed"
 fi
 
+# The watch loop's sleep: at most 30 s, never past the window's end (2026-12-12, riktning, Niclas 2026-12-04:
+# "Med en testvariabel prövar testet ett beteende som produktionen inte har"). Until then a 1 s test hold slept a full
+# 30 s (about 90 of test_session_heartbeat's 131 s), and a real close could run up to 30 s past 16:40 ET.
+hold_seconds() {  # $1 = end epoch
+    local left=$(( $1 - $(date +%s) ))
+    (( left > 30 )) && left=30
+    (( left < 1 )) && left=1
+    echo "$left"
+}
+
 # Watch the child until 16:40 ET today; a child that dies first is a failure
 # the next 5-min repeat of the task's trigger relaunches (APEX-market-window.xml).
 end_epoch=$(TZ=America/New_York date -d "$(TZ=America/New_York date +%F) 16:40" +%s)
@@ -177,7 +187,7 @@ while (( $(date +%s) < end_epoch )); do
         log "ended before window close (uvicorn exited rc=$rc), ET now $(TZ=America/New_York date +%H%M)"
         exit 1
     fi
-    sleep 30 9>&- & wait $!   # backgrounded so a trapped signal is handled at once
+    sleep "$(hold_seconds "$end_epoch")" 9>&- & wait $!   # backgrounded so a trapped signal is handled at once
 done
 
 log "window closed (ET now $(TZ=America/New_York date +%H%M)) — SIGTERM $PID"

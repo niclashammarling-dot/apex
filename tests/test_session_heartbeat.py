@@ -213,3 +213,23 @@ def test_launch_lock_is_isolated_from_production(tmp_path):
         fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
         log = _launch(tmp_path, tmp_path / "none.git", "1", with_remote=False)
     assert f"launcher lock held ({tmp_path / 'launcher.lock'})" in log
+
+
+# ── the watch loop's sleep: min(30, remaining) (2026-12-12) ─────────────────
+
+def _hold_seconds(offset):
+    script = REPO / "scripts" / "market_window.sh"
+    body = subprocess.run(["sed", "-n", "/^hold_seconds() {/,/^}/p", str(script)],
+                          capture_output=True, text=True, check=True).stdout
+    assert body.strip(), "hold_seconds() not found in market_window.sh"
+    r = subprocess.run(["bash", "-c", body + f'\nhold_seconds $(( $(date +%s) + {offset} ))'],
+                       capture_output=True, text=True, check=True)
+    return int(r.stdout)
+
+
+def test_a_short_hold_ends_on_time_and_a_long_one_still_sleeps_30_a_turn():
+    """Niclas 2026-12-04's two conditions for the production change: a short remaining time is slept, not 30 s; a long
+    one still sleeps 30 s a turn, so the loop does not spin; a passed end sleeps 1 s, never 0 or negative."""
+    assert 3 <= _hold_seconds(5) <= 5
+    assert _hold_seconds(500) == 30
+    assert _hold_seconds(-10) == 1
