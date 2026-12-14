@@ -89,8 +89,38 @@ def test_promote_records_its_source_and_demo_records_too(book, tmp_path, monkeyp
     _seed_demo(dc)
     d = dc.get_demo_config()["l3_score_threshold_min"]
     dc.set_demo_config({"l3_score_threshold_min": d + 0.01})
-    top = _rows()[0]
-    assert (top["file"], top["key"], top["source"]) == ("demo_config.json", "l3_score_threshold_min", "settings")
+    _assert_demo_row_recorded()
+
+
+def _assert_demo_row_recorded():
+    """The demo write's own row, read by its file, not as the newest row overall (2026-12-14): the test read
+    _rows()[0] and failed once in a full run (2026-12-04, text not kept) and never alone. A clock step back between the
+    live and the demo write (WSL2) puts the promote row first while both were recorded; a record that failed (logged,
+    never blocking the write) leaves no demo row. The message keeps the rows, so a next failure says which."""
+    rows = _rows()
+    demo = [r for r in rows if r["file"] == "demo_config.json" and r["source"] == "settings"]
+    assert demo and demo[0]["key"] == "l3_score_threshold_min", rows[:5]
+
+
+def test_a_clock_step_back_between_the_writes_still_finds_the_demo_row(book, tmp_path, monkeypatch):
+    lc, _ = book
+    _seed_live(lc)
+    cur = lc.get_live_config()["l3_score_threshold_min"]
+    lc.set_live_config({"l3_score_threshold_min": cur + 0.02}, source="promote")
+    import backend.demo_config as dc
+    monkeypatch.setattr(dc, "_CONFIG_PATH", tmp_path / "demo_config.json")
+    _seed_demo(dc)
+    from datetime import datetime as real
+
+    class Back(real):                              # the demo write's clock reads a day earlier
+        @classmethod
+        def now(cls, tz=None):
+            return real.now(tz).replace(year=2000)
+    monkeypatch.setattr(db, "datetime", Back)
+    dc.set_demo_config({"l3_score_threshold_min": dc.get_demo_config()["l3_score_threshold_min"] + 0.01})
+    top = _rows()[0]                                   # the seed's rows are now newest: the old global read fails
+    assert (top["file"], top["key"], top["source"]) != ("demo_config.json", "l3_score_threshold_min", "settings")
+    _assert_demo_row_recorded()
 
 
 def test_the_endpoint_returns_the_latest_rows(book):
