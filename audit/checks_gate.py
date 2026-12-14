@@ -2043,7 +2043,14 @@ def check88() -> None:
     if due and gen.date() < due[-1]:
         flag(88, name, "WARNING", "audit/state/bundle.json",
              f"last bundle built {gen.date()}, the one for {due[-1]} is missing — the week's faults have no reader")
-    for sev, where, text in bundle_content_findings(b.get("items", [])):
+    # A scope written after the build counts (2026-12-14): the stored item keeps the scope it was built with, so a
+    # scope added to audit/bundle_scopes.py on Monday left the WARNING standing until Friday's rebuild (19 nights to
+    # 12-11; R189 gates on a WARNING standing more than 3). The lookup is the builder's own (audit.bundle imports this
+    # module, hence the local import).
+    from audit.bundle import _scope_for
+    items = [it if it.get("scope") or "section" not in it else {**it, "scope": _scope_for(it)}
+             for it in b.get("items", [])]
+    for sev, where, text in bundle_content_findings(items):
         flag(88, name, sev, where, text)
     c = b.get("counts", {})
     flag(88, name, "INFO", "audit/state/bundle.json",

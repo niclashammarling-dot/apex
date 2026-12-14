@@ -220,6 +220,16 @@ class TestCheck88:
         f = run88({"generated_at": now, "counts": {}, "items": [{"key": "finding:1:WARNING:x", "scope": None}]})
         assert any(s == "WARNING" and "without a proposed scope" in m for s, m in f)
 
+    def test_scope_written_after_the_build_counts(self, run88):
+        # 12-14: CHECK 5/13/71 scoped on Monday; the stored 12-11 bundle still had scope None on them.
+        now = datetime.now(timezone.utc).isoformat()
+        f = run88({"generated_at": now, "counts": {}, "items": [
+            {"key": "finding:13:WARNING:data/live_config.json:—", "section": "findings", "scope": None}]})
+        assert not any("without a proposed scope" in m for _, m in f)
+        f = run88({"generated_at": now, "counts": {}, "items": [
+            {"key": "finding:9999:WARNING:x", "section": "findings", "scope": None}]})
+        assert any(s == "WARNING" and "without a proposed scope" in m for s, m in f)
+
     def test_broken_scan_warns(self, run88):
         now = datetime.now(timezone.utc).isoformat()
         f = run88({"generated_at": now, "counts": {}, "items": [
