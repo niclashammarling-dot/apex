@@ -112,6 +112,22 @@ BY_CHECK: dict[int, str] = {
          "gap is replayable only from the gap forward."),
     78: ("Historical PCR gaps (none in the trailing 3). OI is a snapshot, no backfill possible. Scope: as CHECK "
          "77 — convert to event or accept with a reason."),
+    # 5, 13, 71: the three checks of the 12-11 bundle that reached it without a scope (CHECK 88, standing 19 nights);
+    # written at the Monday 12-14 planning (R188 a) from the dispositions of the 12-12 Saturday session.
+    5: ("Sector name strings: CHECK 5 cannot evaluate while config.SECTORS is a dict (blind, not clean). Scope: no "
+        "separate fix; it is closed by R176's definition role (INDEX 'APEX R176's definition role'): readers ported to "
+        "tickers.json, config.SECTORS removed, then CHECK 5 ported to tickers.json or retired with its CHECKS.md row. "
+        "Verify: CHECK 5 evaluates (or is gone) the next night. Part of that row's session."),
+    13: ("A config file changed in its last commit and no later commit acknowledges it. Scope: find the commit "
+         "(the finding quotes it) and the ruling behind it (vault INDEX/notes); ruled → acknowledge with an empty "
+         "commit whose message holds 'config:' and the key; not ruled → revert, or put it to Niclas. Precedent: "
+         "max_hold_days 30 → 25 (8dfd814, Niclas 12-11), acknowledged 12-12. ~5 min."),
+    71: ("Entry-floor ceiling sweep: more than the warn share of eligible sectors cannot clear the entry floor at any "
+         "posterior. A level monitor of a structural constraint, not an event. Scope: read the dark list against the "
+         "last bundle's; a new persistent sector (Semiconductors, Technology are persistent since November) is a "
+         "Q-SIG finding for the entry-floor card (INDEX 'APEX entry floor on P&L'); unchanged breadth is read, not "
+         "acted on, until that card rules the floor. CRITICAL (at most the crit count enterable) → the same day. "
+         "~10 min."),
 }
 
 BY_KEY: dict[str, str] = {}

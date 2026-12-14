@@ -51,6 +51,14 @@ class TestScopes:
         assert "ADI" in bundle._scope_for(known)
         assert bundle._scope_for(unknown) is None
 
+    @pytest.mark.parametrize("key", ["finding:5:WARNING:backend/config.py",
+                                     "finding:13:WARNING:data/live_config.json:—",
+                                     "finding:71:WARNING:data/regime_signal_trace.jsonl"])
+    def test_the_12_11_bundle_items_without_a_scope_have_one(self, key):
+        # CHECK 88 stood 19 nights on these (bundle 2026-12-11; scoped at the Monday 12-14 planning, R188 a).
+        item = bundle._item(key, "findings", "WARNING", key.split(":", 3)[3], "x")
+        assert bundle._scope_for(item)
+
 
 class TestBuild:
     @pytest.fixture
