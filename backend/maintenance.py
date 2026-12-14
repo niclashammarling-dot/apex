@@ -45,10 +45,9 @@ def check_sector_names() -> list[str]:
     A missing sector causes L5 POSITIONING to fail all checks for that sector's
     tickers with no error — just a silent 'no ETF mapped' log line.
     """
-    from backend.config import EXCLUDED_SECTORS
     from backend.gate.l5_positioning import SECTOR_ETF
-    from backend.ticker_config import get_sectors
-    config_sectors = set(get_sectors()) - set(EXCLUDED_SECTORS.keys())
+    from backend.ticker_config import tradable_sectors
+    config_sectors = set(tradable_sectors())
     etf_sectors    = set(SECTOR_ETF.keys())
     issues = []
     missing = config_sectors - etf_sectors

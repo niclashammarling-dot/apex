@@ -279,8 +279,13 @@ NOISE_FLOOR = {
     "kept_sigma": 2.9,
     "discarded": [0] * 20,
     "roster": {"n_tickers": 103, "hash": "6fa09571"},   # scripts/noise_floor_runs.py roster(); not in the key
-    "objective_hash": "32d854b2",   # set by _objective_hash() at measurement time
+    "objective_hash": "2eae53ca",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14 (below)
 }
+# Re-keyed 2026-12-14 without a re-measurement (32d854b2 -> 2eae53ca): R176's definition role removed engine_fast's dead
+# `SECTORS` import (config.SECTORS is gone), which changes the file's bytes and so the signal-code hash. The ASTs of
+# engine_fast before (0015bbc) and after are identical apart from that import name (compared 2026-12-14), so no run can
+# differ; a re-key is not a re-measurement and holds only for a change with no logic (the 12-07 note below). The
+# persisted signal cache is keyed on the same hash and rebuilds once on its next run.
 # Re-measured 2026-12-07 a second time, after R179 (b) changed engine_fast (row 35), by the method Niclas directed the
 # same day: 20 seeds, warm-started as the weekly series is (each from the series' last best params, frozen; start
 # score 0.4169 in all 20), threshold 2σ√2 alone, since the range only grows with the number of runs and the difference
