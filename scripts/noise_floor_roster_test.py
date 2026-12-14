@@ -4,7 +4,7 @@ Vault: raw/notes/2026-11/2026-11-10-apex-noise-floor-roster-test.md (pre-registe
 written; the rule below is copied from it). Input to the roster policy ruling (apex-moc {OT-apex-041}, R016).
 
 BLD and TMHC survive only in data/backtest_cache/84485b3bd4de.parquet (2025-02-04..2026-06-12), whose columns
-are the roster of 5d7cf69 (data/tickers.json as of 2026-06-14, merged with config.SECTORS as get_sectors() does)
+are the roster of 5d7cf69 (data/tickers.json as of 2026-06-14, merged with that commit's config.SECTORS as get_sectors() then did)
 plus SPY, minus ^VIX. ^VIX is fetched once into OUTDIR/vix.parquet (reused on a rerun) and added to both arms.
 Per arm, scripts/noise_floor_runs.main runs six cold-start optimizer runs (seeds 0-5) with get_sectors,
 _date_range and engine_fast._download_all patched to the arm; nothing is downloaded for any roster ticker.
@@ -40,7 +40,12 @@ def _git(*args: str) -> str:
 
 
 def roster_at_commit() -> dict:
-    from backend.config import SECTORS as defaults
+    # get_sectors() at 5d7cf69 merged the file over config.SECTORS as it stood in that commit; the defaults are read
+    # from the commit too (config.SECTORS was removed 2026-12-14, R176 a; until then this read today's defaults).
+    import ast
+    tree = ast.parse(_git("show", f"{ROSTER_COMMIT}:backend/config.py"))
+    defaults = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id == "SECTORS" for t in n.targets))
     merged = dict(defaults)
     merged.update(json.loads(_git("show", f"{ROSTER_COMMIT}:data/tickers.json")))
     return merged

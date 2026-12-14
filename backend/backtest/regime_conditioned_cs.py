@@ -53,12 +53,15 @@ from loguru import logger
 
 from backend.config import (
     DEMO_L3_SCORE_THRESHOLD_MIN,
-    SECTORS,
     SPY_TICKER,
     DEMO_STOP_LOSS_PCT,
     DEMO_TAKE_PROFIT_PCT,
     TIME_STOP_DAYS,
 )
+from backend.ticker_config import get_sectors
+
+# The roster (R176 a): data/tickers.json; config.SECTORS, which this read until 2026-12-14, was removed.
+SECTORS = get_sectors()
 from backend.regime.regime_bayes import (
     POSTERIOR_DECAY,
     _bayesian_update,
@@ -604,7 +607,7 @@ def main() -> None:
     parser.add_argument(
         "--sector",
         default="ConsumerStaples",
-        help="Sector name as defined in config.py SECTORS (default: ConsumerStaples)",
+        help="Sector name as defined in data/tickers.json (default: ConsumerStaples)",
     )
     parser.add_argument(
         "--matrix",

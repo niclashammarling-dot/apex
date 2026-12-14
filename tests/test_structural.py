@@ -22,7 +22,7 @@ def test_config_key_parity():
 
 
 def test_sector_etf_names_match_config():
-    """lock_leading.SECTOR_ETF must map every sector in config.SECTORS, with exact names."""
+    """lock_leading.SECTOR_ETF must map every sector in the roster (config.SECTORS until 2026-12-14), with exact names."""
     assert check_sector_names() == []
 
 

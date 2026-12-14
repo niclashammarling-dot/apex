@@ -175,68 +175,9 @@ LIVE_STOP_LOSS_PCT       = float(os.getenv("LIVE_STOP_LOSS_PCT", "0.04"))
 LIVE_DATA_QUALITY_DIVERGENCE = float(os.getenv("LIVE_DATA_QUALITY_DIVERGENCE", "150.0"))
 
 # --- Sectors ---
-SECTORS = {
-    "Technology": {
-        "etf": "XLK",
-        "tickers": ["AAPL", "MSFT", "NVDA", "AMD", "V", "AVGO", "CRM", "ORCL", "ADBE", "NOW", "QCOM", "ANET"],
-    },
-    "Healthcare": {
-        "etf": "XLV",
-        "tickers": ["JNJ", "PFE", "UNH", "MRNA", "LLY", "ISRG", "TMO"],
-    },
-    "Energy": {
-        "etf": "XLE",
-        "tickers": ["EOG", "CVX", "HAL", "COP", "OXY"],
-    },
-    "Industrials": {
-        "etf": "XLI",
-        "tickers": ["CAT", "BA", "GE", "HON", "DE", "ETN", "PWR", "TT"],
-    },
-    "Financials": {
-        "etf": "XLF",
-        "tickers": ["JPM", "BAC", "GS", "BLK", "MS"],
-    },
-    "ConsumerDisc": {
-        "etf": "XLY",
-        "tickers": ["TSLA", "NKE", "MCD", "HD", "BKNG"],
-    },
-    "ConsumerStaples": {
-        "etf": "XLP",
-        "tickers": ["PG", "KO", "PEP", "WMT", "COST"],
-    },
-    "Communication": {
-        "etf": "XLC",
-        "tickers": ["GOOGL", "META", "NFLX", "DIS", "SPOT"],
-    },
-    "Utilities": {
-        "etf": "XLU",
-        "tickers": ["DUK", "SO", "AEP", "EXC", "NEE"],
-    },
-    "Materials": {
-        "etf": "XLB",
-        "tickers": ["LIN", "APD", "NEM", "FCX", "SHW"],
-    },
-    "RealEstate": {
-        "etf": "XLRE",
-        "tickers": ["PLD", "AMT", "EQIX", "SPG", "WELL", "DLR", "O", "VTR", "PSA"],
-    },
-    "Semiconductors": {
-        "etf": "SOXX",
-        "tickers": ["ASML", "AMAT", "LRCX", "KLAC", "MU"],
-    },
-    "Defense": {
-        "etf": "ITA",
-        "tickers": ["LMT", "RTX", "NOC", "GD", "HII", "AXON", "HWM"],
-    },
-    "Homebuilders": {
-        "etf": "ITB",
-        "tickers": ["DHI", "LEN", "PHM", "TOL", "NVR"],
-    },
-    "Transportation": {
-        "etf": "IYT",
-        "tickers": ["UNP", "CSX", "FDX", "UPS", "JBHT"],
-    },
-}
+# No sector roster here (R176 a definition role, removed 2026-12-14; Niclas 2026-12-03: "Under (a) behövs
+# standardlistan inte längre för något, så den bör tas bort helt i samma ändring"): data/tickers.json is the only
+# source, read through backend.ticker_config.get_sectors(). tests/test_r176_no_config_sectors.py refuses a return.
 
 # SPY ticker used for market regime check in P(win) adjustment
 SPY_TICKER = "SPY"

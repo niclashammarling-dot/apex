@@ -15,9 +15,11 @@ export const COMPANY_NAMES = {
   PLD: "Prologis", AMT: "American Tower", EQIX: "Equinix", SPG: "Simon Property", WELL: "Welltower",
   DLR: "Digital Realty", O: "Realty Income", VTR: "Ventas", PSA: "Public Storage",
   ASML: "ASML", AMAT: "Appl. Materials", LRCX: "Lam Research", KLAC: "KLA Corp", MU: "Micron",
+  ADI: "Analog Devices", MRVL: "Marvell", ON: "ON Semi", TER: "Teradyne",
   LMT: "Lockheed Martin", RTX: "RTX", NOC: "Northrop Grumman", GD: "General Dynamics", HII: "HII",
   AXON: "Axon Enterprise", HWM: "Howmet Aerospace",
-  DHI: "D.R. Horton", LEN: "Lennar", PHM: "PulteGroup", TOL: "Toll Brothers", NVR: "NVR",
+  DHI: "D.R. Horton", LEN: "Lennar", PHM: "PulteGroup", TOL: "Toll Brothers", NVR: "NVR", MHO: "M/I Homes", MTH: "Meritage Homes",
   UNP: "Union Pacific", CSX: "CSX", FDX: "FedEx", UPS: "UPS", JBHT: "J.B. Hunt",
+  CHRW: "C.H. Robinson", DAL: "Delta Air Lines", ODFL: "Old Dominion", WAB: "Wabtec",
   ANET: "Arista Networks",
 };

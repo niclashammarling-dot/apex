@@ -114,10 +114,11 @@ BY_CHECK: dict[int, str] = {
          "77 — convert to event or accept with a reason."),
     # 5, 13, 71: the three checks of the 12-11 bundle that reached it without a scope (CHECK 88, standing 19 nights);
     # written at the Monday 12-14 planning (R188 a) from the dispositions of the 12-12 Saturday session.
-    5: ("Sector name strings: CHECK 5 cannot evaluate while config.SECTORS is a dict (blind, not clean). Scope: no "
-        "separate fix; it is closed by R176's definition role (INDEX 'APEX R176's definition role'): readers ported to "
-        "tickers.json, config.SECTORS removed, then CHECK 5 ported to tickers.json or retired with its CHECKS.md row. "
-        "Verify: CHECK 5 evaluates (or is gone) the next night. Part of that row's session."),
+    5: ("Sector name strings: a quoted string in backend/, audit/, frontend/src or scripts/ that is a near miss of a "
+        "roster key (data/tickers.json; redesigned 2026-12-14 at R176's definition role). Scope: read the line; a "
+        "typo → correct it to the roster key and grep its readers (a sector key that matches nothing filters "
+        "silently); a deliberate label → write it in the spaced display form, which the check does not read. "
+        "A 'did not evaluate' finding is the roster unreadable: CHECK 98's scope. ~10 min."),
     13: ("A config file changed in its last commit and no later commit acknowledges it. Scope: find the commit "
          "(the finding quotes it) and the ruling behind it (vault INDEX/notes); ruled → acknowledge with an empty "
          "commit whose message holds 'config:' and the key; not ruled → revert, or put it to Niclas. Precedent: "

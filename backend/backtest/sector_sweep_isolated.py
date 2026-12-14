@@ -24,12 +24,15 @@ import pandas as pd
 from loguru import logger
 
 from backend.config import (
-    SECTORS,
     SPY_TICKER,
     DEMO_STOP_LOSS_PCT,
     DEMO_TAKE_PROFIT_PCT,
     TIME_STOP_DAYS,
 )
+from backend.ticker_config import get_sectors
+
+# The roster (R176 a): data/tickers.json; config.SECTORS, which this read until 2026-12-14, was removed.
+SECTORS = get_sectors()
 from backend.signals import aggregator, momentum, relative_strength, trend, volume
 from backend.signals.ev_kelly import compute as ev_kelly_compute
 from backend.backtest.engine_fast import (
@@ -232,7 +235,7 @@ def main() -> None:
     parser.add_argument(
         "--sector",
         default="Defense",
-        help="Sector name as defined in config.py SECTORS",
+        help="Sector name as defined in data/tickers.json",
     )
     args = parser.parse_args()
 

@@ -14,40 +14,69 @@ from datetime import date, timedelta
 from audit._audit_core import REPO, flag, require_data_file
 
 
+# ── The roster (R176 a definition role, 2026-12-14) ───────────────────────────
+# data/tickers.json is the only sector definition; config.SECTORS was removed. The checks read the file itself, never
+# through ticker_config.get_sectors(), which serves the last good copy when the file is unreadable and would leave a
+# check blind the way CHECK 29 was (R176 a's condition).
+
+def _roster(num: int, name: str) -> dict | None:
+    """data/tickers.json as stored; None after a WARNING that the check did not evaluate."""
+    from backend.ticker_config import RosterUnavailable, _read
+    try:
+        return _read(REPO / "data" / "tickers.json")
+    except RosterUnavailable as e:
+        flag(num, name, "WARNING", "data/tickers.json", f"CHECK {num} did not evaluate: the roster is unreadable ({e})")
+        return None
+
+
 # ── CHECK 5 — Sector name strings ─────────────────────────────────────────────
 
-def check5():
-    cfg = REPO / "backend/config.py"
-    if not cfg.exists():
-        flag(5, "Sector name strings", "WARNING", "backend/config.py",
-             "CHECK 5 did not evaluate: backend/config.py missing")
-        return
-    m = re.search(r'SECTORS\s*=\s*\[([^\]]+)\]', cfg.read_text())
-    if not m:
-        # Blind since it was written: config.SECTORS has always been a dict, so this list regex never matched and the
-        # check returned here every run, which the pyramid showed as clean (found 2026-12-08, vault
-        # raw/notes/2026-12/2026-12-08-apex-r176-definition-role-prep.md). Its port or retirement is R176's
-        # definition-role build (INDEX, 12-12); until then it says it is blind instead of passing.
-        flag(5, "Sector name strings", "WARNING", "backend/config.py",
-             "CHECK 5 did not evaluate: no `SECTORS = [...]` list in config.py (SECTORS is a dict); blind, not clean "
-             "- port or retire at R176's definition role (12-12)")
-        return
-    canonical = set(re.findall(r'"([^"]+)"', m.group(1)))
+_C5_ROOTS = ("backend", "audit", "frontend/src", "scripts")
+_C5_EXT = {".py", ".js", ".jsx", ".ts", ".tsx"}
+_C5_WORD = re.compile(r'["\']([A-Z][A-Za-z]{3,30})["\']')
 
-    for ext in ["*.py", "*.ts", "*.tsx"]:
-        for fpath in REPO.rglob(ext):
-            if "node_modules" in str(fpath) or "venv" in str(fpath):
+
+def _lev(a: str, b: str) -> int:
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def _near_miss(word: str, canonical: set[str]) -> str | None:
+    """The roster key `word` is a misspelling of: same letters in another case, or 1 edit away (2 for keys of 9+)."""
+    for c in canonical:
+        if word != c and (word.lower() == c.lower() or (len(c) >= 6 and _lev(word, c) <= (2 if len(c) >= 9 else 1))):
+            return c
+    return None
+
+
+def check5():
+    """
+    A quoted sector-shaped string in code that is a near miss of a roster key (data/tickers.json): the class of the
+    2026-03-28 founding case (a sector name typo, silent sector mismatch). Redesigned 2026-12-14 at R176's definition
+    role: the first form searched config.py for a `SECTORS = [...]` list that never existed and never evaluated (found
+    2026-12-08); ported as it stood it would compare its own 11 names with the roster's keys and could never fire.
+    Spaced display forms ("Real Estate", "Health Care") are labels, not keys, and are not read; CHECK 57 reads the one
+    map where a GICS name stood in for a key.
+    """
+    name = "Sector name strings"
+    roster = _roster(5, name)
+    if roster is None:
+        return
+    canonical = set(roster)
+    for root in _C5_ROOTS:
+        for fpath in sorted((REPO / root).rglob("*")):
+            if fpath.suffix not in _C5_EXT or "node_modules" in fpath.parts or not fpath.is_file():
                 continue
             for i, line in enumerate(fpath.read_text(errors="ignore").splitlines(), 1):
-                for word in re.findall(r'"([A-Z][a-zA-Z]{3,})"', line):
-                    if word in {
-                        "Technology","Healthcare","Energy","Industrials","Financials",
-                        "ConsumerDisc","ConsumerStaples","Communication","Utilities",
-                        "Materials","RealEstate"
-                    } - canonical:
-                        rel = str(fpath.relative_to(REPO))
-                        flag(5, "Sector name strings", "WARNING", f"{rel}:{i}",
-                             f"'{word}' not in canonical SECTORS list")
+                for word in _C5_WORD.findall(line):
+                    if word not in canonical and (c := _near_miss(word, canonical)):
+                        flag(5, name, "WARNING", f"{fpath.relative_to(REPO)}:{i}",
+                             f"'{word}' is a near miss of the roster key '{c}' (data/tickers.json)")
 
 
 # ── CHECK 27 — GICS sector classification parity ─────────────────────────────
@@ -304,63 +333,45 @@ def check36(today: date | None = None):
 
 # ── CHECK 41 — New-sector integrity (Semiconductors, Defense) ─────────────────
 
+def _sector_integrity(num: int, expected: dict[str, str]) -> None:
+    """Each sector in the roster with its ETF, and not in EXCLUDED_SECTORS (CHECK 41 and 42)."""
+    name = "New-sector integrity"
+    roster = _roster(num, name)
+    if roster is None:
+        return
+    from backend.config import EXCLUDED_SECTORS
+    for sector, etf in expected.items():
+        if sector not in roster:
+            flag(num, name, "CRITICAL", "data/tickers.json", f'"{sector}" missing from the roster — sector removed or renamed')
+        elif roster[sector].get("etf") != etf:
+            flag(num, name, "CRITICAL", "data/tickers.json",
+                 f'{sector} ETF is {roster[sector].get("etf")!r}, not {etf} — regime signal will track wrong benchmark')
+        if sector in EXCLUDED_SECTORS:
+            flag(num, name, "CRITICAL", "backend/config.py",
+                 f'"{sector}" found in EXCLUDED_SECTORS — sweep-validated sector blocked at L1')
+
+
 def check41():
     """
-    New-sector integrity — Semiconductors and Defense.
-
-    Three assertions:
-      A. "Semiconductors" in config.SECTORS with ETF=SOXX.
-      B. "Defense" in config.SECTORS with ETF=ITA.
-      C. Neither sector appears in EXCLUDED_SECTORS.
+    New-sector integrity — Semiconductors and Defense: each in the roster (data/tickers.json; config.SECTORS until
+    2026-12-14) with ETF SOXX and ITA, and neither in EXCLUDED_SECTORS.
 
     Prevented by: 2026-05-17 sector expansion sweep. Both sectors passed PF > 1.0
     at the baseline L3 SCORE threshold 0.70. Isolated threshold sweep (2026-05-18) confirmed:
     Semiconductors PF 1.431 at 0.70 (all tickers positive); Defense PF 1.692 at
     0.70, floor at 0.75 removed (22 trades, portfolio-sweep contamination).
     Silent removal or ETF drift would resume evaluating them under the wrong
-    regime signal.
+    regime signal. Until 2026-12-14 the ETF test was a text search for "SOXX" anywhere in config.py.
     """
-    config_path = REPO / "backend/config.py"
-    config_text = config_path.read_text()
-
-    if '"Semiconductors"' not in config_text:
-        flag(41, "New-sector integrity", "CRITICAL",
-             "backend/config.py",
-             '"Semiconductors" missing from config.SECTORS — sector removed or renamed')
-    elif '"SOXX"' not in config_text:
-        flag(41, "New-sector integrity", "CRITICAL",
-             "backend/config.py",
-             'Semiconductors ETF is not SOXX — regime signal will track wrong benchmark')
-
-    if '"Defense"' not in config_text:
-        flag(41, "New-sector integrity", "CRITICAL",
-             "backend/config.py",
-             '"Defense" missing from config.SECTORS — sector removed or renamed')
-    elif '"ITA"' not in config_text:
-        flag(41, "New-sector integrity", "CRITICAL",
-             "backend/config.py",
-             'Defense ETF is not ITA — regime signal will track wrong benchmark')
-
-    excl_start = config_text.find("EXCLUDED_SECTORS")
-    excl_end   = config_text.find("}", excl_start)
-    excl_block = config_text[excl_start:excl_end] if excl_start >= 0 else ""
-    for sector in ("Semiconductors", "Defense"):
-        if f'"{sector}"' in excl_block:
-            flag(41, "New-sector integrity", "CRITICAL",
-                 "backend/config.py",
-                 f'"{sector}" found in EXCLUDED_SECTORS — sweep-validated sector blocked at L1')
+    _sector_integrity(41, {"Semiconductors": "SOXX", "Defense": "ITA"})
 
 
 # ── CHECK 42 — New-sector integrity (Homebuilders, Transportation) ────────────
 
 def check42():
     """
-    New-sector integrity — Homebuilders and Transportation.
-
-    Three assertions:
-      A. "Homebuilders" in config.SECTORS with ETF=ITB.
-      B. "Transportation" in config.SECTORS with ETF=IYT.
-      C. Neither sector appears in EXCLUDED_SECTORS.
+    New-sector integrity — Homebuilders and Transportation: each in the roster with ETF ITB and IYT, and neither in
+    EXCLUDED_SECTORS.
 
     No SECTOR_THRESHOLD_FLOORS entries for either sector — both run at baseline
     0.70. Isolated sweep (2026-05-18): Homebuilders PF 1.727 at 0.70 (126 trades,
@@ -368,49 +379,21 @@ def check42():
     Portfolio sweep non-monotonicity confirmed as slot-competition artifact —
     isolated sweep is the validated methodology for per-sector threshold decisions.
     """
-    config_path = REPO / "backend/config.py"
-    config_text = config_path.read_text()
-
-    if '"Homebuilders"' not in config_text:
-        flag(42, "New-sector integrity", "CRITICAL",
-             "backend/config.py",
-             '"Homebuilders" missing from config.SECTORS — sector removed or renamed')
-    elif '"ITB"' not in config_text:
-        flag(42, "New-sector integrity", "CRITICAL",
-             "backend/config.py",
-             'Homebuilders ETF is not ITB — regime signal will track wrong benchmark')
-
-    if '"Transportation"' not in config_text:
-        flag(42, "New-sector integrity", "CRITICAL",
-             "backend/config.py",
-             '"Transportation" missing from config.SECTORS — sector removed or renamed')
-    elif '"IYT"' not in config_text:
-        flag(42, "New-sector integrity", "CRITICAL",
-             "backend/config.py",
-             'Transportation ETF is not IYT — regime signal will track wrong benchmark')
-
-    excl_start = config_text.find("EXCLUDED_SECTORS")
-    excl_end   = config_text.find("}", excl_start)
-    excl_block = config_text[excl_start:excl_end] if excl_start >= 0 else ""
-    for sector in ("Homebuilders", "Transportation"):
-        if f'"{sector}"' in excl_block:
-            flag(42, "New-sector integrity", "CRITICAL",
-                 "backend/config.py",
-                 f'"{sector}" found in EXCLUDED_SECTORS — sweep-validated sector blocked at L1')
+    _sector_integrity(42, {"Homebuilders": "ITB", "Transportation": "IYT"})
 
 
 # ── CHECK 43 — Sector addition completeness ───────────────────────────────────
 
 def check43():
     """
-    Verify that every sector added to config.SECTORS is fully wired into all
-    dependent systems. Two sub-checks:
+    Verify that every sector in the roster (data/tickers.json; config.SECTORS until 2026-12-14, which missed the 10
+    roster-only tickers) is fully wired into all dependent systems. Two sub-checks:
 
-      A. Company names — every ticker in config.SECTORS has an entry in
+      A. Company names — every ticker in the roster has an entry in
          frontend/src/companyNames.js. Missing names silently show blank/ticker-only
          labels in the sector grid, trade log, watchlist, and positions views.
 
-      B. Regime classification — every sector in config.SECTORS appears in either
+      B. Regime classification — every sector in the roster appears in either
          CYCLICAL or DEFENSIVE in backend/sector_regime.py. Unclassified sectors get
          regime_alignment=0.1 (worst possible rotation score) in all market conditions
          and are excluded from cyclical/defensive avg in regime detection.
@@ -419,32 +402,17 @@ def check43():
     to SECTORS and the frontend grid but missed companyNames.js and CYCLICAL, causing
     blank company labels and permanent regime_alignment=0.1 for both sectors.
     """
-    import ast
-
     # ── Sub-check A: company names ─────────────────────────────────────────────
-    config_path = REPO / "backend/config.py"
-    names_path  = REPO / "frontend/src/companyNames.js"
-
-    config_text = config_path.read_text()
-    # Extract SECTORS block — find the dict literal
-    sectors_match = re.search(r'SECTORS\s*=\s*\{', config_text)
-    if sectors_match:
-        # Collect all tickers from "tickers": [...] lines within SECTORS
-        tickers_in_sectors = set(re.findall(r'"([A-Z]{1,5})"', config_text[sectors_match.start():]))
-        # Remove sector names and ETF-looking values — keep only ticker-like uppercase strings
-        # Heuristic: ETFs are 2-4 chars; tickers can be 1-5 chars. We rely on the GICS map
-        # in check27 for sector assignment; here we just need all quoted uppercase strings
-        # that are actual tickers (not sector names or ETFs). Pull from tickers: arrays only.
-        tickers_in_sectors = set()
-        for m in re.finditer(r'"tickers"\s*:\s*\[([^\]]+)\]', config_text):
-            tickers_in_sectors.update(re.findall(r'"([A-Z]{1,5})"', m.group(1)))
-    else:
-        tickers_in_sectors = set()
+    roster = _roster(43, "Sector addition completeness")
+    if roster is None:
+        return
+    names_path = REPO / "frontend/src/companyNames.js"
+    tickers_in_sectors = {t for cfg in roster.values() for t in cfg["tickers"]}
 
     if names_path.exists():
         names_text = names_path.read_text()
         for ticker in sorted(tickers_in_sectors):
-            if f"{ticker}:" not in names_text:
+            if not re.search(rf"\b{re.escape(ticker)}:", names_text):   # a substring test read ON in "HON:" (12-14)
                 flag(43, "Sector addition completeness", "WARNING",
                      "frontend/src/companyNames.js",
                      f'ticker {ticker} has no company name entry — blank label in grid, trade log, and positions views')
@@ -459,23 +427,7 @@ def check43():
     defensive = set(re.findall(r'"([^"]+)"', defensive_match.group(1))) if defensive_match else set()
     classified = cyclical | defensive
 
-    # Extract sector names from the SECTORS = { ... } block only
-    # Slice from "SECTORS = {" to the matching closing brace (first "}" at column 0)
-    sectors_start = config_text.find("SECTORS = {")
-    sectors_block = ""
-    if sectors_start >= 0:
-        depth = 0
-        for i, ch in enumerate(config_text[sectors_start:], sectors_start):
-            if ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-                if depth == 0:
-                    sectors_block = config_text[sectors_start:i + 1]
-                    break
-    sector_names = set(re.findall(r'^\s+"([A-Za-z]+)"\s*:', sectors_block, re.MULTILINE))
-    # SECTORS top-level keys are TitleCase words; inner keys are "etf" and "tickers" (lowercase)
-    sector_names = {s for s in sector_names if s[0].isupper()}
+    sector_names = set(roster)
 
     for sector in sorted(sector_names):
         if sector not in classified:
@@ -490,7 +442,7 @@ def check43():
 def check57():
     """
     Assert every sector name used in SIC_TO_SECTOR (backend/regime/ipo_sentiment.py)
-    exists as a key in SECTORS (backend/config.py), and flag any SECTORS key with
+    exists as a key in the roster (data/tickers.json; config.SECTORS until 2026-12-14), and flag any key with
     zero SIC mappings.
 
     Prevented: SIC_TO_SECTOR used GICS names ("Health Care", "Information Technology",
@@ -500,16 +452,18 @@ def check57():
     caused _confirm_listings to silently drop every IPO in 6 of 11 sectors —
     total_ipos read 3 when it should have been 8, with no error anywhere.
     """
+    roster = _roster(57, "SIC_TO_SECTOR/SECTORS parity")
+    if roster is None:
+        return
     try:
-        from backend.config import SECTORS
         from backend.regime.ipo_sentiment import SIC_TO_SECTOR
     except Exception as e:
         flag(57, "SIC_TO_SECTOR/SECTORS parity", "WARNING",
              "backend/regime/ipo_sentiment.py",
-             f"could not import SIC_TO_SECTOR/SECTORS: {e}")
+             f"could not import SIC_TO_SECTOR: {e}")
         return
 
-    sector_keys = set(SECTORS.keys())
+    sector_keys = set(roster)
     sic_sectors = {s for _, s in SIC_TO_SECTOR}
 
     unknown = sic_sectors - sector_keys
@@ -517,7 +471,7 @@ def check57():
         flag(57, "SIC_TO_SECTOR/SECTORS parity", "CRITICAL",
              "backend/regime/ipo_sentiment.py",
              f"SIC_TO_SECTOR references sector(s) not in SECTORS: {sorted(unknown)} — "
-             f"_confirm_listings silently drops these IPOs (config.SECTORS={sorted(sector_keys)})")
+             f"_confirm_listings silently drops these IPOs (roster keys={sorted(sector_keys)})")
 
     unmapped = sector_keys - sic_sectors
     if unmapped:
