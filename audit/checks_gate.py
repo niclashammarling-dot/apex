@@ -336,13 +336,16 @@ def check38():
     insider_cluster dead sub-check, promote-exclusion near-miss.
 
     N=5: one trading week of silence before surfacing.
-    M=5: minimum FILTERED_* + TRADE_EXECUTED assessments per day to confirm gate ran (skips left out:
+    M=3: minimum ticker-days (distinct tickers assessed, FILTERED_* + TRADE_EXECUTED) per day to confirm the gate
+    ran on several candidates (2026-12-14; until then M=5 rows, which one ticker evaluated five cycles met: probe T7,
+    the class CHECK 36, 80 and 90 were fixed for; measured 11-24..12-11: 2-25 tickers and 23-311 rows a day). Rows
+    are reported beside. Skips left out (
     lock_codes.skip_sql, the L1 rules that stop a candidate before any chain lock runs; SKIPPED_* before
-    lock labels phase 2). The breakdown names the stopping rule (stop_code).
+    lock labels phase 2). The breakdown names the stopping rule (stop_code), counted in ticker-days.
     """
     from backend.gate.lock_codes import skip_sql
     N = 5
-    M = 5
+    M = 3
 
     db = REPO / "data/apex.db"
     if not require_data_file(38, "Live entry absence-of-activity", db):
@@ -362,6 +365,7 @@ def check38():
         daily_rows = conn.execute(f"""
             SELECT DATE(timestamp) as day,
                    SUM(CASE WHEN gate_decision = 'TRADE_EXECUTED' THEN 1 ELSE 0 END) as entries,
+                   COUNT(DISTINCT ticker) as ticker_days,
                    COUNT(*) as assessments
             FROM live_gate_history
             WHERE gate_decision IS NOT NULL AND NOT {skip_sql()}
@@ -389,7 +393,7 @@ def check38():
     try:
         conn = sqlite3.connect(db)
         filter_rows = conn.execute(f"""
-            SELECT stop_code, COUNT(*) as cnt
+            SELECT stop_code, COUNT(DISTINCT ticker || DATE(timestamp)) as cnt
             FROM live_gate_history
             WHERE gate_decision LIKE 'FILTERED_%' AND NOT {skip_sql()}
             {since_clause}
@@ -409,12 +413,13 @@ def check38():
     breakdown = ", ".join(breakdown_parts) if breakdown_parts else "no filter data"
 
     avg_daily  = sum(r[2] for r in active_silent) / consecutive
+    avg_rows   = sum(r[3] for r in active_silent) / consecutive
     entry_desc = f"last entry {last_entry_date}" if last_entry_date else "no entries ever recorded"
 
     flag(38, "Live entry absence-of-activity", "WARNING",
          "data/apex.db:live_gate_history",
          f"{consecutive} active trading days with no TRADE_EXECUTED ({entry_desc}); "
-         f"avg {avg_daily:.0f} assessments/day; dominant filters: {breakdown}")
+         f"avg {avg_daily:.0f} tickers assessed/day ({avg_rows:.0f} rows); dominant filters by ticker-day: {breakdown}")
 
 
 # ── CHECK 49 — Gate funnel endpoint scope integrity ───────────────────────────

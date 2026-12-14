@@ -179,6 +179,18 @@ def test_below_the_row_floor_nothing_warns(run99):
     assert not [s for s, m in run() if s == "WARNING"]
 
 
+def test_one_ticker_evaluated_every_cycle_weighs_one_ticker_day(run99):
+    # Probe T7 (2026-12-12): the share counted rows; one no_data ticker evaluated 60 cycles outweighed 12 others.
+    add, run = run99
+    for _ in range(60):
+        add(1, "no_data", ticker="ONE")
+    add(12, "pass")
+    warn = [m for s, m in run() if s == "WARNING"]
+    assert not warn, warn                                            # 1/13 ticker-days, 60/72 rows
+    info = [m for s, m in run() if s == "INFO"][0]
+    assert info.startswith("13 ticker-days (72 rows)"), info
+
+
 def test_the_counter_counts_reports_not_candidate_days(run99):
     add, run = run99
     add(1, "pass", day="2026-11-16", ticker="NVDA", dte=3)          # report 11-19

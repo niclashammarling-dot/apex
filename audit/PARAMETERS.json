@@ -1337,11 +1337,11 @@
       "tier": "ops",
       "source": "CHECK 99 (2026-11-14, Saturday order item 2): the no_data share is read over the last ten days (two weeks of sessions); a choice."
     },
-    "audit/checks_data.py::C99_MIN_ROWS": {
-      "value": 50,
+    "audit/checks_data.py::C99_MIN_TICKER_DAYS": {
+      "value": 12,
       "kind": "chosen",
       "tier": "ops",
-      "source": "CHECK 99 (2026-11-14, Saturday order item 2): about two sessions of rows where the earnings rule ran (553 live rows in 20 sessions 10-19..11-13, read 2026-11-14 = 28 a day); a choice."
+      "source": "CHECK 99 by ticker-day (2026-12-14, probe T7; CHECK 36's 12-09 form): about two sessions of ticker-days where the earnings rule ran (28 ticker-days in the 5 sessions with rule rows 11-16..12-11, read apex.db mode=ro 2026-12-14 = 5.6 a session); replaces C99_MIN_ROWS 50 (two sessions of rows at 28 a day to 11-13); a choice."
     },
     "audit/checks_data.py::C99_MAX_NO_DATA": {
       "value": 0.5,

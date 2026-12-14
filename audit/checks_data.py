@@ -1456,7 +1456,8 @@ def _check89_reconcile(now: datetime) -> None:
 
 C99_FROM = "2026-11-16"          # the first session after the 2026-11-14 fix; earlier rows are the dead source's 100 %
 C99_WINDOW_DAYS = 10             # the no_data share is read over the last two weeks of sessions
-C99_MIN_ROWS = 50                # about two sessions of rows where the earnings rule ran (28 a day: 553 in 20 sessions to 11-13)
+C99_MIN_TICKER_DAYS = 12         # about two sessions (2026-12-14: 28 ticker-days in the 5 sessions with rule rows 11-16..12-11,
+                                 # 5.6 a session; was C99_MIN_ROWS 50, two sessions of rows at 28 a day to 11-13)
 C99_MAX_NO_DATA = 0.5            # a dead source reads 1.0 (553/553 live rows 10-19..11-13); a live one, a few names
 C99_READ_REPORTS = 20            # the shadow read's condition (Niclas 2026-11-14): distinct ticker-reports
 
@@ -1469,8 +1470,10 @@ def check99(now: datetime | None = None, since: str | None = None) -> None:
     calendar, and L2_RISK_EARNINGS read no_data on 553/553 live and 679/679 demo rows 10-19..11-13. The fix runs
     in shadow mode (config.L2_RISK_EARNINGS_SHADOW): rows record days_to_earnings, nothing blocks.
 
-      WARNING  L2_RISK_EARNINGS is no_data on more than C99_MAX_NO_DATA of the live rows where the rule ran, over
-               the last C99_WINDOW_DAYS from C99_FROM, with at least C99_MIN_ROWS rows: the date source is dead
+      WARNING  L2_RISK_EARNINGS is no_data on more than C99_MAX_NO_DATA of the live ticker-days where the rule ran
+               (each ticker-day's first evaluation; rows beside), over the last C99_WINDOW_DAYS from C99_FROM, with at
+               least C99_MIN_TICKER_DAYS: the date source is dead. Counted over rows until 2026-12-14 (probe T7: one
+               ticker evaluated every cycle weighed as many; CHECK 36's 12-09 form, as CHECK 80 and 90)
       INFO     rows, the no_data share, the days_to_earnings fill (seasonal: near zero in December, so it is
                reported, not alarmed), and the shadow read's counter: distinct ticker-reports inside the window
                since C99_FROM against C99_READ_REPORTS, candidate-days beside
@@ -1495,16 +1498,22 @@ def check99(now: datetime | None = None, since: str | None = None) -> None:
         return
     recent = [r for r in rows if r[1] >= window_start]
     no_data = sum(1 for r in recent if r[3] == "no_data")
-    if len(recent) >= C99_MIN_ROWS and no_data / len(recent) > C99_MAX_NO_DATA:
+    first: dict[tuple[str, str], tuple] = {}
+    for r in sorted(recent, key=lambda r: r[1]):
+        first.setdefault((r[0], r[1][:10]), r)
+    td = len(first)
+    td_no = sum(1 for r in first.values() if r[3] == "no_data")
+    if td >= C99_MIN_TICKER_DAYS and td_no / td > C99_MAX_NO_DATA:
         flag(99, name, "WARNING", "backend/gate/l2_risk.py:_get_earnings_date",
-             f"L2_RISK_EARNINGS no_data on {no_data}/{len(recent)} live rows since {window_start} "
-             f"(over {C99_MAX_NO_DATA:.0%}): the earnings date source returns nothing")
+             f"L2_RISK_EARNINGS no_data on {td_no}/{td} live ticker-days since {window_start} (rows {no_data}/"
+             f"{len(recent)}; over {C99_MAX_NO_DATA:.0%}): the earnings date source returns nothing")
     near = [r for r in rows if r[2] is not None]
     reports = {(r[0], (date.fromisoformat(r[1][:10]) + timedelta(days=r[2])).isoformat()) for r in near}
     cand_days = {(r[0], r[1][:10]) for r in near}
     filled = sum(1 for r in recent if r[2] is not None)
     flag(99, name, "INFO", "data/apex.db:live_gate_history",
-         f"{len(recent)} rows since {window_start}: no_data {no_data / max(len(recent), 1):.0%}, days_to_earnings "
+         f"{td} ticker-days ({len(recent)} rows) since {window_start}: no_data {td_no / max(td, 1):.0%} of ticker-days "
+         f"({no_data / max(len(recent), 1):.0%} of rows), days_to_earnings "
          f"filled {filled / max(len(recent), 1):.0%}; shadow read since {start}: {len(reports)} of {C99_READ_REPORTS} "
          f"distinct ticker-reports, {len(cand_days)} candidate-days")
 
