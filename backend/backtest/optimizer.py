@@ -279,8 +279,11 @@ NOISE_FLOOR = {
     "kept_sigma": 2.9,
     "discarded": [0] * 20,
     "roster": {"n_tickers": 103, "hash": "6fa09571"},   # scripts/noise_floor_runs.py roster(); not in the key
-    "objective_hash": "2eae53ca",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14 (below)
+    "objective_hash": "d549fd9e",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14, 2026-12-15 (below)
 }
+# Re-keyed 2026-12-15 without a re-measurement (2eae53ca -> d549fd9e): ratchet round 6 made engine_fast._download_all
+# read _SIGNAL_CACHE_DIR instead of building the same path locally (and dropped two local imports the module already
+# has). The two paths are equal (evaluated 2026-12-15), and the cache directory decides no value, so no run can differ.
 # Re-keyed 2026-12-14 without a re-measurement (32d854b2 -> 2eae53ca): R176's definition role removed engine_fast's dead
 # `SECTORS` import (config.SECTORS is gone), which changes the file's bytes and so the signal-code hash. The ASTs of
 # engine_fast before (0015bbc) and after are identical apart from that import name (compared 2026-12-14), so no run can

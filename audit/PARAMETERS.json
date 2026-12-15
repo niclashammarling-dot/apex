@@ -1622,11 +1622,37 @@
       "source": "CHECK 105: a cycle with no outcome this long after its start never finished (killed or hung); three 20-min gate intervals, so a slow cycle still running is not flagged. Measured at build: 0 of 1,694 rows without an outcome. Report-only."
     },
     "backend/backtest/coverage.py::WARMUP": {
-      "value": {"sector_etf": 19, "spy": 49, "vix": 0, "ticker": 54},
+      "value": {
+        "sector_etf": 19,
+        "spy": 49,
+        "vix": 0,
+        "ticker": 54
+      },
       "kind": "structural",
       "tier": "ops",
       "date": "2026-12-07",
       "source": "Coverage census: sessions after an input's first close before its consumers' longest lookback is full, read from the producers: _build_etf_cache's MA20 (19), _build_spy_cache's MA50 (49), the VIX close (0), _build_signal_cache's 55-bar minimum (54). A gap day is a window session before that. Report-only (CHECK 106); changes no trade."
+    },
+    "audit/bundle.py::T7_P_HOLM": {
+      "value": 0.05,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "T7 act rule (a), pre-registered on the rejected-candidate card: a layer is acted on only when it rejects after Holm at 0.05; copied from vault raw/notes/2026-10/2026-10-20-apex-rejected-candidate-card.md (INDEX 'APEX T7 shadow book' act rule (a)). The bundle asks for a ruling; nothing acts on live config.",
+      "date": "2026-12-15"
+    },
+    "audit/bundle.py::T7_MDE_MAX": {
+      "value": 0.01,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "T7 act rule (a): the layer's realised MDE at most 1 pt; copied from vault raw/notes/2026-10/2026-10-20-apex-rejected-candidate-card.md (INDEX 'APEX T7 shadow book' act rule (a)). The bundle asks for a ruling; nothing acts on live config.",
+      "date": "2026-12-15"
+    },
+    "audit/bundle.py::T7_DUE_DAY": {
+      "value": 20,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "R028 (2026-11-10, Niclas: 'B är bäst'), scope vault raw/notes/2026-11/2026-11-10-apex-t7-monthly-read-bundle-wiring-scope.md § Ruled item 1: the read's due guard, a weekday on or after the 20th. TODO in the month from it, WARNING once the month passes.",
+      "date": "2026-12-15"
     }
   }
 }
