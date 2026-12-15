@@ -88,7 +88,8 @@ class Rule:
                                       # broker_error), which appears only as a fail
     optional: bool = False            # runs only on some rows of its book (demo's l2_risk_max_positions_count, not on an
                                       # overflow slot), so a lock can show ✓ without it
-    since: str = ""                   # the first session the rule stopped at its current place, set only where a change
+    since: str = ""                   # the first session the rule could stop at its current place (the move's date, not
+                                      # its first stop: a rule that has stopped no row keeps it), set only where a change
                                       # added or moved stops (R070); the weekly reference marks and nets it while the date
                                       # lies inside its window. tests/test_rule_placements.py fails a move without it.
     split_from: str = ""              # the rule whose stops this one took over by a rename or split (R070): the weekly
@@ -115,6 +116,9 @@ RULES: tuple[Rule, ...] = (
          source="M4 rule 1, l0_portfolio.HALT_DRAWDOWN: realised equity off its peak (both books, cycle level)"),
     # No config key since 2026-11-21 (R111 a): l0_portfolio_loss_cap_max is L0's dollar product on each runner's cfg
     # and the backtest engines' parameter name, not a value either config file holds.
+    # Demo before 2026-11-23 ran it as wallet.execute_trade's fixed-dollar cap, at execution only, so demo rows before
+    # then carry it on executed rows alone (29772, 30035: passes, not stops; tests/fixtures/rule_placements.json). It
+    # has stopped no row in either book (measured 2026-12-14); since marks the move to M4, not a first stop.
     Rule(0, "loss_cap", ("loss_cap",), since="2026-11-23",
          source="M4 rule 2, l0_portfolio.HALT_LOSS_CAP: day loss against a share of equity (both books, cycle level)"),
     Rule(0, "halt_m4_expectancy", ("halt_m4_expectancy",), since="2026-11-23",

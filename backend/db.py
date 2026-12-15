@@ -629,6 +629,10 @@ def init_db(allow_production: bool = False) -> None:
             _add_column_if_missing(conn, _t, "l2_risk_overflow_threshold",  "REAL")
             _add_column_if_missing(conn, _t, "exec_rank",                   "INTEGER")
             _add_column_if_missing(conn, _t, "pre_rotation",                "INTEGER")
+            # L6 REVIEW's own position_size_pct, before the Bayesian scale (lock labels 4b part 0, 2026-12-15): the
+            # sizing move (4b-2, R192) is replayed from it. NULL where L6 did not run or gave no size, and on rows
+            # before the build ("not recorded", never 0).
+            _add_column_if_missing(conn, _t, "l6_review_size_pct",          "REAL")
         _add_column_if_missing(conn, "gate_cycles", "held_at_start",               "INTEGER")
         _add_column_if_missing(conn, "gate_cycles", "l2_risk_max_positions_count", "INTEGER")
         # Which input each live entry was decided on (Finding 1): in_session,
@@ -1393,7 +1397,7 @@ def insert_demo_gate_result(row: dict) -> None:
                  earnings_near, days_to_earnings, overflow_slot, cycle_started_at,
                  signal_ts, bar_date, outcome_reason, stop_code, rule_states,
                  l2_risk_open_count, l2_risk_max_positions_count, l2_risk_overflow_threshold, exec_rank,
-                 pre_rotation)
+                 pre_rotation, l6_review_size_pct)
             VALUES
                 (:timestamp, :ticker, :sector, :signal_score,
                  :l3_score_pass, :l4_sentiment_pass, :l5_positioning_pass, :l5_positioning_checks,
@@ -1402,7 +1406,7 @@ def insert_demo_gate_result(row: dict) -> None:
                  :earnings_near, :days_to_earnings, :overflow_slot, :cycle_started_at,
                  :signal_ts, :bar_date, :outcome_reason, :stop_code, :rule_states,
                  :l2_risk_open_count, :l2_risk_max_positions_count, :l2_risk_overflow_threshold, :exec_rank,
-                 :pre_rotation)
+                 :pre_rotation, :l6_review_size_pct)
         """
         _assert_insert_fields("insert_demo_gate_result", _SQL, row)
         conn.execute(_SQL, {**{k: None for k in _SLOT_COLUMNS}, **row,
@@ -1417,7 +1421,8 @@ def insert_demo_gate_result(row: dict) -> None:
               "cycle_started_at":      row.get("cycle_started_at"),
               "signal_ts":             row.get("signal_ts"),
               "bar_date":              row.get("bar_date"),
-              "outcome_reason":        row.get("outcome_reason")})
+              "outcome_reason":        row.get("outcome_reason"),
+              "l6_review_size_pct":    row.get("l6_review_size_pct")})
         conn.commit()
     finally:
         conn.close()
@@ -1676,7 +1681,7 @@ def insert_live_gate_result(row: dict) -> int:
                ticker_signal, earnings_near, days_to_earnings, overflow_slot,
                outcome_reason, cap_check, cycle_started_at, signal_ts, bar_date, stop_code, rule_states,
                l2_risk_open_count, l2_risk_max_positions_count, l2_risk_overflow_threshold, exec_rank, pre_rotation,
-               broker_reread)
+               broker_reread, l6_review_size_pct)
             VALUES
               (:timestamp, :ticker, :sector, :signal_score,
                :l3_score_pass, :l4_sentiment_pass, :l5_positioning_pass, :l5_positioning_checks,
@@ -1685,7 +1690,7 @@ def insert_live_gate_result(row: dict) -> int:
                :ticker_signal, :earnings_near, :days_to_earnings, :overflow_slot,
                :outcome_reason, :cap_check, :cycle_started_at, :signal_ts, :bar_date, :stop_code, :rule_states,
                :l2_risk_open_count, :l2_risk_max_positions_count, :l2_risk_overflow_threshold, :exec_rank,
-               :pre_rotation, :broker_reread)
+               :pre_rotation, :broker_reread, :l6_review_size_pct)
         """
         # broker_reread is written only by the exit pass's re-read of a broker_unknown entry (E1 remainder, 2026-11-28);
         # a new row has none, so the insert supplies NULL itself and no call site carries the key.
@@ -1708,7 +1713,8 @@ def insert_live_gate_result(row: dict) -> int:
               "cap_check":              json.dumps(row["cap_check"]) if row.get("cap_check") else None,
               "cycle_started_at":       row.get("cycle_started_at"),
               "signal_ts":              row.get("signal_ts"),
-              "bar_date":               row.get("bar_date")})
+              "bar_date":               row.get("bar_date"),
+              "l6_review_size_pct":     row.get("l6_review_size_pct")})
         conn.commit()
         return cur.lastrowid
     finally:

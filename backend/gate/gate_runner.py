@@ -137,6 +137,7 @@ def _write_demo(signal: dict, result: dict, ts: str, unknown: list[dict]) -> Non
         "days_to_earnings":       result.get("days_to_earnings"),
         "overflow_slot":          result.get("overflow_slot", False),
         "outcome_reason":         result.get("outcome_reason"),   # the wallet's or the runner's rule identifier
+        "l6_review_size_pct":     (result.get("l6_review") or {}).get("raw_position_size_pct"),
         "signal_ts":              signal.get("timestamp"),
         "bar_date":               signal.get("bar_date"),
         **{k: (result.get("_slot") or {}).get(k) for k in SLOT_FIELDS},
@@ -518,6 +519,9 @@ def _run_l6_review_for_result(signal: dict, result: dict, cfg: dict) -> None:
         "decision":          l5_data.get("decision"),
         "confidence":        l5_data.get("confidence", 0.0),
         "position_size_pct": l5_data.get("position_size_pct", 0.0),
+        # L6's own size before the Bayesian scale rewrites position_size_pct (lock labels 4b part 0, 2026-12-15);
+        # None when L6 gave none, never 0.0. Stored per row as l6_review_size_pct.
+        "raw_position_size_pct": l5_data.get("position_size_pct"),
         "reasoning":         l5_data.get("reasoning"),
         "model":             l5_data.get("model"),
     }
@@ -557,6 +561,7 @@ def _chain_to_gate_result(signal: dict, chain: ChainResult) -> dict:
         "decision":          l6_data.get("decision"),
         "confidence":        l6_data.get("confidence", 0.0),
         "position_size_pct": l6_data.get("position_size_pct", 0.0),
+        "raw_position_size_pct": l6_data.get("position_size_pct"),
         "reasoning":         _l6_reasoning,
         "model":             l6_data.get("model"),
     }
