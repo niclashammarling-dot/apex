@@ -80,6 +80,7 @@ class TestBuild:
         monkeypatch.setattr(bundle, "retirement_items", lambda today: [])
         monkeypatch.setattr(bundle, "config_snapshot", lambda: dict(self.snap))
         monkeypatch.setattr(bundle, "weekly_items", lambda now: [])
+        monkeypatch.setattr(bundle, "monthly_items", lambda now: [])
         monkeypatch.setattr(bundle, "retirement_items", lambda today: [])
         return tmp_path
 

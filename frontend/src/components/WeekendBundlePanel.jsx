@@ -8,7 +8,7 @@ import React, { useEffect, useState } from "react";
 // Nothing is removed automatically (Niclas 2026-10-10). Shows its build time and
 // an explicit offline state, never an empty card.
 const SECTIONS = [["act", "Act: open CRITICALs"], ["findings", "Findings"], ["todos", "TODO"], ["parity", "No reader"], ["config", "Config changed"],
-                  ["weekly", "Weekly read"]];
+                  ["weekly", "Weekly read"], ["t7", "T7 monthly"]];
 const SEV = { CRITICAL: "t-sev-high", WARNING: "t-sev-medium" };
 const sthlm = ts => new Date(ts).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 const ageDays = d => Math.max(0, Math.round((Date.now() - new Date(d + "T12:00:00Z").getTime()) / 86400000));

@@ -49,7 +49,41 @@ def _with_peak(flag: bool) -> None:
     ld.PEAK = ld.PEAK_MODELS["high" if flag else "close"]
 
 
-def compare(P: dict, pre: dict, trades: list[dict], peak_from_high: bool, rng: np.random.Generator) -> dict:
+def time_stop_schedule(con: sqlite3.Connection, current: int) -> list[tuple[str, int]]:
+    """Live's max_hold_days by session, from config_changes (T7 S half, 2026-12-15): [(first session, value), ...],
+    oldest first, the first entry's session "" (in force before any recorded change). The tracker reads the config at
+    every check (live_trades_tracker.py:590), so a change is in force from the first session that opens after it: 11-24
+    14:39 ET from 11-25, 12-11 07:36 ET from 12-11. `current` (live_config.json) stands alone only with no change on record."""
+    from datetime import datetime, time as dtime, timedelta
+    from zoneinfo import ZoneInfo
+    rows = con.execute("SELECT ts, old, new FROM config_changes WHERE file = 'live_config.json' "
+                       "AND key = 'max_hold_days' ORDER BY ts").fetchall()
+    if not rows:
+        return [("", int(current))]
+    out = [("", int(float(rows[0][1])))]
+    for ts, _old, new in rows:
+        et = datetime.fromisoformat(ts).astimezone(ZoneInfo("America/New_York"))
+        day = et.date() if et.time() < dtime(9, 30) else et.date() + timedelta(days=1)
+        out.append((day.isoformat(), int(float(new))))
+    return out
+
+
+def tdays_for(schedule: list[tuple[str, int]], days: list[str], i: int) -> int:
+    """The session count at which live's time stop fires for an entry on days[i]: the first n with n >= the value in
+    force on days[i + n]. Equal to a fixed stop of n, since no earlier session met its own value. Past the window's
+    end the last session's value holds."""
+    def value(d: str) -> int:
+        return [v for s, v in schedule if s <= d][-1]
+    for n in range(1, len(days) - i):
+        if n >= value(days[i + n]):
+            return n
+    return max(value(days[-1]), len(days) - i)
+
+
+def compare(P: dict, pre: dict, trades: list[dict], peak_from_high: bool, rng: np.random.Generator,
+            tdays_of=None) -> dict:
+    """`tdays_of(i)`, when given, sets the time stop for an entry on day index i (its own and its random entries');
+    without it every trade gets _cfg's 25, as the archived reads (10-20, 11-09) did."""
     before = ld.PEAK
     _with_peak(peak_from_high)
     try:
@@ -63,13 +97,15 @@ def compare(P: dict, pre: dict, trades: list[dict], peak_from_high: bool, rng: n
                 continue
             i, j = days.index(d), tick.index(t["ticker"])
             cfg = _cfg(t)
+            if tdays_of is not None:
+                cfg["tdays"] = tdays_of(i)
             e = ld._simulate(P, pre, i, j, cfg)
             cand = np.flatnonzero(m[i] & (q[i] == q[i, j])) if m[i, j] else np.array([], dtype=int)
             cand = cand[cand != j]
             if len(cand) == 0:                                   # outside the engine pool that day
                 cand = np.flatnonzero(m[i]); cand = cand[cand != j]
             rnd.append([ld._simulate(P, pre, i, int(k), cfg)["pnl"] for k in rng.choice(cand, N_RND)])
-            rows.append({"id": t["id"], "ticker": t["ticker"], "d": d, "cls": t["signal_class"],
+            rows.append({"id": t["id"], "ticker": t["ticker"], "d": d, "cls": t["signal_class"], "tdays": cfg["tdays"],
                          "live": t["pnl"] / t["notional"], "eng": e["pnl"], "eng_reason": e["reason"]})
     finally:
         ld.PEAK = before

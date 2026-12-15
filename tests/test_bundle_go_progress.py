@@ -113,6 +113,7 @@ def test_the_bundle_renders_the_section_and_its_info_lines_stay_out_of_throughpu
     monkeypatch.setattr(bundle, "demo_halt_items", lambda now, db=None: [])
     monkeypatch.setattr(bundle, "catch_up_items", lambda now, db=None: [])
     monkeypatch.setattr(bundle, "weekly_items", lambda now: [])
+    monkeypatch.setattr(bundle, "monthly_items", lambda now: [])
     monkeypatch.setattr(bundle, "retirement_items", lambda today: [])
     monkeypatch.setattr(bundle, "config_snapshot", lambda: {})
     _plant(monkeypatch, G1=_q("G1", "partial", answered=8, total=20))

@@ -117,7 +117,7 @@ def test_t7_line_filters_by_until_and_ids_and_runs_r9_then_pre_r9(monkeypatch):
     import backend.backtest.live_vs_engine_2026_10_20 as lve
     calls = []
 
-    def fake_compare(P, pre, trades, flag, rng):
+    def fake_compare(P, pre, trades, flag, rng, tdays_of=None):
         calls.append(([t["id"] for t in trades], flag))
         by = {"all": {"n": len(trades), "live_mean": 0.02, "rnd_mean": 0.005}}
         return {"n": len(trades), "by": by, "rows": [{"id": t["id"], "ticker": t["ticker"], "d": t["timestamp"][:10],
@@ -181,3 +181,15 @@ def test_day_cluster_p_flips_whole_days():
     mixed = pd.Series([0.05, 0.05, -0.04, 0.03, -0.06, 0.02, -0.05, 0.04, -0.03])
     assert rc.day_cluster_p(days, mixed) > 0.2                           # control: days of both signs
     assert rc.day_cluster_p(pd.Series(["d1", "d1"]), pd.Series([0.1, 0.1])) is None   # one day: no test
+
+
+def test_sector_comparator_uses_the_trades_own_time_stop(monkeypatch):
+    # T7 S half (2026-12-15): the comparator exits as the live trade's row says (compare writes tdays per row), not 25
+    import backend.backtest.ladder_2026_10 as ld
+    seen = []
+    monkeypatch.setattr(ld, "_simulate", lambda P, pre, i, k, cfg: seen.append(cfg["tdays"]) or {"pnl": 0.0})
+    P = _panels(["2026-11-25"], ["XOM", "OXY"], ["Energy", "Energy"], [[0.02, 0.02]], [[True, True]])
+    rows = [{"id": 1, "ticker": "XOM", "d": "2026-11-25", "cls": "in_session", "live": 0.02, "rnd_mean": 0.0,
+             "tdays": 30}]
+    rc.sector_baseline(P, {}, [_trade(1, "XOM", "2026-11-25")], rows)
+    assert seen == [30]

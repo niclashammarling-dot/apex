@@ -20,7 +20,9 @@ import json
 import sqlite3
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -179,7 +181,9 @@ def holm(ps: dict[str, float]) -> dict[str, float]:
     return out
 
 
-def measure(P: dict, pre: dict, td: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
+def measure(P: dict, pre: dict, td: pd.DataFrame, rng: np.random.Generator, tdays_of=None) -> pd.DataFrame:
+    """`tdays_of(i)`: live's time stop for an entry on day index i (lve.tdays_for over config_changes); None keeps
+    EXIT's 25, as the reads before 2026-12-15 did."""
     days, tick = P["days"], P["tickers"]
     q = ld.quintile(P["atr"], P["mask"]).to_numpy()
     m = P["mask"].to_numpy()
@@ -190,7 +194,8 @@ def measure(P: dict, pre: dict, td: pd.DataFrame, rng: np.random.Generator) -> p
         if r.d in days and r.ticker in tick:
             i, j = days.index(r.d), tick.index(r.ticker)
             if np.isfinite(close[i, j]):
-                s = ld._simulate(P, pre, i, j, EXIT)
+                exit_i = EXIT if tdays_of is None else {**EXIT, "tdays": tdays_of(i)}
+                s = ld._simulate(P, pre, i, j, exit_i)
                 last = len(days) - 1
                 rec.update(covered=True, pnl=s["pnl"], end=s["reason"] == "END",
                            fwd5=close[min(i + 5, last), j] / close[i, j] - 1 if i + 5 <= last else np.nan,
@@ -200,7 +205,7 @@ def measure(P: dict, pre: dict, td: pd.DataFrame, rng: np.random.Generator) -> p
                 cand = cand[cand != j]
                 if len(cand):
                     n = 10 if r.layer == "eligibility" else N_B5
-                    rec["b5"] = float(np.mean([ld._simulate(P, pre, i, int(k), EXIT)["pnl"]
+                    rec["b5"] = float(np.mean([ld._simulate(P, pre, i, int(k), exit_i)["pnl"]
                                                for k in rng.choice(cand, n)]))
                 rec["b3"] = float(np.nanmean(close[min(i + 5, last), m[i]] / close[i, m[i]] - 1))
         out.append(rec)
@@ -286,7 +291,8 @@ T7_ARCHIVE_1109 = Path("/mnt/c/Users/Nix/Niclas-KB/raw/notes/2026-11/data/2026-1
 N_FLIPS = 10_000
 
 
-def t7_line(P: dict, pre: dict, live: list[dict], until: str | None, ids: list[int] | None = None) -> dict:
+def t7_line(P: dict, pre: dict, live: list[dict], until: str | None, ids: list[int] | None = None,
+            tdays_of=None) -> dict:
     """Live's canonical closed entries before `until` against same-day, volatility-matched random entries under the
     same exits (live_vs_engine_2026_10_20.compare, one function, no copy), under R9 and pre-R9 with a fresh generator
     per peak model as that module's main does. `ids` restricts to given rows in live's order (the known-present control)."""
@@ -297,7 +303,7 @@ def t7_line(P: dict, pre: dict, live: list[dict], until: str | None, ids: list[i
                  "method": "live_vs_engine_2026_10_20.compare (ladder._simulate, the trade's own TP/SL)"}
     rows_r9: list[dict] = []
     for name, flag in (("r9", True), ("pre_r9", False)):
-        res = lve.compare(P, pre, trades, flag, np.random.default_rng(lve.SEED))
+        res = lve.compare(P, pre, trades, flag, np.random.default_rng(lve.SEED), tdays_of=tdays_of)
         R = pd.DataFrame(res["rows"])
         by = {}
         for k, v in res["by"].items():
@@ -383,7 +389,7 @@ def sector_baseline(P: dict, pre: dict, trades: list[dict], rows: list[dict]) ->
             finite = kept[np.isfinite(atr[i, kept])] if len(kept) else kept
             if len(finite) and np.isfinite(atr[i, j]):
                 k = int(finite[np.argmin(np.abs(atr[i, finite] - atr[i, j]))])
-                rec["base"] = ld._simulate(P, pre, i, k, lve._cfg(t))["pnl"]
+                rec["base"] = ld._simulate(P, pre, i, k, {**lve._cfg(t), "tdays": r.get("tdays", 25)})["pnl"]
                 rec["atr_ratio"] = float(atr[i, k] / atr[i, j]) if atr[i, j] else None
             recs.append(rec)
     finally:
@@ -428,6 +434,41 @@ def t7_control(P: dict, pre: dict, live: list[dict], archive: Path = T7_ARCHIVE_
             "match": match, "group3_match": g3_match, "ok": all(match.values()) and all(g3_match.values())}
 
 
+# ── The monthly archive (T7 S half, 2026-12-15; R028's run reads it, audit/bundle.py monthly_items reads it) ─────────
+
+T7_READS = Path(__file__).resolve().parents[2] / "data" / "t7_reads"
+# M9's looks before the archive (R115 a, vault 2026-11-19 note; audit/QUESTIONS.md M9: 10-21 n 57, 11-09 n 62, 11-13 the
+# same 62 day-clustered, 11-14 n 72, 11-20 n 74, the fifth counted by hand).
+M9_HAND_LOOKS = ("2026-10-21", "2026-11-09", "2026-11-13", "2026-11-14", "2026-11-20")
+
+
+def m9_looks(reads_dir: Path, today: str) -> dict:
+    """M9's look count with this read (R115 a): the hand looks, every archived read before today, and today."""
+    archived = []
+    if reads_dir.is_dir():
+        for f in sorted(reads_dir.glob("????-??.json")):
+            d = json.loads(f.read_text()).get("read_date")
+            if d is None:
+                raise ValueError(f"{f}: an archived read without read_date cannot be counted as a look")
+            archived.append(d)
+    dates = sorted({*M9_HAND_LOOKS, *(d for d in archived if d < today)}) + [today]
+    return {"count": len(dates), "dates": dates, "seed": "R115 a: hand looks 10-21..11-20, then the archive"}
+
+
+def write_archive(out: dict, reads_dir: Path, month: str | None = None) -> Path:
+    """data/t7_reads/YYYY-MM.json for the read's month, written under a temporary name and moved in. One read per
+    month: an existing file is refused, never overwritten (the bundle and the sign-flip half compare months). `month`
+    names a passed month read late; read_date stays the day it ran."""
+    reads_dir.mkdir(parents=True, exist_ok=True)
+    path = reads_dir / f"{month or out['read_date'][:7]}.json"
+    if path.exists():
+        raise FileExistsError(f"{path} exists: one read per month; move it aside by hand to re-read")
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(out, indent=1, default=str))
+    tmp.replace(path)
+    return path
+
+
 def producer(argv: list[str], why: str) -> dict:
     import subprocess
     from datetime import datetime, timezone
@@ -451,9 +492,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--t7-control", action="store_true",
                     help="only the T7 line's known-present control (battery IS window, the 11-09 archive's 62 ids)")
     ap.add_argument("--why", default="T7 monthly read (rejected-candidate card v2 and the T7 line)")
+    ap.add_argument("--archive", action="store_true",
+                    help="also write data/t7_reads/YYYY-MM.json for the read's month (refused if it exists)")
+    ap.add_argument("--month", default="", help="with --archive: the month the file is for (YYYY-MM), for a month "
+                                                "that passed unread; default the read's own month")
     a = ap.parse_args(argv)
     argv_used = list(argv if argv is not None else sys.argv[1:])
     t0 = time.time()
+    month = a.month or datetime.now(ZoneInfo("America/New_York")).date().isoformat()[:7]
+    if a.archive and (T7_READS / f"{month}.json").exists():
+        print(f"{T7_READS / (month + '.json')} exists: one read per month, nothing run", flush=True)
+        return 2
     since = json.loads(LIVE_CONFIG.read_text()).get("live_account_since")   # the canonical sample's start
     ef._trading_days_count = functools.lru_cache(maxsize=None)(ef._trading_days_count)   # pure; speed only
     pre = dated_window(a.end) if a.end else b.Runner(b.Store(a.battery), "t7")._window("IS")
@@ -475,19 +524,32 @@ def main(argv: list[str] | None = None) -> int:
     if a.unit == "event":
         td = to_events(td, P["days"])
         print(f"[{time.time() - t0:5.0f}s] -> {len(td)} events {td.layer.value_counts().to_dict()}", flush=True)
+    # Live's time stop per entry day from config_changes (T7 S half, 2026-12-15): 25, 30 from 11-25, 25 from 12-11.
+    import backend.backtest.live_vs_engine_2026_10_20 as lve
+    schedule = lve.time_stop_schedule(con, json.loads(LIVE_CONFIG.read_text())["max_hold_days"])
+    tdays_of = functools.partial(lve.tdays_for, schedule, P["days"])
     rng = np.random.default_rng(SEED)
-    M = measure(P, pre, td, rng)
+    M = measure(P, pre, td, rng, tdays_of)
     print(f"[{time.time() - t0:5.0f}s] measured", flush=True)
     out = {"producer": producer(argv_used, a.why),
            "card": "raw/notes/2026-10/2026-10-20-apex-rejected-candidate-card.md", "since": since,
            "until_exclusive": until, "window_end": P["days"][-1], "unit": a.unit, "live_sample": db.LIVE_SAMPLE, "exit": EXIT,
            "simulator_gate": simulator_gate(M, live), **read_card(M, rng, a.perms)}
     out["controls"] = controls(M, rng, a.perms)
-    out["t7_line"] = t7_line(P, pre, live, until)
-    print(f"[{time.time() - t0:5.0f}s] T7 line: {out['t7_line']['r9']['by'].get('all')}", flush=True)
+    out["time_stop_schedule"] = schedule
+    out["read_date"] = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    out["t7_line"] = t7_line(P, pre, live, until, tdays_of=tdays_of)
+    out["t7_line"]["m9_looks"] = m9_looks(T7_READS, out["read_date"])
+    r9 = out["t7_line"]["r9"]["by"].get("all", {})
+    print(f"[{time.time() - t0:5.0f}s] T7 line: {r9}", flush=True)
+    print(f"[{time.time() - t0:5.0f}s] M9 look {out['t7_line']['m9_looks']['count']}: excess {r9.get('excess')} "
+          f"p {r9.get('p_live_mean')} (day-clustered {r9.get('p_day_cluster_excess')}); not a pre-registered test",
+          flush=True)
     a.out.write_text(json.dumps(out, indent=1, default=str))
     M.to_csv(a.out.with_suffix(".rows.csv"), index=False)
     print(f"[{time.time() - t0:5.0f}s] saved {a.out}", flush=True)
+    if a.archive:
+        print(f"[{time.time() - t0:5.0f}s] archived {write_archive(out, T7_READS, month)}", flush=True)
     return 0
 
 

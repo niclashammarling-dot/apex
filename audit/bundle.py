@@ -507,6 +507,107 @@ def weekly_items(now: datetime) -> list[dict]:
     return out
 
 
+# ── T7 monthly read (INDEX "APEX T7 monthly read into the Friday bundle"; S half built 2026-12-15) ──────────────
+
+T7_READS         = REPO / "data" / "t7_reads"
+# The first month the archive exists for. November's read (11-20) was by hand into apex-battery/, before the writer;
+# an item for it would be a WARNING no read can clear.
+T7_MONTHLY_START = "2026-12"
+T7_DUE_DAY       = 20
+T7_TESTED        = ("l5", "sentiment", "leading")     # rejected_candidates_2026_10.TESTED, the Holm family
+T7_P_HOLM        = 0.05                              # the card's act rule (a): rejects after Holm ...
+T7_MDE_MAX       = 0.01                              # ... with a realised MDE of at most 1 pt
+
+
+def _t7_sign(t: dict) -> int:
+    """R117 a (2026-11-20): an estimate within a quarter of its MDE of zero is 'near zero' (0), not a sign."""
+    d, m = t.get("diff"), t.get("mde_realised")
+    if d is None or m is None or abs(d) < m / 4:
+        return 0
+    return 1 if d > 0 else -1
+
+
+def _t7_where(f: Path) -> str:
+    try:
+        return _rel(f)
+    except ValueError:
+        return str(f)
+
+
+def _t7_month_items(month: str, read: dict, prev: dict | None, where: str) -> list[dict]:
+    out = []
+    tests = read.get("tests", {})
+    fired = [k for k in T7_TESTED if k in tests and tests[k].get("p_holm", 1.0) < T7_P_HOLM
+             and tests[k].get("mde_realised", 1.0) <= T7_MDE_MAX]
+    for k in fired:
+        t = tests[k]
+        out.append(_item(f"t7:act:{month}:{k}", "t7", "TODO", where,
+                         f"T7 {month}: layer {k} fires the act rule (p_holm {t['p_holm']:.3f} < {T7_P_HOLM}, realised "
+                         f"MDE {t['mde_realised']:.4f} <= {T7_MDE_MAX}; entered minus {k} {t['diff']:+.4f})",
+                         scope="a ruling for Niclas: the layer's place in the chain; nothing acts on live config by itself"))
+    ctl, gate = read.get("controls", {}), read.get("simulator_gate", {})
+    failed = [n for n, ok in (("negative", ctl.get("negative_valid")), ("positive", ctl.get("positive_valid")),
+                              ("simulator_gate", gate.get("valid"))) if ok is not True]
+    if failed:
+        out.append(_item(f"t7:control:{month}", "t7", "TODO", where,
+                         f"T7 {month}: control(s) not valid: {', '.join(failed)}; the read's tests are not usable",
+                         scope="read the controls block of the archive before any layer is read"))
+    flips = []
+    if prev is not None:
+        for k in T7_TESTED:
+            a, b = _t7_sign(prev.get("tests", {}).get(k, {})), _t7_sign(tests.get(k, {}))
+            if a and b and a != b:
+                flips.append(k)
+    if flips:
+        out.append(_item(f"t7:flip:{month}", "t7", "INFO", where,
+                         f"T7 {month}: sign flipped against the previous read for {', '.join(flips)} "
+                         "(reported as instability; R117 a: reporting only, no decision moves)"))
+    r9 = read.get("t7_line", {}).get("r9", {}).get("by", {}).get("all", {})
+    looks = read.get("t7_line", {}).get("m9_looks", {}).get("count")
+    out.append(_item(f"t7:read:{month}", "t7", "INFO", where,
+                     f"T7 {month} read {read.get('read_date')}: M9 look {looks}, excess {r9.get('excess')} "
+                     f"p {r9.get('p_live_mean')} (day-clustered {r9.get('p_day_cluster_excess')}); "
+                     f"layers firing: {', '.join(fired) or 'none'}"))
+    return out
+
+
+def monthly_items(now: datetime, reads_dir: Path | None = None) -> list[dict]:
+    """The T7 archive per month from T7_MONTHLY_START: a read is due from the 20th (TODO in its month, WARNING once the
+    month has passed unfiled); a filed read shows the act rule evaluated, its controls and the sign-flip half."""
+    reads_dir = reads_dir or T7_READS
+    today = now.astimezone(NY).date()
+    current = today.isoformat()[:7]
+    y, m = map(int, T7_MONTHLY_START.split("-"))
+    out, prev = [], None
+    while f"{y:04d}-{m:02d}" <= current:
+        month = f"{y:04d}-{m:02d}"
+        f = reads_dir / f"{month}.json"
+        if f.exists():
+            try:
+                read = json.loads(f.read_text())
+            except (OSError, ValueError) as e:
+                out.append(_item(f"t7:unreadable:{month}", "t7", "WARNING", _t7_where(f),
+                                 f"T7 {month}: archive unreadable ({e})"))
+                read = None
+            if read is not None:
+                out += _t7_month_items(month, read, prev, _t7_where(f))
+            prev = read
+        else:
+            if month < current:
+                out.append(_item(f"t7:missing:{month}", "t7", "WARNING", _t7_where(f),
+                                 f"T7 {month}: no monthly read archived; the month has passed",
+                                 scope=f"run rejected_candidates_2026_10 OUT.json --unit event --end latest --archive "
+                                       f"--month {month} (the read is today's; the file is the missed month's)"))
+            elif today.day >= T7_DUE_DAY:
+                out.append(_item(f"t7:due:{month}", "t7", "TODO", _t7_where(f),
+                                 f"T7 {month}: monthly read due from the {T7_DUE_DAY}th, not archived",
+                                 scope="venv/bin/python -m backend.backtest.rejected_candidates_2026_10 OUT.json "
+                                       "--unit event --end latest --archive (about 6 min)"))
+            prev = None
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
 # ── demo book halted ──────────────────────────────────────────────────────────
 
 def demo_halt_items(now: datetime, db: Path | None = None) -> list[dict]:
@@ -805,7 +906,7 @@ def throughput(prev: dict, kept: list[dict], excepted: list[dict], today: str) -
     # The go section's INFO lines are a weekly status, not action items (2026-12-03): carried every week, they would
     # become the "oldest" item and the carried count. Its TODO and WARNING are action items.
     def _action(i: dict) -> bool:
-        return i.get("section") != "config" and not (i.get("section") == "go" and i.get("severity") == "INFO")
+        return i.get("section") != "config" and not (i.get("section") in ("go", "t7") and i.get("severity") == "INFO")
     acted = [i for i in kept if _action(i)]
     before = {i["key"] for i in prev.get("items", []) if _action(i)}
     now_keys = {i["key"] for i in acted}
@@ -841,7 +942,7 @@ def build(write: bool = False, now: datetime | None = None, db: Path | None = No
     snap = config_snapshot()
     items = (act_items() + findings_items() + todo_items() + parity_items(db) + config_items(prev.get("config"), snap, since=prev.get("generated_at"),
                                                                             since_commit=prev.get("host_commit"))
-             + weekly_items(now) + demo_halt_items(now, db) + catch_up_items(now, db) + signal_items() + go_items()
+             + weekly_items(now) + monthly_items(now) + demo_halt_items(now, db) + catch_up_items(now, db) + signal_items() + go_items()
              + retirement_items(today))
     excepted = []
     kept = []
@@ -865,8 +966,8 @@ def build(write: bool = False, now: datetime | None = None, db: Path | None = No
     bundle = {"generated_at": now.isoformat(), "host_commit": commit, "items": kept,
               "excepted": excepted, "config": snap, "throughput": throughput(prev, kept, excepted, today),
               "counts": {**{s: sum(1 for i in kept if i["section"] == s)
-                            for s in ("act", "findings", "todos", "parity", "config", "weekly", "book", "signals",
-                                      "go", "retirement")},
+                            for s in ("act", "findings", "todos", "parity", "config", "weekly", "t7", "book",
+                                      "signals", "go", "retirement")},
                          "no_scope": sum(1 for i in kept if not i["scope"])}}
     if write:
         STATE.mkdir(parents=True, exist_ok=True)
@@ -881,7 +982,9 @@ def render_text(b: dict) -> str:
     names = {"act": "ACT: OPEN CRITICALS (leave only by an action: fixed, scoped or dated)",
              "findings": "AUDIT FINDINGS (non-INFO)", "todos": "TODO MARKERS",
              "parity": "SIGNALS WITH NO READER", "config": "CONFIG CHANGED SINCE LAST BUNDLE",
-             "weekly": "WEEKLY REPORT READ", "book": "DEMO BOOK HALTED (no comparison data while it stands)",
+             "weekly": "WEEKLY REPORT READ",
+             "t7": "T7 MONTHLY READ (act rule evaluated; a layer firing or a failed control asks for a ruling)",
+             "book": "DEMO BOOK HALTED (no comparison data while it stands)",
              "signals": "SIGNAL REGISTER (open hypotheses)",
              "go": "GO-CRITERION PROGRESS (R030: G1-G6 at 100 % with thresholds set meets it; G7 may stay below)",
              "retirement": "RETIREMENT (quiet and unarmed checks)"}
