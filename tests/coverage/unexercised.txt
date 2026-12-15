@@ -130,14 +130,8 @@ backend/backtest/engine.py::_sector_exposure	other
 backend/backtest/engine.py::_spy_data_on	other
 backend/backtest/engine.py::_vix_on	other
 backend/backtest/engine.py::run	other
-backend/backtest/engine_fast.py::_download_all	other
-backend/backtest/engine_fast.py::_load_signal_cache	other
-backend/backtest/engine_fast.py::_save_signal_cache	other
-backend/backtest/engine_fast.py::precompute	other
 backend/backtest/etf_penalty_sweep.py::_fmt	other
 backend/backtest/etf_penalty_sweep.py::main	other
-backend/backtest/exit_rules.py::ParityStats.reset	other
-backend/backtest/exit_rules.py::ParityStats.summary	other
 backend/backtest/exits_atr_2026_10.py::_job	other
 backend/backtest/exits_atr_2026_10.py::by_quintile	other
 backend/backtest/exits_atr_2026_10.py::card_window	other

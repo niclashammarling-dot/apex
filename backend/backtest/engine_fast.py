@@ -1297,10 +1297,9 @@ def _mark_to_market_fast(
 # ── Shared helpers (unchanged from original engine) ───────────────────────────
 
 def _download_all(tickers: list[str], start: date, end: date) -> pd.DataFrame:
-    import hashlib
-    from pathlib import Path
-
-    cache_dir = Path(__file__).parent.parent.parent / "data" / "backtest_cache"
+    # The signal cache's directory (data/backtest_cache), read at call time so a test can point it away from data/
+    # (ratchet round 6, 2026-12-15; until then the path was built here and could not be).
+    cache_dir = _SIGNAL_CACHE_DIR
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     key_str   = ",".join(sorted(tickers)) + f"|{start}|{end}"
