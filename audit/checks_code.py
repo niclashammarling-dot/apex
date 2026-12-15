@@ -1659,6 +1659,17 @@ def check106(census_dir: Path | None = None, treatments: Path | None = None, gap
             flag(106, name, "WARNING", where, f"{w}: census written under engine digest {cov.get('engine_digest')}, "
                  f"now {digest}; re-run precompute for the window")
         diffs = cv.compare(cov, stated)
+        # A builder's except branch fills (SPY 0.0, VIX 0.0, ETF 1.0) or skips a row (engine defaults row,
+        # 2026-12-15). A census before that build has no count: said, not read as 0. None for the signal cache:
+        # loaded from disk, not counted on this precompute.
+        handled = cov.get("handled_exceptions")
+        if handled is None:
+            diffs = diffs + ["handled exceptions not counted (census before 2026-12-15); re-run precompute"]
+        else:
+            taken = {k: v for k, v in handled.items() if v}
+            if taken:
+                diffs = diffs + [f"builder exceptions handled with a fill or a skipped row: {taken}; read the "
+                                 f"precompute log for the cause before a result from {w} is read"]
         for line in diffs:
             flag(106, name, "WARNING", where, f"{w}: {line}")
         if not diffs:

@@ -114,7 +114,7 @@ def attach(pre: dict, write: bool = True) -> dict:
     """Census and measurement onto `pre["coverage"]`; with `write`, also the window's file for CHECK 106."""
     gaps = census(pre)
     cov = {"window": list(pre["window"]), "engine_digest": engine_digest(), "gaps": gaps,
-           "measured": measure(pre, gaps)}
+           "measured": measure(pre, gaps), "handled_exceptions": pre.get("handled_exceptions")}
     pre["coverage"] = cov
     if write:
         CENSUS_DIR.mkdir(parents=True, exist_ok=True)

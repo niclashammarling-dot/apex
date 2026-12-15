@@ -630,6 +630,17 @@ def _save_signal_cache(cache: dict, key: str) -> None:
         logger.warning(f"Signal cache save failed (continuing without persistence): {e}")
 
 
+# ── Handled exceptions in the cache builders (2026-12-15, engine defaults row) ──────────────────────────────────────
+# Each builder's except branch writes a fill (SPY 0.0, VIX 0.0, ETF 1.0) or skips the row. The 12-04 workshop measured 0
+# on both battery windows, by hand; this keeps the count on every precompute, so a fill is never taken silently
+# (precompute -> pre["coverage"]["handled_exceptions"] -> CHECK 106 WARNING when not 0). Values are unchanged.
+_HANDLED: dict[str, int] = {}
+
+
+def _handled(builder: str) -> None:
+    _HANDLED[builder] = _HANDLED.get(builder, 0) + 1
+
+
 # ── Precompute (optimizer helper) ────────────────────────────────────────────
 
 def window_days(precomputed: dict, start: date, end: date) -> list[date]:
@@ -674,6 +685,7 @@ def precompute(start_date: str, end_date: str) -> dict:
     raw_data = _download_all(all_tickers, lookback_start, end)
     if raw_data.empty:
         raise RuntimeError("Failed to download historical data for precompute")
+    _HANDLED.clear()
 
     ticker_sector = {
         t: sector
@@ -694,6 +706,7 @@ def precompute(start_date: str, end_date: str) -> dict:
 
     sig_key      = _signal_cache_key(all_tickers, start, end)
     signal_cache = _load_signal_cache(sig_key)
+    built_signals = signal_cache is None
     if signal_cache is None:
         logger.info("precompute: building signal cache (not cached)…")
         signal_cache = _build_signal_cache(
@@ -701,6 +714,13 @@ def precompute(start_date: str, end_date: str) -> dict:
             spy_cache, etf_cache, trading_days,
         )
         _save_signal_cache(signal_cache, sig_key)
+    handled = {"price_cache": 0, "spy_cache": 0, "etf_cache": 0, "vix_cache": 0, "rs_cache": 0, "signal_cache": 0,
+               **_HANDLED}
+    if not built_signals:
+        handled["signal_cache"] = None          # loaded from disk: its builder did not run here, so not counted
+    if any(handled.values()):
+        logger.warning(f"precompute: builder exceptions handled with a fill or a skipped row: "
+                       f"{ {k: v for k, v in handled.items() if v} }")
 
     logger.info(f"precompute: complete — {len(signal_cache)} signal cache entries")
     pre = {
@@ -716,6 +736,7 @@ def precompute(start_date: str, end_date: str) -> dict:
         "vix_cache":     vix_cache,
         "rs_cache":      rs_cache,
         "signal_cache":  signal_cache,
+        "handled_exceptions": handled,
     }
     # Coverage census (2026-12-07, ruled 2026-12-04): the window's gap days per input and what each consumer holds on
     # them, on pre["coverage"] and in data/backtest_coverage/ for CHECK 106 (backend/backtest/coverage.py).
@@ -755,6 +776,7 @@ def _build_price_cache(
                 if not math.isnan(price):
                     cache[(ticker, d_str)] = float(price)
         except Exception:
+            _handled("price_cache")
             continue
     return cache
 
@@ -782,8 +804,10 @@ def _build_spy_cache(
                 regime = 0.03 if price > ma else -0.03
                 cache[d.isoformat()] = {"regime": regime, "return_20d": r20 if not math.isnan(r20) else 0.0}
             except Exception:
+                _handled("spy_cache")
                 cache[d.isoformat()] = {"regime": 0.0, "return_20d": 0.0}
     except Exception:
+        _handled("spy_cache")
         for d in trading_days:
             cache[d.isoformat()] = {"regime": 0.0, "return_20d": 0.0}
     return cache
@@ -816,8 +840,10 @@ def _build_etf_cache(
                     else:
                         cache[(etf, d.isoformat())] = 1.0 if price >= ma else 0.85
                 except Exception:
+                    _handled("etf_cache")
                     cache[(etf, d.isoformat())] = 1.0
         except Exception:
+            _handled("etf_cache")
             for d in trading_days:
                 cache[(etf, d.isoformat())] = 1.0
     return cache
@@ -835,8 +861,10 @@ def _build_vix_cache(
             try:
                 cache[d.isoformat()] = float(closes.asof(pd.Timestamp(d)))
             except Exception:
+                _handled("vix_cache")
                 cache[d.isoformat()] = 0.0
     except Exception:
+        _handled("vix_cache")
         pass
     return cache
 
@@ -873,8 +901,10 @@ def _build_rs_cache(
                         tr > er if not (math.isnan(tr) or math.isnan(er)) else True
                     )
                 except Exception:
+                    _handled("rs_cache")
                     cache[(ticker, d.isoformat())] = True
         except Exception:
+            _handled("rs_cache")
             for d in trading_days:
                 cache[(ticker, d.isoformat())] = True
     return cache
@@ -964,8 +994,10 @@ def _build_signal_cache(
                                          trd["trend_score"], rs["rs_score"], etf_mult),
                     }
                 except Exception:
+                    _handled("signal_cache")
                     continue
         except Exception:
+            _handled("signal_cache")
             continue
 
     logger.info(f"Signal cache: {len(cache)} entries for {total} tickers × {len(trading_days)} days")

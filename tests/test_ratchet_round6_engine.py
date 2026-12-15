@@ -117,6 +117,9 @@ def test_precompute_reads_the_saved_signal_cache_and_a_code_change_rebuilds_it(c
     with patch.object(ef, "_build_signal_cache", side_effect=AssertionError("must load from disk")):
         second, _ = _precompute()
     assert second["signal_cache"] == first["signal_cache"]
+    assert first["handled_exceptions"] == {k: 0 for k in first["handled_exceptions"]}
+    assert first["coverage"]["handled_exceptions"] == first["handled_exceptions"]
+    assert second["handled_exceptions"]["signal_cache"] is None          # loaded from disk: not counted, never 0
     # an edit to the signal code is a new key: the old pickle is not read (2026-09-16)
     with patch.object(ef, "_signal_code_hash", return_value="edited0"), \
          patch.object(ef, "_build_signal_cache", return_value={"rebuilt": True}) as build:

@@ -279,8 +279,10 @@ NOISE_FLOOR = {
     "kept_sigma": 2.9,
     "discarded": [0] * 20,
     "roster": {"n_tickers": 103, "hash": "6fa09571"},   # scripts/noise_floor_runs.py roster(); not in the key
-    "objective_hash": "d549fd9e",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14, 2026-12-15 (below)
+    "objective_hash": "b395fa1a",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14, 2026-12-15 x2 (below)
 }
+# Re-keyed 2026-12-15 a second time (d549fd9e -> b395fa1a): the engine defaults row added a counter call to each cache
+# builder's except branch (_handled); every fill and skip is unchanged, so no run can differ.
 # Re-keyed 2026-12-15 without a re-measurement (2eae53ca -> d549fd9e): ratchet round 6 made engine_fast._download_all
 # read _SIGNAL_CACHE_DIR instead of building the same path locally (and dropped two local imports the module already
 # has). The two paths are equal (evaluated 2026-12-15), and the cache directory decides no value, so no run can differ.

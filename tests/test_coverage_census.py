@@ -29,7 +29,9 @@ def _pre(launch: date | None = LAUNCH) -> dict:
             "sector_etf": sector_etf, "trading_days": days, "price_cache": ef._build_price_cache(raw, all_tickers, days),
             "ohlc_cache": build_ohlc_cache(raw, all_tickers), "spy_cache": spy, "etf_cache": etf,
             "vix_cache": ef._build_vix_cache(raw, days), "rs_cache": ef._build_rs_cache(raw, ticker_sector, sector_etf, days),
-            "signal_cache": ef._build_signal_cache(raw, ticker_sector, sector_etf, spy, etf, days)}
+            "signal_cache": ef._build_signal_cache(raw, ticker_sector, sector_etf, spy, etf, days),
+            "handled_exceptions": {k: 0 for k in ("price_cache", "spy_cache", "etf_cache", "vix_cache", "rs_cache",
+                                                  "signal_cache")}}
 
 
 @pytest.fixture(scope="module")
@@ -145,3 +147,27 @@ def test_check106_on_the_committed_register_and_rows():
     rows = {r["row"] for r in gap_rows()}
     stated = json.loads(cv.TREATMENTS.read_text())["treatments"]
     assert stated and all(str(t["row"]) in rows for t in stated)
+
+
+
+def test_check106_warns_on_a_handled_builder_exception_and_on_a_census_without_the_count(gap_pre, monkeypatch, tmp_path):
+    # Engine defaults row (2026-12-15): a builder's except branch fills or skips; CHECK 106 says so, never silent.
+    taken = {**gap_pre["coverage"], "handled_exceptions": {**gap_pre["coverage"]["handled_exceptions"], "vix_cache": 3}}
+    out = _run106(monkeypatch, tmp_path, taken, _stated(gap_pre))
+    assert [s for s, _ in out] == ["WARNING"] and "'vix_cache': 3" in out[0][1]
+    old = {k: v for k, v in gap_pre["coverage"].items() if k != "handled_exceptions"}
+    out = _run106(monkeypatch, tmp_path, old, _stated(gap_pre))
+    assert [s for s, _ in out] == ["WARNING"] and "not counted" in out[0][1]
+    loaded = {**gap_pre["coverage"], "handled_exceptions": {**gap_pre["coverage"]["handled_exceptions"],
+                                                            "signal_cache": None}}
+    assert [s for s, _ in _run106(monkeypatch, tmp_path, loaded, _stated(gap_pre))] == ["INFO"]
+
+
+def test_a_builder_exception_is_counted_and_its_fill_unchanged(monkeypatch):
+    import pandas as pd
+    ef._HANDLED.clear()
+    raw = synthetic_raw()
+    days = ef._trading_days(START, END, raw)
+    monkeypatch.setattr(pd.Series, "asof", lambda self, ts: (_ for _ in ()).throw(KeyError("boom")))
+    vix = ef._build_vix_cache(raw, days[:3])
+    assert set(vix.values()) == {0.0} and ef._HANDLED["vix_cache"] == 3          # the fill as before, now counted
