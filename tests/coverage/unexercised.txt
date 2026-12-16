@@ -441,7 +441,6 @@ backend/routers/signals_router.py::seed_drift_baselines	money
 backend/routers/signals_router.py::update_demo_settings	money
 backend/routers/signals_router.py::update_live_settings	money
 backend/routers/signals_router.py::wallet_equity	money
-backend/scheduler.py::_check_missed_calibration	money
 backend/scheduler.py::_check_missed_live_exits	money
 backend/scheduler.py::_check_missed_sentiment_prefetch	money
 backend/scheduler.py::_check_missed_weekly_report	money
@@ -464,9 +463,7 @@ backend/sentiment/sentiment_prefetch.py::_write_cache	money
 backend/sentiment/sentiment_prefetch.py::get_combined_content	money
 backend/sentiment/sentiment_prefetch.py::run	money
 backend/ticker_threshold_calibration.py::_mark_calibrated	money
-backend/ticker_threshold_calibration.py::_outcome_thresholds	money
 backend/ticker_threshold_calibration.py::_this_week_label	money
-backend/ticker_threshold_calibration.py::calibrate	money
 backend/ticker_threshold_calibration.py::print_calibration_report	money
 backend/ticker_threshold_calibration.py::print_calibration_report.<locals>.p	money
 backend/ticker_threshold_calibration.py::was_calibrated_this_week	money

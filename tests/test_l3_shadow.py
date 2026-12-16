@@ -76,7 +76,8 @@ def test_thresholds_store_load_and_record(monkeypatch):
         seen["since"] = since
         return {"Technology": 0.61, "Energy": 0.55}
     monkeypatch.setattr("backend.ticker_threshold_calibration.thresholds", fake_thresholds)
-    monkeypatch.setattr("backend.live_config.get_live_config", lambda: {"live_account_since": "2026-07-07"})
+    from tests.book_cfg import live_cfg
+    monkeypatch.setattr("backend.live_config.get_live_config", lambda: live_cfg(live_account_since="2026-07-07"))
     assert l3_shadow.load(week) is None
     l3_shadow.ensure_this_week(week)
     assert seen["since"] == "2026-07-07" and l3_shadow.load(week) == {"Technology": 0.61, "Energy": 0.55}
