@@ -55,6 +55,9 @@ finish() {  # $1 rc, $2 selection text, $3 ratchet rc
     fi
     [ $ok -eq 1 ]
 }
+# A test that stops for 5 minutes writes every thread's stack into the log (2026-12-16: two 40-minute hangs at 96 %
+# were blind until a rerun with this set named yf.download). Kept if the caller set PYTEST_ADDOPTS.
+export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:--o faulthandler_timeout=300}"
 run_full() {  # $1 change-gate base
     "$py" -m pytest -q -rsfE -p no:cacheprovider \
         > "$out" 2>&1 < /dev/null \

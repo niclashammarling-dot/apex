@@ -324,7 +324,18 @@ def _never_reach_yahoo(request):
             raise YahooReachedInTest(f"test called Yahoo ({method} {str(url)[:80]}); patch the price fetch")
         return real(self, method, url, *args, **kwargs)
 
-    with patch.object(cr.Session, "request", _refuse):
+    # yf.download fetches in worker threads and then waits until every ticker has a result; a refusal raised in a
+    # worker kills that thread silently and the wait never ends. A full local run hung 40 minutes twice on it
+    # (2026-12-16: a leaked OPEN trade sent test_weekly_render_stored into yf.download). Forced single-threaded,
+    # the refusal reaches the test that made the call.
+    import yfinance as yf
+    real_download = yf.download
+
+    def _download_in_this_thread(*args, **kwargs):
+        kwargs["threads"] = False
+        return real_download(*args, **kwargs)
+
+    with patch.object(cr.Session, "request", _refuse), patch.object(yf, "download", _download_in_this_thread):
         yield reached               # the guard's own control test clears what it provoked
     assert not reached, f"test called Yahoo: {reached}"
 

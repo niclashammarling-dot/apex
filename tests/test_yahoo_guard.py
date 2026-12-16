@@ -28,3 +28,24 @@ def test_other_hosts_pass_through_to_the_real_request(_never_reach_yahoo):
     with pytest.raises(Exception) as e:
         cr.Session().get("http://127.0.0.1:9/", timeout=2)       # nothing listens on port 9: refused, not guarded
     assert not _refused(e) and not _never_reach_yahoo
+
+
+def test_a_threaded_multi_ticker_download_is_refused_not_hung(_never_reach_yahoo):
+    """2026-12-16: yf.download's worker threads swallowed the refusal and its wait never ended (40-minute hang).
+    Run on a daemon thread with a deadline, so the parent (threaded download) fails here instead of hanging."""
+    import threading
+    import yfinance as yf
+    out = {}
+
+    def _call():
+        try:
+            out["r"] = yf.download(["SPY", "QQQ"], period="2d", progress=False, threads=True)
+        except BaseException as e:          # the refusal is a BaseException by design
+            out["e"] = e
+
+    t = threading.Thread(target=_call, daemon=True)
+    t.start()
+    t.join(timeout=30)
+    assert not t.is_alive(), "yf.download hung under the Yahoo guard"
+    assert _never_reach_yahoo                                     # the refusal was recorded
+    _never_reach_yahoo.clear()
