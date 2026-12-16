@@ -116,6 +116,10 @@ def run(root: Path, out: Path, mutate: bool = False, earnings_live: bool = False
     # checkouts compare on the same synthetic day, so a clear calendar keeps the identity read and makes it repeatable.
     if hasattr(l1, "_macro_status"):
         l1._macro_status = lambda *a, **k: ("clear", None)
+    # The market trend (2026-12-16) reads SPY: a real input that would stop every row on a falling day. Held rising, so
+    # the replay compares the code on the same synthetic market (CI 485 went red when SPY was under its average).
+    if hasattr(l1, "_get_market_trend"):
+        l1._get_market_trend = lambda: {"date": str(TODAY - timedelta(days=1)), "close": 110.0, "sma": 100.0, "days": 50}
     earn_mod = l2 or l1
     earn_mod._get_earnings_date = lambda t: (TODAY + timedelta(days=by_ticker[t]["earn"])
                                              if by_ticker[t]["earn"] is not None else None)
