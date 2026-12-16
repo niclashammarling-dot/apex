@@ -19,7 +19,6 @@ audit/checks_code.py::check50	money
 audit/checks_code.py::check58	money
 audit/checks_code.py::check59	money
 audit/checks_code.py::check6	money
-audit/checks_code.py::check60	money
 audit/checks_code.py::check61	money
 audit/checks_code.py::check62	money
 audit/checks_code.py::check76	money
@@ -51,7 +50,6 @@ audit/checks_sector.py::run	money
 audit/fill_reconcile.py::write	money
 audit/mechanical_checks.py::_git_stdout_or_raise	money
 audit/mechanical_checks.py::check32	money
-audit/mechanical_checks.py::emit_state	money
 audit/mechanical_checks.py::main	money
 audit/mechanical_checks.py::merge_state	money
 audit/publish_state.py::_git	money

@@ -156,3 +156,41 @@ def test_idle_is_published_and_the_pyramid_never_reads_it_as_clean(core, monkeyp
     assert state["idle"] == [[90, "L6 REVIEW output after the prompt change", "w", "no prompt change started yet"]]
     states = qm.check_states(state, [90])
     assert states == {"CHECK-90": "idle"} and not qm.answered("CHECK-90", "idle")
+
+
+@pytest.mark.parametrize("module, fn", [
+    ("checks_code", "check3"), ("checks_code", "check12"), ("checks_code", "check59"), ("checks_code", "check62"),
+    ("checks_code", "check76"), ("checks_config", "check4"), ("checks_config", "check9"),
+])
+def test_a_check_whose_source_is_gone_warns_it_did_not_evaluate(core, monkeypatch, tmp_path, module, fn):
+    # Class A: before 2026-12-16 each of these returned bare on a missing tracked file and read as clean.
+    import importlib
+    mod = importlib.import_module(f"audit.{module}")
+    monkeypatch.setattr(mod, "REPO", tmp_path)
+    getattr(mod, fn)()
+    num = int(fn[5:])
+    assert core.findings and {(f[0], f[2]) for f in core.findings} == {(num, "WARNING")}
+    assert all("did not evaluate" in f[4] for f in core.findings)
+
+
+def test_check64_with_one_sector_per_date_warns_and_an_empty_window_is_idle(core, monkeypatch, tmp_path):
+    import sqlite3
+    from datetime import date, timedelta
+    from audit import checks_gate as cg
+    monkeypatch.setattr(cg, "REPO", tmp_path)
+    (tmp_path / "data").mkdir()
+    db = tmp_path / "data/apex.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE sector_posterior_history (date TEXT, sector TEXT, posterior REAL)")
+    con.commit()
+    con.close()
+    cg.check64()
+    assert core.findings == [] and [x[0] for x in core.idle] == [64]       # nothing due: idle, not clean
+    con = sqlite3.connect(db)
+    for i in range(5):
+        con.execute("INSERT INTO sector_posterior_history VALUES (?, 'Energy', 0.5)",
+                    ((date.today() - timedelta(days=i)).isoformat(),))
+    con.commit()
+    con.close()
+    cg.check64()
+    assert [(f[0], f[2]) for f in core.findings] == [(64, "WARNING")] and "one-sector writer" in core.findings[0][4]
