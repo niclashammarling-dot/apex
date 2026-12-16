@@ -141,7 +141,7 @@ def _write_atomic(cfg: dict, source: str = "unknown") -> None:
     config_changes row (2026-11-07, Job 2); a failed record is logged and never blocks the write."""
     try:
         old = json.loads(_CONFIG_PATH.read_text()) if _CONFIG_PATH.exists() else None
-    except Exception:
+    except (OSError, ValueError):
         old = None                                   # unreadable (the corrupt-reset path): every key is new
     _CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=_CONFIG_PATH.parent, suffix=".tmp")

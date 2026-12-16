@@ -669,7 +669,8 @@ def _persist_multiplier_stats(
         if _MULTIPLIER_STATS_PATH.exists():
             try:
                 existing = json.loads(_MULTIPLIER_STATS_PATH.read_text())
-            except Exception:
+            except (OSError, ValueError) as e:
+                logger.warning(f"multiplier stats: {_MULTIPLIER_STATS_PATH.name} unreadable, started over — {e}")
                 existing = {}
 
         if existing.get("date") != today:

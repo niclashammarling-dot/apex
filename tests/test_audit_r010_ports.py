@@ -51,10 +51,18 @@ def test_check8_baseline_new_and_gone(monkeypatch):
                      "backend/z.py::old#1 no longer found: drop the line (the baseline only shrinks)"]
 
 
+def test_check8_a_handler_that_uses_its_exception_records_it_and_one_that_drops_it_is_silent():
+    # 2026-12-16 (R159 b's money-path read): L5's `return {"error": True, "reason": f"... {e}"}` puts the cause on the
+    # gate row, so it is not silent; binding the exception and dropping it still is.
+    src = ("def f():\n    try:\n        x()\n    except Exception as e:\n        return {'error': True, 'reason': str(e)}\n"
+           "def g():\n    try:\n        y()\n    except Exception as e:\n        return None\n")
+    assert cc.silent_broad_excepts(src, "backend/z.py") == ["backend/z.py::g#1"]
+
+
 def test_check8_today_matches_its_baseline(monkeypatch):
     out, skipped = _run(monkeypatch, cc.check8)
     assert not skipped and not [o for o in out if o[1] == "WARNING"]
-    assert any(o[3].startswith("47 silent broad except(s), baseline 47") for o in out)
+    assert any(o[3].startswith("27 silent broad except(s), baseline 27") for o in out)
 
 
 def test_check8_without_its_baseline_is_skipped_by_name(monkeypatch, tmp_path):

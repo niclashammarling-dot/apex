@@ -88,7 +88,8 @@ def _fetch_rss(ticker: str) -> list[str]:
         from backend.data.fetcher_rss import fetch_headlines
         items = fetch_headlines(ticker, max_items=5)
         return [item["headline"] for item in items if item["headline"]]
-    except Exception:
+    except Exception as e:
+        logger.warning(f"L4 SENTIMENT [{ticker}]: RSS headlines not fetched, judged without them — {e}")
         return []
 
 

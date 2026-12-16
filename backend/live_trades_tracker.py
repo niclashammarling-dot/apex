@@ -95,7 +95,8 @@ def _ticker_consecutive_down_days(ticker: str, n: int) -> bool:
             return False
         returns = hist["Close"].pct_change().dropna().values
         return len(returns) >= n and all(r < 0 for r in returns[-n:])
-    except Exception:
+    except Exception as e:
+        logger.warning(f"live regime exit [{ticker}]: down-day history not fetched, counted as not down — {e}")
         return False
 
 

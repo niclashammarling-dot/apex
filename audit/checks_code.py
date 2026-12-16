@@ -1444,7 +1444,13 @@ def _broad(h) -> bool:
 
 
 def _silent(h) -> bool:
-    return not any(k in _ast.unparse(_ast.Module(body=h.body, type_ignores=[])) for k in _LOGS)
+    """No log, raise or flag in the body, and the caught exception is not used there. A handler that reads its bound
+    exception records the cause where it continues (L5's error field on the gate row, protection_health's WARNING item),
+    so it is not silent (2026-12-16, the money-path read of R159 b); one that binds it and drops it still is."""
+    body = _ast.Module(body=h.body, type_ignores=[])
+    if h.name and any(isinstance(n, _ast.Name) and n.id == h.name for n in _ast.walk(body)):
+        return False
+    return not any(k in _ast.unparse(body) for k in _LOGS)
 
 
 def silent_broad_excepts(src: str, rel: str) -> list[str]:

@@ -1244,7 +1244,7 @@ def _ticker_gate_fails(table: str, ticker: str, limit: int) -> list[dict]:
                 failed = [k for k, v in checks.items() if not v.get("pass")]
                 reasons = [checks[k].get("reason", "") for k in failed if checks[k].get("reason")]
                 detail = "leading failed: " + "; ".join(reasons) if reasons else "leading checks failed"
-            except Exception:
+            except (ValueError, TypeError, AttributeError):    # malformed checks JSON: the generic detail stands
                 detail = "leading checks failed"
         stage = (lock_label(owner) if owner is not None
                  else "Executed" if r["gate_decision"] == TRADE_EXECUTED else r["gate_decision"])
@@ -2697,7 +2697,8 @@ def get_latest_sector_scores(as_of: str | None = None) -> dict[str, float]:
     try:
         from backend.ticker_config import tradable_sectors
         missing = sorted(set(tradable_sectors()) - set(scores))
-    except Exception:
+    except Exception as e:
+        logger.warning(f"Sector scores: tradable sectors unreadable, the missing-sector check did not run — {e}")
         missing = []
     if missing:
         logger.warning(f"Sector scores: no snapshot since {floor} for {', '.join(missing)} "
