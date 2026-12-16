@@ -883,6 +883,12 @@ def _check_missed_calibration() -> None:
             calibrate()
         except Exception as e:
             logger.warning(f"Catch-up calibration failed: {e}")
+    # The L3 shadow (2026-12-16): its first week starts at the build, not at the next Sunday calibration.
+    try:
+        from backend import l3_shadow
+        l3_shadow.ensure_this_week()
+    except Exception as e:
+        logger.warning(f"L3 shadow: catch-up not computed — {e}")
 
 
 def _check_missed_sentiment_prefetch() -> None:

@@ -45,11 +45,25 @@ def was_calibrated_this_week() -> bool:
     return _CALIBRATION_MARKER.read_text().strip() == _this_week_label()
 
 
+def thresholds(min_rows: int = 500, since: str | None = None) -> dict[str, float]:
+    """{sector: the higher of p80 and the outcome threshold} over ticker_history (from `since` when given); a sector
+    with fewer than min_rows rows has no entry. Pure: nothing is saved (calibrate saves; the L3 shadow stores its own)."""
+    dist_thresholds    = _distribution_thresholds(min_rows, since)
+    outcome_thresholds = _outcome_thresholds(min_rows, since)
+    out: dict[str, float] = {}
+    for sector in set(dist_thresholds) | set(outcome_thresholds):
+        vals = [t for t in (dist_thresholds.get(sector), outcome_thresholds.get(sector)) if t is not None]
+        out[sector] = round(max(vals), 4)
+    return out
+
+
 def calibrate(min_rows: int = 500) -> dict[str, float]:
     """
     Compute and persist per-sector thresholds.
     Returns {sector: threshold}.
     Skips sectors with fewer than min_rows historical data points.
+    Then the L3 shadow's thresholds from the 07-07 reset are computed and stored beside them, unused (R088 a's
+    shadow week, built 2026-12-16); a failure there is logged and never blocks the calibration.
     """
     from backend.db import save_ticker_thresholds
 
@@ -79,16 +93,22 @@ def calibrate(min_rows: int = 500) -> dict[str, float]:
     save_ticker_thresholds(final)
     _mark_calibrated()
     logger.info(f"Calibration complete — {len(final)} sector thresholds saved")
+    try:
+        from backend import l3_shadow
+        l3_shadow.compute_and_save(min_rows)
+    except Exception as e:
+        logger.warning(f"L3 shadow: thresholds from the 07-07 reset not computed — {e}")
     return final
 
 
-def _distribution_thresholds(min_rows: int) -> dict[str, float]:
-    """p80 of each sector's historical signal score distribution."""
+def _distribution_thresholds(min_rows: int, since: str | None = None) -> dict[str, float]:
+    """p80 of each sector's historical signal score distribution (from `since` when given: the L3 shadow, 2026-12-16)."""
     from backend.db import get_db
     conn = get_db()
     try:
         rows = conn.execute(
-            "SELECT sector, signal_score FROM ticker_history ORDER BY sector, signal_score"
+            "SELECT sector, signal_score FROM ticker_history WHERE (? IS NULL OR day >= ?) ORDER BY sector, signal_score",
+            (since, since),
         ).fetchall()
     finally:
         conn.close()
@@ -109,7 +129,7 @@ def _distribution_thresholds(min_rows: int) -> dict[str, float]:
     return thresholds
 
 
-def _outcome_thresholds(min_rows: int) -> dict[str, float]:
+def _outcome_thresholds(min_rows: int, since: str | None = None) -> dict[str, float]:
     """
     For each sector, find the score above which a ticker most often goes on
     to sustain a run (score stays above that level for 15+ of next 20 trading days).
@@ -127,8 +147,9 @@ def _outcome_thresholds(min_rows: int) -> dict[str, float]:
         rows = conn.execute("""
             SELECT ticker, sector, day, signal_score
             FROM ticker_history
+            WHERE (? IS NULL OR day >= ?)
             ORDER BY ticker, day
-        """).fetchall()
+        """, (since, since)).fetchall()
     finally:
         conn.close()
 

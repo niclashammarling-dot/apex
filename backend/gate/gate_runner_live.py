@@ -461,9 +461,13 @@ def _run(cycle: GateCycle) -> list[dict]:
         lock_codes.put(l0_states, ident, verdict)
 
     stale: list[dict] = []
+    from backend import l3_shadow
+    shadow: list[dict] = []
     candidates = get_l3_score_candidates(threshold=cfg["l3_score_threshold_min"],
                                       sector_thresholds=sector_thresholds,
-                                      stale_out=stale)
+                                      stale_out=stale,
+                                      shadow_thresholds=l3_shadow.for_cycle("Live gate runner"), shadow_out=shadow)
+    l3_shadow.record(cycle.started_at, "live", shadow, "Live gate runner")
     record_stale(cycle, stale, "Live gate runner")
     n_stale_main = len(stale)
     if not candidates:
