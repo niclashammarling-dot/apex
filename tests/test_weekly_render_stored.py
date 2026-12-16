@@ -22,7 +22,10 @@ SNAP = {"week": "2031-W10", "since": "2031-03-03T00:00:00+00:00", "until": "2031
 
 def test_a_stored_week_renders_its_commentary_without_a_model_call():
     insert_weekly_snapshot("2031-W10", SNAP)
-    with patch.object(wr, "_gpt4o_commentary", side_effect=AssertionError("model called")):
+    # No network: open trades another test leaves in the shared DB are valued at cost (2026-12-16, a 40-minute hang
+    # in yfinance on a test ticker).
+    with patch.object(wr, "_gpt4o_commentary", side_effect=AssertionError("model called")), \
+            patch.object(wr, "_fetch_prices", return_value={}):
         plain = wr.render_stored("2031-W10")
     assert "STORED COMMENTARY: Lock 1 Eligibility filtered most candidates." in plain
     assert "Week ending" in plain.splitlines()[0]

@@ -3,7 +3,22 @@ tests/test_wallet.py reached them, a module-level script that fetches live price
 below its 380 entry, neither ran and the function ratchet failed a push on code nobody had touched."""
 from datetime import datetime, timezone
 
+import pytest
+
 from backend import db
+
+
+@pytest.fixture(autouse=True)
+def _remove_rows():
+    """The suite shares one test DB: an OPEN trade left here made test_weekly_render_stored value it through
+    yfinance, which hung on the unknown ticker for the whole 40-minute run (found 2026-12-16)."""
+    yield
+    conn = db.get_db()
+    try:
+        conn.execute("DELETE FROM trades WHERE ticker = 'STAMP'")
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def _open_trade() -> int:
