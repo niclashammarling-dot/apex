@@ -384,7 +384,6 @@ backend/gate/l1_eligibility.py::_get_regime_result	money
 backend/gate/l1_eligibility.py::_get_vix	money
 backend/gate/l4_sentiment.py::_build_prompt	money
 backend/gate/l4_sentiment.py::_call_grok	money
-backend/gate/l4_sentiment.py::_fetch_rss	money
 backend/gate/l4_sentiment.py::evaluate	money
 backend/gate/l5_positioning.py::_check_relative_strength	money
 backend/gate/l6_review.py::_get_anthropic	money
@@ -472,7 +471,6 @@ backend/ticker_threshold_calibration.py::calibrate	money
 backend/ticker_threshold_calibration.py::print_calibration_report	money
 backend/ticker_threshold_calibration.py::print_calibration_report.<locals>.p	money
 backend/ticker_threshold_calibration.py::was_calibrated_this_week	money
-backend/wallet.py::_ticker_consecutive_down_days	money
 backend/weekly_report.py::_this_week_label	other
 backend/weekly_report.py::build_report.<locals>._band	other
 backend/weekly_report.py::was_sent_this_week	other
