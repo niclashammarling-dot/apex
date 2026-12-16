@@ -1117,6 +1117,14 @@ def _order_integrity(since: str) -> dict:
             "entry_no_status": entry_no_status}
 
 
+@router.get("/ops/l3-shadow")
+def get_l3_shadow(days: int = 7):
+    """L3 shadow (R088 a, built 2026-12-16): this week's thresholds from the 07-07 reset beside the live ones, and the
+    tickers the shadow would have added or removed at the candidate filter, per date, book and sector."""
+    from backend import l3_shadow
+    return l3_shadow.summary(days)
+
+
 @router.get("/ops/freshness")
 def get_signal_freshness(days: int = 10):
     """

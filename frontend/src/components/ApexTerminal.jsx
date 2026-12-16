@@ -7,6 +7,7 @@ import NightLog      from "./NightLog.jsx";
 import MarketWindowPanel from "./MarketWindowPanel.jsx";
 import LiveRejectionsPanel from "./LiveRejectionsPanel.jsx";
 import SignalFreshnessPanel from "./SignalFreshnessPanel.jsx";
+import L3ShadowPanel from "./L3ShadowPanel.jsx";
 import EntryFillsPanel from "./EntryFillsPanel.jsx";
 import CriticalLedgerPanel from "./CriticalLedgerPanel.jsx";
 import WeekendBundlePanel from "./WeekendBundlePanel.jsx";
@@ -783,6 +784,15 @@ function TestView({ D }) {
           </div>
           <div className="t-card-body">
             <SignalFreshnessPanel />
+          </div>
+        </div>
+        <div className="t-card">
+          <div className="t-card-head">
+            <div className="t-card-title">L3 SHADOW</div>
+            <div className="t-meta">THRESHOLDS FROM 07-07 · R088 A</div>
+          </div>
+          <div className="t-card-body">
+            <L3ShadowPanel />
           </div>
         </div>
         <div className="t-card">

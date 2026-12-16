@@ -117,3 +117,16 @@ def test_the_window_reaches_ticker_history():
     with patch("backend.db.get_db", return_value=Conn()):
         _distribution_thresholds(500, since="2026-07-07")
     assert "day >= ?" in captured["sql"] and captured["params"] == ("2026-07-07", "2026-07-07")
+
+
+def test_the_card_summary_names_both_thresholds_and_the_disagreements(monkeypatch):
+    when = datetime(2031, 3, 7, 16, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(l3_shadow, "load", lambda now=None: {"Technology": 0.61})
+    monkeypatch.setattr("backend.db.get_ticker_thresholds", lambda: {"Technology": 0.70, "Energy": 0.60})
+    l3_shadow.record("2031-03-07T15:30:00+00:00", "live",
+                     [{"ticker": "SHC", "sector": "Technology", "signal_score": 0.65, "threshold_current": 0.70,
+                       "threshold_shadow": 0.61, "shadow_fallback": False, "verdict": "added"}], "test")
+    s = l3_shadow.summary(7, now=when)
+    assert s["shadow_present"] and {"sector": "Energy", "current": 0.60, "shadow": None} in s["thresholds"]
+    assert {"d": "2031-03-07", "book": "live", "sector": "Technology", "verdict": "added", "n": 1, "cycles": 1} \
+        in s["disagreements"]

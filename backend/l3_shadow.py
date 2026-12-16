@@ -123,3 +123,28 @@ def record(cycle_started_at: str, book: str, rows: list[dict], runner: str) -> N
         return
     logger.info(f"{runner}: L3 shadow {sum(r['verdict'] == 'added' for r in rows)} added, "
                 f"{sum(r['verdict'] == 'removed' for r in rows)} removed")
+
+
+def summary(days: int = 7, now: datetime | None = None) -> dict:
+    """The Test tab's L3 SHADOW card (/api/ops/l3-shadow): this week's thresholds per sector, current and shadow,
+    and per session date, book and sector the distinct tickers the shadow would have added or removed."""
+    from datetime import timedelta
+    from backend.db import get_db, get_ticker_thresholds
+    now = now or datetime.now(timezone.utc)
+    shadow = load(now) or {}
+    current = get_ticker_thresholds()
+    conn = get_db()
+    try:
+        conn.execute(_DDL_ROWS)
+        rows = conn.execute(
+            "SELECT substr(cycle_started_at, 1, 10) AS d, book, sector, verdict, COUNT(DISTINCT ticker) AS n, "
+            "COUNT(*) AS cycles FROM l3_shadow WHERE cycle_started_at >= ? GROUP BY 1, 2, 3, 4 ORDER BY 1 DESC, 2, 3",
+            ((now - timedelta(days=days)).isoformat(),)).fetchall()
+    finally:
+        conn.close()
+    return {
+        "as_of": now.isoformat(), "week": _week(now), "shadow_present": bool(shadow),
+        "thresholds": [{"sector": s, "current": current.get(s), "shadow": shadow.get(s)}
+                       for s in sorted(set(current) | set(shadow))],
+        "disagreements": [dict(r) for r in rows],
+    }
