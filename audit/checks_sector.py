@@ -1104,7 +1104,7 @@ def check71():
     dark, enterable = res["dark_today"], res["enterable"]
     n = len(dark) + len(enterable)
     if not dark:
-        return
+        return  # clean: no sector is dark at the ceiling
     rows = []
     for s in dark:
         st = res["sectors"][s]

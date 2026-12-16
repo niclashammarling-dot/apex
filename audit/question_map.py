@@ -11,7 +11,8 @@ Row states (QUESTIONS.md § Derivation):
   S        signal register first status word; adopted/discarded answered
   GAP      PRODUCTION_GAP parity column first word; yes/closed/n/a answered; a row whose parity cell carries
            `kept: R-nnn (why)` reads "kept", answered (R183: a ruling accepted its measured bound)
-  CHECK    audit/state/latest.json: evaluated with no WARNING/CRITICAL finding answered
+  CHECK    audit/state/latest.json: evaluated with no WARNING/CRITICAL finding answered; `idle` (ran, nothing due to
+           judge, 2026-12-16) is its own state and open, never clean
   PARAM    PARAMETERS.json kind (PARAM-<tier> or PARAM:<name>); reviews live on INDEX (R132). Answered by kind except a
            money-tier chosen value (R183 a, 2026-12-09): "unmeasured", open, until its review records a measurement or
            a ruling keeps it ("kept", answered; PARAMETERS.json `kept: "R-nnn (why)"`)
@@ -128,6 +129,7 @@ def check_ids(text: str) -> list[int]:
 def check_states(state: dict, ids: list[int]) -> dict[str, str]:
     evaluated = {int(x) for x in state.get("evaluated", [])}
     skipped = {int(x[0] if isinstance(x, list) else x) for x in state.get("skipped", [])}
+    idle = {int(x[0]) for x in state.get("idle", [])}
     worst: dict[int, str] = {}
     rank = {"INFO": 0, "WARNING": 1, "CRITICAL": 2}
     for f in state.get("findings", []):
@@ -140,6 +142,8 @@ def check_states(state: dict, ids: list[int]) -> dict[str, str]:
             out[f"CHECK-{n}"] = worst[n].lower()
         elif n in skipped:
             out[f"CHECK-{n}"] = "skipped"
+        elif n in idle:
+            out[f"CHECK-{n}"] = "idle"      # ran, nothing due to judge: not answered (2026-12-16, guard-return class B)
         elif n in evaluated:
             out[f"CHECK-{n}"] = "clean"
         else:

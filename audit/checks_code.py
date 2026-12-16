@@ -13,14 +13,14 @@ read against the vault INDEX tag it quotes.
 import re
 from pathlib import Path
 
-from audit._audit_core import REPO, flag, require_data_file, run_tool
+from audit._audit_core import REPO, flag, nothing_to_judge, require_data_file, require_source, run_tool
 
 
 # ── CHECK 3 — Fractional qty ──────────────────────────────────────────────────
 
 def check3():
     path = REPO / "backend/brokers/alpaca.py"
-    if not path.exists():
+    if not require_source(3, "Fractional qty", path):
         return
     text = path.read_text()
     for i, line in enumerate(text.splitlines(), 1):
@@ -81,7 +81,7 @@ def check12():
 
     demo_file = REPO / "backend/gate/gate_runner.py"
     live_file = REPO / "backend/gate/gate_runner_live.py"
-    if not demo_file.exists() or not live_file.exists():
+    if not all([require_source(12, "L6 REVIEW context parity", p) for p in (demo_file, live_file)]):
         return
 
     LIVE_ONLY: set = {"mode"}
@@ -588,7 +588,7 @@ def check59():
     the lazy pattern.
     """
     path = REPO / "backend/brokers/alpaca.py"
-    if not path.exists():
+    if not require_source(59, "Alpaca SDK imports must be module-level", path):
         return
 
     for i, line in enumerate(path.read_text().splitlines(), start=1):
@@ -616,11 +616,13 @@ def check60():
     import ast
 
     path = REPO / "backend/gate/l5_positioning.py"
-    if not path.exists():
+    if not require_source(60, "L5 POSITIONING futures must specify a timeout", path):
         return
     try:
         tree = ast.parse(path.read_text())
-    except SyntaxError:
+    except SyntaxError as e:
+        flag(60, "L5 POSITIONING futures must specify a timeout", "WARNING", "backend/gate/l5_positioning.py",
+             f"CHECK 60 did not evaluate: the file does not parse ({e})")
         return
 
     fn_node = next(
@@ -629,6 +631,8 @@ def check60():
         None,
     )
     if fn_node is None:
+        flag(60, "L5 POSITIONING futures must specify a timeout", "WARNING", "backend/gate/l5_positioning.py",
+             "CHECK 60 did not evaluate: no function named evaluate (renamed?)")
         return
 
     for node in ast.walk(fn_node):
@@ -684,7 +688,7 @@ def check62():
     import re
 
     path = REPO / "backend/gate/l5_positioning.py"
-    if not path.exists():
+    if not require_source(62, "L5 POSITIONING NoneType guard missing", path):
         return
     text = path.read_text()
 
@@ -890,7 +894,7 @@ def check74():
 
     decaying_functions = tier_a | tier_b
     if not decaying_functions:
-        return
+        return  # clean: no decaying date-comparison function found
 
     iso_date   = re.compile(r'"20\d\d-\d\d-\d\d')
     clock_mock = re.compile(r'patch\([^)]*(date\.today|datetime\.now)')
@@ -904,7 +908,7 @@ def check74():
         rf'monkeypatch\.setattr\(\s*[\w.]+\s*,\s*["\']({_patched})["\']'
         rf'|monkeypatch\.setattr\(\s*["\'][\w.]*\.({_patched})["\']')
     tests_dir  = REPO / "tests"
-    if not tests_dir.exists():
+    if not require_source(74, "Decaying date-comparison test shape", tests_dir):
         return
 
     call_patterns = {name: re.compile(rf'[.\s]{re.escape(name)}\s*\(')
@@ -1012,7 +1016,7 @@ def check76():
     name = "backtest engine parity"
     slow_p = REPO / "backend/backtest/engine.py"
     fast_p = REPO / "backend/backtest/engine_fast.py"
-    if not (slow_p.exists() and fast_p.exists()):
+    if not all([require_source(76, name, p) for p in (slow_p, fast_p)]):
         return
 
     # Layer 1
@@ -1248,7 +1252,7 @@ def check79():
                 if age > hi:
                     past.append((rel, lineno, table, hi, age, _c79_uncalled_accessors(table) if not table.startswith('dated ') else []))
     if not past:
-        return
+        return  # clean: no deferred-replacement marker past its gate
     # Event vs level (2026-09-16): a marker that crossed its gate within the last
     # week is the event — CRITICAL once, while it is news. A marker 17 weeks past
     # a 4–8 week gate is a standing decision item (INDEX.md commitment) and reads

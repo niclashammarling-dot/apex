@@ -13,7 +13,7 @@ from datetime import date
 from itertools import pairwise
 from pathlib import Path
 
-from audit._audit_core import REPO, flag, require_data_file, skipped
+from audit._audit_core import REPO, flag, nothing_to_judge, require_data_file, require_source, skipped
 from backend.gate.lock_codes import upgrade_keys
 
 
@@ -102,7 +102,7 @@ def check25():
     ]
     db_file        = REPO / "backend/db.py"
 
-    if not runner.exists():
+    if not require_source(25, "gate_decision string parity", runner):
         return
 
     # Since lock labels phase 1 (2026-10-26) the emitted codes come from the one table, not a
@@ -144,7 +144,7 @@ def check25():
 
     # Sub-check B: ticker signal strings
     regime_py = REPO / "backend/sector_regime.py"
-    if not regime_py.exists():
+    if not require_source(25, "gate_decision string parity", regime_py):
         return
     regime_text    = regime_py.read_text()
     ticker_signals = set(re.findall(r'(?<!vel_)signal\s*=\s*"([a-z]+)"', regime_text))
@@ -382,13 +382,13 @@ def check38():
         return
 
     if not daily_rows:
-        return
+        return  # clean: an entry fell on the latest day; a gate that wrote nothing is CHECK 85 and 82
 
     active_silent = [row for row in daily_rows if row[2] >= M and row[1] == 0]
     consecutive   = len(active_silent)
 
     if consecutive < N:
-        return
+        return  # clean: fewer silent sessions than the threshold
 
     try:
         conn = sqlite3.connect(db)
@@ -732,7 +732,9 @@ def check64() -> None:
         return
 
     if not rows:
-        return   # no data yet — not a failure
+        nothing_to_judge(64, "bayes_margin drift", "data/apex.db:sector_posterior_history",
+                         "no rows in the window (the writer is watched by CHECK 44 A and 77)")
+        return
 
     from collections import defaultdict
     posts_by_date: dict = defaultdict(dict)
@@ -755,6 +757,8 @@ def check64() -> None:
         dates_checked += 1
 
     if dates_checked == 0:
+        flag(64, "bayes_margin drift", "WARNING", "data/apex.db:sector_posterior_history",
+             f"CHECK 64 did not evaluate: no date in the window holds two sectors ({len(rows)} rows); a one-sector writer?")
         return
 
     if max_margin_seen < SIGNAL_THRESHOLD:
@@ -811,7 +815,7 @@ def check66() -> None:
     tracker = REPO / "backend/live_trades_tracker.py"
     runner  = REPO / "backend/gate/gate_runner_live.py"
     alerts  = REPO / "backend/alerts.py"
-    if not tracker.exists():
+    if not require_source(66, "live position/DB reconciliation integrity", tracker):
         return
 
     text = tracker.read_text()
@@ -1526,10 +1530,12 @@ def check97(now=None) -> None:
     from zoneinfo import ZoneInfo
     bounds = _nyse_session_bounds(now.astimezone(ZoneInfo("America/New_York")).date().isoformat())
     if bounds is None:
+        nothing_to_judge(97, name, "audit/checks_gate.py:_nyse_session_bounds", "not a session day")
         return
     s_open, s_close = (b.astimezone(timezone.utc) for b in bounds)
     horizon = min(now, s_close) - timedelta(minutes=_C97_CYCLES * EXIT_CHECK_INTERVAL)
     if horizon <= s_open:
+        nothing_to_judge(97, name, "audit/checks_gate.py", "too early in the session for the exit-check horizon")
         return
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
@@ -1758,6 +1764,7 @@ def check85() -> None:
         flag(85, name, "WARNING", "audit/checks_gate.py:_c82_session_dates", f"calendar unavailable: {e}")
         return
     if not sessions:
+        nothing_to_judge(85, name, "audit/checks_gate.py:_c82_session_dates", "no session in the window")
         return
     try:
         conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
@@ -1904,6 +1911,7 @@ def check87() -> None:
         flag(87, name, "WARNING", "audit/checks_gate.py:_c82_session_dates", f"calendar unavailable: {e}")
         return
     if not sessions:
+        nothing_to_judge(87, name, "audit/checks_gate.py:_c82_session_dates", "no session in the window")
         return
     d = sessions[-1]
     sched = mcal.get_calendar("NYSE").schedule(start_date=d, end_date=d)
@@ -2133,6 +2141,7 @@ def check90(today: date | None = None) -> None:
     today = today or date.today()
     started = [i for i, c in enumerate(_C90_CHANGES) if c[0] <= today.isoformat()]
     if not started:
+        nothing_to_judge(90, name, "audit/checks_gate.py:_C90_CHANGES", "no prompt change started yet")
         return
     i = started[-1]
     change, review, what, who = _C90_CHANGES[i]

@@ -15,12 +15,45 @@ REPORT  = REPO / "audit" / f"nightly-report-{TODAY}.md"
 findings: list  = []   # (check_num, check_name, sev, file_line, finding)
 triggered: set  = set()
 skipped: list   = []   # (check_num, check_name, file_line, reason) — check did NOT evaluate
+idle: list      = []   # (check_num, check_name, file_line, reason) — check ran, nothing was due to judge (not clean)
 SKIPPED         = "SKIPPED"
 
 
 def flag(check_num: int, check_name: str, sev: str, file_line: str, finding: str) -> None:
     findings.append((check_num, check_name, sev, file_line, finding))
     triggered.add(check_num)
+
+
+def require_source(check_num: int, check_name: str, path: Path) -> bool:
+    """
+    Gate a check on a tracked repo file it reads (source, config, tests/). True if present; if absent, a WARNING
+    that the check did not evaluate, and False so the caller returns.
+
+    Why (2026-12-16, the false-clear review; form ruled 2026-12-08, class A of the guard-return list): fifteen
+    `if not path.exists(): return` guards over tracked files read as clean in the pyramid, so a rename would have
+    turned each check blind and green at once (CHECK 5's shape). A tracked file is never absent by design, so its
+    absence is a WARNING, not require_data_file's SKIPPED (runtime data that CI never has).
+    """
+    if path.exists():
+        return True
+    try:
+        where = str(path.resolve().relative_to(REPO.resolve()))
+    except ValueError:
+        where = str(path)
+    flag(check_num, check_name, "WARNING", where,
+         f"CHECK {check_num} did not evaluate: {where} is gone (renamed or deleted?)")
+    return False
+
+
+def nothing_to_judge(check_num: int, check_name: str, file_line: str, reason: str) -> None:
+    """
+    Record that a check ran and had nothing due to judge (a weekend, no session in its window, a change not yet
+    started). The published state carries it as `idle`, which the pyramid shows as its own state, never as clean.
+
+    Why (2026-12-16; class B of the 2026-12-08 guard-return list, ruled "a state of its own, not clean"): a bare
+    return on "nothing to judge" rendered as clean, the same label as a check that read its data and found it fine.
+    """
+    idle.append((check_num, check_name, file_line, reason))
 
 
 def require_data_file(check_num: int, check_name: str, path: Path, hint: str = "") -> bool:

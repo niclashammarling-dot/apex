@@ -21,7 +21,7 @@ import subprocess
 from pathlib import Path
 from datetime import date
 
-from audit._audit_core import REPO, TODAY, REPORT, findings, triggered, skipped, SKIPPED, flag
+from audit._audit_core import REPO, TODAY, REPORT, findings, triggered, skipped, idle, SKIPPED, flag
 from audit import checks_config, checks_gate, checks_data, checks_sector, checks_code
 
 
@@ -363,11 +363,12 @@ def emit_state(path: Path) -> None:
         "host_commit": _git_stdout_or_raise(["git", "rev-parse", "--short", "HEAD"]).strip(),
         "findings": [list(f) for f in findings],
         "skipped":  [list(s) for s in skipped],
+        "idle":     [list(s) for s in idle],   # ran, nothing due to judge (2026-12-16): its own state, never clean
         "evaluated": sorted(_executed_checks() - {s[0] for s in skipped}),
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=1))
-    print(f"State emitted: {len(findings)} finding(s), {len(skipped)} skipped, "
+    print(f"State emitted: {len(findings)} finding(s), {len(skipped)} skipped, {len(idle)} idle, "
           f"{len(payload['evaluated'])} evaluated → {path}")
 
 

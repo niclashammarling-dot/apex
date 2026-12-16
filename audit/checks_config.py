@@ -10,7 +10,7 @@ import re
 from datetime import date, timedelta
 from pathlib import Path
 
-from audit._audit_core import run_tool, REPO, flag
+from audit._audit_core import run_tool, REPO, flag, require_source
 from backend.gate.lock_codes import upgrade_keys
 
 
@@ -19,7 +19,7 @@ from backend.gate.lock_codes import upgrade_keys
 def check4():
     demo = REPO / "data/demo_config.json"
     live = REPO / "data/live_config.json"
-    if not all(p.exists() for p in [demo, live]):
+    if not all([require_source(4, "Config parity", p) for p in (demo, live)]):
         return
 
     demo_keys = set(upgrade_keys(json.loads(demo.read_text())).keys())
@@ -42,7 +42,7 @@ def check4():
 def check9():
     demo_path = REPO / "data/demo_config.json"
     live_path = REPO / "data/live_config.json"
-    if not demo_path.exists() or not live_path.exists():
+    if not all([require_source(9, "Config value drift", p) for p in (demo_path, live_path)]):
         return
 
     demo = upgrade_keys(json.loads(demo_path.read_text()))

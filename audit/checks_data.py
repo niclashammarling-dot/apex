@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import requests
 
-from audit._audit_core import (REPO, _most_recent_trading_day, flag, last_due_session,
+from audit._audit_core import (REPO, _most_recent_trading_day, flag, last_due_session, nothing_to_judge,
                                require_data_file, skipped)
 
 
@@ -84,6 +84,21 @@ def _ro(db):
     return sqlite3.connect(f"file:{db}?mode=ro", uri=True)
 
 
+def _c17_35_session_day(today: date, num: int, name: str) -> bool:
+    """True on an NYSE session day. Otherwise nothing to judge (idle, not clean). Until 2026-12-16 CHECK 17 and 35
+    returned on `weekday() >= 5`, so a Monday holiday WARNed on a day nothing was due (next 2027-01-18) and a weekend
+    read as clean (false-clear review; guard-return list class B, ruled 2026-12-08)."""
+    try:
+        if _nyse_sessions(today, today):
+            return True
+    except Exception as e:
+        flag(num, name, "WARNING", "audit/checks_data.py:_nyse_sessions", f"CHECK {num} did not evaluate: calendar "
+             f"unavailable ({e})")
+        return False
+    nothing_to_judge(num, name, "audit/checks_data.py:_nyse_sessions", f"{today} is not an NYSE session")
+    return False
+
+
 def check17():
     """
     sentiment_cache must have been populated today (Mon–Fri).
@@ -92,7 +107,7 @@ def check17():
     Only fires on weekdays — cache is intentionally not refreshed on weekends.
     """
     today = date.today()
-    if today.weekday() >= 5:
+    if not _c17_35_session_day(today, 17, "Sentiment cache freshness"):
         return
 
     db = REPO / "data/apex.db"
@@ -283,7 +298,7 @@ def check35():
     Uses the 26h staleness window. Only fires on weekdays.
     """
     today = date.today()
-    if today.weekday() >= 5:
+    if not _c17_35_session_day(today, 35, "PCR collection freshness"):
         return
 
     db = REPO / "data/apex.db"
@@ -461,7 +476,8 @@ def check44():
 
     # Sub-check B — bucket switching (only once 20+ dates exist)
     if len(all_dates) < 20:
-        return  # not enough history yet; sub-check B deferred
+        nothing_to_judge(44, name44, "sector_posterior_history", f"sub-check B: {len(all_dates)} dates, needs 20")
+        return
 
     buckets = set()
     for (d,) in all_dates:
@@ -979,6 +995,7 @@ def check77():
     # before it was due.
     last_due = last_due_session("0830", due_offset_sessions=1)
     if last_due is None:
+        nothing_to_judge(77, name, "audit/_audit_core.py:last_due_session", "no session due yet")
         return
     sessions = _nyse_sessions(first, last_due)
     missing  = [s.isoformat() for s in sessions if s.isoformat() not in have]
@@ -1052,6 +1069,7 @@ def check78():
     # the night it failed and first fired one night late.
     last_due = last_due_session("1630", due_offset_sessions=0)
     if last_due is None:
+        nothing_to_judge(78, name, "audit/_audit_core.py:last_due_session", "no session due yet")
         return
     # Completion gate (2026-09-23). The anchor above counts today from 16:30 ET,
     # and this audit publishes at 16:33 — measured slack 87 s against a ~93 s
@@ -1076,10 +1094,12 @@ def check78():
     if done_date != last_due.isoformat():
         prev = last_due_session("1630", due_offset_sessions=1)
         if prev is None:
+            nothing_to_judge(78, name, "audit/_audit_core.py:last_due_session", "no earlier session due")
             return
         last_due = prev
     sessions = _nyse_sessions(first, last_due)
     if not sessions:
+        nothing_to_judge(78, name, "data/lock4_pcr_history", f"no NYSE session in {first}..{last_due}")
         return
     missing = [s.isoformat() for s in sessions if s.isoformat() not in have]
     share   = len(missing) / len(sessions)
