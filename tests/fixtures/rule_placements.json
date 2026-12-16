@@ -358,6 +358,14 @@
     "since": "2026-11-30",
     "split_from": ""
    }
+  ],
+  "market_trend": [
+   {
+    "owner": 1,
+    "source": "l1_eligibility fail_type: SPY's last completed close under its 50-day average, or SPY unreadable",
+    "since": "2026-12-16",
+    "split_from": ""
+   }
   ]
  }
 }

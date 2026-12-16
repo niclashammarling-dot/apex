@@ -144,13 +144,24 @@ def test_both_gate_history_rows_carry_the_score_threshold_under_its_key(monkeypa
 LIVE_PASSED = {K(o, r): PASS for o, r in (
     (0, "halt_m4_drawdown"), (0, "loss_cap"), (0, "halt_m4_expectancy"), (1, "blocklist"), (1, "position_open"),
     (1, "cooloff"), (1, "exit_cooloff"), (1, "exit_cooloff_win"), (1, "notional_too_small"), (1, "price_missing"), (1, "regime"),
-    (1, "vix"), (1, "macro_event"), (2, "earnings"), (3, "threshold"), (1, "macro_pre_event"),
+    (1, "vix"), (1, "market_trend"), (1, "macro_event"), (2, "earnings"), (3, "threshold"), (1, "macro_pre_event"),
     (2, "earnings_near"), (4, "grok"), (5, "leading"), (2, "etf"), (0, "drawdown_guard"), (2, "overflow"),
     (6, "claude"), (2, "sector_cap"))}
 
 
 def test_an_executed_live_row_passes_every_lock():
     assert lock_codes.lock_marks(LIVE_PASSED, "live") == ["pass"] * 7
+
+
+def test_a_row_before_the_market_trend_rule_passes_l1_without_it_and_a_later_row_needs_it():
+    # The rule was added 2026-12-16: an older row could not run it, so its absence leaves L1 ✓; from 12-17 it is
+    # expected, and its absence shows ◐ (lock_codes.ADDED_CHECKS).
+    older = {k: v for k, v in LIVE_PASSED.items() if k != K(1, "market_trend")}
+    rows = [{"rule_states": json.dumps(older), "timestamp": "2026-12-11T14:49:05+00:00"},
+            {"rule_states": json.dumps(older), "timestamp": "2026-12-17T14:49:05+00:00"},
+            {"rule_states": json.dumps(dict(older, **{K(1, "market_trend"): FAIL})), "timestamp": "2026-12-11T14:49:05+00:00"}]
+    marks = [r["lock_states"][1] for r in lock_codes.decorate_rows(rows, "live")]
+    assert marks == ["pass", "partial", "fail"]
 
 
 def test_a_stopped_row_has_one_fail_in_its_owners_column():

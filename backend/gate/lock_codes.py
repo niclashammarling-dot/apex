@@ -143,6 +143,10 @@ RULES: tuple[Rule, ...] = (
     Rule(1, "regime", ("regime", "excluded_sector", "regime_unavailable", "below_leaderboard_cutoff", "regime_floor"),
          source="l1_eligibility fail_type: the regime module's verdict on the sector"),
     Rule(1, "vix", ("vix",), ("l1_eligibility_vix_max",), "l1_eligibility fail_type"),
+    # since: Niclas 2026-12-16 ("A på alla, bara spy"), first session at the backend's restart that day. No config key:
+    # one value for both books, MARKET_TREND_SMA_DAYS in l1_eligibility (PARAMETERS.json); fails closed when unread.
+    Rule(1, "market_trend", ("market_trend",), since="2026-12-16",
+         source="l1_eligibility fail_type: SPY's last completed close under its 50-day average, or SPY unreadable"),
     Rule(1, "macro_event", ("macro_event",), ("l1_eligibility_macro_event_days",), "l1_eligibility fail_type"),
     Rule(1, "macro_pre_event", ("macro_pre_event",), ("l1_eligibility_macro_pre_event_penalty",),
          "l1_eligibility data key; the penalty bites at the score re-test (chain.py)"),
@@ -329,7 +333,7 @@ def expected_checks(lock: int, book: str) -> tuple[str, ...]:
                  if r.owner == lock and r.check and not r.history_only and not r.optional and book in r.books)
 
 
-def lock_marks(states: dict[str, str], book: str) -> list[str | None]:
+def lock_marks(states: dict[str, str], book: str, exempt: frozenset[str] = frozenset()) -> list[str | None]:
     """One mark per lock L0..L6 for a row (Terminal, ruling 2026-10-28: one ✗ per stopped row, in its owner's
     column). "fail" in the stop owner's column; "n/a" when a rule of the lock ran without its input; "pass" when
     every check the book runs passed; "partial" when some ran and others not yet (until phases 4b and 4c a lock's
@@ -344,7 +348,7 @@ def lock_marks(states: dict[str, str], book: str) -> list[str | None]:
             out.append(None)
         elif NO_DATA in mine.values():
             out.append("n/a")
-        elif all(mine.get(k) == PASS for k in expected_checks(n, book)) and FAIL not in mine.values():
+        elif all(mine.get(k) == PASS for k in expected_checks(n, book) if k not in exempt) and FAIL not in mine.values():
             out.append("pass")
         else:
             out.append("partial")
@@ -394,6 +398,17 @@ def reason_label(row: dict) -> str | None:
 EXIT_COOLOFF_WIN_SPLIT = "2026-11-08"
 
 
+# A check added to a lock after a row was written is not expected on it: the row could not run it. Keyed by the rule
+# and the first day rows can carry it; a row before that day without the key reads its lock without it (a row that
+# has the key is read as written). Without this every older row that passed L1 shows ◐.
+ADDED_CHECKS: dict[tuple[int, str], str] = {(1, "market_trend"): "2026-12-17"}
+
+
+def _exempt_before_added(states: dict[str, str], ts: str | None) -> frozenset[str]:
+    return frozenset(rule_key(*r) for r, day in ADDED_CHECKS.items()
+                     if ts and ts < day and rule_key(*r) not in states)
+
+
 def _states_before_split(states: dict[str, str], ts: str | None) -> dict[str, str]:
     exit_key, win_key = rule_key(1, "exit_cooloff"), rule_key(1, "exit_cooloff_win")
     if ts and ts < EXIT_COOLOFF_WIN_SPLIT and exit_key in states and win_key not in states:
@@ -408,7 +423,8 @@ def decorate_rows(rows: list[dict], book: str) -> list[dict]:
             states = json.loads(r.get("rule_states") or "{}")
         except (TypeError, ValueError):
             states = {}
-        r["lock_states"] = lock_marks(_states_before_split(states, r.get("timestamp")), book)
+        r["lock_states"] = lock_marks(_states_before_split(states, r.get("timestamp")), book,
+                                      _exempt_before_added(states, r.get("timestamp")))
         r["badge"] = badge(r)
         r["badge_kind"] = badge_kind(r)
         r["reason_label"] = reason_label(r)

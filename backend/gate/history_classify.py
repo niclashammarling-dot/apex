@@ -83,6 +83,7 @@ GROUP_RULE_LIVE = "2026-06-03T19:00:00"
 # the wordings before the hysteresis band ("< allocation floor") and before the leaderboard cutoff ("not found").
 ELIGIBILITY_FAIL_TYPES: tuple[tuple[str, str], ...] = (
     (r"^VIX=", "vix"),
+    (r"^Market (falling|trend unreadable):", "market_trend"),
     (r"^Macro event blackout", "macro_event"),
     (r"^Earnings on", "earnings"),
     (r"^Sector '[^']*' excluded from entry", "excluded_sector"),

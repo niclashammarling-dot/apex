@@ -44,7 +44,11 @@ def _regime():
     return MagicMock(leaderboard=[entry], leader=SECTOR, date=date.today().isoformat())
 
 
-def _l1(vix=10.0, macro=("clear", None), earnings_in=None, regime=True, shadow=False) -> tuple:
+TREND_UP = {"date": "2026-12-15", "close": 760.0, "sma": 740.0, "days": 50}
+TREND_DOWN = {"date": "2026-12-15", "close": 688.57, "sma": 743.0, "days": 50}
+
+
+def _l1(vix=10.0, macro=("clear", None), earnings_in=None, regime=True, shadow=False, trend=TREND_UP) -> tuple:
     """(L1 ELIGIBILITY's result, L2 RISK's earnings step) for the chain; the earnings rules are their own step since
     phase 4a M2 (2026-11-28). shadow: config.L2_RISK_EARNINGS_SHADOW for this call only. CASES calls this at
     collection, before any fixture, so the mode is a parameter scoped to the call, not module state (default: the
@@ -55,6 +59,7 @@ def _l1(vix=10.0, macro=("clear", None), earnings_in=None, regime=True, shadow=F
         st.enter_context(patch.object(config_module, "L2_RISK_EARNINGS_SHADOW", shadow))
         st.enter_context(patch.object(l1m, "_get_regime_result", return_value=_regime() if regime else None))
         st.enter_context(patch.object(l1m, "_get_vix", return_value=vix))
+        st.enter_context(patch.object(l1m, "_get_market_trend", return_value=trend))
         st.enter_context(patch.object(l1m, "_macro_status", return_value=macro))
         st.enter_context(patch.object(l2m, "_get_earnings_date", return_value=earnings))
         return l1m.evaluate("AAPL", SECTOR, CFG), l2m.earnings_lock("AAPL", CFG, date.today())
@@ -114,7 +119,8 @@ def _run(l1=None, score=0.80, l4=None, l5=None, l6=None, context=None, defer=Tru
                                     defer_l6_review=defer, sector_thresholds=THRESHOLDS)
 
 
-L1_PASSED = {K(1, "regime"): PASS, K(1, "vix"): PASS, K(1, "macro_event"): PASS, K(2, "earnings"): NO_DATA}
+L1_PASSED = {K(1, "regime"): PASS, K(1, "vix"): PASS, K(1, "market_trend"): PASS, K(1, "macro_event"): PASS,
+             K(2, "earnings"): NO_DATA}
 SCORE_PASSED = {K(3, "threshold"): PASS, K(1, "macro_pre_event"): PASS, K(2, "earnings_near"): PASS}
 
 # (id, chain kwargs, stop, rule_states that must hold, read back through the history classifier)
@@ -125,6 +131,11 @@ CASES = [
     ("regime_unavailable", {"l1": _l1(regime=False)}, (1, "regime"), {K(1, "regime"): FAIL}, True),
     ("vix", {"l1": _l1(vix=35.0)}, (1, "vix"), {K(1, "regime"): PASS, K(1, "vix"): FAIL}, True),
     ("vix_no_data", {"l1": _l1(vix=None)}, None, {K(1, "vix"): NO_DATA}, False),
+    # The market trend (2026-12-16): SPY under its 50-day average stops the entry; an unreadable SPY fails closed.
+    ("market_trend", {"l1": _l1(trend=TREND_DOWN)}, (1, "market_trend"),
+     {K(1, "vix"): PASS, K(1, "market_trend"): FAIL}, True),
+    ("market_trend_unreadable", {"l1": _l1(trend=None)}, (1, "market_trend"),
+     {K(1, "vix"): PASS, K(1, "market_trend"): FAIL}, True),
     ("macro_event", {"l1": _l1(macro=("hard_block", "CPI on 2026-11-10 (today)"))}, (1, "macro_event"),
      {K(1, "vix"): PASS, K(1, "macro_event"): FAIL}, True),
     ("earnings", {"l1": _l1(earnings_in=2)}, (2, "earnings"), {K(1, "macro_event"): PASS, K(2, "earnings"): FAIL},

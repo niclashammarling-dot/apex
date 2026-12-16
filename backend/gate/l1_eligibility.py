@@ -32,7 +32,7 @@ from datetime import date
 
 from loguru import logger
 
-from backend.config import EXCLUDED_SECTORS
+from backend.config import EXCLUDED_SECTORS, SPY_TICKER
 from backend.gate.lock_codes import FAIL, NO_DATA, PASS
 from backend.gate import lock_codes
 from backend.gate.types import LockResult
@@ -70,7 +70,8 @@ def evaluate(ticker: str, sector: str, cfg: dict) -> LockResult:
     Checks (in order):
       1. Regime: sector must be in leaderboard above allocation floor
       2. VIX: must be below threshold
-      3. Macro events: must not be within blackout window of FOMC/CPI/NFP
+      3. Market trend: SPY's last completed close must not be under its 50-day average (2026-12-16)
+      4. Macro events: must not be within blackout window of FOMC/CPI/NFP
     The earnings rules follow as L2 RISK's own step (l2_risk.earnings_lock, phase 4a 2026-11-28).
 
     Args:
@@ -180,6 +181,28 @@ def _evaluate(ticker: str, sector: str, cfg: dict, states: dict[str, str]) -> Lo
 
     states["vix"] = PASS if vix is not None else NO_DATA
 
+    # Market trend (Niclas 2026-12-16, "A på alla, bara spy"): no new entry while the market falls. Every rule passed
+    # on GD, LMT and HII 12-11 with SPY 6.2 % under its 50-day average; the locks judge the ticker, none the market.
+    # Fail closed: an unreadable SPY stops the entry with its cause (a money-path input, R090 a), never a pass.
+    trend = _get_market_trend()
+    if trend is None or trend["close"] < trend["sma"]:
+        reason = (f"Market trend unreadable: {MARKET_TREND_TICKER} daily closes not available — failing closed"
+                  if trend is None else
+                  f"Market falling: {MARKET_TREND_TICKER} {trend['close']:.2f} on {trend['date']} under its "
+                  f"{MARKET_TREND_SMA_DAYS}-day average {trend['sma']:.2f} ({trend['close'] / trend['sma'] - 1:+.1%})")
+        return LockResult.fail(
+            lock_id=LOCK_ID,
+            reason=reason,
+            data={
+                "regime_available": True,
+                "adjusted_score":   adjusted_score,
+                "fail_type":        "market_trend",
+                "market_trend":     trend,
+                "vix":              vix,
+            },
+        )
+    states["market_trend"] = PASS
+
     cpi_nfp_blackout = cfg["l1_eligibility_macro_event_days"]
     macro_status, event_desc = _macro_status(today, _FOMC_PRE_EVENT_DAYS, cpi_nfp_blackout)
     if macro_status == "hard_block":
@@ -230,6 +253,7 @@ def _evaluate(ticker: str, sector: str, cfg: dict, states: dict[str, str]) -> Lo
             "regime_leader":    regime_result.leader,
             "regime_date":      regime_result.date,
             "vix":              vix,
+            "market_trend":     trend,
         },
     )
 
@@ -292,6 +316,56 @@ def _find_sector(regime_result, sector: str):
 # block) rather than substituting a default, so the bad read doesn't get
 # masked. 2026-06-04: a single VIX=332.9 read blocked an entire session.
 _VIX_SANITY_CEILING = 100.0
+
+
+# ── Market trend (2026-12-16) ─────────────────────────────────────────────────
+# SPY's last completed daily close against the mean of the 50 completed closes ending there: the bar known at the
+# open, the split read on 12-16 (vault raw/notes/2026-12/2026-12-16-apex-no-lock-reads-the-market-direction.md).
+# Today's partial bar is dropped. Cached 30 minutes like VIX.
+MARKET_TREND_TICKER   = SPY_TICKER
+MARKET_TREND_SMA_DAYS = 50
+_trend_cache: dict = {}
+_trend_lock  = threading.Lock()
+
+
+def market_trend_from_closes(closes, today: date) -> dict | None:
+    """{"date", "close", "sma"} from a date-indexed series of daily closes: the last close before `today` and the
+    mean of the MARKET_TREND_SMA_DAYS closes ending at it. None when fewer closes than that are there."""
+    done = closes[[d.date() < today for d in closes.index]].dropna()
+    if len(done) < MARKET_TREND_SMA_DAYS:
+        return None
+    window = done.iloc[-MARKET_TREND_SMA_DAYS:]
+    return {"date": done.index[-1].date().isoformat(), "close": float(done.iloc[-1]),
+            "sma": float(window.mean()), "days": MARKET_TREND_SMA_DAYS}
+
+
+def _get_market_trend() -> dict | None:
+    with _trend_lock:
+        if _trend_cache.get("expires_at", 0) > time.time():
+            return _trend_cache["value"]
+    try:
+        import yfinance as yf
+        data = yf.download(MARKET_TREND_TICKER, period="6mo", interval="1d", progress=False, auto_adjust=True,
+                           threads=False)
+        closes = data["Close"].squeeze() if not data.empty else None
+        value = market_trend_from_closes(closes, _market_today()) if closes is not None else None
+    except Exception as e:
+        logger.warning(f"L1 ELIGIBILITY: market trend fetch failed — {e}")
+        return None                                  # not cached: the next candidate tries again
+    if value is None:
+        logger.warning(f"L1 ELIGIBILITY: market trend unreadable — fewer than {MARKET_TREND_SMA_DAYS} daily closes")
+        return None
+    with _trend_lock:
+        _trend_cache["value"]      = value
+        _trend_cache["expires_at"] = time.time() + _VIX_TTL
+    return value
+
+
+def _market_today() -> date:
+    """The exchange's date (New York): a bar dated today is today's partial session."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("America/New_York")).date()
 
 
 def _get_vix() -> float | None:
