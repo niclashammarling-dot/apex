@@ -59,6 +59,7 @@ STAGES = {
 }
 _LAYER_OF_RULE = {
     (1, "regime"): "FILTERED_ELIGIBILITY", (1, "vix"): "FILTERED_ELIGIBILITY",
+    (1, "market_trend"): "FILTERED_ELIGIBILITY",   # 2026-12-16: market state, the same stage as VIX
     (1, "macro_event"): "FILTERED_ELIGIBILITY", (2, "earnings"): "FILTERED_ELIGIBILITY",
     (1, "macro_pre_event"): "FILTERED_L1", (2, "earnings_near"): "FILTERED_L1", (3, "threshold"): "FILTERED_L1",
     (4, "grok"): "FILTERED_L2", (4, "unavailable"): "FILTERED_L2", (4, "unavailable_inferred"): "FILTERED_L2",

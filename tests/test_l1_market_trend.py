@@ -36,3 +36,17 @@ def test_a_failed_fetch_is_none_and_not_cached():
     with patch("yfinance.download", side_effect=RuntimeError("down")):
         assert l1m._get_market_trend() is None
     assert "value" not in l1m._trend_cache
+
+
+def test_the_market_day_is_new_york_s():
+    # 00:30 in Stockholm on 12-17 is still 12-16 in New York: the 12-16 bar is then today's, not a completed one.
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 16, 23, 30, tzinfo=ZoneInfo("UTC")).astimezone(tz)
+
+    with patch("datetime.datetime", _Clock):
+        assert l1m._market_today() == date(2026, 12, 16)
