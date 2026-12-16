@@ -51,9 +51,6 @@ BY_CHECK: dict[int, str] = {
          "scores since each addition vs the sector baseline; options per sector — keep the ticker, remove it, or "
          "convert the monitor to event severity (new crossings only; memory: level alerts become wallpaper). Decide "
          "with 64/67/68/69 together."),
-    64: ("BAYES_MARGIN_SIGNAL_THRESHOLD 0.1 never reached in 21 days (max gap 0.077). Scope: find what reads "
-         "bayes_conviction_leader (chain.py); if it never fires, the feature is inert — test-decide the threshold on "
-         "sector_posterior_history (tests decide, not choice) or drop the feature under the profit principle."),
     65: ("Posterior ceiling pin (10-23 read: Healthcare clamped 10-19, 10-20 and 10-22, lr_ipo 4.0 → 2.4 the "
          "dominant term; 10-21 just under). Scope: read the Healthcare IPO-cluster input on the pinned days "
          "(ipo_share, which IPOs) — real IPO activity, or the 2ⁱ family amplifying a small count (apex-moc "

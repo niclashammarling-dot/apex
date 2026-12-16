@@ -51,10 +51,8 @@ from backend.gate import l2_risk, lock_codes
 from backend.gate.lock_codes import FAIL, PASS
 from backend.gate.types import LockResult
 
-# Minimum posterior gap for Bayes divergence to be considered signal vs. noise.
-# Calibrated 2026-07-07 against 25 days of labeled cases: 12/17 disagree days have
-# margin > 0.10; 4 are < 0.05 (noise).  Recalibrate if market regime changes significantly.
-BAYES_MARGIN_SIGNAL_THRESHOLD = 0.10
+# bayes_margin and bayes_conviction_leader left L6's context 2026-12-16 (Niclas, "A på alla"): unmeasured whether
+# they are signal or noise to L6, and noise is worse than nothing (vault 12-16 order § Inkommet 5).
 
 
 @dataclass
@@ -410,25 +408,6 @@ def build_base_context(
         ctx["regime_bayes_adjusted_score"] = entry.adjusted_score if entry else None
         ctx["regime_bayes_rank"]           = entry.rank           if entry else None
         ctx["regime_bayes_qualified"]      = alloc > 0
-
-        # bayes_margin: posterior(conviction_leader) − posterior(market_leader).
-        # 0 when both agree on the leader.  > BAYES_MARGIN_SIGNAL_THRESHOLD means the conviction
-        # layer has meaningfully higher belief in a different sector than the raw-score snapshot.
-        # bayes_conviction_leader is set only when margin exceeds the signal threshold — giving
-        # L6 REVIEW one number to check rather than a boolean that fires most days.
-        market_leader = ctx.get("market_leader")
-        bayes_leader  = regime_bayes_result.leader
-        bayes_posts   = {e.sector: e.posterior for e in regime_bayes_result.leaderboard}
-        if market_leader and bayes_leader and market_leader != bayes_leader:
-            ml_post = bayes_posts.get(market_leader, 0.0)
-            bl_post = bayes_posts.get(bayes_leader, 0.0)
-            margin  = round(bl_post - ml_post, 4)
-        else:
-            margin = 0.0
-        ctx["bayes_margin"] = margin
-        ctx["bayes_conviction_leader"] = (
-            bayes_leader if margin >= BAYES_MARGIN_SIGNAL_THRESHOLD else None
-        )
 
     try:
         fails = gate_history_fn(signal["ticker"], limit=5)

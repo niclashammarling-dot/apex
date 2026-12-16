@@ -141,7 +141,6 @@ backend/drift_monitor.py::CONFIDENCE_FULL
 backend/drift_monitor.py::ROLLING_N
 backend/drift_monitor.py::SEVERITY_HIGH
 backend/drift_monitor.py::SEVERITY_MEDIUM
-backend/gate/chain.py::BAYES_MARGIN_SIGNAL_THRESHOLD
 backend/gate/gate_runner.py::PRE_ROTATION_FLOOR
 backend/gate/gate_runner.py::_MAX_WORKERS
 backend/gate/gate_runner_live.py::_MAX_WORKERS

@@ -173,29 +173,6 @@ def test_a_check_whose_source_is_gone_warns_it_did_not_evaluate(core, monkeypatc
     assert all("did not evaluate" in f[4] for f in core.findings)
 
 
-def test_check64_with_one_sector_per_date_warns_and_an_empty_window_is_idle(core, monkeypatch, tmp_path):
-    import sqlite3
-    from datetime import date, timedelta
-    from audit import checks_gate as cg
-    monkeypatch.setattr(cg, "REPO", tmp_path)
-    (tmp_path / "data").mkdir()
-    db = tmp_path / "data/apex.db"
-    con = sqlite3.connect(db)
-    con.execute("CREATE TABLE sector_posterior_history (date TEXT, sector TEXT, posterior REAL)")
-    con.commit()
-    con.close()
-    cg.check64()
-    assert core.findings == [] and [x[0] for x in core.idle] == [64]       # nothing due: idle, not clean
-    con = sqlite3.connect(db)
-    for i in range(5):
-        con.execute("INSERT INTO sector_posterior_history VALUES (?, 'Energy', 0.5)",
-                    ((date.today() - timedelta(days=i)).isoformat(),))
-    con.commit()
-    con.close()
-    cg.check64()
-    assert [(f[0], f[2]) for f in core.findings] == [(64, "WARNING")] and "one-sector writer" in core.findings[0][4]
-
-
 # ── The registry and the layer map (2026-12-16, Niclas: "Detta måste redas ut för att kartan ska vara ärlig";
 #    "ja gör a": one CHECKS.md parser every reader imports; AST rules as tests, not a periodic audit) ──────────
 
@@ -264,4 +241,5 @@ def test_the_parser_keeps_pending_out_of_the_active_readers():
     with pytest.raises(RegistryUnreadable):
         registry_sections(doc.replace("## Pending Checks", "## Pending"))
     import audit.mechanical_checks as mc
-    assert mc._registry_names()[64] == "bayes_margin drift"
+    names = mc._registry_names()
+    assert 64 not in names and 107 not in names    # both retired 12-16: the field left L6, 107 covered by CHECK 65

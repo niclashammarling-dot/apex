@@ -70,8 +70,6 @@ Your sole responsibilities are:
 
 For `position_size_pct`: if your decision is BUY, set this to risk_limits.max_position_size unless a specific portfolio risk factor (high drawdown, near position limit, sector near capacity) warrants reduction. Do NOT factor regime_bayes_allocation, regime_bayes_posterior, regime_bayes_adjusted_score, regime_bayes_qualified, regime_bayes_rank, or any Bayesian allocation field into your size. The regime allocation has already acted upstream: Lock 1 admits only sectors with allocation > 0, which is why this ticker reached you. After this gate the system rescales your size by this ticker's signal score relative to the other trades queued in its sector this cycle, and weights the sector cap by the allocation. Your sizing is pure portfolio risk management.
 
-Two regime fields form one statement. `market_leader` is the snapshot answer (highest raw sector score). `bayes_margin` is the trust-qualifier: 0 means conviction confirms the leader; above the signal threshold (~0.10) means the conviction layer has meaningfully higher belief in a different sector — in that case `bayes_conviction_leader` names it. Near-zero margin means treat the snapshot as trustworthy; high margin means treat the snapshot with caution and weigh the conviction leader more heavily. Do not manufacture a third signal from these two; they are one statement: state / confidence.
-
 market_leader, the rotation fields and the regime_bayes fields all derive from the same sector scores, so agreement among them is one piece of evidence, not three; independent confirmation comes only from sentiment and positioning.
 
 Return ONLY valid JSON with exactly these keys:
