@@ -463,7 +463,6 @@ backend/sentiment/sentiment_prefetch.py::_get_watchlist_tickers	money
 backend/sentiment/sentiment_prefetch.py::_write_cache	money
 backend/sentiment/sentiment_prefetch.py::get_combined_content	money
 backend/sentiment/sentiment_prefetch.py::run	money
-backend/ticker_threshold_calibration.py::_distribution_thresholds	money
 backend/ticker_threshold_calibration.py::_mark_calibrated	money
 backend/ticker_threshold_calibration.py::_outcome_thresholds	money
 backend/ticker_threshold_calibration.py::_this_week_label	money

@@ -130,3 +130,65 @@ def test_the_card_summary_names_both_thresholds_and_the_disagreements(monkeypatc
     assert s["shadow_present"] and {"sector": "Energy", "current": 0.60, "shadow": None} in s["thresholds"]
     assert {"d": "2031-03-07", "book": "live", "sector": "Technology", "verdict": "added", "n": 1, "cycles": 1} \
         in s["disagreements"]
+
+
+def test_thresholds_take_the_higher_of_the_two_methods(monkeypatch):
+    from backend import ticker_threshold_calibration as tc
+    monkeypatch.setattr(tc, "_distribution_thresholds", lambda m, s=None: {"A": 0.6, "B": 0.5})
+    monkeypatch.setattr(tc, "_outcome_thresholds", lambda m, s=None: {"A": 0.55, "C": 0.7})
+    assert tc.thresholds(500, since="2026-07-07") == {"A": 0.6, "B": 0.5, "C": 0.7}
+
+
+def test_outcome_thresholds_read_the_window_and_find_a_sustained_level():
+    from backend import ticker_threshold_calibration as tc
+    # A level held every day: every candidate level is sustained, so the sweep ends at its top (p95).
+    rows = [{"ticker": f"T{k}", "sector": "S", "day": f"2026-08-{d:02d}", "signal_score": 0.7}
+            for k in range(30) for d in range(1, 31)]
+    captured = {}
+
+    class Conn:
+        def execute(self, sql, params=()):
+            captured["params"] = params
+            return self
+        def fetchall(self):
+            return rows
+        def close(self):
+            pass
+    with patch("backend.db.get_db", return_value=Conn()):
+        out = tc._outcome_thresholds(100, since="2026-07-07")
+    assert captured["params"] == ("2026-07-07", "2026-07-07") and out == {"S": 0.7}
+
+
+def test_calibrate_stores_the_shadow_and_a_shadow_failure_never_blocks_it(monkeypatch):
+    from backend import ticker_threshold_calibration as tc
+    monkeypatch.setattr(tc, "_distribution_thresholds", lambda m, s=None: {"A": 0.6})
+    monkeypatch.setattr(tc, "_outcome_thresholds", lambda m, s=None: {})
+    saved = {}
+    monkeypatch.setattr("backend.db.save_ticker_thresholds", lambda d: saved.update(d))
+    monkeypatch.setattr(tc, "_mark_calibrated", lambda: None)
+    calls = []
+    monkeypatch.setattr(l3_shadow, "compute_and_save", lambda m=500: calls.append(m))
+    assert tc.calibrate() == {"A": 0.6} and saved == {"A": 0.6} and calls == [500]
+    monkeypatch.setattr(l3_shadow, "compute_and_save", lambda m=500: (_ for _ in ()).throw(RuntimeError("db locked")))
+    with patch.object(tc, "logger") as log:
+        assert tc.calibrate() == {"A": 0.6}
+    assert any("db locked" in c[0][0] for c in log.warning.call_args_list)
+
+
+def test_startup_catch_up_computes_the_shadow_week(monkeypatch):
+    from backend import scheduler
+    monkeypatch.setattr("backend.ticker_threshold_calibration.was_calibrated_this_week", lambda: True)
+    calls = []
+    monkeypatch.setattr(l3_shadow, "ensure_this_week", lambda: calls.append(1))
+    scheduler._check_missed_calibration()
+    assert calls == [1]
+    monkeypatch.setattr(l3_shadow, "ensure_this_week", lambda: (_ for _ in ()).throw(RuntimeError("no table")))
+    with patch.object(scheduler, "logger") as log:
+        scheduler._check_missed_calibration()
+    assert "no table" in log.warning.call_args[0][0]
+
+
+def test_the_ops_endpoint_returns_the_summary(monkeypatch):
+    from backend.routers import signals_router
+    monkeypatch.setattr(l3_shadow, "summary", lambda days=7: {"days": days})
+    assert signals_router.get_l3_shadow(3) == {"days": 3}
