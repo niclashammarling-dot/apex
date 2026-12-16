@@ -51,11 +51,13 @@ def _seed_live(lc):
 def test_one_changed_key_gives_one_row_with_old_and_new(book):
     lc, path = book
     _seed_live(lc)
-    n0 = len(_rows())
-    assert n0 > 0 and {r["source"] for r in _rows()} == {"test_seed"}
+    before = _rows()
+    assert before and {r["source"] for r in before} == {"test_seed"}
     cur = lc.get_live_config()["l3_score_threshold_min"]
     lc.set_live_config({"l3_score_threshold_min": cur + 0.01})
-    new = _rows()[: len(_rows()) - n0]
+    # The new rows are the ones not there before, not the top of a ts-ordered list: in the full local run 12-16 a
+    # seed row sorted above the settings row (wall-clock ts; cause unproven, a WSL clock step is the candidate).
+    new = [r for r in _rows() if r not in before]
     assert len(new) == 1 and new[0]["key"] == "l3_score_threshold_min" and new[0]["source"] == "settings"
     assert json.loads(new[0]["old"]) == cur and json.loads(new[0]["new"]) == pytest.approx(cur + 0.01)
 
