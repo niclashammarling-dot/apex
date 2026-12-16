@@ -14,16 +14,14 @@ import ast
 from pathlib import Path
 
 from audit.mechanical_checks import registry_cells
+from audit._audit_core import registry_sections
 
 REPO = Path(__file__).resolve().parent.parent
 UNCONTROLLED_BASELINE = 42
 
 
 def _rows():
-    lines = (REPO / "audit/CHECKS.md").read_text().splitlines()
-    end = lines.index("## Pending Checks")
-    return [registry_cells(l) for l in lines[:end]
-            if l.startswith("| ") and registry_cells(l)[1].isdigit()]
+    return registry_sections((REPO / "audit/CHECKS.md").read_text())["active"]
 
 
 def _node_exists(node: str) -> bool:

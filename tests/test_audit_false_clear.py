@@ -194,3 +194,74 @@ def test_check64_with_one_sector_per_date_warns_and_an_empty_window_is_idle(core
     con.close()
     cg.check64()
     assert [(f[0], f[2]) for f in core.findings] == [(64, "WARNING")] and "one-sector writer" in core.findings[0][4]
+
+
+# ── The registry and the layer map (2026-12-16, Niclas: "Detta måste redas ut för att kartan ska vara ärlig";
+#    "ja gör a": one CHECKS.md parser every reader imports; AST rules as tests, not a periodic audit) ──────────
+
+REPO = AUDIT.parent
+STATE_CALLS = {"flag", "nothing_to_judge", "require_source", "require_data_file", "run_tool"}
+
+
+def wrong_numbers(src: str) -> list[tuple[str, int, str]]:
+    """(function, line, first argument) for each state call inside checkNN whose number is not NN."""
+    out = []
+    for fn in ast.walk(ast.parse(src)):
+        if isinstance(fn, ast.FunctionDef) and re.fullmatch(r"check\d+", fn.name):
+            n = int(fn.name[5:])
+            for c in ast.walk(fn):
+                if (isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id in STATE_CALLS and c.args
+                        and not (isinstance(c.args[0], ast.Constant) and c.args[0].value == n)):
+                    out.append((fn.name, c.lineno, ast.unparse(c.args[0])))
+    return out
+
+
+def test_every_state_call_in_a_check_carries_its_own_number():
+    bad = [(f.name, *w) for f in sorted(AUDIT.glob("checks_*.py")) for w in wrong_numbers(f.read_text())]
+    assert not bad, f"a finding or state filed under another check's number: {bad}"
+
+
+def test_a_state_call_under_another_number_is_caught():
+    src = "def check12():\n    flag(13, 'x', 'WARNING', 'f', 'y')\n    nothing_to_judge(12, 'x', 'f', 'r')\n"
+    assert wrong_numbers(src) == [("check12", 2, "13")]
+
+
+def _sections():
+    from audit._audit_core import registry_sections
+    return registry_sections((AUDIT / "CHECKS.md").read_text())
+
+
+def test_every_executed_check_has_an_active_row_and_every_active_row_runs():
+    import audit.mechanical_checks as mc
+    executed = set(mc._executed_checks())
+    active = {int(c[1]) for c in _sections()["active"]}
+    assert executed - active == set(), f"checks that run with no active CHECKS.md row: {sorted(executed - active)}"
+    assert active - executed == set(), f"active rows no run() calls (retire or move to Pending): {sorted(active - executed)}"
+    pending = {int(c[1]) for c in _sections()["pending"]}
+    assert not pending & executed, f"a Pending number is already a running check: {sorted(pending & executed)}"
+
+
+def test_every_active_check_is_placed_in_a_layer_by_name():
+    from audit import question_map as qm
+    text = (REPO / "audit/QUESTIONS.md").read_text()
+    named = {int(n) for n in re.findall(r"CHECK-(\d+)", text.split("## Layers")[1].split("\n## ")[0])}
+    unplaced = sorted({int(c[1]) for c in _sections()["active"]} - named)
+    assert not unplaced, f"active checks placed in no layer (name them in QUESTIONS.md § Layers): {unplaced}"
+    assert set(qm.check_ids((AUDIT / "CHECKS.md").read_text())) == {int(c[1]) for c in _sections()["active"]}
+
+
+def test_the_parser_keeps_pending_out_of_the_active_readers():
+    """Founding case 2026-12-16: Pending 64 (lr_ticker_balance) sat above "## Retired", so question_map read it
+    active, and `_registry_names` named the built CHECK 64's findings after it."""
+    from audit._audit_core import registry_sections, RegistryUnreadable
+    from audit import question_map as qm
+    doc = ("| # | Name |\n|---|---|\n| 64 | bayes_margin drift | a | b | c | — | — |  |\n"
+           "## Pending Checks\n| 64 | lr_ticker_balance | 2026-07-01 | t | d |\n| 72 | contract | x | y | z | — | — |  |\n"
+           "## Retired Checks\n| 23 | wiring | a | b | c | d |\n")
+    s = registry_sections(doc)
+    assert [c[1] for c in s["active"]] == ["64"] and [c[1] for c in s["pending"]] == ["64", "72"]
+    assert qm.check_ids(doc) == [64]
+    with pytest.raises(RegistryUnreadable):
+        registry_sections(doc.replace("## Pending Checks", "## Pending"))
+    import audit.mechanical_checks as mc
+    assert mc._registry_names()[64] == "bayes_margin drift"

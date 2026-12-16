@@ -118,9 +118,12 @@ def gap_states(text: str) -> dict[str, str]:
 
 
 def check_ids(text: str) -> list[int]:
-    """Active CHECK ids from the registry (the Retired section is left out)."""
-    active = text.split("## Retired")[0]
-    ids = [int(m.group(1)) for m in re.finditer(r"^\| (\d+) \|", active, re.M)]
+    """Active CHECK ids from the registry: the active section only (Pending and Retired left out, 2026-12-16)."""
+    from audit._audit_core import registry_sections, RegistryUnreadable
+    try:
+        ids = [int(c[1]) for c in registry_sections(text)["active"]]
+    except RegistryUnreadable as e:
+        raise RegisterUnread(str(e)) from None
     if not ids:
         raise RegisterUnread(f"{CHECKS}: no CHECK rows parsed")
     return ids

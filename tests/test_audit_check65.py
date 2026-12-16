@@ -191,3 +191,16 @@ def test_no_gap_note_when_every_session_has_a_row(run_check):
     _, detail = run_check([_row("2026-09-22", "Semiconductors", 0.98, 0.63, lr_ticker=4.0),
                            _row("2026-09-23", "Semiconductors", 0.97, 0.61, lr_ticker=4.0)])[0]
     assert "Streak is a floor" not in detail and "Session basis" not in detail
+
+
+def test_lr_ticker_at_the_cap_is_named_when_it_pins_a_sector(run_check):
+    """Positive control 2026-12-16 (vault 12-16 order § Inkommet 6; Niclas: "65: positiv kontroll"). Pending 107
+    (lr_ticker_balance amplification, ex-64) waited for Healthcare at 9 tickers; the 2^i arm is in every sector and
+    six recovering tickers already reach the cap. The value comes from the model's own formula and cap, so this
+    control moves with them: CHECK 65 must name lr_ticker at the ceiling when it pins a sector."""
+    from backend.regime.regime_bayes import _clamp_lr, _lr_ticker_balance, LR_WARN_CEIL
+    raw = _lr_ticker_balance(6, 0, 6)
+    assert raw > LR_WARN_CEIL                       # the amplification is real at 6, not only at 9
+    out = run_check([_row("2026-12-15", "Healthcare", 0.97, 0.62, lr_ticker=_clamp_lr(raw))])
+    assert [sev for sev, _ in out] == ["WARNING"]
+    assert f"dominant lr_ticker={_clamp_lr(raw):g}" in out[0][1] and "escaped calibration" in out[0][1]

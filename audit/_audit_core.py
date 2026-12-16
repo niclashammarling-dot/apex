@@ -6,6 +6,7 @@ globals — all domain modules run in the same process and share this state.
 """
 from datetime import date, timedelta
 from pathlib import Path
+import re
 import subprocess
 
 REPO    = Path(__file__).parent.parent
@@ -17,6 +18,51 @@ triggered: set  = set()
 skipped: list   = []   # (check_num, check_name, file_line, reason) — check did NOT evaluate
 idle: list      = []   # (check_num, check_name, file_line, reason) — check ran, nothing was due to judge (not clean)
 SKIPPED         = "SKIPPED"
+
+
+_CELL_SPLIT = re.compile(r"(?<!\\)\|")
+REGISTRY_HEADINGS = {"pending": "## Pending Checks", "retired": "## Retired Checks"}
+
+
+class RegistryUnreadable(Exception):
+    """audit/CHECKS.md lacks a section heading the readers split on."""
+
+
+def registry_cells(line: str) -> list[str]:
+    """A CHECKS.md table row split into stripped cells on UNESCAPED pipes. Prose in a
+    cell may quote a regex with `\\|` (row 79 does); a plain split("|") shifted every
+    later cell of that row, and only the 2026-09-23 guard kept the writer from
+    rewriting it with its prose read as the files column (found 2026-09-30)."""
+    return [p.strip() for p in _CELL_SPLIT.split(line)]
+
+
+def registry_sections(text: str) -> dict[str, list[list[str]]]:
+    """The one definition of CHECKS.md's sections (2026-12-16): every reader of the registry
+    splits it here, so no two readers can draw the border in different places.
+
+    Before this, question_map read everything above "## Retired" as active (Pending included)
+    while the controls test stopped at "## Pending Checks", and `_registry_names` read the whole
+    file, so Pending 64 (lr_ticker_balance) named the findings of the built CHECK 64
+    (bayes_margin drift). Returns {"active", "pending", "retired"}: the numbered rows of each
+    section as cell lists (registry_cells). A missing heading raises: a reader never guesses."""
+    lines = text.splitlines()
+    try:
+        p = lines.index(REGISTRY_HEADINGS["pending"])
+        r = lines.index(REGISTRY_HEADINGS["retired"])
+    except ValueError as e:
+        raise RegistryUnreadable(f"audit/CHECKS.md: section heading missing ({e})") from None
+    if not p < r:
+        raise RegistryUnreadable("audit/CHECKS.md: Pending must come before Retired")
+
+    def rows(block):
+        out = []
+        for line in block:
+            if line.startswith("|"):
+                cells = registry_cells(line)
+                if len(cells) > 2 and cells[1].isdigit():
+                    out.append(cells)
+        return out
+    return {"active": rows(lines[:p]), "pending": rows(lines[p:r]), "retired": rows(lines[r:])}
 
 
 def flag(check_num: int, check_name: str, sev: str, file_line: str, finding: str) -> None:

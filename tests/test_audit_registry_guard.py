@@ -29,6 +29,9 @@ HEADER = (
     "|---|------|-------|-------------|---------------|----------------|------------|\n"
 )
 
+# The section headings registry_sections splits on (2026-12-16); only rows above Pending carry liveness.
+SECTIONS = "\n## Pending Checks\n\n## Retired Checks\n"
+
 # A plain row: both liveness cells are dates. The writer owns these.
 ROW_PLAIN = "| 1 | Result-dict sync hazard | 2026-03-25 | stale field persisted | backend/db.py | 2026-03-25 | 2026-06-27 |\n"
 # An em-dash row: never triggered. Also writer-owned.
@@ -47,7 +50,7 @@ def _run(tmp_path, monkeypatch, rows: str, triggered: set, skipped: list | None 
     repo = tmp_path / "repo"
     (repo / "audit").mkdir(parents=True, exist_ok=True)
     path = repo / "audit/CHECKS.md"
-    path.write_text(HEADER + rows)
+    path.write_text(HEADER + rows + SECTIONS)
     monkeypatch.setattr(mc, "REPO", repo)
     monkeypatch.setattr(core, "REPO", repo)
     monkeypatch.setattr(core, "findings", [])

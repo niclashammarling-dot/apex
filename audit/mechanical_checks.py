@@ -21,7 +21,8 @@ import subprocess
 from pathlib import Path
 from datetime import date
 
-from audit._audit_core import REPO, TODAY, REPORT, findings, triggered, skipped, idle, SKIPPED, flag
+from audit._audit_core import (REPO, TODAY, REPORT, findings, triggered, skipped, idle, SKIPPED, flag,
+                               registry_cells, registry_sections, RegistryUnreadable)
 from audit import checks_config, checks_gate, checks_data, checks_sector, checks_code
 
 
@@ -142,17 +143,6 @@ def _is_liveness_value(v: str) -> bool:
         return False
 
 
-_CELL_SPLIT = re.compile(r"(?<!\\)\|")
-
-
-def registry_cells(line: str) -> list[str]:
-    """A CHECKS.md table row split into stripped cells on UNESCAPED pipes. Prose in a
-    cell may quote a regex with `\\|` (row 79 does); a plain split("|") shifted every
-    later cell of that row, and only the 2026-09-23 guard kept the writer from
-    rewriting it with its prose read as the files column (found 2026-09-30)."""
-    return [p.strip() for p in _CELL_SPLIT.split(line)]
-
-
 def update_registry():
     checks_path = REPO / "audit/CHECKS.md"
     if not checks_path.exists():
@@ -163,10 +153,20 @@ def update_registry():
     new_lines        = []
     guarded: list = []
     skipped_nums = {s[0] for s in skipped}
+    idle_nums = {s[0] for s in idle}
+    try:
+        registry_sections("\n".join(lines))      # a missing heading: never write blind
+    except RegistryUnreadable as e:
+        flag(18, "Audit pipeline completeness", "CRITICAL", "audit/CHECKS.md",
+             f"registry liveness not written: {e}")
+        return
+    in_active = True
 
     for line in lines:
+        if line == "## Pending Checks":
+            in_active = False                       # only active rows carry liveness (2026-12-16)
         parts = registry_cells(line)
-        if len(parts) >= 9 and parts[1].isdigit():
+        if in_active and len(parts) >= 9 and parts[1].isdigit():
             num  = int(parts[1])
             name, added, prompted, files = parts[2], parts[3], parts[4], parts[5]
             # control (2026-09-30): kept verbatim. This writer used to rebuild every
@@ -184,8 +184,8 @@ def update_registry():
                 guarded.append(num)
                 new_lines.append(line)
                 continue
-            if num in skipped_nums:
-                lt, lc = parts[6], parts[7]      # did not evaluate: neither triggered nor clean
+            if num in skipped_nums or (num in idle_nums and num not in triggered):
+                lt, lc = parts[6], parts[7]      # did not evaluate, or nothing to judge: neither triggered nor clean
             else:
                 lt = today if num in triggered else parts[6]
                 lc = parts[7] if num in triggered else today
@@ -239,10 +239,9 @@ def _registry_names() -> dict:
     names = {}
     path = REPO / "audit/CHECKS.md"
     if path.exists():
-        for line in path.read_text().splitlines():
-            parts = registry_cells(line)
-            if len(parts) >= 4 and parts[1].isdigit():
-                names.setdefault(int(parts[1]), parts[2])
+        sec = registry_sections(path.read_text())
+        for parts in sec["active"] + sec["pending"]:   # an active row's name wins over a Pending one
+            names.setdefault(int(parts[1]), parts[2])
     return names
 
 
