@@ -1117,6 +1117,13 @@ def _order_integrity(since: str) -> dict:
             "entry_no_status": entry_no_status}
 
 
+@router.get("/ops/layers")
+def get_ops_layers():
+    """The Test tab's sub-tabs by layer: each nightly WARNING/CRITICAL on its check's layer, worst level per layer."""
+    from backend import ops_layers
+    return ops_layers.summary()
+
+
 @router.get("/ops/l3-shadow")
 def get_l3_shadow(days: int = 7):
     """L3 shadow (R088 a, built 2026-12-16): this week's thresholds from the 07-07 reset beside the live ones, and the

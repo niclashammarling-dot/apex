@@ -691,151 +691,100 @@ function Alerts({ D }) {
   );
 }
 
+// The Test tab by layer (Inkommet 5 of 2026-12-12, riktning, Niclas: sub-tabs by layer now; non-OK on top). Every
+// card names its layer (QUESTIONS.md § Layers, bottom up) and the CHECKs it shows; /api/ops/layers places each nightly
+// finding on its check's layer. A card whose checks are not OK moves to the top of its tab, and each tab opens with
+// its layer's WARNING/CRITICAL lines. The tab opens on the lowest layer that is not OK.
+const TEST_CARDS = [
+  { layer: "Q-OPS", title: "WEEKEND BUNDLE", meta: "DECIDE AT MAINTENANCE · CHECK 88", checks: [88], body: () => <WeekendBundlePanel /> },
+  { layer: "Q-OPS", title: "MARKET WINDOW", meta: "SESSION COVERAGE · LAUNCHER · CHECK 82, 96", checks: [82, 96], body: () => <MarketWindowPanel /> },
+  { layer: "Q-OPS", title: "NIGHTLY AUDIT", meta: "CRITICAL LEDGER · REPORTS", checks: [], body: (D) => <><CriticalLedgerPanel /><NightLog reports={D.auditReports || []} /></> },
+  { layer: "Q-OPS", title: "LIVE CONFIG", meta: "THE ONLY SOURCE OF LIVE LEVELS · MISSING OR UNREADABLE HALTS ENTRIES (R090)", checks: [], body: () => <LiveConfigPanel /> },
+  { layer: "Q-OPS", title: "DEMO CONFIG", meta: "THE ONLY SOURCE OF DEMO LEVELS · A BAD FILE HALTS ENTRIES, EXITS RUN ON THE LAST GOOD (R162)", checks: [], body: () => <DemoConfigPanel /> },
+  { layer: "Q-OPS", title: "CONFIG CHANGES", meta: "RUNTIME WRITES · ONE ROW PER KEY · SETTINGS / PROMOTE / RESET", checks: [], body: () => <ConfigChangesPanel /> },
+  { layer: "Q-DAT", title: "SIGNAL FRESHNESS", meta: "SESSION BOUND · CHECK 87", checks: [87], body: () => <SignalFreshnessPanel /> },
+  { layer: "Q-DAT", title: "ROSTER", meta: "DATA/TICKERS.JSON IS THE ONLY SOURCE · UNREADABLE RUNS ON THE LAST GOOD COPY, NEITHER RAISES (R176)", checks: [], body: () => <RosterPanel /> },
+  { layer: "Q-SIG", title: "L3 SHADOW", meta: "THRESHOLDS FROM 07-07 · R088 A", checks: [], body: () => <L3ShadowPanel /> },
+  { layer: "Q-SIG", title: "BACKTEST ENGINE", meta: "SECTOR-FILTERED · KELLY SIZING", checks: [], backtest: true },
+  { layer: "Q-EXE", title: "REFUSALS", meta: "LIVE AND DEMO · REASONS · LIVE SECTOR CAP TESTS", checks: [], body: () => <LiveRejectionsPanel /> },
+  { layer: "Q-EXE", title: "ENTRY FILLS", meta: "FILL VS QUOTE · CHECK 89", checks: [89], body: () => <EntryFillsPanel /> },
+  { layer: "Q-EXE", title: "GATE CAPACITY", meta: "HELD VS CAP · SERIAL ORDER · STORED BY THE GATE", checks: [], body: () => <GateCapacityPanel /> },
+  { layer: "Q-EXE", title: "M4 RESETS", meta: "RULE 1 PER BOOK · APPEND-ONLY RECORDS · RESET IN SETTINGS (R174)", checks: [], body: () => <M4ResetPanel /> },
+];
+const LEVEL_RANK = { OK: 0, INFO: 0, WARNING: 1, CRITICAL: 2 };
+const LEVEL_COLOR = { CRITICAL: "var(--t-neg)", WARNING: "var(--t-amber)", UNKNOWN: "var(--t-amber)" };
+
+function cardLevel(card, checks) {
+  return card.checks.reduce((w, n) => {
+    const l = (checks[String(n)] || {}).level || "OK";
+    return LEVEL_RANK[l] > LEVEL_RANK[w] ? l : w;
+  }, "OK");
+}
+
 function TestView({ D }) {
   const [backtestResult, setBacktestResult] = useState(null);
+  const [layers, setLayers] = useState(null);
+  const [tab, setTab] = useState(new URLSearchParams(window.location.search).get("layer"));
+  useEffect(() => {
+    fetch("/api/ops/layers").then(r => r.json()).then(setLayers)
+      .catch(e => setLayers({ error: `endpoint unreachable: ${e}`, tabs: [], checks: {} }));
+  }, []);
+  const tabs = (layers && layers.tabs && layers.tabs.length) ? layers.tabs
+    : [["Q-OPS", "OPERATIONS"], ["Q-DAT", "DATA"], ["Q-SIG", "SIGNAL & PARAMETERS"], ["Q-EXE", "EXECUTION & VERIFICATION"]]
+        .map(([id, label]) => ({ id, label, worst: "UNKNOWN", findings: [] }));
+  const unknown = !layers || layers.error;
+  const firstBad = tabs.find(t => t.worst === "CRITICAL" || t.worst === "WARNING");
+  const active = tab || (firstBad ? firstBad.id : "Q-OPS");
+  const checks = (layers && layers.checks) || {};
+  const current = tabs.find(t => t.id === active) || tabs[0];
+  const cards = TEST_CARDS.map((c, i) => ({ ...c, i, level: cardLevel(c, checks) }))
+    .filter(c => c.layer === active)
+    .sort((a, b) => (LEVEL_RANK[b.level] - LEVEL_RANK[a.level]) || (a.i - b.i));
   return (
-    <div className="t-grid" style={{ gridTemplateColumns: "1fr 520px" }}>
-      <div className="t-col-main">
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">WEEKEND BUNDLE</div>
-            <div className="t-meta">DECIDE AT MAINTENANCE · CHECK 88</div>
-          </div>
-          <div className="t-card-body">
-            <WeekendBundlePanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">MARKET WINDOW</div>
-            <div className="t-meta">SESSION COVERAGE · LAUNCHER</div>
-          </div>
-          <div className="t-card-body">
-            <MarketWindowPanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">REFUSALS</div>
-            <div className="t-meta">LIVE AND DEMO · REASONS · LIVE SECTOR CAP TESTS</div>
-          </div>
-          <div className="t-card-body">
-            <LiveRejectionsPanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">LIVE CONFIG</div>
-            <div className="t-meta">THE ONLY SOURCE OF LIVE LEVELS · MISSING OR UNREADABLE HALTS ENTRIES (R090)</div>
-          </div>
-          <div className="t-card-body">
-            <LiveConfigPanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">DEMO CONFIG</div>
-            <div className="t-meta">THE ONLY SOURCE OF DEMO LEVELS · A BAD FILE HALTS ENTRIES, EXITS RUN ON THE LAST GOOD (R162)</div>
-          </div>
-          <div className="t-card-body">
-            <DemoConfigPanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">ROSTER</div>
-            <div className="t-meta">DATA/TICKERS.JSON IS THE ONLY SOURCE · UNREADABLE RUNS ON THE LAST GOOD COPY, NEITHER RAISES (R176)</div>
-          </div>
-          <div className="t-card-body">
-            <RosterPanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">M4 RESETS</div>
-            <div className="t-meta">RULE 1 PER BOOK · APPEND-ONLY RECORDS · RESET IN SETTINGS (R174)</div>
-          </div>
-          <div className="t-card-body">
-            <M4ResetPanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">CONFIG CHANGES</div>
-            <div className="t-meta">RUNTIME WRITES · ONE ROW PER KEY · SETTINGS / PROMOTE / RESET</div>
-          </div>
-          <div className="t-card-body">
-            <ConfigChangesPanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">GATE CAPACITY</div>
-            <div className="t-meta">HELD VS CAP · SERIAL ORDER · STORED BY THE GATE</div>
-          </div>
-          <div className="t-card-body">
-            <GateCapacityPanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">SIGNAL FRESHNESS</div>
-            <div className="t-meta">SESSION BOUND · CHECK 87</div>
-          </div>
-          <div className="t-card-body">
-            <SignalFreshnessPanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">L3 SHADOW</div>
-            <div className="t-meta">THRESHOLDS FROM 07-07 · R088 A</div>
-          </div>
-          <div className="t-card-body">
-            <L3ShadowPanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">ENTRY FILLS</div>
-            <div className="t-meta">FILL VS QUOTE · CHECK 89</div>
-          </div>
-          <div className="t-card-body">
-            <EntryFillsPanel />
-          </div>
-        </div>
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">NIGHTLY AUDIT</div>
-            <div className="t-meta">{(D.auditReports || []).length} REPORTS</div>
-          </div>
-          <div className="t-card-body">
-            <CriticalLedgerPanel />
-            <NightLog reports={D.auditReports || []} />
-          </div>
-        </div>
+    <div style={{ padding: "0 24px" }}>
+      <div className="t-subtabs" style={{ display: "flex", gap: 8, margin: "12px 0" }}>
+        {tabs.map(t => (
+          <button key={t.id} className={cls("t-btn", active === t.id && "t-tab-on")} onClick={() => setTab(t.id)}
+                  style={{ borderColor: LEVEL_COLOR[t.worst] }}>
+            {t.label}{t.worst !== "OK" && <span style={{ color: LEVEL_COLOR[t.worst], marginLeft: 6 }}>
+              {t.worst === "UNKNOWN" ? "?" : `${t.findings.length} ${t.worst}`}</span>}
+          </button>
+        ))}
       </div>
-      <div className="t-col-side">
-        <div className="t-card">
+      {unknown && (
+        <div className="t-card" style={{ borderColor: LEVEL_COLOR.UNKNOWN }}>
+          <div className="t-card-body">LAYER STATE UNKNOWN: {layers ? layers.error : "loading /api/ops/layers"}. Cards keep their order.</div>
+        </div>
+      )}
+      {current && current.findings.length > 0 && (
+        <div className="t-card" style={{ borderColor: LEVEL_COLOR[current.worst] }}>
           <div className="t-card-head">
-            <div className="t-card-title">BACKTEST ENGINE</div>
-            <div className="t-meta">SECTOR-FILTERED · KELLY SIZING</div>
+            <div className="t-card-title">NOT OK IN {current.label}</div>
+            <div className="t-meta">NEWEST NIGHT · {layers && layers.generated_at}</div>
           </div>
           <div className="t-card-body">
-            <BacktestPanel onResult={setBacktestResult} />
+            {current.findings.map((f, k) => (
+              <div key={k} style={{ marginBottom: 4 }}>
+                <span style={{ color: LEVEL_COLOR[f.level] }}>{f.level}</span> CHECK {f.check} {f.title}: {f.text}
+              </div>
+            ))}
           </div>
         </div>
-        {backtestResult && (
-          <div className="t-card">
-            <div className="t-card-head">
-              <div className="t-card-title">BACKTEST RESULTS</div>
-            </div>
-            <div className="t-card-body">
-              <TradeLog result={backtestResult} />
-            </div>
+      )}
+      {cards.map(c => (
+        <div className="t-card" key={c.title} style={c.level !== "OK" ? { borderColor: LEVEL_COLOR[c.level] } : undefined}>
+          <div className="t-card-head">
+            <div className="t-card-title">{c.title}{c.level !== "OK" && <span style={{ color: LEVEL_COLOR[c.level], marginLeft: 8 }}>{c.level}</span>}</div>
+            <div className="t-meta">{c.meta}</div>
           </div>
-        )}
-      </div>
+          <div className="t-card-body">
+            {c.backtest ? <>
+              <BacktestPanel onResult={setBacktestResult} />
+              {backtestResult && <TradeLog result={backtestResult} />}
+            </> : c.body(D)}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
