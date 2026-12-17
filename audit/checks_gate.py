@@ -1253,6 +1253,28 @@ _C82_SINCE    = "2026-09-18"  # first scheduled window day; earlier sessions had
 _C82_WATCH_SINCE = "2026-10-05"  # first session of the cycle-watch task (scripts/cycle_watch.py)
 
 
+_C82_ACKS = "audit/window_restart_acks.tsv"   # written by scripts/ack_window_restart.py
+
+
+def _c82_acks() -> dict[tuple[str, str], str]:
+    """{(date, HH:MM:SS of the `ended before window close` line): reason} from the acknowledgment register.
+
+    2026-12-17 (Niclas: "check 82 måste kunna acceptera en omstart utan att bli arg … En info markör kan sättas i
+    efterhand när avbrottet verifierats som manuellt och då släpper larmet"): a restart made on purpose (a deploy
+    mid-window, 12-16 19:29) read CRITICAL for the four trailing sessions and closed the Q-OPS layer gate. A row is
+    written only after the interruption is verified as manual, by the script, which refuses a time with no such line
+    or no relaunch after it."""
+    path = REPO / _C82_ACKS
+    if not path.exists():
+        return {}
+    out = {}
+    for ln in path.read_text(errors="replace").splitlines()[1:]:
+        cols = ln.split("\t")
+        if len(cols) >= 3 and cols[0] and cols[1]:
+            out[(cols[0], cols[1])] = cols[2]
+    return out
+
+
 def _c82_session_dates(n: int) -> list[str]:
     """Last n NYSE session dates, today included from 09:30 ET.
 
@@ -1303,6 +1325,8 @@ def check82() -> None:
 
       CRITICAL  `ended before window close` on any session (an interruption
                 happened — the INFO relaunch line says whether recovery ran)
+      INFO      the same line acknowledged in audit/window_restart_acks.tsv
+                (verified manual restart, 2026-12-17) and a start after it
       CRITICAL  `starting uvicorn` with no `exit` on a *past* session — the
                 wrapper was killed without a signal (host reboot / WSL
                 teardown) and did not get to write its own line
@@ -1327,6 +1351,7 @@ def check82() -> None:
         flag(82, name, "WARNING", "audit/checks_gate.py:_c82_session_dates", f"calendar unavailable: {e}")
         return
     open_day = _c82_open_day()
+    acks = _c82_acks()
     for d in sessions:
         if d < _C82_SINCE:
             continue
@@ -1352,9 +1377,17 @@ def check82() -> None:
                      f"clock time (collect_pcr 16:30, publish_audit_state 16:33) did not run in this "
                      f"process; check the eod_window log for a takeover and the same-day catch-ups")
         for ln in early:
+            t_end = ln.split(" | ")[0][11:19]
+            relaunched = any(st.split(" | ")[0][11:19] > t_end for st in starts)
+            reason = acks.get((d, t_end))
+            if reason is not None and relaunched:
+                flag(82, name, "INFO", _C82_ACKS,
+                     f"{d}: {ln.split(' | ', 1)[1]} — acknowledged as a manual restart ({reason}); relaunched")
+                continue
             flag(82, name, "CRITICAL", "scripts/market_window.sh",
                  f"{d}: {ln.split(' | ', 1)[1]} — the serving process was lost mid-window"
-                 + (f"; relaunched ({len(starts)} starts)" if len(starts) > 1 else "; no relaunch logged"))
+                 + (f"; relaunched ({len(starts)} starts)" if len(starts) > 1 else "; no relaunch logged")
+                 + ("; acknowledged, but no relaunch followed, so the window was lost" if reason is not None else ""))
         if starts and not exits and not early and d != open_day:
             flag(82, name, "CRITICAL", "scripts/market_window.sh",
                  f"{d}: `starting uvicorn` at {starts[-1].split(' | ')[0][11:]} with no `exit` line — "

@@ -3,7 +3,7 @@ import pytest
 
 
 def _run82(tmp_path, monkeypatch, logs: dict[str, str], sessions: list[str], open_day: str | None = None,
-           extra_logs: dict[str, str] | None = None):
+           extra_logs: dict[str, str] | None = None, acks: str | None = None):
     from audit import _audit_core as core
     from audit import checks_gate as cg
     repo = tmp_path / "repo"
@@ -14,6 +14,9 @@ def _run82(tmp_path, monkeypatch, logs: dict[str, str], sessions: list[str], ope
         (repo / "logs" / f"market_window_{d}.log").write_text(text)
     for fname, text in (extra_logs or {}).items():
         (repo / "logs" / fname).write_text(text)
+    if acks is not None:
+        (repo / "audit").mkdir()
+        (repo / "audit/window_restart_acks.tsv").write_text("date\tended_at\treason\tevidence\n" + acks)
     monkeypatch.setattr(cg, "REPO", repo)
     monkeypatch.setattr(core, "REPO", repo)
     monkeypatch.setattr(core, "findings", [])
@@ -134,3 +137,59 @@ def test_closed_session_without_cycle_watch_is_warning(tmp_path, monkeypatch):
     assert _run82(tmp_path / "b", monkeypatch, {"2026-10-05": clean}, ["2026-10-05"], extra_logs=watched) == []
     # the open day is not judged until its window closes
     assert _run82(tmp_path / "c", monkeypatch, {"2026-10-06": START}, ["2026-10-06"], open_day="2026-10-06") == []
+
+
+# --- acknowledged manual restart (2026-12-17) -------------------------------------------------------------------
+
+RESTART = "2026-09-22 19:54:05 CEST | starting uvicorn (no --reload), ET now 1354\n"
+ACK     = "2026-09-22\t19:53:10\tdeploy of the L1 build\tserved e8f6070 after; session 12-16\n"
+
+
+def test_acknowledged_restart_is_info(tmp_path, monkeypatch):
+    # Founding: 12-16 19:29, a deploy mid-window, read CRITICAL for four sessions. Fails on the parent (CRITICAL).
+    out = _run82(tmp_path, monkeypatch, {"2026-09-22": START + EARLY + RESTART + CLOSE}, ["2026-09-22"], acks=ACK)
+    assert [s for s, _ in out] == ["INFO"] and "acknowledged as a manual restart (deploy of the L1 build)" in out[0][1]
+
+
+def test_acknowledged_end_without_relaunch_stays_critical(tmp_path, monkeypatch):
+    out = _run82(tmp_path, monkeypatch, {"2026-09-22": START + EARLY}, ["2026-09-22"], acks=ACK)
+    assert [s for s, _ in out] == ["CRITICAL"] and "no relaunch followed" in out[0][1]
+
+
+def test_an_ack_for_another_time_does_not_clear(tmp_path, monkeypatch):
+    other = ACK.replace("19:53:10", "19:53:11")
+    out = _run82(tmp_path, monkeypatch, {"2026-09-22": START + EARLY + RESTART + CLOSE}, ["2026-09-22"], acks=other)
+    assert [s for s, _ in out] == ["CRITICAL"]
+
+
+def _ack(tmp_path, log_text, *args):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ack_wr", __file__.replace("tests/test_audit_check82.py",
+                                                                             "scripts/ack_window_restart.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    (tmp_path / "logs").mkdir(exist_ok=True)
+    (tmp_path / "audit").mkdir(exist_ok=True)
+    if log_text is not None:
+        (tmp_path / "logs/market_window_2026-09-22.log").write_text(log_text)
+    return mod.ack(tmp_path, "2026-09-22", *args)
+
+
+def test_ack_script_writes_a_row_the_check_reads(tmp_path):
+    row = _ack(tmp_path, START + EARLY + RESTART + CLOSE, "19:53:10", "deploy", "served e8f6070")
+    assert row == "2026-09-22\t19:53:10\tdeploy\tserved e8f6070\n"
+    text = (tmp_path / "audit/window_restart_acks.tsv").read_text()
+    assert text.startswith("date\tended_at\treason\tevidence\n") and text.endswith(row)
+    with pytest.raises(SystemExit, match="already acknowledged"):
+        _ack(tmp_path, None, "19:53:10", "deploy", "served e8f6070")
+
+
+@pytest.mark.parametrize("log_text,t,match", [
+    (START + EARLY + RESTART + CLOSE, "19:00:00", "no `ended before window close` line"),
+    (START + EARLY, "19:53:10", "no `starting uvicorn` after"),
+    (None, "19:53:10", "no logs/"),
+])
+def test_ack_script_refuses_what_the_log_does_not_show(tmp_path, log_text, t, match):
+    with pytest.raises(SystemExit, match=match):
+        _ack(tmp_path, log_text, t, "deploy", "x")
+    assert not (tmp_path / "audit/window_restart_acks.tsv").exists()

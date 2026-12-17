@@ -1,0 +1,2 @@
+date	ended_at	reason	evidence
+2026-12-16	19:29:11	deploy of the L1 market-trend build (ed3690d, e8f6070) mid-window	relaunched 19:30:06 serving e8f6070; last gate run 19:28:52 had nothing in flight; protection 0 findings 19:31:14; verified at the 12-17 opener
