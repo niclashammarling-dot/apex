@@ -1,197 +1,112 @@
 """
-Extended wallet + gate tests.
-Run: cd ~/apex && .venv/bin/python tests/test_wallet.py
+Demo wallet: exits, the cash floor, the daily realized loss and the equity curve, as pytest tests.
+
+Until 2026-12-17 this file was a module-level script (Inkommet 1 of 12-16): it ran at collection, fetched live
+prices for NVDA and MSFT, printed PASS/FAIL that pytest never read, and was the only caller of several db money
+functions. Run 2026-12-17: 7 of its 13 prints passed and 6 failed silently, every one an expectation the code had
+moved past, none a defect: the time stop is max_hold_days NYSE sessions (25 since 11-14, R013), not 5 weekdays; the
+daily loss cap moved to L0 at the cycle's start (R067 a, 11-21), so execute_trade no longer refuses on it; the equity
+curve starts at demo_config's starting_balance, not $10,000. Prices are stubbed; nothing here touches the network.
 """
 import sqlite3
-from unittest.mock import patch
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 
-from backend.db import (
-    init_db, insert_signal, insert_trade, close_trade,
-    get_open_trades, get_equity_curve, DB_PATH,
-)
-from backend.wallet import execute_trade, check_exits, _daily_realized_loss
+import pytest
+
+from backend import wallet
+from backend.db import DB_PATH, close_trade, get_equity_curve, get_open_trades, init_db, insert_signal, insert_trade
+from backend.demo_config import starting_balance
 
 init_db()
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
 
-def clear_trades():
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    monkeypatch.setattr(wallet, "_catch_up", lambda *a, **k: None)   # no 5-minute bar fetch
+    _clear()
+    yield
+    _clear()
+
+
+def _clear():
     conn = sqlite3.connect(str(DB_PATH))
     conn.execute("DELETE FROM trades")
     conn.commit()
     conn.close()
 
 
-def make_gate_result(ticker, sector, price, decision="BUY", confidence=0.80):
+def _now(days_ago: float = 0) -> str:
+    return (datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat()
+
+
+def _open(ticker, price=100.0, amount=1800.0, ts=None, sector="Energy"):
+    return insert_trade({
+        "timestamp": ts or _now(), "ticker": ticker, "sector": sector, "action": "BUY", "price": price,
+        "shares": amount / price, "amount": amount, "signal_score": 0.74, "sentiment_score": 0.7,
+        "claude_confidence": 0.8, "claude_reasoning": "test", "outcome": "OPEN", "pnl": None})
+
+
+def _gate_result(ticker, sector, price):
     sid = insert_signal({
-        "timestamp":      datetime.now(timezone.utc).isoformat(),
-        "ticker":         ticker,
-        "sector":         sector,
-        "price":          price,
-        "ma20":           price * 0.97,
-        "rsi":            64.0,
-        "volume":         20_000_000,
-        "avg_vol_30d":    10_000_000,
-        "volume_ratio":   2.0,
-        "signal_score":   0.74,
-        "momentum_score": 0.70,
-        "volume_score":   0.82,
-        "ev":             0.09,
-        "kelly_size":     0.18,
-        "high_60d":       price * 1.10,
-        "low_60d":        price * 0.90,
-        "atr_pct":        0.015,
-        "effective_sl":   0.05,
-        "trend_score":    0.65,
-        "macd_hist":      0.02,
-        "ma50":           price * 0.99,
-        "rs_score":       0.55,
-    })
-    return {
-        "id":             sid,
-        "ticker":         ticker,
-        "sector":         sector,
-        "signal_score":   0.74,
-        "l3_score":          {"passed": True, "score": 0.74},
-        "l4_sentiment":          None,
-        "l6_review":          {
-            "passed":           decision == "BUY",
-            "decision":         decision,
-            "confidence":       confidence,
-            "position_size_pct": 0.18,
-            "reasoning":        "test",
-        },
-        "sentiment_score":   0.7,
-        "claude_confidence": confidence,
-        "claude_reasoning":  "test",
-    }
+        "timestamp": _now(), "ticker": ticker, "sector": sector, "price": price, "ma20": price * 0.97, "rsi": 64.0,
+        "volume": 20_000_000, "avg_vol_30d": 10_000_000, "volume_ratio": 2.0, "signal_score": 0.74,
+        "momentum_score": 0.70, "volume_score": 0.82, "ev": 0.09, "kelly_size": 0.18, "high_60d": price * 1.10,
+        "low_60d": price * 0.90, "atr_pct": 0.015, "effective_sl": 0.05, "trend_score": 0.65, "macd_hist": 0.02,
+        "ma50": price * 0.99, "rs_score": 0.55})
+    return {"id": sid, "ticker": ticker, "sector": sector, "signal_score": 0.74,
+            "l3_score": {"passed": True, "score": 0.74}, "l4_sentiment": None,
+            "l6_review": {"passed": True, "decision": "BUY", "confidence": 0.8, "position_size_pct": 0.18,
+                          "reasoning": "test"},
+            "sentiment_score": 0.7, "claude_confidence": 0.8, "claude_reasoning": "test"}
 
 
-def now_iso():
-    return datetime.now(timezone.utc).isoformat()
+def test_stop_loss_closes_a_position_far_under_entry(monkeypatch):
+    _open("NVDA", price=500.0)
+    monkeypatch.setattr(wallet, "_batch_prices", lambda t: {"NVDA": 300.0})
+    closed = wallet.check_exits()
+    assert [(c["ticker"], c["exit_reason"], c["outcome"]) for c in closed] == [("NVDA", "SL", "LOSS")]
+    assert closed[0]["pnl"] < 0 and get_open_trades() == []
 
 
-results = []
+def test_time_stop_fires_at_max_hold_days_sessions_not_before(monkeypatch):
+    _open("MSFT", price=380.0, ts=_now(60))
+    monkeypatch.setattr(wallet, "_batch_prices", lambda t: {"MSFT": 381.0})   # inside TP/SL: only time can close it
+    max_hold = wallet.get_demo_exit_config()["max_hold_days"]
+    monkeypatch.setattr(wallet, "_trading_days_since", lambda ts: max_hold - 1)
+    assert wallet.check_exits() == [] and len(get_open_trades()) == 1
+    monkeypatch.setattr(wallet, "_trading_days_since", lambda ts: max_hold)
+    closed = wallet.check_exits()
+    assert [(c["exit_reason"], c["outcome"]) for c in closed] == [("TIME", "EXPIRED")]
 
-def check(name, condition):
-    verdict = "PASS" if condition else "FAIL"
-    results.append((name, verdict))
-    icon = "✓" if condition else "✗"
-    print(f"  {icon}  {name}")
+
+def test_a_missing_price_skips_the_position_and_keeps_it_open(monkeypatch):
+    _open("FAKE")
+    monkeypatch.setattr(wallet, "_batch_prices", lambda t: {})
+    assert wallet.check_exits() == [] and len(get_open_trades()) == 1
 
 
-# ── TEST 1: Stop-loss exit ────────────────────────────────────────────────────
-print("\nTEST 1: Stop-loss exit")
-clear_trades()
-insert_trade({
-    "timestamp": now_iso(), "ticker": "NVDA", "sector": "Technology",
-    "action": "BUY", "price": 500.0, "shares": 3.6, "amount": 1800.0,
-    "signal_score": 0.74, "sentiment_score": 0.7, "claude_confidence": 0.8,
-    "claude_reasoning": "test", "outcome": "OPEN", "pnl": None,
-})
-closed = check_exits()
-nvda = next((c for c in closed if c["ticker"] == "NVDA"), None)
-check("SL fires when entry >> current market",  nvda and nvda["exit_reason"] == "SL")
-check("outcome = LOSS",                         nvda and nvda["outcome"] == "LOSS")
-check("pnl is negative",                        nvda and nvda["pnl"] < 0)
+def test_a_trade_is_refused_when_cash_is_spent():
+    bal = starting_balance()
+    for i, sector in enumerate(["Energy", "Financials", "Industrials", "Healthcare", "ConsumerDisc", "Technology"]):
+        _open(f"T{i}", amount=bal * 0.99 / 6, sector=sector)
+    assert wallet.execute_trade(_gate_result("NEE", "Energy", 70.0), 70.0) is None
 
-# ── TEST 2: Time-stop exit ────────────────────────────────────────────────────
-print("\nTEST 2: Time-stop exit")
-clear_trades()
-old_ts = (datetime.now(timezone.utc) - timedelta(days=8)).isoformat()
-insert_trade({
-    "timestamp": old_ts, "ticker": "MSFT", "sector": "Technology",
-    "action": "BUY", "price": 380.0, "shares": 4.7, "amount": 1800.0,
-    "signal_score": 0.74, "sentiment_score": 0.7, "claude_confidence": 0.8,
-    "claude_reasoning": "test", "outcome": "OPEN", "pnl": None,
-})
-closed = check_exits()
-msft = next((c for c in closed if c["ticker"] == "MSFT"), None)
-check("TIME fires after 5+ trading days", msft and msft["exit_reason"] == "TIME")
-check("outcome = EXPIRED",                msft and msft["outcome"] == "EXPIRED")
 
-# ── TEST 3: Insufficient cash ─────────────────────────────────────────────────
-print("\nTEST 3: Insufficient cash")
-clear_trades()
-# Deploy $9,900 directly via DB, leaving only $100
-for i, (ticker, sector) in enumerate([
-    ("T1","Energy"),("T2","Financials"),("T3","Industrials"),
-    ("T4","Healthcare"),("T5","ConsumerDisc"),("T6","Technology"),
-]):
-    insert_trade({
-        "timestamp": now_iso(), "ticker": ticker, "sector": sector,
-        "action": "BUY", "price": 100.0, "shares": 16.5, "amount": 1650.0,
-        "signal_score": 0.74, "sentiment_score": 0.7, "claude_confidence": 0.8,
-        "claude_reasoning": "test", "outcome": "OPEN", "pnl": None,
-    })
-r = execute_trade(make_gate_result("NEE", "Energy", 70.0), 70.0)
-check("trade rejected when cash < $50 min", r is None)
+def test_daily_realized_loss_sums_todays_losses_only():
+    for i, (pnl, outcome, day) in enumerate([(-300.0, "LOSS", 0), (-300.0, "LOSS", 0), (200.0, "WIN", 0),
+                                              (-500.0, "LOSS", 3)]):
+        tid = _open(f"L{i}")
+        close_trade(tid, 90.0, pnl, outcome, "SL" if pnl < 0 else "TP", _now(day))
+    assert wallet._daily_realized_loss() == 600.0
 
-# ── TEST 4: Daily loss cap ────────────────────────────────────────────────────
-print("\nTEST 4: Daily loss cap ($500)")
-clear_trades()
-today = now_iso()
-for i in range(2):
-    tid = insert_trade({
-        "timestamp": today, "ticker": f"LOSER{i}", "sector": "Energy",
-        "action": "BUY", "price": 100.0, "shares": 18.0, "amount": 1800.0,
-        "signal_score": 0.74, "sentiment_score": 0.7, "claude_confidence": 0.8,
-        "claude_reasoning": "test", "outcome": "OPEN", "pnl": None,
-    })
-    close_trade(tid, 90.0, -300.0, "LOSS", "SL", today)
 
-daily = _daily_realized_loss()
-check(f"daily loss tracked correctly (${daily:.2f})", daily == 600.0)
-r = execute_trade(make_gate_result("AMZN", "ConsumerDisc", 200.0), 200.0)
-check("new trade blocked after daily loss cap", r is None)
-
-# ── TEST 5: yfinance failure → graceful skip ──────────────────────────────────
-print("\nTEST 5: yfinance failure → graceful skip")
-clear_trades()
-insert_trade({
-    "timestamp": now_iso(), "ticker": "FAKE", "sector": "Energy",
-    "action": "BUY", "price": 100.0, "shares": 18.0, "amount": 1800.0,
-    "signal_score": 0.74, "sentiment_score": 0.7, "claude_confidence": 0.8,
-    "claude_reasoning": "test", "outcome": "OPEN", "pnl": None,
-})
-with patch("backend.wallet.yf.Ticker", side_effect=Exception("network error")):
-    try:
-        closed = check_exits()
-        no_crash = True
-    except Exception:
-        no_crash = False
-check("no crash on yfinance failure", no_crash)
-check("position stays open",          len(get_open_trades()) == 1)
-
-# ── TEST 6: Equity curve accuracy ────────────────────────────────────────────
-print("\nTEST 6: Equity curve accuracy")
-clear_trades()
-today = now_iso()
-# WIN +200, LOSS -100 → net +100 → final balance $10,100
-for pnl, outcome, reason in [(200.0, "WIN", "TP"), (-100.0, "LOSS", "SL")]:
-    tid = insert_trade({
-        "timestamp": today, "ticker": "EQ", "sector": "Energy",
-        "action": "BUY", "price": 100.0, "shares": 18.0, "amount": 1800.0,
-        "signal_score": 0.74, "sentiment_score": 0.7, "claude_confidence": 0.8,
-        "claude_reasoning": "test", "outcome": "OPEN", "pnl": None,
-    })
-    close_trade(tid, 100.0, pnl, outcome, reason, today)
-
-curve = get_equity_curve()
-check("curve starts at $10,000",    curve[0]["balance"] == 10_000.0)
-check("curve ends at $10,100",      abs(curve[-1]["balance"] - 10_100.0) < 0.01)
-check("3 points (start + 2 trades)", len(curve) == 3)
-
-# ── Summary ───────────────────────────────────────────────────────────────────
-clear_trades()
-print()
-print("─" * 45)
-passed = sum(1 for _, v in results if v == "PASS")
-failed = sum(1 for _, v in results if v == "FAIL")
-print(f"Results: {passed} passed, {failed} failed  ({len(results)} total)")
-if failed:
-    print("Failed:")
-    for name, v in results:
-        if v == "FAIL":
-            print(f"  ✗ {name}")
+def test_equity_curve_starts_at_the_configured_balance_and_adds_closed_pnl():
+    for pnl, outcome, reason in [(200.0, "WIN", "TP"), (-100.0, "LOSS", "SL")]:
+        tid = _open("EQ")
+        close_trade(tid, 100.0, pnl, outcome, reason, _now())
+    curve = get_equity_curve()
+    start = starting_balance()
+    booked = [p for p in curve if not p.get("mtm")]          # the last point is the mark-to-market one
+    assert len(booked) == 3 and booked[0]["balance"] == start
+    assert [round(p["balance"] - start, 2) for p in booked] == [0.0, 200.0, 100.0]
+    assert curve[-1].get("mtm") and abs(curve[-1]["balance"] - (start + 100.0)) < 0.01
