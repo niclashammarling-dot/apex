@@ -1661,6 +1661,22 @@
       "source": "Niclas 2026-12-16 (\"A på alla, bara spy\"): SPY's 50-day average as L1's market-trend rule. Chosen after the 12-16 descriptive split (in-sample, not pre-registered: entries with SPY under it, demo n 23 -46.17, live n 26 -117.38; vault raw/notes/2026-12/2026-12-16-apex-no-lock-reads-the-market-direction.md); not tuned. Kept only if M15's pre-registered read and S28's engine card over 2015-2026 hold it (Inkommet 11, vault order note for 12-16).",
       "date": "2026-12-16",
       "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/brokers/alpaca.py::CLOSE_QTY_HELD_WAIT_S": {
+      "value": 8.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Hand-set 2026-12-17: the time a cancelled bracket leg takes to release its held qty is unmeasured; both refusals seen (VTR 12-11, TMO 12-15) cleared within the next 5-min exit cycle. 8 s bounds the exit cycle's wait per close; ops only: when a close is retried, never what it closes or at what price.",
+      "commit": "6ba8702",
+      "date": "2026-12-17"
+    },
+    "backend/brokers/alpaca.py::CLOSE_QTY_HELD_STEP_S": {
+      "value": 0.5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Retry step under CLOSE_QTY_HELD_WAIT_S, hand-set 2026-12-17: 16 attempts within the bound; ops only.",
+      "commit": "6ba8702",
+      "date": "2026-12-17"
     }
   }
 }
