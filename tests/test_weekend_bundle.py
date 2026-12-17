@@ -80,6 +80,7 @@ class TestBuild:
         monkeypatch.setattr(bundle, "retirement_items", lambda today: [])
         monkeypatch.setattr(bundle, "config_snapshot", lambda: dict(self.snap))
         monkeypatch.setattr(bundle, "weekly_items", lambda now: [])
+        monkeypatch.setattr(bundle, "regime_window_items", lambda now: [])
         monkeypatch.setattr(bundle, "monthly_items", lambda now: [])
         monkeypatch.setattr(bundle, "retirement_items", lambda today: [])
         return tmp_path
@@ -449,3 +450,28 @@ def test_a_week_without_demo_halts_gives_nothing_and_a_missing_db_is_a_warning(t
     assert bundle.demo_halt_items(now, db) == []
     missing = bundle.demo_halt_items(now, tmp_path / "none.db")
     assert [i["severity"] for i in missing] == ["WARNING"]
+
+
+
+# ── regime closed-window line (2026-12-17) ─────────────────────────────────────
+
+def _regime_logs(tmp_path, series):
+    d = tmp_path / "logs"
+    d.mkdir()
+    (d / "market_window_x.log").write_text("".join(
+        f"2026-01-01 00:00 | INFO | Regime [{k}] leader=Energy (0.40) | {v} qualifiers | p\n" for k, v in series.items()))
+    return d
+
+
+def test_a_close_in_the_week_gets_one_line_naming_the_protocol(tmp_path):
+    # Positive control: a fixture week containing a close (episode 1's dates). Fails on the parent (no such item).
+    from datetime import datetime, timezone
+    series = {"2026-11-11": 3, "2026-11-12": 2, "2026-11-13": 2, "2026-11-16": 1, "2026-11-17": 1, "2026-11-18": 0,
+              "2026-11-19": 0, "2026-11-20": 0, "2026-11-30": 1}
+    logs = _regime_logs(tmp_path, series)
+    items = bundle.regime_window_items(datetime(2026, 11, 20, 21, 33, tzinfo=timezone.utc), logs)
+    assert [i["key"] for i in items] == ["regime_window:closed:2026-11-18"]
+    assert "2026-11-23-apex-regime-closed-window-protocol.md" in items[0]["scope"] and "--episode 2026-11-18" in items[0]["scope"]
+    reopen = bundle.regime_window_items(datetime(2026, 12, 4, 21, 33, tzinfo=timezone.utc), logs)
+    assert [i["key"] for i in reopen] == ["regime_window:reopened:2026-11-30"]
+    assert bundle.regime_window_items(datetime(2026, 11, 13, 21, 33, tzinfo=timezone.utc), logs) == []

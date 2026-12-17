@@ -471,6 +471,34 @@ def _snapshot_stored(week: str) -> bool | None:
         return None
 
 
+def regime_window_items(now: datetime, logs: Path | None = None) -> list[dict]:
+    """The regime layer closed or reopened this week: one line pointing at protocol v1 and its producer (2026-11-23,
+    riktning, Niclas: "en rad i fredagsbundlen hellre än en ny CHECK … En stängning är sällsynt och syns ändå";
+    built 2026-12-17). Dates by the producer's own detect(), over the `Regime [D] … N qualifiers` log lines."""
+    import importlib.util
+    from datetime import timedelta
+    logs = logs or REPO / "logs"
+    if not logs.is_dir():
+        return []                                     # CI: no logs; the host always has them
+    spec = importlib.util.spec_from_file_location("rcw", REPO / "scripts/regime_closed_window_read.py")
+    rcw = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rcw)
+    series = rcw.parse_series(p.read_text(errors="replace") for p in sorted(logs.glob("*.log")))
+    day = now.astimezone(NY).date()
+    monday = day - timedelta(days=day.weekday())
+    week = {(monday + timedelta(days=k)).isoformat() for k in range(7)}
+    how = ("read by protocol v1 (vault raw/notes/2026-11/2026-11-23-apex-regime-closed-window-protocol.md): "
+           "venv/bin/python -u scripts/regime_closed_window_read.py OUT.json --episode {close}")
+    out = []
+    for e in rcw.detect(series):
+        for what, d in (("closed (0 qualifiers)", e["close"]), ("reopened", e["reopen"])):
+            if d in week:
+                out.append(_item(f"regime_window:{what.split()[0]}:{d}", "weekly", "TODO", "logs/*.log (Regime lines)",
+                                 f"regime layer {what} on D {d}, narrowing from {e['narrowing_start']}",
+                                 scope=how.format(close=e["close"])))
+    return out
+
+
 def weekly_items(now: datetime) -> list[dict]:
     from datetime import date, timedelta
     current = _iso_week(now.astimezone(timezone.utc).date())   # _mark_sent labels weeks in UTC
@@ -943,7 +971,7 @@ def build(write: bool = False, now: datetime | None = None, db: Path | None = No
     snap = config_snapshot()
     items = (act_items() + findings_items() + todo_items() + parity_items(db) + config_items(prev.get("config"), snap, since=prev.get("generated_at"),
                                                                             since_commit=prev.get("host_commit"))
-             + weekly_items(now) + monthly_items(now) + demo_halt_items(now, db) + catch_up_items(now, db) + signal_items() + go_items()
+             + weekly_items(now) + regime_window_items(now) + monthly_items(now) + demo_halt_items(now, db) + catch_up_items(now, db) + signal_items() + go_items()
              + retirement_items(today))
     excepted = []
     kept = []
