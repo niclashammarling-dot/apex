@@ -110,3 +110,41 @@ def test_equity_curve_starts_at_the_configured_balance_and_adds_closed_pnl():
     assert len(booked) == 3 and booked[0]["balance"] == start
     assert [round(p["balance"] - start, 2) for p in booked] == [0.0, 200.0, 100.0]
     assert curve[-1].get("mtm") and abs(curve[-1]["balance"] - (start + 100.0)) < 0.01
+
+
+# ── _batch_prices: the price source every demo exit reads (stubbed yfinance) ──────────────────────
+# Added 2026-12-17: the old script reached _batch_prices through the network; the rewrite above stubs it, which
+# left it unexercised (CI 496/497 ratchet). These run its own branches on a stubbed yf.
+
+class _FakeTicker:
+    def __init__(self, frame):
+        self._frame = frame
+
+    def history(self, period):
+        return self._frame
+
+
+def test_batch_prices_single_ticker_reads_the_last_close_and_skips_nan(monkeypatch):
+    import pandas as pd
+    monkeypatch.setattr(wallet.yf, "Ticker", lambda t: _FakeTicker(pd.DataFrame({"Close": [10.0, 11.5]})))
+    assert wallet._batch_prices(["NVDA"]) == {"NVDA": 11.5}
+    monkeypatch.setattr(wallet.yf, "Ticker", lambda t: _FakeTicker(pd.DataFrame({"Close": [10.0, float("nan")]})))
+    assert wallet._batch_prices(["NVDA"]) == {}
+    monkeypatch.setattr(wallet.yf, "Ticker", lambda t: _FakeTicker(pd.DataFrame({"Close": []})))
+    assert wallet._batch_prices(["NVDA"]) == {}
+    assert wallet._batch_prices([]) == {}
+
+
+def test_batch_prices_many_tickers_drop_missing_columns_and_nan(monkeypatch):
+    import pandas as pd
+    closes = pd.DataFrame({"NVDA": [100.0], "MSFT": [float("nan")]})
+    frame = pd.concat({"Close": closes}, axis=1)
+    monkeypatch.setattr(wallet.yf, "download", lambda *a, **k: frame)
+    assert wallet._batch_prices(["NVDA", "MSFT", "AAPL"]) == {"NVDA": 100.0}
+
+
+def test_batch_prices_a_failed_fetch_returns_nothing(monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("no network")
+    monkeypatch.setattr(wallet.yf, "download", boom)
+    assert wallet._batch_prices(["NVDA", "MSFT"]) == {}
