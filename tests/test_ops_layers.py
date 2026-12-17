@@ -65,3 +65,13 @@ def test_every_test_card_names_a_layer_and_none_was_lost():
               "BACKTEST ENGINE"}
     assert before <= {t for _, t in cards}
     assert 'fetch("/api/ops/layers")' in src
+
+
+def test_the_endpoint_returns_the_summary(tmp_path, monkeypatch):
+    from backend.routers.signals_router import get_ops_layers
+    m, s = tmp_path / "Q.md", tmp_path / "latest.json"
+    m.write_text(MAP)
+    s.write_text(json.dumps({"generated_at": "t", "findings": [[82, "window", "CRITICAL", "x", "c"]]}))
+    monkeypatch.setattr(ops_layers.summary, "__defaults__", (m, s))
+    out = get_ops_layers()
+    assert out["tabs"][0]["worst"] == "CRITICAL" and out["checks"]["82"]["tab"] == "Q-OPS"
