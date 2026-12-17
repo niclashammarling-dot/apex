@@ -75,7 +75,9 @@ def test_start_shift_slices_the_days_and_shares_one_timeline(runner):
     assert a["first_day"] == days[0].isoformat() and b["first_day"] == days[5].isoformat()
     assert b["trading_days"] == [d.isoformat() for d in days[5:]]
     assert all(t["entry_date"] >= days[5].isoformat() for t in b["trade_log"])
-    assert list(runner.timelines) == [("IS", ())]                # built once, on the full window
+    # built once, on the full window; other tests sharing the module runner may add patched timelines first
+    # (ci_local runs node ids in its own order, 2026-12-17)
+    assert [k for k in runner.timelines if k[0] == "IS" and k[1] == ()] == [("IS", ())]
     assert sorted(b["regime_days"]) == [d.isoformat() for d in days]
     assert a["commit"] == "deadbeef" and isinstance(a["gaps"], list) and a["gaps"]
     assert set(a["spy_em"]) == {"cash0", "tbill"} and "spy_em" not in b
