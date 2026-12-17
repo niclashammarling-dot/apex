@@ -185,19 +185,3 @@ def test_rnd_draws_k_entries_per_day_from_the_unthresholded_pool(pre):
     scores = [t["signal_score"] for t in a["trade_log"]]
     assert min(scores) < RUN_KW["l3_score_threshold_min"]
     assert _run(pre, regime_layer=True, random_entries={"seed": 1, "per_day": {}})["total_trades"] == 0
-
-
-def test_timeline_scores_are_the_ones_the_allocation_was_decided_on(pre):
-    """2026-12-17 (R201 a): each day carries (aggregate, posterior, adjusted) per sector from the previous session's
-    result; adjusted = aggregate × posterior, and every allocated sector cleared at least the exit threshold."""
-    tl = pre["regime_timeline"]["days"]
-    seen = 0
-    for ds, day in tl.items():
-        sc = day["scores"]
-        assert set(day["allocation"]) <= set(sc)
-        for s, (agg, post, adj) in sc.items():
-            assert adj == pytest.approx(agg * post, abs=1e-4)   # adjusted is stored rounded to 4 dp
-            if day["allocation"].get(s, 0) > 0:
-                assert adj >= rbm.ALLOCATION_EXIT_THRESHOLD - 1e-9
-                seen += 1
-    assert tl and all(day["scores"] for day in tl.values())

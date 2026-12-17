@@ -77,7 +77,7 @@ def synth():
     import backend.backtest.engine_fast as ef
     from tests.test_engine_flag_off_parity import synthetic_precomputed
     pre = synthetic_precomputed()
-    return pre, ef.build_regime_timeline(pre)
+    return pre, ebc.timeline_with_scores(pre)
 
 
 def test_unit_rows_on_the_engine_frame_carry_the_arithmetic_and_the_candidate_rule(synth, monkeypatch):
@@ -126,7 +126,7 @@ def test_main_builds_rows_reads_and_rereads(tmp_path, synth, monkeypatch):
     pre, tl = synth
     import backend.backtest.engine_fast as ef
     monkeypatch.setattr(ef, "precompute", lambda a, b: pre)
-    monkeypatch.setattr(ef, "build_regime_timeline", lambda p: tl)
+    monkeypatch.setattr(ebc, "timeline_with_scores", lambda p: tl)
     monkeypatch.setattr(ebc, "spy_above", lambda closes, d: True)
     cfg = tmp_path / "live_config.json"
     cfg.write_text(json.dumps({"l3_score_threshold_min": 0.0}))
@@ -138,3 +138,25 @@ def test_main_builds_rows_reads_and_rereads(tmp_path, synth, monkeypatch):
     assert ebc.main([str(tmp_path / "again"), "--rows", str(tmp_path / "out" / "eligibility_bar_rows.jsonl")]) == 0
     again = json.loads((tmp_path / "again" / "eligibility_bar_calibration.json").read_text())
     assert again["IS_fit"] == res["IS_fit"]
+
+
+def test_timeline_scores_are_the_ones_the_allocation_was_decided_on(synth):
+    """Each day carries (aggregate, posterior, adjusted) per sector from its regime_from session's result; adjusted is
+    aggregate × posterior (stored to 4 dp), every allocated sector cleared at least the exit threshold, and the step
+    is restored after the build."""
+    import backend.regime.regime_bayes as rbm
+    pre, tl = synth
+    days = tl["days"]
+    assert days and all(d["scores"] for d in days.values())
+    for day in days.values():
+        assert set(day["allocation"]) <= set(day["scores"])
+        for s, (agg, post, adj) in day["scores"].items():
+            assert adj == pytest.approx(agg * post, abs=1e-4)
+            if day["allocation"].get(s, 0) > 0:
+                assert adj >= rbm.ALLOCATION_EXIT_THRESHOLD - 1e-9
+    assert rbm.RegimeBayes.step.__name__ == "step" and rbm.RegimeBayes.step.__qualname__ == "RegimeBayes.step"
+
+
+def test_the_engine_source_is_untouched_so_the_noise_floor_holds():
+    from backend.backtest.optimizer import noise_floor_valid
+    assert noise_floor_valid()

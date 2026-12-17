@@ -1109,11 +1109,6 @@ def build_regime_timeline(precomputed: dict, universe=None) -> dict:
                 "regime_from": prev.date if prev else None,   # always the previous session
                 "bucket":     bucket,
                 "allocation": dict(prev.allocation) if prev else {},
-                # Added 2026-12-17 (R201 a, the eligibility bar calibration): the scores the allocation was decided
-                # on, per sector (aggregate, posterior, adjusted). Read by scripts/eligibility_bar_calibration.py;
-                # no engine decision reads it.
-                "scores": ({e.sector: (e.aggregate_score, e.posterior, e.adjusted_score) for e in prev.leaderboard}
-                           if prev else {}),
                 "cap_factors": cap_factors(snapshot, _compute_sector_stats(history), prev),
             }
 

@@ -49,6 +49,35 @@ CURRENT_EXIT, CURRENT_ENTRY = 0.33, 0.37
 
 # ── units ─────────────────────────────────────────────────────────────────────
 
+def timeline_with_scores(pre: dict) -> dict:
+    """engine_fast.build_regime_timeline, each day given the scores its allocation was decided on.
+
+    The timeline keeps only the allocation; the scores are captured from RegimeBayes.step's results while it builds
+    (result.date -> {sector: (aggregate, posterior, adjusted)}), and day d gets those of its regime_from session.
+    Captured here, not stored by the engine: any byte of engine_fast.py enters _signal_code_hash and so the
+    optimizer's objective hash, which would invalidate NOISE_FLOOR (found 2026-12-17, CI 500)."""
+    from backend.backtest.engine_fast import build_regime_timeline
+    from backend.regime.regime_bayes import RegimeBayes
+    seen: dict[str, dict] = {}
+    real = RegimeBayes.step
+
+    def step(self, *a, **k):
+        out = real(self, *a, **k)
+        res = out[0]
+        seen[res.date] = {e.sector: (e.aggregate_score, e.posterior, e.adjusted_score) for e in res.leaderboard}
+        return out
+
+    RegimeBayes.step = step
+    try:
+        tl = build_regime_timeline(pre)
+    finally:
+        RegimeBayes.step = real
+    for day in tl["days"].values():
+        day["scores"] = seen.get(day["regime_from"], {}) if day.get("regime_from") else {}
+    return tl
+
+
+
 def spy_above(closes, d: date) -> bool | None:
     """M15's L1 market rule on d: SPY's last close before d at or above the mean of the 50 closes ending at it."""
     from backend.gate.l1_eligibility import market_trend_from_closes
@@ -342,12 +371,12 @@ def _git(*a) -> str:
 
 
 def build_rows(window: str, config_path: Path = ROOT / "data/live_config.json") -> tuple[list[dict], dict]:
-    from backend.backtest.engine_fast import build_regime_timeline, precompute
+    from backend.backtest.engine_fast import precompute
     from backend.config import EXCLUDED_SECTORS, SECTOR_THRESHOLD_FLOORS
     a, b = WINDOWS[window]
     t0 = time.time()
     pre = precompute(a, b)
-    tl = build_regime_timeline(pre)
+    tl = timeline_with_scores(pre)
     thr = float(json.loads(Path(config_path).read_text())["l3_score_threshold_min"])
     rows, counts = unit_rows(pre, tl, thr, SECTOR_THRESHOLD_FLOORS, EXCLUDED_SECTORS)
     counts.update({"window": [a, b], "l3_score_threshold_min": thr, "seconds": round(time.time() - t0)})
