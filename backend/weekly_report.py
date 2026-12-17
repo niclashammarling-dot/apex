@@ -79,13 +79,30 @@ def _week_start_iso() -> str:
 
 # ── Data queries ──────────────────────────────────────────────────────────────
 
+# One bound on the whole download (2026-12-17, Inkommet 2 of 12-16): yf.download's own timeout is per HTTP request,
+# and curl_cffi has been seen to hang outright past it (backend/gate/l5_positioning.py, 2026-06-23). The report runs
+# Friday 16:05 ET on a scheduler thread; a hang there lost the week's report, with no catch-up on Monday. Past the
+# bound the call is abandoned (its thread cannot be cancelled), logged, and the positions are valued at cost, which
+# the report now says.
+_FETCH_BOUND_S = 60
+
+
 def _fetch_prices(tickers: list[str]) -> dict[str, float]:
     """Return {ticker: last_close} for a batch of tickers. Missing tickers are omitted."""
     if not tickers:
         return {}
     try:
         import yfinance as yf
-        data = yf.download(tickers, period="2d", progress=False, auto_adjust=True)
+        from concurrent.futures import ThreadPoolExecutor, TimeoutError as _Timeout
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="weekly-prices")
+        fut = pool.submit(yf.download, tickers, period="2d", progress=False, auto_adjust=True)
+        pool.shutdown(wait=False)
+        try:
+            data = fut.result(timeout=_FETCH_BOUND_S)
+        except _Timeout:
+            logger.warning(f"Weekly report: price fetch for {len(tickers)} ticker(s) still running after "
+                           f"{_FETCH_BOUND_S}s, abandoned; open positions valued at cost")
+            return {}
         if data.empty:
             return {}
         close = data["Close"] if "Close" in data.columns else data
@@ -101,6 +118,12 @@ def _fetch_prices(tickers: list[str]) -> dict[str, float]:
     except Exception as e:
         logger.warning(f"Weekly report: price fetch failed — {e}")
         return {}
+
+
+def _at_cost(book: dict) -> str:
+    """' (N of M at cost, no price read)' when the price fetch left positions at cost basis, else ''."""
+    n = book.get("open_at_cost") or 0
+    return f" ({n} of {book.get('open_positions', n)} at cost, no price read)" if n else ""
 
 
 BOOKS = ("demo", "live")
@@ -191,6 +214,7 @@ def _demo_stats(since: str, until: str) -> dict:
             "open_cost":        round(open_cost, 2),
             "open_market_value": round(open_market_value, 2),
             "unrealized_pnl":   round(unrealized_pnl, 2),
+            "open_at_cost":     sum(1 for r in open_rows if r["ticker"] not in prices),   # no price read: valued at cost
             "balance":          round(total_equity, 2),
             "starting":         start,
         }
@@ -1108,7 +1132,7 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
               _td(f"${live['realized_pnl']:+,.2f}", bold=True, color=_pnl_color(live['realized_pnl'])))}
         {_row(_td('Open positions'), _td(str(demo['open_positions'])), _td(str(live['open_positions'])))}
         {_row(_td('Unrealized P&amp;L (open)'),
-              _td(f"${demo['unrealized_pnl']:+,.2f}", color=_pnl_color(demo['unrealized_pnl'])),
+              _td(f"${demo['unrealized_pnl']:+,.2f}" + _at_cost(demo), color=_pnl_color(demo['unrealized_pnl'])),
               _td('—'))}
         {_row(_td('Total equity', bold=True), _td(f"${demo['balance']:,.2f} ({_pct(demo_return)})", bold=True, color=_pnl_color(demo_return)), _td('—'))}
       </tbody>
@@ -1396,7 +1420,7 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
 
     plain += f"""
 PERFORMANCE
-  Demo: {demo['closed_total']} closed ({demo['wins']}W/{demo['losses']}L) | Regime exits: {demo['regime_exits']} ({plain_pnl(demo['regime_pnl'])}) | Win rate: {_pct(demo_wr)} | Realized P&L: {plain_pnl(demo['realized_pnl'])} | Unrealized: {plain_pnl(demo['unrealized_pnl'])} | Total equity: ${demo['balance']:,.2f} ({_pct(demo_return)})
+  Demo: {demo['closed_total']} closed ({demo['wins']}W/{demo['losses']}L) | Regime exits: {demo['regime_exits']} ({plain_pnl(demo['regime_pnl'])}) | Win rate: {_pct(demo_wr)} | Realized P&L: {plain_pnl(demo['realized_pnl'])} | Unrealized: {plain_pnl(demo['unrealized_pnl'])}{_at_cost(demo)} | Total equity: ${demo['balance']:,.2f} ({_pct(demo_return)})
   Live: {live['closed_total']} closed ({live['wins']}W/{live['losses']}L) | Regime exits: {live['regime_exits']} ({plain_pnl(live['regime_pnl'])}) | Win rate: {_pct(live_wr)} | P&L: {plain_pnl(live['realized_pnl'])}
 
 {_plain_funnel("Demo", dfunnel)}
