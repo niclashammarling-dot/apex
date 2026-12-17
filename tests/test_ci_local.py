@@ -170,3 +170,47 @@ def test_ci_local_refuses_without_a_mode_or_a_base():
     assert p.returncode == 2 and "needs BASE" in p.stderr
     p = subprocess.run(["bash", str(CI_LOCAL), "--changed", "f" * 40], cwd=APEX, capture_output=True, text=True, timeout=30)
     assert p.returncode == 2 and "not a commit" in p.stderr
+
+
+def test_an_edit_to_a_hashed_file_selects_the_hash_readers(repo):
+    """2026-12-17 (vault 12-17 order Inkommet 7): engine_fast.py's bytes enter _signal_code_hash and so NOISE_FLOOR's
+    validity; a change there selects the tests that read the hash, though no call reaches them. Control: an edit to a
+    file the hash does not read selects no hash reader."""
+    for path, text in {"backend/backtest/engine_fast.py": "def run():\n    return 0\n",
+                       "backend/signals/momentum.py": "def m():\n    return 0\n",
+                       "backend/signals/deep/x.py": "def x():\n    return 0\n",
+                       "tests/test_floor.py": "from backend.backtest.optimizer import noise_floor_valid\n\n"
+                                              "def test_floor():\n    assert noise_floor_valid()\n"}.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text)
+    _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "hashed")
+    (repo / "backend/backtest/engine_fast.py").write_text("def run():\n    return 0  # a comment no decision reads\n")
+    s, _ = _select(repo)
+    assert "tests/test_floor.py" in s
+    _git(repo, "checkout", "--", "backend/backtest/engine_fast.py")
+    (repo / "backend/signals/momentum.py").write_text("def m():\n    return 1\n")
+    assert "tests/test_floor.py" in _select(repo)[0]
+    _git(repo, "checkout", "--", "backend/signals/momentum.py")
+    (repo / "backend/signals/deep/x.py").write_text("def x():\n    return 1\n")      # not hashed (glob is one level)
+    assert "tests/test_floor.py" not in _select(repo)[0]
+
+
+def test_hashed_files_mirror_what_the_signal_code_hash_reads(monkeypatch):
+    """The selection's rule and the hash's file list cannot drift: record every file _signal_code_hash reads."""
+    from pathlib import Path as P
+    import backend.backtest.engine_fast as ef
+    root = P(sel.ROOT)
+    read = []
+    real = P.read_bytes
+
+    def rec(self):
+        read.append(str(self.resolve().relative_to(root)))
+        return real(self)
+
+    monkeypatch.setattr(P, "read_bytes", rec)
+    ef._signal_code_hash()
+    assert read and all(sel.hashed_by_signal_code(f) for f in read), read
+    on_disk = ["backend/backtest/engine_fast.py"] + sorted(
+        str(f.relative_to(root)) for f in (root / "backend/signals").glob("*.py"))
+    assert sorted(read) == sorted(on_disk)

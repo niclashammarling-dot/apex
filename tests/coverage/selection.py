@@ -15,6 +15,10 @@ What runs, for the working tree against BASE:
     ratchet's (check --changed), which fails it if it is a money function;
   - any changed path: the test files that name it (R185.3, 2026-12-10: a test reading CHECKS.md, PARAMETERS.json or
     QUESTIONS.md as data is selected).
+  - a file whose bytes engine_fast._signal_code_hash reads (engine_fast.py and backend/signals/*.py): the test files that
+    name a reader of that hash (HASH_READERS). The hash enters the optimizer's objective hash, so any edit there, even
+    one no decision reads, invalidates NOISE_FLOOR; the call map cannot see a byte read (2026-12-17, vault 12-17 order
+    Inkommet 7: an engine_fast edit pushed green locally and CI 500 failed test_audit_check98).
 A missing or unreadable map is said on stderr (MAP: missing), never skipped silently; the importers stand in.
 
 Output on stdout: `FULL <reason>`, or one selection (test file or node id) per line. A summary line goes to stderr.
@@ -32,6 +36,15 @@ from tests.coverage import ratchet as r
 
 ROOT = r.ROOT
 FULL_NAMES = {"conftest.py", "pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini"}
+# engine_fast._signal_code_hash hashes engine_fast.py and backend/signals/*.py (kept in step by
+# tests/test_ci_local.py::test_hashed_files_mirror_what_the_signal_code_hash_reads, which records the hash's reads).
+HASH_READERS = ("_signal_code_hash", "noise_floor_valid", "_objective_hash")
+
+
+def hashed_by_signal_code(path: str) -> bool:
+    if path == "backend/backtest/engine_fast.py":
+        return True
+    return path.startswith("backend/signals/") and path.endswith(".py") and path.count("/") == 2
 
 
 def changed_paths(base: str, root: Path = ROOT) -> list[str]:
@@ -106,6 +119,8 @@ def select(base: str, map_path: Path, root: Path = ROOT) -> tuple[list[str], lis
             elif p.endswith(".py") and exists:
                 sel |= importers(p, tests)
         sel |= naming(p, tests)
+        if hashed_by_signal_code(p):
+            sel |= {f for f, text in tests.items() if any(k in text for k in HASH_READERS)}
     funcs = r.defined(root)
     ch = r.changed_functions(base, funcs, root)
     removed: set[tuple[str, str]] = set()
