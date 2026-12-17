@@ -18,6 +18,24 @@ from loguru import logger
 NY = ZoneInfo("America/New_York")
 
 
+def require_calendar() -> None:
+    """Refuse to start without the NYSE calendar (2026-12-17, Niclas: "jag tror på a, som du säger det ger fel dagar").
+
+    Without pandas-market-calendars, sessions_after() falls back to weekdays: both time stops and both regime
+    staleness guards count a holiday as a session (measured 2026-11-24 under /usr/bin/python3: 11-25..11-27 counted
+    2, NYSE 1), and the only trace was a WARNING in the backend log plus that evening's CHECK 80/82/85/86/87/96
+    "calendar unavailable" lines. Called first in the backend's lifespan, so a serving process never runs on the
+    fallback; the launcher logs the failed start, the cycle watch mails within 45 min, CHECK 82 reads it that
+    evening. Raises RuntimeError naming the cause."""
+    try:
+        import pandas_market_calendars as mcal
+        mcal.get_calendar("NYSE")
+    except Exception as e:
+        raise RuntimeError(f"NYSE calendar unavailable ({e!r}): refusing to start. Hold counts and regime staleness "
+                           f"would count weekdays; install pandas-market-calendars in this interpreter "
+                           f"(requirements.txt)") from e
+
+
 def _today_ny() -> date:
     return datetime.now(NY).date()
 

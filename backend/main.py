@@ -88,6 +88,8 @@ def _acquire_scheduler_lock():
 async def lifespan(app: FastAPI):
     logger.info("APEX backend starting…")
     logger.info(identity_line(CODE_IDENTITY))
+    from backend.market_calendar import require_calendar
+    require_calendar()   # 2026-12-17: no serving process on the weekday fallback (market_calendar.require_calendar)
     init_db(allow_production=True)   # the one caller that migrates production (OT-apex-113)
     from backend.demo_config import ensure_config_exists as ensure_demo
     from backend.live_config import ensure_config_exists as ensure_live
