@@ -1677,6 +1677,17 @@
       "source": "Retry step under CLOSE_QTY_HELD_WAIT_S, hand-set 2026-12-17: 16 attempts within the bound; ops only.",
       "commit": "6ba8702",
       "date": "2026-12-17"
+    },
+    "backend/ops_layers.py::RANK": {
+      "value": {
+        "OK": 0,
+        "INFO": 0,
+        "WARNING": 1,
+        "CRITICAL": 2
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Severity order of the audit's own levels (audit/_audit_core flag levels; the same order question_map.check_states uses). Display order on the Test tab only: which card and finding is listed first; no gate, size or exit reads it."
     }
   }
 }
