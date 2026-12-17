@@ -8,6 +8,8 @@ in .env.
 Paper trading:  ALPACA_BASE_URL=https://paper-api.alpaca.markets
 Live trading:   ALPACA_BASE_URL=https://api.alpaca.markets
 """
+import time
+
 from loguru import logger
 
 # Imported once at module load — not per-call. alpaca-py is a hard dependency
@@ -606,17 +608,43 @@ def replace_stop_leg(leg_id: str, new_stop_price: float, qty: int, ticker: str) 
         raise
 
 
+# A cancel is acknowledged before the broker releases the qty its legs held: a close sent
+# straight after cancel_open_orders() was refused 40310000 "insufficient qty available …
+# held_for_orders" at both live time stops (VTR 2026-12-11, TMO 2026-12-15), and the position
+# stood with its stop leg cancelled and no close for the 5 min to the next exit cycle. The
+# close is retried on that refusal until the legs have released it, within this bound.
+CLOSE_QTY_HELD_WAIT_S = 8.0
+CLOSE_QTY_HELD_STEP_S = 0.5
+
+
+def _qty_held_by_orders(e: Exception) -> bool:
+    return "40310000" in str(e) or "held_for_orders" in str(e)
+
+
 def close_position(ticker: str) -> dict:
-    """Cancel open bracket legs then close the entire position for ticker."""
-    cancel_open_orders(ticker)
-    try:
-        order = _client().close_position(ticker)
-        logger.info(f"Alpaca close_position [{ticker}]: order_id={order.id}")
-        return {
-            "order_id":         str(order.id),
-            "ticker":           ticker,
-            "filled_avg_price": float(order.filled_avg_price) if order.filled_avg_price else None,
-        }
-    except Exception as e:
-        logger.error(f"Alpaca close_position [{ticker}] failed: {e}")
-        raise
+    """Cancel open bracket legs then close the entire position for ticker.
+
+    A refusal because the cancelled legs still hold the qty is retried every
+    CLOSE_QTY_HELD_STEP_S until CLOSE_QTY_HELD_WAIT_S has passed; any other error,
+    or the refusal past the bound, raises as before."""
+    cancelled = cancel_open_orders(ticker)
+    deadline = time.monotonic() + CLOSE_QTY_HELD_WAIT_S
+    tries = 0
+    while True:
+        tries += 1
+        try:
+            order = _client().close_position(ticker)
+            logger.info(f"Alpaca close_position [{ticker}]: order_id={order.id}"
+                        + (f" (attempt {tries}, legs releasing the qty)" if tries > 1 else ""))
+            return {
+                "order_id":         str(order.id),
+                "ticker":           ticker,
+                "filled_avg_price": float(order.filled_avg_price) if order.filled_avg_price else None,
+            }
+        except Exception as e:
+            if cancelled and _qty_held_by_orders(e) and time.monotonic() < deadline:
+                time.sleep(CLOSE_QTY_HELD_STEP_S)
+                continue
+            logger.error(f"Alpaca close_position [{ticker}] failed"
+                         + (f" after {tries} attempts" if tries > 1 else "") + f": {e}")
+            raise

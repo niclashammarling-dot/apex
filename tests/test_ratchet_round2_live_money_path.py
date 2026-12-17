@@ -8,6 +8,7 @@ on the live path, get a test and leave tests/coverage/unexercised.txt.
   alpaca.cancel_open_orders                 the OCO legs cancelled before a manual or rule close
   live_trades_tracker._ticker_consecutive_down_days   the regime exit's ticker condition (live_trades_tracker:819)
 """
+import time
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -133,6 +134,54 @@ def test_close_position_is_not_attempted_when_the_legs_cannot_be_read(monkeypatc
     with pytest.raises(RuntimeError):
         alpaca.close_position("RR2I")
     c.close_position.assert_not_called()                 # legs still holding the qty would reject the close
+
+
+HELD = RuntimeError('{"available":"0","code":40310000,"existing_qty":"5","held_for_orders":"5",'
+                    '"message":"insufficient qty available for order (requested: 5, available: 0)","symbol":"VTR"}')
+
+
+def _clock(monkeypatch):
+    """A fake monotonic clock that time.sleep advances, so the retry bound is exercised without waiting."""
+    now = [1000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    return now
+
+
+def test_close_is_retried_while_the_cancelled_legs_still_hold_the_qty(monkeypatch):
+    # The VTR 12-11 / TMO 12-15 shape: legs cancelled, the first close refused 40310000, the position
+    # stood without a stop until the next cycle. Fails on the parent (one attempt, raises).
+    _clock(monkeypatch)
+    c = _client(orders=["sl-1"])
+    c.close_position.side_effect = [HELD, HELD, SimpleNamespace(id="close-3", filled_avg_price=None)]
+    monkeypatch.setattr(alpaca, "_client", lambda: c)
+    assert alpaca.close_position("RR2J")["order_id"] == "close-3"
+    assert c.close_position.call_count == 3
+
+
+def test_held_refusal_raises_past_the_bound(monkeypatch):
+    now = _clock(monkeypatch)
+    start = now[0]
+    c = _client(orders=["sl-1"], close_raises=HELD)
+    monkeypatch.setattr(alpaca, "_client", lambda: c)
+    with pytest.raises(RuntimeError):
+        alpaca.close_position("RR2K")
+    assert now[0] - start >= alpaca.CLOSE_QTY_HELD_WAIT_S
+    assert c.close_position.call_count == int(alpaca.CLOSE_QTY_HELD_WAIT_S / alpaca.CLOSE_QTY_HELD_STEP_S) + 1
+
+
+def test_no_retry_when_no_leg_was_cancelled_or_on_another_error(monkeypatch):
+    _clock(monkeypatch)
+    c = _client(orders=[], close_raises=HELD)            # nothing cancelled: the qty is held by something else
+    monkeypatch.setattr(alpaca, "_client", lambda: c)
+    with pytest.raises(RuntimeError):
+        alpaca.close_position("RR2L")
+    assert c.close_position.call_count == 1
+    c = _client(orders=["sl-1"], close_raises=RuntimeError("40410000 position not found"))
+    monkeypatch.setattr(alpaca, "_client", lambda: c)
+    with pytest.raises(RuntimeError):
+        alpaca.close_position("RR2L")
+    assert c.close_position.call_count == 1
 
 
 # --- regime exit's ticker condition -------------------------------------------------------------------------
