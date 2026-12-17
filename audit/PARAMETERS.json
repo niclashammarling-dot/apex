@@ -1688,6 +1688,14 @@
       "kind": "structural",
       "tier": "ops",
       "source": "Severity order of the audit's own levels (audit/_audit_core flag levels; the same order question_map.check_states uses). Display order on the Test tab only: which card and finding is listed first; no gate, size or exit reads it."
+    },
+    "backend/weekly_report.py::_FETCH_BOUND_S": {
+      "value": 60,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Hand-set 2026-12-17: one bound on the weekly report's yf.download of the open demo tickers (a handful), several times yfinance's own 10 s per-request timeout so a slow but live fetch completes; past it the positions are valued at cost and the report says so. Timing only: no gate, size or exit reads it.",
+      "commit": "97206ac",
+      "date": "2026-12-17"
     }
   }
 }
