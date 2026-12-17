@@ -15,10 +15,6 @@ audit/checks_sector.py::CHECK65_DIVERGENCE_AGG
 audit/checks_sector.py::CHECK65_DIVERGENCE_PRE
 audit/checks_sector.py::CHECK65_FLOOR_CUTOFF
 audit/checks_sector.py::CHECK65_PIN_STREAK_CRIT
-audit/checks_sector.py::CHECK71_DARK_SHARE_WARN
-audit/checks_sector.py::CHECK71_ENTERABLE_CRIT
-audit/checks_sector.py::CHECK71_PERSIST_SHARE
-audit/checks_sector.py::CHECK71_WINDOW_DATES
 audit/checks_sector.py::DEPRESSED_RATIO
 audit/checks_sector.py::PEAK_WINDOW_DAYS
 audit/mechanical_checks.py::STATE_MAX_AGE_HOURS

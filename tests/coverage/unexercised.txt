@@ -38,8 +38,6 @@ audit/checks_gate.py::check53	money
 audit/checks_sector.py::check27	money
 audit/checks_sector.py::check68	money
 audit/checks_sector.py::check69	money
-audit/checks_sector.py::check71	money
-audit/checks_sector.py::run	money
 audit/fill_reconcile.py::write	money
 audit/mechanical_checks.py::_git_stdout_or_raise	money
 audit/mechanical_checks.py::check32	money
