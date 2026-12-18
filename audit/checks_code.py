@@ -280,6 +280,9 @@ def check45():
       slip through review. Backtest scripts are excluded — they are analysis
       tooling, not runtime code.
 
+    Sub-check C — tests/ bug classes (2026-12-18): ruff F821/F811/F841 on tests/, each WARNING
+      (a test with an undefined name, a shadowed import or an unused mock checks less than it reads as).
+
     Sub-check B — Connection leak pattern:
       `with get_db() as conn:` in any .py file outside tests/. sqlite3's
       context manager only manages transactions — it never closes the connection.
@@ -319,6 +322,26 @@ def check45():
     except Exception as e:
         flag(45, "Static code analysis", "WARNING", "audit/checks_code.py",
              f"ruff sub-check failed: {e}")
+
+    # Sub-check C — bug classes in tests/ (INDEX "APEX CHECK 45 reads tests/", 2026-12-18; measured 10-23 and 12-18):
+    # an undefined name (F821), a redefinition (F811) or an assigned-and-unused local (F841) in a test means the test
+    # checks less than it reads as. Founding case: test_live_reconciliation's get_positions_mock, created and never
+    # asserted. Only these three codes: the other 70-odd style findings in tests/ are not bugs, and no blanket --fix
+    # (10-23: it would have removed re-exports the tests import).
+    try:
+        result = run_tool(45, "Static code analysis",
+                          [sys.executable, "-m", "ruff", "check", "tests/",
+                           "--select", "F821,F811,F841",
+                           "--output-format", "concise", "--exit-zero"],
+                          timeout=30)
+        for line in (result.stdout.splitlines() if result is not None else []):
+            if re.match(r"^tests/.*\.py:\d+:\d+:", line):
+                parts = line.split(":", 3)
+                flag(45, "Static code analysis", "WARNING", f"{parts[0]}:{parts[1]}",
+                     f"ruff (tests/, bug class): {parts[3].strip() if len(parts) > 3 else line}")
+    except Exception as e:
+        flag(45, "Static code analysis", "WARNING", "audit/checks_code.py",
+             f"ruff tests/ sub-check failed: {e}")
 
     # Sub-check B — connection leak pattern
     _LEAK = re.compile(r"\bwith\s+get_db\(\)\s+as\b")

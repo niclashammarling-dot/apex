@@ -17,6 +17,7 @@ import pytest
 import backend.gate.l1_eligibility as m
 import backend.gate.l2_risk as l2m
 from backend.gate.l1_eligibility import evaluate
+from backend.gate.types import LockResult
 from tests.book_cfg import live_cfg
 
 
@@ -58,7 +59,7 @@ def _cfg(blackout: int = 3, near_days: int = 14, near_penalty: float = 0.15) -> 
     })
 
 
-def _evaluate_with_earnings(ticker: str, delta_days: int, **cfg_overrides) -> "LockResult":
+def _evaluate_with_earnings(ticker: str, delta_days: int, **cfg_overrides) -> LockResult:
     """Run L2 RISK's earnings step (l2_risk.earnings_lock; inside L1 ELIGIBILITY before phase 4a M2, 2026-11-28)
     with a synthetic earnings date at today + delta_days."""
     today    = date.today()

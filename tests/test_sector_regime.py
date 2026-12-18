@@ -314,7 +314,6 @@ class TestRegimeTaggedMatrix:
     # ── probabilities sum to ≤ 1 per sector per regime ────────────────────
 
     def test_conditioned_matrix_probabilities_sum_to_one(self, monkeypatch):
-        from backend.sector_transitions import get_conditioned_transition_matrix
         tech_dom  = {**_RISK_ON_SCORES, "Technology": 0.90, "Financials": 0.85}
         energy_dom = {**_RISK_ON_SCORES, "Energy": 0.90, "Financials": 0.85}
         months = (

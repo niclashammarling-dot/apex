@@ -804,6 +804,9 @@ class TestReconciliationFreeze:
         # never called for it.
         assert closed == []
         close_mock.assert_not_called()
+        # The premise was read: the broker's position list (empty, HON gone) is what started this path (CHECK 45
+        # scope 2, 2026-12-18: the mock was created and never asserted, so a path that skipped the read passed).
+        get_positions_mock.assert_called()
 
         # No fill corroborates the position actually closed — this is a
         # suspected bad broker read, not a confirmed close. The resting
@@ -1208,7 +1211,7 @@ class TestTimeStopReconciliationEscalation:
 
         # Latch cleared on escalation — a future reopen of this trade
         # starts its own clock rather than inheriting a stale first-seen.
-        row = conn = get_db()
+        conn = get_db()
         try:
             latch = conn.execute(
                 "SELECT 1 FROM alert_latches WHERE key = ?",
