@@ -7,7 +7,6 @@ audit/bundle.py::config_snapshot	money
 audit/bundle.py::findings_items	money
 audit/checks_code.py::_check76_trade_key	money
 audit/checks_code.py::check10	money
-audit/checks_code.py::check12.<locals>.extract_ctx_keys	money
 audit/checks_code.py::check16	money
 audit/checks_code.py::check30	money
 audit/checks_code.py::check31	money

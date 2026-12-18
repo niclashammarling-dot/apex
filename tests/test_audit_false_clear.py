@@ -159,7 +159,7 @@ def test_idle_is_published_and_the_pyramid_never_reads_it_as_clean(core, monkeyp
 
 
 @pytest.mark.parametrize("module, fn", [
-    ("checks_code", "check3"), ("checks_code", "check12"), ("checks_code", "check59"), ("checks_code", "check62"),
+    ("checks_code", "check3"), ("checks_code", "check59"), ("checks_code", "check62"),
     ("checks_code", "check76"), ("checks_config", "check4"), ("checks_config", "check9"),
 ])
 def test_a_check_whose_source_is_gone_warns_it_did_not_evaluate(core, monkeypatch, tmp_path, module, fn):

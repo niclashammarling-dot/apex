@@ -584,7 +584,7 @@ def check_live_exits() -> list[dict]:
             exit_price  = filled_leg["filled_avg_price"]
             pnl         = round((exit_price - entry_price) * trade["qty"], 2)
             exit_reason = _leg_reason(filled_leg, _exit_anchor(trade))
-            outcome     = "WIN" if pnl > 0 else "LOSS"
+            outcome     = "WIN" if pnl >= 0 else "LOSS"
             exited_at   = filled_leg["filled_at"] or datetime.now(timezone.utc).isoformat()
 
         # ── Time-stop ───────────────────────────────────────────────────────
@@ -716,7 +716,7 @@ def check_live_exits() -> list[dict]:
                         continue
                     clear_alert_latch(f"exit_in_progress:{trade['id']}")
                     pnl     = round((exit_price - entry_price) * trade["qty"], 2)
-                    outcome = "WIN" if pnl > 0 else "LOSS"
+                    outcome = "WIN" if pnl >= 0 else "LOSS"
                     logger.info(f"Live exit reconciliation [{ticker}]: time-stop found position gone externally, exit=${exit_price:.2f}")
                     if not close_live_trade(
                         trade_id    = trade["id"],
@@ -738,7 +738,7 @@ def check_live_exits() -> list[dict]:
                 continue
             exit_reason = "TIME"
             pnl         = round((exit_price - entry_price) * trade["qty"], 2)
-            outcome     = "WIN" if pnl > 0 else "LOSS"
+            outcome     = "WIN" if pnl >= 0 else "LOSS"
 
         # ── Position-reconciliation fallback ─────────────────────────────────
         # Position gone from Alpaca but our DB still says OPEN. Covers:
@@ -839,7 +839,7 @@ def check_live_exits() -> list[dict]:
             # the summed qty equals the position, otherwise flag.
             logger.info(f"Live exit reconciliation [{ticker}]: position closed externally, exit=${exit_price:.2f}")
             pnl     = round((exit_price - trade["entry_price"]) * trade["qty"], 2)
-            outcome = "WIN" if pnl > 0 else "LOSS"
+            outcome = "WIN" if pnl >= 0 else "LOSS"
 
         else:
             continue
@@ -941,7 +941,7 @@ def check_live_regime_exits() -> list[dict]:
             continue
 
         pnl     = round((exit_price - trade["entry_price"]) * trade["qty"], 2)
-        outcome = "WIN" if pnl > 0 else "LOSS"
+        outcome = "WIN" if pnl >= 0 else "LOSS"
         pnl_pct = (exit_price - trade["entry_price"]) / trade["entry_price"]
 
         if not close_live_trade(

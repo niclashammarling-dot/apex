@@ -119,6 +119,14 @@ def calls_chain(book: str) -> bool:
                for n, _ in _walk(book, set()))
 
 
+def builds_shared_context(book: str) -> bool:
+    """Whether the book's run() reaches a call of chain.build_base_context, the one builder of L6 REVIEW's context
+    (CHECK 12 folded here 2026-12-18: it compared the two runners' own `_build_base_context`, which 5d30a4a
+    (2026-05-25) replaced by the shared builder, so it read two empty key sets as parity for seven months)."""
+    return any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "build_base_context"
+               for n, _ in _walk(book, set()))
+
+
 def test_each_rule_written_by_one_book_only_is_a_written_difference():
     demo, live = written("demo"), written("live")
     one_sided = {i: "demo" for i in demo - live} | {i: "live" for i in live - demo}
@@ -174,3 +182,23 @@ def test_a_runner_that_stops_calling_the_chain_is_caught(monkeypatch):
         return text
     monkeypatch.setattr(Path, "read_text", unwired)
     assert calls_chain("demo") and not calls_chain("live")
+
+
+@pytest.mark.parametrize("book", ["demo", "live"])
+def test_each_runner_builds_l6_context_with_the_shared_builder(book):
+    """CHECK 12 (2026-04-06: regime_bayes_* keys added to demo's context and never to live's) folded into M9: with
+    one shared builder the keys cannot diverge, so the question left is whether each runner still calls it."""
+    assert builds_shared_context(book)
+
+
+def test_a_runner_with_its_own_context_builder_is_caught(monkeypatch):
+    # Positive control: the 04-06 shape, the live runner building its context itself.
+    real = Path.read_text
+
+    def own(self, *a, **k):
+        text = real(self, *a, **k)
+        if self.name == "gate_runner_live.py":
+            text = text.replace("context = build_base_context(", "context = _build_context(")
+        return text
+    monkeypatch.setattr(Path, "read_text", own)
+    assert builds_shared_context("demo") and not builds_shared_context("live")

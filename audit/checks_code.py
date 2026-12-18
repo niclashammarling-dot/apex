@@ -24,8 +24,9 @@ def check3():
         return
     text = path.read_text()
     for i, line in enumerate(text.splitlines(), 1):
-        if re.search(r"^\s*qty\s*=", line) and "int(" not in line and "integer" not in line.lower():
-            if "notional" in line or "price" in line:
+        code = line.split("#", 1)[0]     # 12-18: the real line's comment says "integer", which exempted an int()-less line
+        if re.search(r"^\s*qty\s*=", code) and "int(" not in code and "integer" not in code.lower():
+            if "notional" in code or "price" in code:
                 flag(3, "Fractional qty", "WARNING", f"backend/brokers/alpaca.py:{i}",
                      f"qty assigned without int(): {line.strip()[:60]}")
 
@@ -67,81 +68,6 @@ def check10():
                 if m and int(m.group(1)) < 180:
                     flag(10, "Ticker data coverage", "WARNING", f"backend/sector_regime.py:{i}",
                          f"compute_ticker_signals calls get_ticker_daily_scores(days={m.group(1)}), need 180")
-
-
-# ── CHECK 12 — L6 REVIEW context key parity (demo vs live) ───────────────────
-
-def check12():
-    """
-    Parse the ctx keys set in _build_base_context() (demo) and _build_base_context() (live)
-    using AST and flag any key present in one but absent in the other.
-    Known intentional differences are whitelisted.
-    """
-    import ast
-
-    demo_file = REPO / "backend/gate/gate_runner.py"
-    live_file = REPO / "backend/gate/gate_runner_live.py"
-    if not all([require_source(12, "L6 REVIEW context parity", p) for p in (demo_file, live_file)]):
-        return
-
-    LIVE_ONLY: set = {"mode"}
-    DEMO_ONLY: set = set()
-
-    def extract_ctx_keys(source: str, fn_name: str) -> set:
-        try:
-            tree = ast.parse(source)
-        except SyntaxError:
-            return set()
-
-        fn_node = None
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == fn_name:
-                fn_node = node
-                break
-        if fn_node is None:
-            return set()
-
-        keys: set = set()
-        for node in ast.walk(fn_node):
-            if (isinstance(node, ast.Assign)
-                    and len(node.targets) == 1
-                    and isinstance(node.targets[0], ast.Subscript)
-                    and isinstance(node.targets[0].value, ast.Name)
-                    and node.targets[0].value.id == "ctx"):
-                slice_node = node.targets[0].slice
-                if isinstance(slice_node, ast.Constant) and isinstance(slice_node.value, str):
-                    keys.add(slice_node.value)
-
-            if (isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Attribute)
-                    and node.func.attr == "update"
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id == "ctx"):
-                for arg in node.args:
-                    if isinstance(arg, ast.Dict):
-                        for k in arg.keys:
-                            if isinstance(k, ast.Constant) and isinstance(k.value, str):
-                                keys.add(k.value)
-                for kw in node.keywords:
-                    if isinstance(kw.value, ast.Dict):
-                        for k in kw.value.keys:
-                            if isinstance(k, ast.Constant) and isinstance(k.value, str):
-                                keys.add(k.value)
-
-        return keys
-
-    demo_keys = extract_ctx_keys(demo_file.read_text(), "_build_base_context") - LIVE_ONLY
-    live_keys = extract_ctx_keys(live_file.read_text(), "_build_base_context") - DEMO_ONLY
-
-    for k in sorted(demo_keys - live_keys):
-        flag(12, "L6 REVIEW context parity", "CRITICAL",
-             "backend/gate/gate_runner_live.py:_build_base_context",
-             f"key '{k}' in demo _build_base_context but missing from live _build_base_context")
-
-    for k in sorted(live_keys - demo_keys):
-        flag(12, "L6 REVIEW context parity", "WARNING",
-             "backend/gate/gate_runner.py:_build_base_context",
-             f"key '{k}' in live _build_base_context but missing from demo _build_base_context")
 
 
 # ── CHECK 16 — yfinance scalar extraction ─────────────────────────────────────
@@ -500,23 +426,27 @@ def check50():
     if not require_data_file(50, "L5 POSITIONING group constraint (live data)", db_path):
         return
 
-    con = sqlite3.connect(db_path)
+    # Both books since 2026-12-18 (the three-book rule): until then it read live only, and opened the
+    # database read-write. Demo runs the same shared L5 code and writes the same columns.
+    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     try:
-        rows = con.execute(
-            """
-            SELECT ticker, timestamp, l5_positioning_checks
-            FROM live_gate_history
-            WHERE gate_decision = 'TRADE_EXECUTED'
-              AND l5_positioning_pass = 1
-              AND l5_positioning_checks IS NOT NULL
-              AND timestamp >= '2026-06-03'
-            ORDER BY timestamp DESC
-            """
-        ).fetchall()
+        rows = []
+        for book, table in (("live", "live_gate_history"), ("demo", "demo_gate_history")):
+            rows += [(book, table, *r) for r in con.execute(
+                f"""
+                SELECT ticker, timestamp, l5_positioning_checks
+                FROM {table}
+                WHERE gate_decision = 'TRADE_EXECUTED'
+                  AND l5_positioning_pass = 1
+                  AND l5_positioning_checks IS NOT NULL
+                  AND timestamp >= '2026-06-03'
+                ORDER BY timestamp DESC
+                """
+            ).fetchall()]
     finally:
         con.close()
 
-    for ticker, ts, checks_json in rows:
+    for book, table, ticker, ts, checks_json in rows:
         try:
             checks = json.loads(checks_json)
         except (json.JSONDecodeError, TypeError):
@@ -532,13 +462,13 @@ def check50():
 
         if not price_group:
             flag(50, "L5 POSITIONING group constraint (live data)", "CRITICAL",
-                 "data/apex.db:live_gate_history",
-                 f"{ticker} @ {ts[:10]}: TRADE_EXECUTED with both price sub-checks failing "
+                 f"data/apex.db:{table}",
+                 f"{book} {ticker} @ {ts[:10]}: TRADE_EXECUTED with both price sub-checks failing "
                  f"(RS={rs_pass}, VA={va_pass}) — group constraint bypassed or code regressed")
         elif not options_group:
             flag(50, "L5 POSITIONING group constraint (live data)", "CRITICAL",
-                 "data/apex.db:live_gate_history",
-                 f"{ticker} @ {ts[:10]}: TRADE_EXECUTED with both options sub-checks failing "
+                 f"data/apex.db:{table}",
+                 f"{book} {ticker} @ {ts[:10]}: TRADE_EXECUTED with both options sub-checks failing "
                  f"(PCR={pcr_pass}, UC={uc_pass}) — group constraint bypassed or code regressed")
 
 
@@ -690,10 +620,12 @@ def check61():
             continue
         text = path.read_text()
         for lineno, line in enumerate(text.splitlines(), 1):
-            if re.search(r'outcome\s*=\s*"WIN"\s+if\s+pnl_pct\s*>\s*0', line):
+            # `pnl` as well as `pnl_pct` (12-18): live classifies on dollar pnl, and the pnl_pct-only pattern read
+            # live_trades_tracker.py's five `pnl > 0` sites as clean from 06-25 to 12-18.
+            if re.search(r'outcome\s*=\s*"WIN"\s+if\s+pnl(?:_pct)?\s*>\s*0\b', line):
                 flag(61, "Breakeven outcome must use >= 0 not > 0", "HIGH",
                      f"{path.relative_to(REPO)}:{lineno}",
-                     "pnl_pct > 0 classifies breakeven trades as LOSS; use >= 0")
+                     "pnl > 0 classifies breakeven trades as LOSS; use >= 0")
 
 
 def check62():
@@ -1863,7 +1795,6 @@ def run() -> None:
     check3()
     check6()
     check10()
-    check12()
     check16()
     check30()
     check31()
