@@ -130,3 +130,80 @@ def test_a_file_that_is_not_a_database_warns_and_is_left_untouched(monkeypatch, 
     out = _run(monkeypatch, tmp_path)
     assert out and all(o[0] == "WARNING" for o in out)
     assert db.read_bytes() == b"not a database" * 64
+
+
+# ── Fail reasons (R053 a, 2026-12-18) ────────────────────────────────────────
+# VA's short-history return ("only 8 trading days", pass False, no error) silenced the leg on 62 % / 75 % of rows in
+# July / August 2026 while CHECK 36 read a 22 % pass rate, above its floor. On the real history (12-18 replay, by first
+# evaluation of each ticker-day): July live 37/42, demo 37/46; August live 50/52, demo 51/52; September-December none.
+
+def _va(passes, reason=None, ratio=None):
+    r = {"pass": passes}
+    if reason:
+        r["reason"] = reason
+    if ratio is not None:
+        r["ratio"] = ratio
+    return r
+
+
+def _va_rows(ticker, day, va):
+    return [(f"{day}T14:00:00+00:00", ticker, json.dumps({"volume_accumulation": va, "relative_strength": {"pass": True}}))]
+
+
+def test_a_sub_check_failing_on_short_data_warns_though_its_pass_rate_is_above_the_floor(monkeypatch, tmp_path):
+    # The founding shape: 4 of 16 pass (25 %, above 5 %), 11 of the 12 fails are "only 8 trading days".
+    demo = []
+    for i in range(4):
+        demo += _va_rows(f"P{i}", "2026-12-01", _va(True, "up/down vol ratio 1.4 over 20d", 1.4))
+    for i in range(11):
+        demo += _va_rows(f"S{i}", "2026-12-02", _va(False, "only 8 trading days"))
+    demo += _va_rows("M", "2026-12-03", _va(False, "up/down vol ratio 0.9 over 20d (distribution/neutral)", 0.9))
+    out = _run(monkeypatch, _db(tmp_path, demo=demo))
+    warn = [o for o in out if o[0] == "WARNING"]
+    assert len(warn) == 1, out
+    assert warn[0][2].startswith("demo: L5 POSITIONING sub-check 'volume_accumulation' failed on a data shortfall on 11 of its 12")
+
+
+def test_measured_fails_and_error_fails_are_not_a_shortfall(monkeypatch, tmp_path):
+    demo = []
+    for i in range(12):
+        demo += _va_rows(f"M{i}", "2026-12-02", _va(False, "up/down vol ratio 0.9 over 20d", 0.9))
+    for i in range(12):
+        demo += _va_rows(f"E{i}", "2026-12-03", {"pass": False, "error": "download error: timeout"})
+    out = _run(monkeypatch, _db(tmp_path, demo=demo))
+    assert not [o for o in out if o[0] == "WARNING" and "shortfall" in o[2]], out
+
+
+def test_a_fail_without_its_measure_is_a_shortfall_whatever_its_reason_says():
+    rows = [(f"2026-12-0{d}T14:00:00", "T", json.dumps({"unusual_calls": {"pass": False, "reason": "odd"}}))
+            for d in range(1, 4)]
+    rows += [("2026-12-04T14:00:00", "T", json.dumps({"unusual_calls": {"pass": False, "cv_ratio": 0.7}}))]
+    assert cs._c36_shortfalls(rows) == {"unusual_calls": [4, 3]}
+
+
+def test_a_replay_at_a_past_day_reads_only_its_window(monkeypatch, tmp_path):
+    # Until 12-18 the query had no upper bound: a replay at a past `today` read through to the present.
+    later = []
+    for i in range(30):
+        later += _va_rows(f"L{i}", "2026-12-20", _va(False, "ratio 0.9", 0.9))
+    early = []
+    for i in range(11):
+        early += _va_rows(f"S{i}", "2026-12-02", _va(False, "only 8 trading days"))
+    out = _run(monkeypatch, _db(tmp_path, demo=early + later))
+    assert any("shortfall on 11 of its 11" in o[2] for o in out if o[0] == "WARNING"), out
+
+
+def test_the_real_history_fires_in_july_and_august_and_not_september_to_november(monkeypatch):
+    # The ruled control (R053 a): the founding months on the real rows, read-only; skipped without the database (CI).
+    from pathlib import Path
+    import pytest
+    if not (Path(cs.REPO) / "data" / "apex.db").is_file():
+        pytest.skip("needs data/apex.db")
+    monkeypatch.setattr(core, "findings", [])
+    monkeypatch.setattr(cs, "flag", core.flag)
+    fired = {}
+    for day in (date(2026, 7, 31), date(2026, 8, 31), date(2026, 9, 30), date(2026, 10, 31), date(2026, 11, 30)):
+        core.findings.clear()
+        cs.check36(today=day)
+        fired[day.month] = sorted(f[4].split(":")[0] for f in core.findings if f[0] == 36 and "data shortfall" in f[4])
+    assert fired == {7: ["demo", "live"], 8: ["demo", "live"], 9: [], 10: [], 11: []}, fired

@@ -1392,7 +1392,7 @@
       "value": 1.2,
       "kind": "chosen",
       "tier": "money",
-      "source": "Read off a May 2026 sample of 65 universe tickers (median 0.88, P75 1.35), which described the universe, not the L5 rows (QUESTIONS M11, measured 2026-11-12: live L5 ticker-days median 1.58). S24's L0 card (2026-11-14, apex 7b47e9c) read unanswered: an IC of 0.03 at h1 is excluded, longer horizons and the RS-fail split under-powered. The L3 price-group read that could measure it was not run (R069 c, 2026-11-14); kept as chosen, the review date is the reader.",
+      "source": "Read off a May 2026 sample of 65 universe tickers (median 0.88, P75 1.35), which described the universe, not the L5 rows (QUESTIONS M11, measured 2026-11-12: live L5 ticker-days median 1.58). S24's L0 card (2026-11-14, apex 7b47e9c) read unanswered: an IC of 0.03 at h1 is excluded, longer horizons and the RS-fail split under-powered. The L3 price-group read that could measure it was not run (R069 c, 2026-11-14); kept as chosen, the review date is the reader. Its short-history fails (\"only N trading days\", July-August 2026, the leg silent on 62 % / 75 % of rows) are watched by CHECK 36's fail-reason sub-check since 2026-12-18 (R053 a).",
       "review": "INDEX \"APEX money parameter reviews (R132)\""
     },
     "backend/gate/l6_review.py::L6_REVIEW_MAX_TOKENS": {
@@ -1404,6 +1404,13 @@
       "commit": "0efa6a9",
       "date": "2026-11-21",
       "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "audit/checks_sector.py::_C36_SHORT_SHARE": {
+      "value": 0.5,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-18",
+      "source": "CHECK 36 fail reasons (R053 a): a majority of a sub-check's non-error fails on a data shortfall. On the real history (12-18 replay) the founding months read 59-98 % (July live 37/42, demo 37/46; August 50/52, 51/52) and September-November at most 10 % per sub-check; December demo unusual_calls reads 9 of 14 ('no volume today', 0 contracts), above the share but under the 10-fail minimum, the nearest the real population comes to the alarm. 0.5 is the plain majority. Report-only: no gate, size or exit reads it."
     },
     "audit/checks_gate.py::_C100_EVENT_DAYS": {
       "value": 2,

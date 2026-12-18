@@ -215,6 +215,43 @@ def _c36_first_of_day(rows) -> tuple[dict, dict, int, int]:
     return counts, modes, len(first), len(rows)
 
 
+# The value each L5 sub-check compares with its threshold; a fail without it measured nothing.
+_C36_MEASURE = {"put_call_ratio": "pc_ratio", "unusual_calls": "cv_ratio", "volume_accumulation": "ratio",
+                "relative_strength": "ticker_return"}
+_C36_SHORT = re.compile(r"\bonly \d+|\bno (?:volume|data|history|bars|options)\b|insufficient|not enough|"
+                        r"too few|short history|unavailable", re.I)
+_C36_SHORT_SHARE = 0.5
+
+
+def _c36_shortfalls(rows) -> dict:
+    """{sub-check: [non-error fails, of which a data shortfall]} over each ticker-day's first evaluation (R053 a).
+
+    A shortfall is a fail that measured nothing: the sub-check's compared value is absent, or its reason says the
+    data ran short ("only 8 trading days", "no volume today"). Founding case: VA's short-history return silenced the
+    leg on 62 % and 75 % of `signals` rows in July and August 2026 while the pass rate read 22 %, above the floor."""
+    first: dict = {}
+    for ts, ticker, raw in rows:
+        key = (ticker, str(ts)[:10])
+        if key in first:
+            continue
+        try:
+            checks = json.loads(raw)
+        except Exception:
+            continue
+        if isinstance(checks, dict):
+            first[key] = checks
+    out: dict = {}
+    for checks in first.values():
+        for name, r in checks.items():
+            if not isinstance(r, dict) or r.get("pass") or "error" in r:
+                continue
+            c = out.setdefault(name, [0, 0])
+            c[0] += 1
+            measure = _C36_MEASURE.get(name)
+            c[1] += bool((measure and r.get(measure) is None) or _C36_SHORT.search(str(r.get("reason", ""))))
+    return out
+
+
 def _c36_universe_below_p25(conn, since: str) -> tuple[int, int]:
     """Collector rows dated `since` onward below pcr_baseline's estimator built from the rows before
     their day: the share the per-ticker P25 passes across the whole universe, beside the gate's."""
@@ -268,6 +305,8 @@ def check36(today: date | None = None):
         over the same window (lock4_pcr_history), so a gap between the two is visible;
       - a book with no L5 row in the window says so (nothing to judge), never a silent return.
     WARNING: a sub-check under 5 % of at least 10 ticker-days in a book, or a table it cannot read.
+    WARNING (fail reasons, R053 a, 2026-12-18): a sub-check whose non-error fails are mostly a data shortfall
+    (_c36_shortfalls), at least 10 of them in the window.
     """
     MIN_DAYS       = 10
     DEAD_THRESHOLD = 0.05
@@ -276,7 +315,9 @@ def check36(today: date | None = None):
     db = REPO / "data/apex.db"
     if not require_data_file(36, _C36_NAME, db):
         return
-    cutoff = ((today or date.today()) - timedelta(days=WINDOW_DAYS)).isoformat()
+    today = today or date.today()
+    cutoff = (today - timedelta(days=WINDOW_DAYS)).isoformat()
+    until = (today + timedelta(days=1)).isoformat()      # a replay at a past `today` reads its window only (12-18)
 
     try:
         conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
@@ -288,8 +329,8 @@ def check36(today: date | None = None):
             try:
                 rows = conn.execute(
                     f"SELECT timestamp, ticker, l5_positioning_checks FROM {table} "
-                    "WHERE l5_positioning_checks IS NOT NULL AND timestamp >= ? ORDER BY timestamp",
-                    (cutoff,)).fetchall()
+                    "WHERE l5_positioning_checks IS NOT NULL AND timestamp >= ? AND timestamp < ? ORDER BY timestamp",
+                    (cutoff, until)).fetchall()
             except Exception as e:
                 flag(36, _C36_NAME, "WARNING", f"data/apex.db:{table}",
                      f"{book}: did not evaluate, could not query {table}: {e!r}")
@@ -323,6 +364,12 @@ def check36(today: date | None = None):
                          f"{book}{mode_note}: L5 POSITIONING sub-check '{name}' passed {passes}/{total} "
                          f"ticker-days ({100 * passes / total:.1f}%, first evaluation of each day) over "
                          f"{WINDOW_DAYS}d — likely dead weight; review base-rate assumption for the APEX universe")
+            for name, (fails, short) in sorted(_c36_shortfalls(rows).items()):
+                if short >= MIN_DAYS and short / fails > _C36_SHORT_SHARE:
+                    flag(36, _C36_NAME, "WARNING", f"data/apex.db:{table}",
+                         f"{book}: L5 POSITIONING sub-check '{name}' failed on a data shortfall on {short} of its "
+                         f"{fails} non-error fails ({100 * short / fails:.0f}%, first evaluation of each day) over "
+                         f"{WINDOW_DAYS}d: the leg is silent, not measuring; its pass rate does not show it")
     finally:
         conn.close()
 
