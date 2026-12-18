@@ -581,7 +581,7 @@ function SettingsCol({ title, config, accentColor, onSave, locks }) {
       <div className="settings-col-title" style={{ color: accentColor }}>{title}</div>
       {SETTINGS_FIELDS.map(f => {
         const val = vals[f.key] ?? "";
-        const isEnabled = val !== null && val !== "";
+        const isEnabled = val !== null && val !== "" && !(f.nullable === true && Number(val) === 0);
         const isNullable = f.nullable === true;
         const isCrit = f.critBelow != null && Number(val) < f.critBelow;
         const isWarn = (!isCrit) && (
@@ -602,7 +602,10 @@ function SettingsCol({ title, config, accentColor, onSave, locks }) {
               placeholder={isNullable ? "disabled" : ""}
               onChange={e => {
                 const raw = e.target.value;
-                setVals(p => ({ ...p, [f.key]: raw === "" && isNullable ? null : parseFloat(raw) || raw }));
+                // 12-18: the old `|| raw` form kept "" (NaN) and turned 0 into "0"; the backend now refuses both.
+                const num = raw === "" ? NaN : parseFloat(raw);
+                // A cleared nullable field is 0 (off to the exit code), never null: a null config value halts the book.
+                setVals(p => ({ ...p, [f.key]: raw === "" ? (isNullable ? 0 : "") : (Number.isNaN(num) ? raw : num) }));
               }}
               style={{
                 ...(isNullable && !isEnabled ? { opacity: 0.35 } : {}),
@@ -904,7 +907,8 @@ export default function App() {
             fetch(`/api/settings/${side}`, {
               method: "POST", headers: { "Content-Type": "application/json" },
               body: JSON.stringify(updates),
-            }).then(() => fetchSettings());
+            }).then(r => r.ok ? fetchSettings()
+              : r.json().then(d => window.alert(`${side} settings not saved: ${d.detail}`)));
           }}
           onTickerAdd={(sector, ticker) =>
             fetch(`/api/tickers/${sector}/add?ticker=${ticker}`, { method: "POST" }).then(() => fetchDemoData())

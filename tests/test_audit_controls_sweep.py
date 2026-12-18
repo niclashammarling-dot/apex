@@ -208,8 +208,7 @@ def test_check9_fires_on_a_threshold_in_the_dead_zone(run):
 def test_check11_fires_on_parse_float_of_an_input_without_a_guard(run):
     app = "frontend/src/App.jsx"
     assert run("checks_config", 11, [app]) == []
-    out = run("checks_config", 11, [app], {app: [('raw === "" && isNullable ? null : parseFloat(raw) || raw',
-                                                  'parseFloat(raw)')]})
+    out = run("checks_config", 11, [app], {app: [('raw === "" ? NaN : parseFloat(raw)', 'parseFloat(raw)')]})
     assert [(s, w.split(":")[0]) for s, w, _ in out] == [("WARNING", app)] and "parseFloat(raw)" in out[0][2], out
 
 

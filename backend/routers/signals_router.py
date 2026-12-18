@@ -425,15 +425,23 @@ def get_settings():
 @router.post("/settings/demo")
 def update_demo_settings(updates: dict):
     """Update demo gate thresholds at runtime."""
+    from backend.config_types import ConfigTypeError
     from backend.demo_config import set_demo_config
-    return {"config": set_demo_config(updates)}
+    try:
+        return {"config": set_demo_config(updates)}
+    except ConfigTypeError as e:                   # 2026-12-18: a wrong kind is refused, never written
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.post("/settings/live")
 def update_live_settings(updates: dict):
     """Update live gate thresholds at runtime."""
+    from backend.config_types import ConfigTypeError
     from backend.live_config import set_live_config
-    return {"config": set_live_config(updates)}
+    try:
+        return {"config": set_live_config(updates)}
+    except ConfigTypeError as e:                   # 2026-12-18: a wrong kind is refused, never written
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.post("/backtest/run")

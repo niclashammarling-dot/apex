@@ -192,6 +192,8 @@ def set_demo_config(updates: dict, source: str = "settings") -> dict:
     """Write updates to demo_config.json atomically. Returns the full resulting config."""
     current = get_demo_config()
     updates = _upgraded(updates)
+    from backend.config_types import refuse_wrong_types
+    refuse_wrong_types(current, updates, _KEYS)          # nothing is written on a wrong kind (2026-12-18)
     for k in _KEYS:
         if k in updates:
             current[k] = updates[k]
