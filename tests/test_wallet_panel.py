@@ -35,4 +35,5 @@ def test_demo_header_reads_the_configured_starting_balance():
 
 def test_demo_realized_is_marked_pre_fee_and_live_is_not():
     w = _wallet(TERM.read_text())
-    assert '"REALIZED · PRE-FEE"' in w and 'mode === "live" ? "REALIZED"' in w
+    # the book's kind decides since the per-book lookup (2026-12-18): only the simulator is pre-fee
+    assert '"REALIZED · PRE-FEE"' in w and 'book.kind !== "sim" ? "REALIZED"' in w
