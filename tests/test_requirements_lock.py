@@ -111,3 +111,13 @@ def test_a_version_off_the_lock_refuses_the_run_before_collection(tmp_path):
     # positive control: the real lock runs the test
     r = _pytest({})
     assert r.returncode == 0 and "1 passed" in r.stdout, (r.stdout[-500:], r.stderr[-500:])
+
+
+def test_writer_freezes_this_interpreter_into_a_pinned_file(tmp_path):
+    lines = writer.freeze_lines()
+    assert lines and all("==" in l for l in lines) and not any(l.startswith(("pip==", "setuptools==")) for l in lines)
+    out = tmp_path / "requirements.lock"
+    assert writer.main([str(out)]) == 0
+    text = out.read_text()
+    assert text.startswith("# The lock") and f"Python {sys.version_info[0]}.{sys.version_info[1]}." in text
+    assert [l for l in text.splitlines() if not l.startswith("#")] == lines

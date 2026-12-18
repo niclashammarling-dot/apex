@@ -40,3 +40,12 @@ def test_both_routes_are_registered():
     from backend.routers import live_router, signals_router
     assert "/api/live/pnl_calendar" in {r.path for r in live_router.router.routes}
     assert "/api/demo/pnl_calendar" in {r.path for r in signals_router.router.routes}
+
+
+def test_the_routes_return_the_book_calendar():
+    from backend.routers.live_router import live_pnl_calendar
+    from backend.routers.signals_router import get_demo_pnl_calendar
+    row = {"outcome": "LOSS", "pnl": -2.0, "exited_at": "2026-12-17T15:00:00+00:00"}
+    with patch("backend.db.live_sample_rows", return_value=[row]), patch("backend.db.get_all_trades", return_value=[row]):
+        assert live_pnl_calendar()["book"] == "live" and live_pnl_calendar()["days"][0]["pnl"] == -2.0
+        assert get_demo_pnl_calendar()["book"] == "demo" and get_demo_pnl_calendar()["unplaced"] == 0
