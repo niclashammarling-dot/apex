@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-17T21:34:59+00:00",
- "host_commit": "1b06cf3",
+ "generated_at": "2026-12-18T21:34:34+00:00",
+ "host_commit": "4283d53",
  "findings": [
   [
    54,
@@ -14,7 +14,7 @@
    "L5 POSITIONING PCR channel under per-ticker P25 (demo)",
    "INFO",
    "data/apex.db:demo_gate_history",
-   "Session coverage since build (cycles written / expected at 20m): 12-10 20/20, 12-11 20/20, 12-14 20/20, 12-15 20/20, 12-16 19/20; trailing-3 mean 98%. baseline (0.85, demo since 2026-05-21): 92/229 PCR passes = 40.2% of ticker-days (rows 234/1049). per_ticker_p25: 37/150 = 24.7% [18.5%, 32.1%] of ticker-days, first evaluation of each day (rows 60/1056). Composition of passes \u2014 blocked-under-0.85 names: 16% of passes vs 21% of evaluations (baseline 0% by construction); open-under-0.85 names: 46% of passes vs 48% of evaluations (baseline 79% of passes)."
+   "Session coverage since build (cycles written / expected at 20m): 12-11 20/20, 12-14 20/20, 12-15 20/20, 12-16 19/20, 12-17 20/20; trailing-3 mean 98%. baseline (0.85, demo since 2026-05-21): 92/229 PCR passes = 40.2% of ticker-days (rows 234/1049). per_ticker_p25: 37/150 = 24.7% [18.5%, 32.1%] of ticker-days, first evaluation of each day (rows 60/1056). Composition of passes \u2014 blocked-under-0.85 names: 19% of passes vs 25% of evaluations (baseline 0% by construction); open-under-0.85 names: 46% of passes vs 48% of evaluations (baseline 79% of passes)."
   ],
   [
    82,
@@ -35,14 +35,14 @@
    "signal age at gate time",
    "INFO",
    "data/apex.db:gate_cycles",
-   "2026-12-17: live: 172 rows checked; demo: 178 rows checked; cycles 39, 0 with stale refusals (0 ticker-cycles)"
+   "2026-12-18: live: 310 rows checked; demo: 325 rows checked; cycles 39, 0 with stale refusals (0 ticker-cycles)"
   ],
   [
    87,
    "signal age at gate time",
    "INFO",
    "backend/gate/freshness.py:ENFORCE_BAR_DATE",
-   "2026-12-17 bar_date observed, not enforced (dropped 2026-10-18; entries on a non-session bar warn): live: 0 of 172 in-session rows on a non-session bar; demo: 0 of 178 in-session rows on a non-session bar"
+   "2026-12-18 bar_date observed, not enforced (dropped 2026-10-18; entries on a non-session bar warn): live: 0 of 310 in-session rows on a non-session bar; demo: 0 of 325 in-session rows on a non-session bar"
   ],
   [
    88,
@@ -98,21 +98,21 @@
    "Gate cycle raised",
    "INFO",
    "data/apex.db:gate_cycles",
-   "77 scheduler cycle(s) since 2026-12-16, 0 raised, 0 unfinished"
+   "78 scheduler cycle(s) since 2026-12-17, 0 raised, 0 unfinished"
   ],
   [
    77,
    "Posterior history provenance and gap count",
    "INFO",
    "data/apex.db:sector_posterior_history",
-   "13 of 140 NYSE sessions since 2026-05-29 have no posterior row (9%, within the 10% line); none in the trailing 3. Most recent gaps: 2026-07-29, 2026-07-31, 2026-08-03, 2026-08-05, 2026-08-20, 2026-08-21, 2026-08-26, 2026-08-27. Standing level, not an event \u2014 the July\u2013August holes are unadjudicable (no written_at, logs rotated)."
+   "13 of 141 NYSE sessions since 2026-05-29 have no posterior row (9%, within the 10% line); none in the trailing 3. Most recent gaps: 2026-07-29, 2026-07-31, 2026-08-03, 2026-08-05, 2026-08-20, 2026-08-21, 2026-08-26, 2026-08-27. Standing level, not an event \u2014 the July\u2013August holes are unadjudicable (no written_at, logs rotated)."
   ],
   [
    78,
    "PCR history gap count",
    "INFO",
    "data/apex.db:lock4_pcr_history",
-   "45 of 146 NYSE sessions since 2026-05-21 have no PCR rows (31%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level \u2014 the per-ticker P25 calibration reads a 69%-present sample."
+   "45 of 147 NYSE sessions since 2026-05-21 have no PCR rows (31%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level \u2014 the per-ticker P25 calibration reads a 69%-present sample."
   ],
   [
    89,
@@ -160,71 +160,85 @@
    95,
    "database backup age",
    "INFO",
-   "data/backups/auto/apex_auto_2026-12-17.db",
-   "newest backup apex_auto_2026-12-17.db (145 MB, integrity ok), 14 kept"
+   "data/backups/auto/apex_auto_2026-12-18.db",
+   "newest backup apex_auto_2026-12-18.db (145 MB, integrity ok), 14 kept"
   ],
   [
    95,
    "database backup age",
    "INFO",
    "/mnt/c/Users/Nix/apex-offhost/apex_latest.json",
-   "off-host copy apex_auto_2026-12-17.db copied 2026-12-17T13:15 (145 MB); this reads the local sync folder, not Drive: a file here does not prove the upload"
+   "off-host copy apex_auto_2026-12-18.db copied 2026-12-18T13:15 (145 MB); this reads the local sync folder, not Drive: a file here does not prove the upload"
   ],
   [
    99,
    "earnings rule has its date",
    "INFO",
    "data/apex.db:live_gate_history",
-   "7 ticker-days (28 rows) since 2026-12-07: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
+   "7 ticker-days (28 rows) since 2026-12-08: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
   ],
   [
    36,
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:live_gate_history",
-   "live (PCR mode by ticker-day: pooled_scalar 22): 22 ticker-days, 69 rows since 2026-11-17; first evaluation of each day passed: put_call_ratio 14/22 (64%); relative_strength 18/22 (82%); unusual_calls 12/22 (55%); volume_accumulation 14/22 (64%)"
+   "live (PCR mode by ticker-day: pooled_scalar 19): 19 ticker-days, 50 rows since 2026-11-18; first evaluation of each day passed: put_call_ratio 12/19 (63%); relative_strength 16/19 (84%); unusual_calls 11/19 (58%); volume_accumulation 11/19 (58%)"
   ],
   [
    36,
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:demo_gate_history",
-   "demo (PCR mode by ticker-day: per_ticker_p25 28): 28 ticker-days, 122 rows since 2026-11-17; first evaluation of each day passed: put_call_ratio 7/28 (25%); relative_strength 23/28 (82%); unusual_calls 11/28 (39%); volume_accumulation 18/28 (64%). PCR per-ticker P25: gate 7/28 (25%), universe 588/2139 (27%) below the same estimator (lock4_pcr_history)"
+   "demo (PCR mode by ticker-day: per_ticker_p25 25): 25 ticker-days, 117 rows since 2026-11-18; first evaluation of each day passed: put_call_ratio 5/25 (20%); relative_strength 22/25 (88%); unusual_calls 11/25 (44%); volume_accumulation 15/25 (60%). PCR per-ticker P25: gate 5/25 (20%), universe 583/2136 (27%) below the same estimator (lock4_pcr_history)"
   ],
   [
    63,
    "Healthcare composite dilution monitor",
    "INFO",
    "data/apex.db:sector_snapshots",
-   "Healthcare avg_score=0.3714 (at 2026-12-17T20:46:51.624991+00:00) below 0.55, and 0.3458 without ISRG/TMO: the breach does not come from the additions (they move it +0.0256); removing them would not clear it"
+   "Healthcare avg_score=0.3544 (at 2026-12-18T20:46:44.014252+00:00) below 0.55, and 0.2985 without ISRG/TMO: the breach does not come from the additions (they move it +0.0559); removing them would not clear it"
   ],
   [
    67,
    "Industrials composite dilution monitor",
    "INFO",
    "data/apex.db:sector_snapshots",
-   "Industrials avg_score=0.3783 (at 2026-12-17T20:46:51.624991+00:00) below 0.48, and 0.3526 without ETN/PWR/TT: the breach does not come from the additions (they move it +0.0257); removing them would not clear it"
+   "Industrials avg_score=0.5012 (at 2026-12-18T20:46:44.014252+00:00) below 0.53, and 0.4816 without ETN/PWR/TT: the breach does not come from the additions (they move it +0.0196); removing them would not clear it"
   ],
   [
    68,
    "Defense composite dilution monitor",
    "INFO",
    "data/apex.db:sector_snapshots",
-   "Defense avg_score=0.5165 (at 2026-12-17T20:46:51.624991+00:00) below 0.6, and 0.4358 without AXON/HWM: the breach does not come from the additions (they move it +0.0807); removing them would not clear it"
+   "Defense avg_score=0.6078 (at 2026-12-18T20:46:44.014252+00:00) below 0.65, and 0.5461 without AXON/HWM: the breach does not come from the additions (they move it +0.0617); removing them would not clear it"
   ],
   [
    69,
    "Technology composite dilution monitor",
    "INFO",
    "data/apex.db:sector_snapshots",
-   "Technology avg_score=0.4703 (at 2026-12-17T20:46:51.624991+00:00) below 0.51, and 0.4446 without ANET: the breach does not come from the additions (they move it +0.0257); removing them would not clear it"
+   "Technology avg_score=0.5166 (at 2026-12-18T20:46:44.014252+00:00) below 0.56, and 0.4877 without ANET: the breach does not come from the additions (they move it +0.0289); removing them would not clear it"
   ],
   [
-   74,
-   "Decaying date-comparison test shape",
+   6,
+   "Test DB isolation",
+   "CRITICAL",
+   "tests/test_audit_controls_sweep.py:69",
+   "hardcoded reference to production DB path"
+  ],
+  [
+   16,
+   "yfinance scalar extraction",
    "WARNING",
-   "tests/test_lock_codes.py",
-   "reviewed file edited since its review \u2014 re-review (reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the cooloff rows are written at now; the absolute dates feed the funnel counts (2099) and decorate_rows, compared to nothing that reads the clock)"
+   "tests/test_audit_controls_sweep.py:82",
+   "`.iloc[-1]` on column slice without `.flatten()`: src = 'import yfinance as yf\\nd = yf.download(\"SPY\")\\nx = d[\"Close\"].i"
+  ],
+  [
+   45,
+   "Static code analysis",
+   "WARNING",
+   "backend/routers/signals_router.py:1067",
+   "ruff: F401 [*] `datetime.date` imported but unused"
   ],
   [
    103,
@@ -245,7 +259,7 @@
    "Exception-catch coverage in tests",
    "INFO",
    "tests/",
-   "276 test file(s) read, 0 unasserted persistence test(s)"
+   "285 test file(s) read, 0 unasserted persistence test(s)"
   ],
   [
    8,
@@ -259,14 +273,14 @@
    "Audit pipeline completeness",
    "INFO",
    "audit/",
-   "17 audit module(s) read, 0 without a reader"
+   "19 audit module(s) read, 0 without a reader"
   ],
   [
    20,
    "Import path integrity",
    "INFO",
    "backend/",
-   "131 file(s) read"
+   "136 file(s) read"
   ],
   [
    104,
@@ -288,6 +302,55 @@
    "INFO",
    "data/backtest_coverage/2015-01-02_2018-12-31.json",
    "OOS: 5 input(s) with gap days, every consumer as stated"
+  ],
+  [
+   108,
+   "Handled exceptions against their register",
+   "WARNING",
+   "backend/db.py",
+   "backend/db.py:_ticker_gate_fails:KeyError fired 48 time(s) since 2026-12-12 with no register row: read the catch and register its treatment (expected, with why, or fault)"
+  ],
+  [
+   108,
+   "Handled exceptions against their register",
+   "WARNING",
+   "backend/sentiment/sentiment_prefetch.py",
+   "backend/sentiment/sentiment_prefetch.py:_fetch_rss_feed:ReadTimeout fired 29 time(s) since 2026-12-12 with no register row: read the catch and register its treatment (expected, with why, or fault)"
+  ],
+  [
+   109,
+   "Money-path rule census against stated reasons",
+   "INFO",
+   "audit/rule_census_reasons.json",
+   "live L1_ELIGIBILITY_MARKET_TREND now fires (19, last 2026-12-18): remove its reason row"
+  ],
+  [
+   109,
+   "Money-path rule census against stated reasons",
+   "INFO",
+   "live_gate_history",
+   "go-live line, live: 25 of 37 rules and exits measured firing; 12 stand on a stated reason or a WARNING above"
+  ],
+  [
+   109,
+   "Money-path rule census against stated reasons",
+   "INFO",
+   "demo_gate_history",
+   "go-live line, demo: 23 of 33 rules and exits measured firing; 10 stand on a stated reason or a WARNING above"
+  ],
+  [
+   110,
+   "Module length past the split limit",
+   "WARNING",
+   "audit/checks_gate.py",
+   "2843 lines (limit 2500); no split proposal yet: write one naming the module boundary, its size and the importers it moves"
+  ],
+  [
+   110,
+   "Module length past the split limit",
+   "WARNING",
+   "backend/db.py",
+   "3274 lines (limit 2500); split proposal exists (vault raw/notes/2026-11/2026-11-10-apex-db-split-proposal-scope.md); build its next step: phase 1: init_db and its migrations to backend/db_schema.py, S"
   ]
  ],
  "skipped": [],
@@ -297,13 +360,11 @@
   2,
   3,
   4,
-  5,
   6,
   8,
   9,
   10,
   11,
-  12,
   13,
   14,
   15,
@@ -389,11 +450,14 @@
   103,
   104,
   105,
-  106
+  106,
+  108,
+  109,
+  110
  ],
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok as niclas.hammarling@gmail.com via smtp.gmail.com",
-  "checked_at": "2026-12-17T21:35:00+00:00"
+  "checked_at": "2026-12-18T21:34:35+00:00"
  }
 }
