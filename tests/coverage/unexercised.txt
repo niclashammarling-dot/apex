@@ -339,7 +339,6 @@ backend/backtest/volume_divisor_analysis.py::run_analysis	other
 backend/backtest/weekend_sweep.py::_date_range	other
 backend/backtest/weekend_sweep.py::_now_iso	other
 backend/backtest/weekend_sweep.py::run_sweep	other
-backend/brokers/alpaca.py::_client	money
 backend/data/fetcher_rss.py::fetch_headlines	money
 backend/data/fetcher_sentiment.py::_analyst_label	money
 backend/data/fetcher_sentiment.py::fetch_market_signals	money
