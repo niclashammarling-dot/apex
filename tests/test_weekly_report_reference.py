@@ -171,3 +171,13 @@ class TestReportShowsReference:
             assert "4/5 (80%)" in text           # this week
         assert "Materials 1/1 $+7" in plain      # prior-week sector row
         assert f"Prior {wr.REFERENCE_WEEKS} wk (demo / live)" in html
+
+
+def test_plain_reference_table_never_runs_a_label_into_its_value():
+    """W48 (2026-11-28): a label longer than the fixed 28 columns ran into the demo value ("candidates226/226")."""
+    from backend.weekly_report import _plain_reference_table
+    rows = [("Closed trades", "3", "4 (2 to 6)", "1", "2 (0 to 3)"),
+            ("L1 · Eligibility stopped / candidates", "226/226", "1000/1000 (100%)", "12/40", "5/9")]
+    out = _plain_reference_table(rows).splitlines()
+    assert len(out) == 3 and "candidates  " in out[2] and "candidates226" not in out[2]
+    assert out[0].index("Demo week") + len("Demo week") == out[2].index("226/226") + len("226/226")   # right-aligned

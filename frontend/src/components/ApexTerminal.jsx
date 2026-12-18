@@ -52,6 +52,17 @@ function EquityHero({ D, mode }) {
   const fillPath = path + ` L${w} ${h} L0 ${h} Z`;
   const peakIdx = eq.reduce((m, p, i) => p.value > eq[m].value ? i : m, 0);
   const peak = eq[peakIdx].value;
+  // Axis ticks: y at the gridlines and the floor; x at up to 5 evenly spaced points that carry a date.
+  const yTicks = [0.25, 0.5, 0.75, 1].map(g => ({ g, v: yMax - g * (yMax - yMin) }));
+  const nX = Math.min(5, eq.length);
+  const xTicks = [...new Set(Array.from({ length: nX }, (_, k) => Math.round(k * (eq.length - 1) / (nX - 1))))]
+    .map(i => {
+      const dated = eq[i].ts && /^\d{4}-\d{2}-\d{2}/.test(eq[i].ts);
+      // undated ends: the starting balance and the mark-to-market point (adaptEquity's mtm)
+      const label = dated ? eq[i].ts.slice(0, 10) : i === 0 ? "START" : eq[i].mtm ? "NOW" : null;
+      return { i, f: i / (eq.length - 1), label };
+    })
+    .filter(t => t.label);
 
   // Duration: calendar days from first closed trade to today
   const closedPts = eq.filter(p => p.ts && /^\d{4}-\d{2}-\d{2}/.test(p.ts));
@@ -87,6 +98,19 @@ function EquityHero({ D, mode }) {
             <div className="t-meta">DD · <span className="t-neg">{((peak - end)/peak * -100).toFixed(2)}%</span></div>
           </div>
         </div>
+        {/* Axes as an HTML overlay (INDEX "APEX dashboard: equity curve gets axis lines and numbers", option b,
+            2026-12-18): the SVG scales non-uniformly (preserveAspectRatio="none"), which would stretch SVG text, so the
+            numbers sit in HTML positioned in % of the same box. y: $ at the gridlines (25/50/75 %) and the floor;
+            x: dates of 5 evenly spaced points (the curve is spaced by point, not by time). */}
+        <div style={{ position: "relative", paddingLeft: 64 }}>
+        <div style={{ position: "absolute", left: 0, top: 0, width: 58, height: h }}>
+          {yTicks.map(t => (
+            <div key={t.g} className="t-meta" style={{ position: "absolute", right: 0, top: `${t.g * 100}%`,
+              transform: t.g === 1 ? "translateY(-100%)" : "translateY(-50%)", fontFamily: "var(--mono)", fontSize: 10 }}>
+              {fmt$(t.v, 0)}
+            </div>
+          ))}
+        </div>
         <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ width: "100%", height: h, display: "block" }}>
           <defs>
             <linearGradient id="t-eq-fill" x1="0" x2="0" y1="0" y2="1">
@@ -97,6 +121,8 @@ function EquityHero({ D, mode }) {
           {[0.25, 0.5, 0.75].map(g => (
             <line key={g} x1="0" x2={w} y1={h*g} y2={h*g} stroke="var(--t-grid)" strokeDasharray="2 4" />
           ))}
+          <line x1="0" x2={w} y1={h - 0.5} y2={h - 0.5} stroke="var(--t-grid)" vectorEffect="non-scaling-stroke" />
+          <line x1="0.5" x2="0.5" y1="0" y2={h} stroke="var(--t-grid)" vectorEffect="non-scaling-stroke" />
           <line x1="0" x2={w} y1={y(peak * 0.985)} y2={y(peak * 0.985)} stroke="var(--t-accent)" strokeOpacity="0.35" strokeDasharray="3 4" />
           <path d={fillPath} fill="url(#t-eq-fill)" />
           <path d={path} fill="none" stroke="var(--t-accent)" strokeWidth="1.5" />
@@ -108,6 +134,93 @@ function EquityHero({ D, mode }) {
           <circle cx={x(peakIdx)} cy={y(peak)} r="2" fill="var(--t-text-2)" />
           <text x={x(peakIdx) + 5} y={y(peak) - 5} fill="var(--t-text-3)" fontFamily="var(--mono)" fontSize="10">PEAK</text>
         </svg>
+        <div style={{ position: "relative", height: 16, marginTop: 4 }}>
+          {xTicks.map((t, k) => (
+            <div key={t.i} className="t-meta" style={{ position: "absolute", top: 0, left: `${t.f * 100}%`,
+              transform: k === 0 ? "none" : k === xTicks.length - 1 ? "translateX(-100%)" : "translateX(-50%)",
+              fontFamily: "var(--mono)", fontSize: 10, whiteSpace: "nowrap" }}>
+              {t.label}
+            </div>
+          ))}
+        </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// P&L calendar (2026-12-18, merged into the axes row at the 11-28 re-scope): realised P&L per New York exit date, one
+// month at a time. The book is chosen by the endpoint, never by a mode ternary over shared data (the live/demo wiring
+// class); live is the canonical sample (backend/pnl_calendar.py). Rows that cannot be placed on a day are shown.
+function PnlCalendar({ mode }) {
+  const book = mode === "live" ? "live" : "demo";
+  const [cal, setCal] = useState(null);
+  const [err, setErr] = useState(null);
+  const [ym, setYm] = useState(() => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 7));
+  useEffect(() => {
+    let alive = true;
+    setCal(null); setErr(null);
+    fetch(`/api/${book}/pnl_calendar`)
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
+      .then(d => { if (alive) setCal(d); })
+      .catch(e => { if (alive) setErr(String(e.message || e)); });
+    return () => { alive = false; };
+  }, [book]);
+  const byDate = useMemo(() => Object.fromEntries((cal?.days || []).map(d => [d.date, d])), [cal]);
+  const [Y, M] = ym.split("-").map(Number);
+  const first = new Date(Date.UTC(Y, M - 1, 1));
+  const nDays = new Date(Date.UTC(Y, M, 0)).getUTCDate();
+  const lead = (first.getUTCDay() + 6) % 7;                       // Monday first
+  const cells = [...Array(lead).fill(null), ...Array.from({ length: nDays }, (_, i) => i + 1)];
+  const monthDays = (cal?.days || []).filter(d => d.date.startsWith(ym));
+  const monthPnl = monthDays.reduce((a, d) => a + d.pnl, 0);
+  const maxAbs = Math.max(1, ...monthDays.map(d => Math.abs(d.pnl)));
+  const shift = k => { const d = new Date(Date.UTC(Y, M - 1 + k, 1)); setYm(d.toISOString().slice(0, 7)); };
+  const sign = v => (v >= 0 ? "+" : "−");
+  return (
+    <div className="t-card">
+      <div className="t-card-head">
+        <div className="t-card-title">REALISED P&amp;L · {book === "live" ? "LIVE" : "DEMO"}</div>
+        <div className="t-row" style={{ gap: 8 }}>
+          <button className="t-btn" onClick={() => shift(-1)}>‹</button>
+          <span className="t-meta" style={{ fontFamily: "var(--mono)" }}>{ym}</span>
+          <button className="t-btn" onClick={() => shift(1)}>›</button>
+        </div>
+      </div>
+      <div className="t-card-body">
+        {err ? <div className="t-neg" style={{ fontFamily: "var(--mono)", fontSize: 12 }}>Calendar unavailable: {err}</div>
+         : !cal ? <div className="t-meta">Loading…</div> : (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 3, fontFamily: "var(--mono)", fontSize: 10 }}>
+              {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <div key={i} className="t-meta" style={{ textAlign: "center" }}>{d}</div>)}
+              {cells.map((day, i) => {
+                if (day == null) return <div key={i} />;
+                const date = `${ym}-${String(day).padStart(2, "0")}`;
+                const c = byDate[date];
+                const a = c ? 0.15 + 0.55 * Math.abs(c.pnl) / maxAbs : 0;
+                const bg = !c ? "transparent" : c.pnl >= 0 ? `rgba(34,197,94,${a})` : `rgba(239,68,68,${a})`;
+                const tip = c ? `${date}: ${sign(c.pnl)}$${Math.abs(c.pnl).toFixed(2)} · ${c.n} closed, ${c.wins} won` : date;
+                return (
+                  <div key={i} title={tip}
+                       style={{ background: bg, border: "1px solid var(--t-grid)", borderRadius: 3, padding: "3px 4px", minHeight: 30 }}>
+                    <div className="t-meta">{day}</div>
+                    {c && <div className={c.pnl >= 0 ? "t-pos" : "t-neg"}>{sign(c.pnl)}{Math.abs(c.pnl).toFixed(0)}</div>}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="t-row" style={{ justifyContent: "space-between", marginTop: 8, fontSize: 11 }}>
+              <span className="t-meta">
+                MONTH · <span className={monthPnl >= 0 ? "t-pos" : "t-neg"}>{sign(monthPnl)}{fmt$(Math.abs(monthPnl))}</span>
+                {" · "}{monthDays.reduce((a, d) => a + d.n, 0)} closed
+              </span>
+              <span className="t-meta">
+                NY exit date
+                {cal.unplaced ? <> · <span className="t-neg">{cal.unplaced} closed without exit time or P&amp;L</span></> : null}
+              </span>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -908,6 +1021,7 @@ export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromo
             <div className="t-col-side">
               <Wallet D={D} mode={mode} />
               <EquityHero D={D} mode={mode} />
+              <PnlCalendar mode={mode} />
               <LockChain D={D} mode={mode} />
               <RegimeBayes />
               <Alerts D={D} />

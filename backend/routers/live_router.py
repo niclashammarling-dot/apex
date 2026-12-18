@@ -131,6 +131,13 @@ def live_stats():
     return {**live_trade_stats(), "fees": live_fees()}
 
 
+@router.get("/pnl_calendar")
+def live_pnl_calendar():
+    """Realised P&L per New York exit date over the canonical live sample (backend/pnl_calendar.py)."""
+    from backend.pnl_calendar import book_calendar
+    return book_calendar("live")
+
+
 @router.get("/trades")
 def live_trades():
     from backend.db import get_all_live_trades

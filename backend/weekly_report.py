@@ -1017,6 +1017,15 @@ def _reference_rows(demo: dict, live: dict, dfunnel: dict, lfunnel: dict,
     return rows
 
 
+def _plain_reference_table(rows: list[tuple[str, str, str, str, str]]) -> str:
+    """The reference rows as fixed-width text, every column as wide as its longest cell plus two spaces (2026-12-18:
+    fixed widths 28/14/30 ran `L1 · Eligibility stopped / candidates` into `226/226` in W48's report)."""
+    head = ("", "Demo week", "Demo prior", "Live week", "Live prior")
+    wm, wdw, wdp, wlw = (max(len(r[k]) for r in [head, *rows]) for k in range(4))
+    return "".join(f"  {m:<{wm}s}  {dw:>{wdw}s}  {dp:<{wdp}s}  {lw:>{wlw}s}  {lp}".rstrip() + "\n"
+                   for m, dw, dp, lw, lp in [head, *rows])
+
+
 def _reference_note(ref: dict, rdemo: dict, since: str) -> str:
     if not ref["weeks"]:
         return f"No reference weeks: none start on or after {REFERENCE_START[:10]}."
@@ -1429,9 +1438,7 @@ THIS WEEK AGAINST THE PRIOR WEEKS
   {ref_note}
 """
     if ref["weeks"]:
-        plain += f"  {'':28s}{'Demo week':>14s}  {'Demo prior':<30s}{'Live week':>14s}  Live prior\n"
-        for m, dw, dp, lw, lp in ref_rows:
-            plain += f"  {m:28s}{dw:>14s}  {dp:<30s}{lw:>14s}  {lp}\n"
+        plain += _plain_reference_table(ref_rows)
     if change_lines:
         plain += "  Rules changed inside the window (R070):\n" + "".join(f"    {ln}\n" for ln in change_lines)
     plain += f"""

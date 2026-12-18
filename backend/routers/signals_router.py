@@ -292,6 +292,13 @@ def get_demo_trades():
     return get_all_trades()
 
 
+@router.get("/demo/pnl_calendar")
+def get_demo_pnl_calendar():
+    """Realised P&L per New York exit date, demo book (backend/pnl_calendar.py)."""
+    from backend.pnl_calendar import book_calendar
+    return book_calendar("demo")
+
+
 @router.get("/wallet/equity")
 def wallet_equity():
     from backend.db import get_all_trades, get_equity_curve
