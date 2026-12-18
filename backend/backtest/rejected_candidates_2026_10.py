@@ -243,8 +243,8 @@ def controls(M: pd.DataFrame, rng: np.random.Generator, perms: int) -> dict:
                        g.sample(len(g), replace=True, random_state=int(rng.integers(1 << 31)))])
         x.loc[x.layer == "entered", "pnl"] += eff
         pos += within_day_perm(x, "entered", "leading", "pnl", 200, rng)["p"] < 0.05
-    return {"negative_reject_rate": neg / 200, "negative_valid": neg / 200 <= 0.10,
-            "positive_effect": eff, "positive_reject_rate": pos / 200, "positive_valid": pos / 200 >= 0.60}
+    return {"negative_reject_rate": neg / 200, "negative_valid": bool(neg / 200 <= 0.10),
+            "positive_effect": eff, "positive_reject_rate": pos / 200, "positive_valid": bool(pos / 200 >= 0.60)}
 
 
 def read_card(M: pd.DataFrame, rng: np.random.Generator, perms: int) -> dict:
@@ -456,6 +456,19 @@ def m9_looks(reads_dir: Path, today: str) -> dict:
     return {"count": len(dates), "dates": dates, "seed": "R115 a: hand looks 10-21..11-20, then the archive"}
 
 
+def _json_default(v):
+    """numpy scalars as their Python values, anything else as str (2026-12-18: `default=str` wrote the controls'
+    np.bool_ as "True", and the bundle, which requires `is True`, read the first archived read's valid controls as
+    not valid)."""
+    if isinstance(v, np.bool_):
+        return bool(v)
+    if isinstance(v, np.integer):
+        return int(v)
+    if isinstance(v, np.floating):
+        return float(v)
+    return str(v)
+
+
 def write_archive(out: dict, reads_dir: Path, month: str | None = None) -> Path:
     """data/t7_reads/YYYY-MM.json for the read's month, written under a temporary name and moved in. One read per
     month: an existing file is refused, never overwritten (the bundle and the sign-flip half compare months). `month`
@@ -465,7 +478,7 @@ def write_archive(out: dict, reads_dir: Path, month: str | None = None) -> Path:
     if path.exists():
         raise FileExistsError(f"{path} exists: one read per month; move it aside by hand to re-read")
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(out, indent=1, default=str))
+    tmp.write_text(json.dumps(out, indent=1, default=_json_default))
     tmp.replace(path)
     return path
 
@@ -546,7 +559,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[{time.time() - t0:5.0f}s] M9 look {out['t7_line']['m9_looks']['count']}: excess {r9.get('excess')} "
           f"p {r9.get('p_live_mean')} (day-clustered {r9.get('p_day_cluster_excess')}); not a pre-registered test",
           flush=True)
-    a.out.write_text(json.dumps(out, indent=1, default=str))
+    a.out.write_text(json.dumps(out, indent=1, default=_json_default))
     M.to_csv(a.out.with_suffix(".rows.csv"), index=False)
     print(f"[{time.time() - t0:5.0f}s] saved {a.out}", flush=True)
     if a.archive:

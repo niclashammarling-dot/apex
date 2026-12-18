@@ -142,3 +142,18 @@ def test_t7_info_is_status_not_an_action_item_and_the_section_renders():
     text = bundle.render_text({"generated_at": "2026-12-18T21:00", "host_commit": "x", "items": [info, todo],
                                "excepted": [], "throughput": t})
     assert "T7 MONTHLY READ (act rule evaluated; a layer firing or a failed control asks for a ruling) — 2" in text
+
+
+def test_the_writer_keeps_numpy_booleans_booleans_for_the_bundle(tmp_path):
+    """The first archived read (2026-12-18): controls() returned np.bool_, write_archive's default=str wrote "True",
+    and the bundle (ok is not True) reported valid controls as not valid. Reader on the writer's real output."""
+    import numpy as np
+    read = _read()
+    read["controls"] = {"negative_valid": np.bool_(True), "positive_valid": np.bool_(True),
+                        "negative_reject_rate": np.float64(0.07)}
+    read["t7_line"]["m9_looks"]["count"] = np.int64(6)
+    path = rc.write_archive(read, tmp_path, "2026-12")
+    back = json.loads(path.read_text())
+    assert back["controls"]["negative_valid"] is True and back["t7_line"]["m9_looks"]["count"] == 6
+    items = bundle._t7_month_items("2026-12", back, None, str(path))
+    assert not any("not valid" in i["text"] for i in items), items
