@@ -190,3 +190,299 @@ def test_check76_fires_on_an_undocumented_run_parameter(run):
     assert clean == [], clean
     out = run("checks_code", 76, files, {"backend/backtest/engine_fast.py": [(") -> BacktestResult:", "    planted_x=None,\n) -> BacktestResult:")]})
     assert any(s == "CRITICAL" and "planted_x" in m for s, _, m in out), out
+
+
+# ── checks_config ────────────────────────────────────────────────────────────
+
+CFGS = ["data/demo_config.json", "data/live_config.json"]
+
+
+def test_check9_fires_on_a_threshold_in_the_dead_zone(run):
+    # The real values sit on the bounds (demo 0.60, live 0.65, VIX 30 both): any lowering fires.
+    assert [o for o in run("checks_config", 9, CFGS) if o[0] != "INFO"] == []
+    out = run("checks_config", 9, CFGS, {"data/demo_config.json": [('"l3_score_threshold_min": 0.6', '"l3_score_threshold_min": 0.55')],
+                                         "data/live_config.json": [('"l3_score_threshold_min": 0.65', '"l3_score_threshold_min": 0.62')]})
+    assert sorted(s for s, _, _ in out) == ["CRITICAL", "WARNING"], out
+
+
+def test_check11_fires_on_parse_float_of_an_input_without_a_guard(run):
+    app = "frontend/src/App.jsx"
+    assert run("checks_config", 11, [app]) == []
+    out = run("checks_config", 11, [app], {app: [('raw === "" && isNullable ? null : parseFloat(raw) || raw',
+                                                  'parseFloat(raw)')]})
+    assert [(s, w.split(":")[0]) for s, w, _ in out] == [("WARNING", app)] and "parseFloat(raw)" in out[0][2], out
+
+
+def _git(repo, *argv, env=None):
+    import os
+    import subprocess
+    e = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+         "GIT_COMMITTER_EMAIL": "t@t", **(env or {})}
+    subprocess.run(["git", *argv], cwd=repo, check=True, capture_output=True, env=e)
+
+
+def test_check13_fires_on_an_unacknowledged_change_and_clears_on_its_ack(run):
+    def call(ack: bool):
+        def go():
+            from audit import checks_config
+            repo = checks_config.REPO
+            _git(repo, "init", "-q")
+            cfg = repo / "data/live_config.json"
+            cfg.parent.mkdir(parents=True, exist_ok=True)
+            cfg.write_text(json.dumps({"take_profit_pct": 0.06}))
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-qm", "first")
+            cfg.write_text(json.dumps({"take_profit_pct": 0.08}))
+            _git(repo, "commit", "-qam", "tweak")
+            if ack:
+                _git(repo, "commit", "-q", "--allow-empty", "-m", "config: take_profit_pct 0.06 -> 0.08 (ruled)")
+            checks_config.check13()
+        return run("checks_config", 13, call=go)
+    out = call(ack=False)
+    assert [s for s, _, _ in out] == ["WARNING"] and "take_profit_pct: 0.06 → 0.08" in out[0][2], out
+    assert call(ack=True) == []
+
+
+def test_check21_fires_on_a_missing_or_wild_overflow_step(run):
+    assert run("checks_config", 21, CFGS) == []
+    out = run("checks_config", 21, CFGS, {"data/demo_config.json": [('"l2_risk_overflow_step": 0.05', '"l2_risk_overflow_stepx": 0.05')],
+                                          "data/live_config.json": [('"l2_risk_overflow_step": 0.05', '"l2_risk_overflow_step": 0.5')]})
+    assert sorted(s for s, _, _ in out) == ["CRITICAL", "WARNING"], out
+
+
+def test_check37_fires_when_starting_balance_becomes_promotable(run):
+    lc = "backend/live_config.py"
+    assert run("checks_config", 37, [lc]) == []
+    out = run("checks_config", 37, [lc], {lc: [('_PROMOTE_EXCLUDE = {"starting_balance"}', '_PROMOTE_EXCLUDE = {"x"}')]})
+    assert [s for s, _, _ in out] == ["CRITICAL"] and "starting_balance" in out[0][2], out
+
+
+# ── checks_data ──────────────────────────────────────────────────────────────
+
+def _fixed_today(monkeypatch, mod, day):
+    from datetime import date as _date
+
+    class Fixed(_date):
+        @classmethod
+        def today(cls):
+            return day
+    monkeypatch.setattr(mod, "date", Fixed)
+
+
+def _db_with(repo, ddl, rows_sql=()):
+    p = repo / "data/apex.db"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    c = sqlite3.connect(p)
+    c.execute(ddl)
+    for sql in rows_sql:
+        c.execute(sql)
+    c.commit()
+    c.close()
+
+
+def test_check14_fires_on_a_stale_regime(run):
+    # Real distance 12-18: last update 2026-12-17 21:42 UTC, alarm at 3 days.
+    def go(ts):
+        def call():
+            from audit import checks_data
+            _db_with(checks_data.REPO, "CREATE TABLE sector_posteriors (sector TEXT, posterior REAL, updated_at TEXT)",
+                     [f"INSERT INTO sector_posteriors VALUES ('Technology', 0.5, '{ts}')"])
+            checks_data.check14()
+        return run("checks_data", 14, call=call)
+    from datetime import datetime, timedelta, timezone
+    assert go((datetime.now(timezone.utc) - timedelta(hours=20)).isoformat()) == []
+    out = go("2026-01-02T21:00:00+00:00")
+    assert [s for s, _, _ in out] == ["WARNING"] and "catch-up may have failed" in out[0][2], out
+
+
+def test_check15_fires_on_last_weeks_marker(run):
+    from datetime import datetime, timezone
+    week = datetime.now(timezone.utc).strftime("%G-W%V")
+    assert run("checks_data", 15, write={"data/calibration_done.txt": week + "\n"}) == []
+    out = run("checks_data", 15, write={"data/calibration_done.txt": "2026-W01\n"})
+    assert [s for s, _, _ in out] == ["WARNING"] and "2026-W01" in out[0][2], out
+
+
+def test_check22_fires_on_stale_snapshots_and_an_old_cache(run, monkeypatch):
+    from datetime import date as _date, datetime, timezone
+    from audit import checks_data
+    _fixed_today(monkeypatch, checks_data, _date(2026, 12, 16))           # a Wednesday
+
+    def go(ts, cache_day):
+        def call():
+            _db_with(checks_data.REPO, "CREATE TABLE sector_snapshots (timestamp TEXT)",
+                     [f"INSERT INTO sector_snapshots VALUES ('{ts}')"])
+            (checks_data.REPO / "data/regime_result_cache.json").write_text(json.dumps({"date": cache_day}))
+            checks_data.check22()
+        return run("checks_data", 22, call=call)
+    assert go(datetime.now(timezone.utc).isoformat(), "2026-12-15") == []
+    out = go("2026-01-02T21:00:00+00:00", "2026-12-01")
+    assert sorted(w for _, w, _ in out) == ["data/apex.db:sector_snapshots", "data/regime_result_cache.json"], out
+
+
+def test_check33_fires_on_all_unity_multipliers(run, monkeypatch):
+    from datetime import date as _date
+    from audit import checks_data
+    _fixed_today(monkeypatch, checks_data, _date(2026, 12, 16))
+    import backend.config as cfg
+    monkeypatch.setattr(cfg, "LIVE_ENABLED", True)
+
+    def stats(sus):
+        return json.dumps({"date": "2026-12-16", "cycles": [{"runner": "demo"}, {"runner": "live"}, {"runner": "live"}],
+                           "suspicious_cycles": sus})
+    assert run("checks_data", 33, write={"data/bayesian_multiplier_stats.json": stats({"demo": 0, "live": 0})}) == []
+    out = run("checks_data", 33, write={"data/bayesian_multiplier_stats.json": stats({"demo": 0, "live": 2})})
+    assert [s for s, _, _ in out] == ["CRITICAL"] and out[0][2].startswith("[live] 2/2"), out
+
+
+def test_check55_fires_on_three_zero_days(run):
+    rows = [{"date": f"2026-12-1{i}", "total_ipos": n} for i, n in enumerate([2, 0, 0, 1])]
+    assert run("checks_data", 55, write={"data/ipo_sentiment_history.json": json.dumps(rows)}) == []
+    rows[-1]["total_ipos"] = 0
+    out = run("checks_data", 55, write={"data/ipo_sentiment_history.json": json.dumps(rows)})
+    assert [s for s, _, _ in out] == ["WARNING"] and "2026-12-11, 2026-12-12, 2026-12-13" in out[0][2], out
+
+
+def test_check56_fires_on_zero_hits_and_on_a_failed_request(run, monkeypatch):
+    from audit import checks_data
+
+    class Resp:
+        def __init__(self, n):
+            self.n = n
+
+        def raise_for_status(self):
+            if self.n is None:
+                raise RuntimeError("HTTP 500")
+
+        def json(self):
+            return {"hits": {"total": {"value": self.n}}}
+    for n, want in ((212, []), (0, ["CRITICAL"]), (None, ["CRITICAL"])):
+        monkeypatch.setattr(checks_data.requests, "get", lambda *a, _n=n, **k: Resp(_n))
+        assert [s for s, _, _ in run("checks_data", 56)] == want, n
+
+
+def test_check75_fires_on_prior_close_fallbacks(run):
+    ok = "prior-close legs processed=2 fallbacks=0\n"
+    assert run("checks_data", 75, write={"logs/apex_2026-12-16.log": ok, "logs/apex_2026-12-17.log": ok}) == []
+    out = run("checks_data", 75, write={"logs/apex_2026-12-16.log": "prior-close legs processed=2 fallbacks=1\n",
+                                        "logs/apex_2026-12-17.log": "prior-close legs processed=3 fallbacks=2\n"})
+    assert [s for s, _, _ in out] == ["CRITICAL"] and "2026-12-16 1/2, 2026-12-17 2/3" in out[0][2], out
+
+
+# ── checks_gate ──────────────────────────────────────────────────────────────
+
+RUNNERS = ["backend/gate/gate_runner.py", "backend/gate/gate_runner_live.py"]
+CHAIN = "backend/gate/chain.py"
+
+
+def test_check24_fires_when_a_lock_drops_from_the_chain(run):
+    files = [CHAIN, *RUNNERS]
+    assert run("checks_gate", 24, files) == []
+    out = run("checks_gate", 24, files, {CHAIN: [("l5_positioning_evaluate", "l5_x")]})
+    assert [s for s, _, _ in out] == ["CRITICAL"] and "l5_positioning_evaluate" in out[0][2], out
+
+
+def test_check25_fires_on_a_ticker_signal_no_consumer_maps(run):
+    files = [*RUNNERS, "backend/db.py", "backend/sector_regime.py", "frontend/src/App.jsx",
+             "frontend/src/components/ApexTerminal.jsx", "frontend/src/components/Watchlist.jsx",
+             "frontend/src/components/RotationForecast.jsx"]
+    assert run("checks_gate", 25, files) == []
+    out = run("checks_gate", 25, files, {"backend/sector_regime.py": [('signal = "extended"', 'signal = "surging"')]})
+    assert out and all(s == "WARNING" and '"surging"' in m for s, _, m in out), out
+
+
+def test_check26_fires_when_a_runner_stops_reading_calibrated_thresholds(run):
+    files = [*RUNNERS, "backend/gate/l3_score.py"]
+    assert run("checks_gate", 26, files) == []
+    out = run("checks_gate", 26, files, {"backend/gate/gate_runner_live.py": [("get_ticker_thresholds", "get_x")]})
+    assert [(s, w) for s, w, _ in out] == [("CRITICAL", "backend/gate/gate_runner_live.py")], out
+
+
+def test_check28_fires_when_an_excluded_sector_is_dropped(run):
+    files = ["backend/config.py", "backend/gate/l1_eligibility.py", "backend/gate/l3_score.py"]
+    assert run("checks_gate", 28, files) == []
+    out = run("checks_gate", 28, files, {"backend/config.py": [('"Utilities"', '"Utilitie"')]})
+    assert [s for s, _, _ in out] == ["CRITICAL"] and '"Utilities" missing' in out[0][2], out
+
+
+def test_check51_fires_on_a_bayesian_field_the_prompt_does_not_scope_out(run):
+    files = [CHAIN, "backend/gate/l6_review.py"]
+    assert run("checks_gate", 51, files) == []
+    out = run("checks_gate", 51, files, {CHAIN: [('ctx["regime_bayes_rank"]', 'ctx["regime_bayes_planted"] = 1\n        ctx["regime_bayes_rank"]')]})
+    assert [s for s, _, _ in out] == ["WARNING"] and "regime_bayes_planted" in out[0][2], out
+
+
+def test_check53_flags_a_missing_near_term_key_instead_of_raising(run):
+    assert run("checks_gate", 53, CFGS) == []
+    out = run("checks_gate", 53, CFGS, {"data/demo_config.json": [('"l2_risk_earnings_near_days": 14', '"l2_risk_x": 14')]})
+    assert out == [("CRITICAL", "data/demo_config.json", "l2_risk_earnings_near_days missing from demo_config.json")], out
+
+
+# ── checks_sector ────────────────────────────────────────────────────────────
+
+def test_check27_fires_on_a_ticker_in_the_wrong_gics_sector(run):
+    roster = json.loads((REAL / "data/tickers.json").read_text())
+    assert run("checks_sector", 27, write={"data/tickers.json": json.dumps(roster)}) == []
+    moved = json.loads(json.dumps(roster))
+    moved["Technology"]["tickers"].remove("V")
+    moved["Financials"]["tickers"].append("V")                 # the 05-06 V/MA shape
+    out = run("checks_sector", 27, write={"data/tickers.json": json.dumps(moved)})
+    assert [(s, m.split(" is in")[0]) for s, _, m in out] == [("CRITICAL", "V")], out
+    moved["Technology"]["tickers"].append("ZZZZ")
+    out = run("checks_sector", 27, write={"data/tickers.json": json.dumps(moved)})
+    assert ("WARNING", "ZZZZ") in [(s, m.split(" ")[0]) for s, _, m in out], out
+
+
+@pytest.mark.parametrize("num, sector, original, added, avg", [
+    (63, "Healthcare", ("LLY", "UNH", "JNJ", "ABT", "MRK"), ("ISRG", "TMO"), 0.50),
+    (68, "Defense", ("LMT", "RTX", "NOC", "GD", "HII"), ("AXON", "HWM"), 0.55),
+    (69, "Technology", ("AAPL", "MSFT", "NVDA", "AMD", "V"), ("ANET",), 0.48),
+])
+def test_dilution_monitor_fires_when_the_additions_cause_the_breach(run, monkeypatch, num, sector, original, added, avg):
+    # Originals at 0.70, additions at 0.05: the composite breaches the critical floor and clears it without them.
+    from datetime import datetime, timedelta, timezone
+    from audit import checks_sector
+    monkeypatch.setattr(checks_sector, "_decline_cache", {"v": (False, "test: no market-wide decline")})
+
+    def call():
+        p = checks_sector.REPO / "data/apex.db"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        con = sqlite3.connect(p)
+        con.execute("CREATE TABLE sector_snapshots (sector TEXT, avg_score REAL, timestamp TEXT)")
+        con.execute("CREATE TABLE signals (ticker TEXT, sector TEXT, signal_score REAL, timestamp TEXT)")
+        now = datetime.now(timezone.utc)
+        con.execute("INSERT INTO sector_snapshots VALUES (?, ?, ?)", (sector, avg, now.isoformat()))
+        ts = (now - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+        con.executemany("INSERT INTO signals VALUES (?, ?, ?, ?)",
+                        [(t, sector, 0.70, ts) for t in original] + [(t, sector, 0.05, ts) for t in added])
+        con.commit()
+        con.close()
+        getattr(checks_sector, f"check{num}")()
+    out = run("checks_sector", num, call=call)
+    assert [s for s, _, _ in out] == ["CRITICAL"] and "Action: remove" in out[0][2], out
+
+
+# ── mechanical_checks ────────────────────────────────────────────────────────
+
+def test_check32_fires_on_an_unpushed_commit(run, tmp_path):
+    def call(unpushed: int):
+        def go():
+            from audit import mechanical_checks
+            repo = mechanical_checks.REPO
+            origin = repo.parent / f"{repo.name}-origin.git"
+            _git(repo.parent, "init", "-q", "--bare", "-b", "master", str(origin))
+            _git(repo, "init", "-q", "-b", "master")
+            _git(repo, "remote", "add", "origin", str(origin))
+            (repo / "a.txt").write_text("a")
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-qm", "first")
+            _git(repo, "push", "-q", "origin", "master")
+            for i in range(unpushed):
+                _git(repo, "commit", "-q", "--allow-empty", "-m", f"local {i}")
+            mechanical_checks.check32()
+        return run("mechanical_checks", 32, call=go)
+    assert call(0) == []
+    out = call(1)
+    assert [s for s, _, _ in out] == ["WARNING"] and "1 commit(s) ahead" in out[0][2], out
+    out = call(4)
+    assert [s for s, _, _ in out] == ["CRITICAL"] and "4 commits ahead" in out[0][2], out

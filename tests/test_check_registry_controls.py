@@ -17,7 +17,7 @@ from audit.mechanical_checks import registry_cells
 from audit._audit_core import registry_sections
 
 REPO = Path(__file__).resolve().parent.parent
-UNCONTROLLED_BASELINE = 24
+UNCONTROLLED_BASELINE = 0
 
 
 def _rows():

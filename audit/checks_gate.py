@@ -343,42 +343,41 @@ def check38():
     lock_codes.skip_sql, the L1 rules that stop a candidate before any chain lock runs; SKIPPED_* before
     lock labels phase 2). The breakdown names the stopping rule (stop_code), counted in ticker-days.
     """
-    from backend.gate.lock_codes import skip_sql
     N = 5
     M = 3
 
     db = REPO / "data/apex.db"
     if not require_data_file(38, "Live entry absence-of-activity", db):
         return
+    # Both books since 2026-12-18 (the three-book rule; it read live only), each judged on its own rows; read-only.
+    for book, table in (("live", "live_gate_history"), ("demo", "demo_gate_history")):
+        _c38_book(book, table, db, N, M)
 
+
+def _c38_book(book: str, table: str, db, N: int, M: int) -> None:
+    from backend.gate.lock_codes import skip_sql
     try:
-        conn = sqlite3.connect(db)
-
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         last_entry_row = conn.execute(
-            "SELECT DATE(MAX(timestamp)) FROM live_gate_history "
-            "WHERE gate_decision = 'TRADE_EXECUTED'"
+            f"SELECT DATE(MAX(timestamp)) FROM {table} WHERE gate_decision = 'TRADE_EXECUTED'"
         ).fetchone()
         last_entry_date = last_entry_row[0] if last_entry_row and last_entry_row[0] else None
-
         since_clause = f"AND DATE(timestamp) > '{last_entry_date}'" if last_entry_date else ""
-
         daily_rows = conn.execute(f"""
             SELECT DATE(timestamp) as day,
                    SUM(CASE WHEN gate_decision = 'TRADE_EXECUTED' THEN 1 ELSE 0 END) as entries,
                    COUNT(DISTINCT ticker) as ticker_days,
                    COUNT(*) as assessments
-            FROM live_gate_history
+            FROM {table}
             WHERE gate_decision IS NOT NULL AND NOT {skip_sql()}
             {since_clause}
             GROUP BY day
             ORDER BY day
         """).fetchall()
-
         conn.close()
     except Exception as e:
-        flag(38, "Live entry absence-of-activity", "WARNING",
-             "data/apex.db:live_gate_history",
-             f"could not query live_gate_history: {e}")
+        flag(38, "Live entry absence-of-activity", "WARNING", f"data/apex.db:{table}",
+             f"{book}: could not query {table}: {e}")
         return
 
     if not daily_rows:
@@ -391,10 +390,10 @@ def check38():
         return  # clean: fewer silent sessions than the threshold
 
     try:
-        conn = sqlite3.connect(db)
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         filter_rows = conn.execute(f"""
             SELECT stop_code, COUNT(DISTINCT ticker || DATE(timestamp)) as cnt
-            FROM live_gate_history
+            FROM {table}
             WHERE gate_decision LIKE 'FILTERED_%' AND NOT {skip_sql()}
             {since_clause}
             GROUP BY stop_code
@@ -416,9 +415,8 @@ def check38():
     avg_rows   = sum(r[3] for r in active_silent) / consecutive
     entry_desc = f"last entry {last_entry_date}" if last_entry_date else "no entries ever recorded"
 
-    flag(38, "Live entry absence-of-activity", "WARNING",
-         "data/apex.db:live_gate_history",
-         f"{consecutive} active trading days with no TRADE_EXECUTED ({entry_desc}); "
+    flag(38, "Live entry absence-of-activity", "WARNING", f"data/apex.db:{table}",
+         f"{book}: {consecutive} active trading days with no TRADE_EXECUTED ({entry_desc}); "
          f"avg {avg_daily:.0f} tickers assessed/day ({avg_rows:.0f} rows); dominant filters by ticker-day: {breakdown}")
 
 
@@ -552,33 +550,25 @@ def check51():
 
 
 def check53() -> None:
-    """CHECK 53 — Earnings near-term tier constants present in config and JSON configs."""
+    """CHECK 53 — Earnings near-term tier constants present in config and JSON configs.
+
+    2026-12-18 (control sweep): it raised AssertionError instead of flagging, so a finding would have stopped
+    checks_gate.run() and every check after it; and it read data/ next to the module instead of REPO. Each missing
+    key is now a CRITICAL finding."""
     import json
-    from pathlib import Path
     import backend.config as cfg_module
-
-    errors = []
-
-    # config.py
-    if not hasattr(cfg_module, "L2_RISK_EARNINGS_NEAR_DAYS"):
-        errors.append("L2_RISK_EARNINGS_NEAR_DAYS missing from config.py")
-    if not hasattr(cfg_module, "L2_RISK_EARNINGS_NEAR_PENALTY"):
-        errors.append("L2_RISK_EARNINGS_NEAR_PENALTY missing from config.py")
-
-    # JSON configs
-    root = Path(__file__).parent.parent / "data"
+    name = "Earnings near-term tier config presence"
+    for const in ("L2_RISK_EARNINGS_NEAR_DAYS", "L2_RISK_EARNINGS_NEAR_PENALTY"):
+        if not hasattr(cfg_module, const):
+            flag(53, name, "CRITICAL", "backend/config.py", f"{const} missing from config.py")
     for fname in ("demo_config.json", "live_config.json"):
-        path = root / fname
-        if not path.exists():
-            errors.append(f"{fname} not found")
+        path = REPO / "data" / fname
+        if not require_source(53, name, path):
             continue
         data = upgrade_keys(json.loads(path.read_text()))
         for key in ("l2_risk_earnings_near_days", "l2_risk_earnings_near_penalty"):
             if key not in data:
-                errors.append(f"{key} missing from {fname}")
-
-    if errors:
-        raise AssertionError("CHECK 53 FAIL — earnings near-term config missing:\n" + "\n".join(f"  - {e}" for e in errors))
+                flag(53, name, "CRITICAL", f"data/{fname}", f"{key} missing from {fname}")
 
 
 # ── CHECK 54 — Gate funnel label/lock semantic parity ─────────────────────────

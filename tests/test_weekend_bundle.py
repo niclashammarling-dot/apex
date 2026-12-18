@@ -400,7 +400,9 @@ class TestRetirementPartB:
         assert len(rows) > 50 and all(isinstance(r["num"], int) for r in rows)
         nums = {r["num"] for r in rows}
         assert {79, 82} <= nums                  # rows quoting `\|` in prose (found 2026-11-07: a plain split dropped them)
-        assert any(r["control"] for r in rows) and any(r["control"] is None for r in rows)
+        # Every active check names a control since the 12-18 sweep (UNCONTROLLED_BASELINE 0), so the real table no
+        # longer shows an empty cell; until then this line also asserted one parsed to None.
+        assert all(r["control"] for r in rows), [r["num"] for r in rows if not r["control"]]
 
 
 def test_evaluated_nums_reads_ran_and_skipped_from_the_state(tmp_path, monkeypatch):

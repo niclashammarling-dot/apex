@@ -165,7 +165,7 @@ def check27():
         for ticker in meta.get("tickers", []):
             expected = GICS_MAP.get(ticker)
             if expected is None:
-                flag(27, "GICS sector classification parity", "WARN",
+                flag(27, "GICS sector classification parity", "WARNING",   # was "WARN", a severity no reader knows (12-18)
                      "data/tickers.json",
                      f"{ticker} has no GICS entry in the audit map — add it when onboarding new tickers")
             elif expected != apex_sector:
@@ -649,7 +649,7 @@ def _without_added(db, sector: str, added: str, avg_score: float) -> float | Non
     2026-10-14 measurement met."""
     names = [x.strip() for x in added.split("/")]
     try:
-        conn = sqlite3.connect(db)
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)   # read-only since 2026-12-18
         rows = conn.execute("""
             SELECT ticker, signal_score FROM (
                 SELECT ticker, signal_score,
@@ -674,7 +674,7 @@ def _dilution_monitor(check_num: int, sector: str, added: str, baseline: float,
     if not require_data_file(check_num, f"{sector} composite dilution monitor", db):
         return
     try:
-        conn = sqlite3.connect(db)
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)   # read-only since 2026-12-18
         row = conn.execute("""
             SELECT avg_score, timestamp
             FROM sector_snapshots

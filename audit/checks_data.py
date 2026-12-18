@@ -29,7 +29,7 @@ def check14():
     if not require_data_file(14, "EOD regime freshness", db):
         return
     try:
-        conn = sqlite3.connect(db)
+        conn = _ro(db)                   # read-only since 2026-12-18 (it opened the database read-write)
         row  = conn.execute("SELECT MAX(updated_at) FROM sector_posteriors").fetchone()
         conn.close()
     except Exception as e:
@@ -158,7 +158,7 @@ def check22():
         db_path = REPO / "data/apex.db"
         if require_data_file(22, "Yahoo data pipeline health", db_path):
             try:
-                conn = sqlite3.connect(str(db_path))
+                conn = _ro(db_path)      # read-only since 2026-12-18
                 row  = conn.execute("SELECT MAX(timestamp) FROM sector_snapshots").fetchone()
                 conn.close()
                 last_ts = row[0] if row else None

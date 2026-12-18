@@ -76,13 +76,21 @@ def check9():
 # ── CHECK 11 — NaN/null config pipeline ──────────────────────────────────────
 
 def check11():
-    app = REPO / "frontend/src/App.jsx"
-    if app.exists():
-        for i, line in enumerate(app.read_text().splitlines(), 1):
-            if "parseFloat(" in line and 'val === ""' not in line and "handleChange" not in line:
-                if "e.target.value" in line or ", val)" in line or "(val)" in line:
-                    flag(11, "NaN/null pipeline", "WARNING", f"frontend/src/App.jsx:{i}",
-                         "parseFloat(val) without empty-string guard")
+    # Every frontend/src .jsx since 2026-12-18 (it read App.jsx for `val`/`e.target.value` by name; the settings
+    # form reads `const raw = e.target.value` a line above its parseFloat, which the names never matched).
+    for app in sorted((REPO / "frontend/src").rglob("*.jsx")):
+        if "node_modules" in app.parts:
+            continue
+        lines = app.read_text().splitlines()
+        rel = app.relative_to(REPO)
+        for i, line in enumerate(lines, 1):
+            for arg in re.findall(r"parseFloat\(\s*([\w.]+)\s*\)", line):
+                window = "\n".join(lines[max(0, i - 4):i])
+                from_input = arg == "e.target.value" or arg == "val" or re.search(
+                    rf"\b{re.escape(arg)}\s*=\s*e\.target\.value", window)
+                if from_input and f'{arg} === ""' not in line and "handleChange" not in line:
+                    flag(11, "NaN/null pipeline", "WARNING", f"{rel}:{i}",
+                         f"parseFloat({arg}) of an input value without an empty-string guard")
 
     eligibility = REPO / "backend/gate/l1_eligibility.py"
     if eligibility.exists():
