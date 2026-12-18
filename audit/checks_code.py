@@ -1640,6 +1640,94 @@ def check104(led=None, today=None) -> None:
          f"{len(cl.open_items(led))} open item(s), {len(late)} past the bundle they reached")
 
 
+
+# ── CHECK 108 — Handled exceptions against their register ───────────────────
+
+EXCEPTION_REGISTER = REPO / "audit" / "exception_register.json"
+
+
+def check108(rows: list[dict] | None = None, register: Path | None = None, today: str | None = None) -> None:
+    """
+    CHECK 108 — Handled exceptions in the serving process against their register (built 2026-12-18, INDEX "APEX
+    handled-exception census"; design riktning 2026-12-07).
+
+    backend/exception_census.py counts every exception handled inside backend/ per site and New York day into
+    exception_census. A catch that turns a correct raise into a default hides a defect from everything downstream.
+      CRITICAL  a site registered as a fault fired in the last 7 days (an event: the defect ran).
+      WARNING   a site with no register row fired (register it with its treatment, read at the code); no census
+                row at all in 7 days (the census is not running: every serving start fires the migration probe);
+                the register or the table is unreadable (did not evaluate).
+      INFO      registered sites whose function is gone from their file; the week's expected firings, summed.
+    Arguments for tests.
+    """
+    import ast
+    import json
+    from datetime import date, timedelta
+    name = "Handled exceptions against their register"
+    register = register or EXCEPTION_REGISTER
+    try:
+        sites = json.loads(register.read_text())["sites"]
+    except (OSError, ValueError, KeyError) as e:
+        flag(108, name, "WARNING", "audit/exception_register.json",
+             f"did not evaluate: the register is unreadable ({type(e).__name__}: {e})")
+        return
+    today = today or _ny_today()
+    since = (date.fromisoformat(today) - timedelta(days=6)).isoformat()
+    if rows is None:
+        from backend import db as _db
+        if not require_data_file(108, name, Path(_db.DB_PATH), "the census lives in apex.db"):
+            return
+        try:
+            from backend.db import exception_census_rows
+            rows = exception_census_rows(since)
+        except Exception as e:
+            flag(108, name, "WARNING", "exception_census",
+                 f"did not evaluate: the census table is unreadable ({type(e).__name__}: {e})")
+            return
+    rows = [r for r in rows if r["day"] >= since]
+    if not rows:
+        flag(108, name, "WARNING", "exception_census",
+             f"no handled exception counted since {since}: the census is not running in the serving process "
+             f"(every serving start fires the migration probe), so a swallowed raise would go unseen")
+    fired: dict[str, int] = {}
+    for r in rows:
+        key = f"{r['site']}:{r['qualname']}:{r['exc_type']}"
+        fired[key] = fired.get(key, 0) + int(r["n"])
+    expected_total = 0
+    for key, n in sorted(fired.items(), key=lambda kv: -kv[1]):
+        entry = sites.get(key)
+        where = key.split(":", 1)[0]
+        if entry is None:
+            flag(108, name, "WARNING", where,
+                 f"{key} fired {n} time(s) since {since} with no register row: read the catch and register its "
+                 f"treatment (expected, with why, or fault)")
+        elif entry.get("treatment") == "fault":
+            flag(108, name, "CRITICAL", where,
+                 f"{key} is registered as a fault and fired {n} time(s) since {since}: {entry.get('why', '')}")
+        else:
+            expected_total += n
+    for key in sites:
+        site, qual, _typ = key.rsplit(":", 2) if key.count(":") >= 2 else (key, "", "")
+        path = REPO / site
+        try:
+            tree = ast.parse(path.read_text())
+        except (OSError, SyntaxError):
+            flag(108, name, "INFO", site, f"registered {key}: its file is gone or unreadable")
+            continue
+        names = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        if qual.split(".")[-1] not in names:
+            flag(108, name, "INFO", site, f"registered {key}: function {qual} is gone from {site}")
+    if expected_total:
+        flag(108, name, "INFO", "exception_census",
+             f"{expected_total} expected handled exception(s) since {since} across "
+             f"{sum(1 for k in fired if sites.get(k, {}).get('treatment') == 'expected')} registered site(s)")
+
+
+def _ny_today() -> str:
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+    return datetime.now(timezone.utc).astimezone(ZoneInfo("America/New_York")).date().isoformat()
+
 def check106(census_dir: Path | None = None, treatments: Path | None = None, gap_file: Path | None = None) -> None:
     """
     CHECK 106 — Backtest coverage gaps against their stated treatment (built 2026-12-07; ruled 2026-12-04, strong
@@ -1739,3 +1827,4 @@ def run() -> None:
     check20()
     check104()
     check106()
+    check108()

@@ -1,0 +1,15 @@
+{
+  "_doc": "Handled-exception register (2026-12-18): each site the census (backend/exception_census.py) has seen fire in the serving process, with its treatment. Key: <file>:<qualname>:<exception type>. expected = the catch is the right behaviour, with why; fault = the catch hides a defect, so any firing is CRITICAL. CHECK 108: an unregistered site that fired is a WARNING (register it, with its treatment read at the code); a registered site whose function is gone from its file is INFO. Built on demand: only sites that fire need a row (296 except sites in backend/ outside backtest/, 2026-12-18).",
+  "sites": {
+    "backend/db.py:_add_column_if_missing:OperationalError": {
+      "treatment": "expected",
+      "why": "the migration probe: 'duplicate column name' is the no-op for a column that exists; any other OperationalError re-raises (R175 a, 2026-12-03)",
+      "read": "2026-12-18"
+    },
+    "backend/sector_caps.py:compute_dynamic_caps:Exception": {
+      "treatment": "expected",
+      "why": "falls back to {} (the flat cap), the stricter cap on all 66 rows with a cap_check through 2026-12-03, 0 fallbacks (measured 2026-12-07); a regime error already raises earlier in the runner (gate_runner_live.py:554)",
+      "read": "2026-12-07"
+    }
+  }
+}

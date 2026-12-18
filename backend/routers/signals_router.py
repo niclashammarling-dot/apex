@@ -1050,6 +1050,36 @@ def get_critical_ledger():
             "runtime_lines": len(runtime)}
 
 
+@router.get("/ops/exceptions")
+def get_exception_census(days: int = 7):
+    """The Test tab's HANDLED EXCEPTIONS card (2026-12-18, CHECK 108): exception_census summed per site over the last
+    `days` New York days, each with its register treatment (unregistered when the register has no row). Unregistered
+    and fault sites first."""
+    import json
+    from datetime import date, datetime, timedelta, timezone
+    from zoneinfo import ZoneInfo
+
+    from backend.db import exception_census_rows
+    today = datetime.now(timezone.utc).astimezone(ZoneInfo("America/New_York")).date()
+    since = (today - timedelta(days=max(1, days) - 1)).isoformat()
+    reg_path = Path(__file__).resolve().parents[2] / "audit" / "exception_register.json"
+    register = json.loads(reg_path.read_text()).get("sites", {})
+    summed: dict[tuple, int] = {}
+    for row in exception_census_rows(since):
+        k = (row["site"], row["qualname"], row["exc_type"])
+        summed[k] = summed.get(k, 0) + int(row["n"])
+    order = {"fault": 0, "unregistered": 1, "expected": 2}
+    sites = []
+    for (site, qual, typ), n in summed.items():
+        entry = register.get(f"{site}:{qual}:{typ}")
+        sites.append({"site": site, "qualname": qual, "exc_type": typ, "n": n,
+                      "treatment": entry.get("treatment", "expected") if entry else "unregistered",
+                      "why": entry.get("why") if entry else None})
+    sites.sort(key=lambda x: (order.get(x["treatment"], 3), -x["n"]))
+    return {"since": since, "as_of": datetime.now(timezone.utc).isoformat(), "total": sum(summed.values()),
+            "sites": sites}
+
+
 @router.get("/ops/entry-fills")
 def get_entry_fills(limit: int = 15):
     """

@@ -516,6 +516,18 @@ def init_db(allow_production: bool = False) -> None:
                 new    TEXT
             );
             CREATE INDEX IF NOT EXISTS idx_config_changes_ts ON config_changes(ts DESC);
+
+            -- Handled exceptions per site and New York day in the serving process (backend/exception_census.py,
+            -- 2026-12-18); CHECK 108 reads it against audit/exception_register.json.
+            CREATE TABLE IF NOT EXISTS exception_census (
+                day        TEXT    NOT NULL,
+                site       TEXT    NOT NULL,
+                qualname   TEXT    NOT NULL,
+                exc_type   TEXT    NOT NULL,
+                n          INTEGER NOT NULL,
+                last_seen  TEXT    NOT NULL,
+                PRIMARY KEY (day, site, qualname, exc_type)
+            );
         """)
         conn.commit()
         logger.info(f"DB initialised at {DB_PATH}")
@@ -1976,6 +1988,31 @@ def live_sample_since() -> str:
     from backend.live_config import get_live_config
     return get_live_config()["live_account_since"]           # no "0000": a missing start is a halt (R150 b)
 
+
+def add_exception_counts(day: str, rows: list[tuple[str, str, str, int]]) -> None:
+    """Add handled-exception counts to `day` (backend/exception_census.flush). rows: (site, qualname, exc_type, n)."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    conn = get_db()
+    try:
+        conn.executemany(
+            "INSERT INTO exception_census (day, site, qualname, exc_type, n, last_seen) VALUES (?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(day, site, qualname, exc_type) DO UPDATE SET n = n + excluded.n, last_seen = excluded.last_seen",
+            [(day, site, qual, typ, n, now) for site, qual, typ, n in rows])
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def exception_census_rows(since_day: str) -> list[dict]:
+    """exception_census rows from since_day (New York date), newest first."""
+    conn = get_db()
+    try:
+        return [dict(r) for r in conn.execute(
+            "SELECT day, site, qualname, exc_type, n, last_seen FROM exception_census WHERE day >= ? "
+            "ORDER BY day DESC, n DESC", (since_day,)).fetchall()]
+    finally:
+        conn.close()
 
 def live_sample_rows(since: str | None = None, until: str | None = None) -> list[dict]:
     """The canonical live sample: rows entered in [since, until), since defaulting to the reset."""

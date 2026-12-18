@@ -9,6 +9,7 @@ import LiveRejectionsPanel from "./LiveRejectionsPanel.jsx";
 import SignalFreshnessPanel from "./SignalFreshnessPanel.jsx";
 import L3ShadowPanel from "./L3ShadowPanel.jsx";
 import PnlCalendar from "./PnlCalendar.jsx";
+import ExceptionCensusPanel from "./ExceptionCensusPanel.jsx";
 
 // One lookup per book (REAL tab phase 1, 2026-12-18): D.books[mode]. A missing book is an empty object with the
 // mode as its label and an offline reason, never another book's data.
@@ -758,6 +759,7 @@ const TEST_CARDS = [
   { layer: "Q-OPS", title: "NIGHTLY AUDIT", meta: "CRITICAL LEDGER · REPORTS", checks: [], body: (D) => <><CriticalLedgerPanel /><NightLog reports={D.auditReports || []} /></> },
   { layer: "Q-OPS", title: "LIVE CONFIG", meta: "THE ONLY SOURCE OF LIVE LEVELS · MISSING OR UNREADABLE HALTS ENTRIES (R090)", checks: [], body: () => <LiveConfigPanel /> },
   { layer: "Q-OPS", title: "DEMO CONFIG", meta: "THE ONLY SOURCE OF DEMO LEVELS · A BAD FILE HALTS ENTRIES, EXITS RUN ON THE LAST GOOD (R162)", checks: [], body: () => <DemoConfigPanel /> },
+  { layer: "Q-OPS", title: "HANDLED EXCEPTIONS", meta: "CAUGHT IN BACKEND/ · 7 DAYS · REGISTER · CHECK 108", checks: [108], body: () => <ExceptionCensusPanel /> },
   { layer: "Q-OPS", title: "CONFIG CHANGES", meta: "RUNTIME WRITES · ONE ROW PER KEY · SETTINGS / PROMOTE / RESET", checks: [], body: () => <ConfigChangesPanel /> },
   { layer: "Q-DAT", title: "SIGNAL FRESHNESS", meta: "SESSION BOUND · CHECK 87", checks: [87], body: () => <SignalFreshnessPanel /> },
   { layer: "Q-DAT", title: "ROSTER", meta: "DATA/TICKERS.JSON IS THE ONLY SOURCE · UNREADABLE RUNS ON THE LAST GOOD COPY, NEITHER RAISES (R176)", checks: [], body: () => <RosterPanel /> },

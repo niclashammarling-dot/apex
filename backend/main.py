@@ -135,7 +135,16 @@ async def lifespan(app: FastAPI):
             except Exception as e:
                 logger.warning(f"Initial poll failed (non-fatal): {e}")
         start_scheduler()
+        # Handled-exception census (2026-12-18): the serving process only; CHECK 108 reads its rows.
+        from backend import exception_census
+        if exception_census.start():
+            scheduler.add_job(exception_census.flush, "interval", minutes=10, id="exception_census_flush",
+                              replace_existing=True)
     yield
+    from backend import exception_census as _census
+    if app.state.scheduler_lock is not None:
+        _census.flush()
+        _census.stop()
     if scheduler.running:
         scheduler.shutdown(wait=False)
     if app.state.scheduler_lock is not None:
