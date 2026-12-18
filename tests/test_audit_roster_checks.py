@@ -1,4 +1,4 @@
-"""CHECKs 5, 41, 42, 43 and 57 read the roster (data/tickers.json) since R176's definition role, 2026-12-14.
+"""CHECKs 41, 42, 43 and 57 (and 5, merged into 43 as sub-check C on 2026-12-18) read the roster (data/tickers.json) since R176's definition role, 2026-12-14.
 
 CHECK 5 searched config.py for a `SECTORS = [...]` list that never existed and was blind from 03-28 to 12-08; ported as
 it stood it could never fire, so it was redesigned: a quoted string that is a near miss of a roster key (the founding
@@ -36,17 +36,20 @@ def repo(tmp_path, monkeypatch):
     return run
 
 
-def test_check5_flags_a_near_miss_and_not_the_key_or_a_display_label(repo):
+def test_check43_c_flags_a_near_miss_and_not_the_key_or_a_display_label(repo):
+    repo.write("frontend/src/companyNames.js", 'export const N = { AAPL: "A", ON: "O", LMT: "L", MHO: "M", DAL: "D", O: "R" };\n')
+    repo.write("backend/sector_regime.py", 'CYCLICAL = {"Technology", "Semiconductors", "Homebuilders", "Transportation", "RealEstate"}\nDEFENSIVE = {"Defense"}\n')
     repo.write("backend/x.py", 'a = "Semiconductor"\nb = "Semiconductors"\nc = "Real Estate"\nd = "Entry"\n')
     repo.write("frontend/src/y.jsx", "const s = 'Realestate';\n")
-    out = repo(5)
+    out = repo(43)
+    assert all(m.startswith("sub-check C:") and s == "WARNING" for s, _, m in out), out
     assert [(w, m.split("'")[1]) for _, w, m in out] == [("backend/x.py:1", "Semiconductor"),
                                                           ("frontend/src/y.jsx:1", "Realestate")], out
 
 
 def test_an_unreadable_roster_is_a_warning_not_clean(repo):
     repo.write("data/tickers.json", "{not json")
-    for check in (5, 41, 42, 43, 57):
+    for check in (41, 42, 43, 57):
         out = repo(check, roster=None)
         assert out and out[0][0] == "WARNING" and "did not evaluate" in out[0][2], (check, out)
 
@@ -80,7 +83,7 @@ def test_the_real_repo_is_clean_on_the_ported_checks():
     old = cs.flag
     cs.flag = lambda *a: found.append(a)
     try:
-        for c in (cs.check5, cs.check41, cs.check42, cs.check43):
+        for c in (cs.check41, cs.check42, cs.check43):
             c()
     finally:
         cs.flag = old

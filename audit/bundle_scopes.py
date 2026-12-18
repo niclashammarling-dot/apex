@@ -109,13 +109,17 @@ BY_CHECK: dict[int, str] = {
          "gap is replayable only from the gap forward."),
     78: ("Historical PCR gaps (none in the trailing 3). OI is a snapshot, no backfill possible. Scope: as CHECK "
          "77 — convert to event or accept with a reason."),
-    # 5, 13, 71: the three checks of the 12-11 bundle that reached it without a scope (CHECK 88, standing 19 nights);
+    # 5 (now 43 C), 13, 71: the three checks of the 12-11 bundle that reached it without a scope (CHECK 88, standing 19 nights);
     # written at the Monday 12-14 planning (R188 a) from the dispositions of the 12-12 Saturday session.
-    5: ("Sector name strings: a quoted string in backend/, audit/, frontend/src or scripts/ that is a near miss of a "
-        "roster key (data/tickers.json; redesigned 2026-12-14 at R176's definition role). Scope: read the line; a "
-        "typo → correct it to the roster key and grep its readers (a sector key that matches nothing filters "
-        "silently); a deliberate label → write it in the spaced display form, which the check does not read. "
-        "A 'did not evaluate' finding is the roster unreadable: CHECK 98's scope. ~10 min."),
+    # 43 holds CHECK 5's scope since the merge (2026-12-18, sub-check C).
+    43: ("Sector addition completeness. A: a roster ticker without a companyNames.js entry → add the name. B: a "
+         "roster sector in neither CYCLICAL nor DEFENSIVE (CRITICAL) → classify it in backend/sector_regime.py. C "
+         "(was CHECK 5): a quoted near miss of a roster key → read the line; a typo → correct it to the roster key "
+         "and grep its readers (a sector key that matches nothing filters silently); a deliberate label → write it "
+         "in the spaced display form, which the check does not read. A 'did not evaluate' finding is the roster "
+         "unreadable: CHECK 98's scope. ~10 min."),
+    5: ("Retired 2026-12-18, merged into CHECK 43 as sub-check C; a stored CHECK 5 finding is read under 43's scope "
+        "(C: a quoted near miss of a roster key)."),
     13: ("A config file changed in its last commit and no later commit acknowledges it. Scope: find the commit "
          "(the finding quotes it) and the ruling behind it (vault INDEX/notes); ruled → acknowledge with an empty "
          "commit whose message holds 'config:' and the key; not ruled → revert, or put it to Niclas. Precedent: "

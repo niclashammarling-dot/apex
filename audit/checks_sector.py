@@ -29,7 +29,7 @@ def _roster(num: int, name: str) -> dict | None:
         return None
 
 
-# ── CHECK 5 — Sector name strings ─────────────────────────────────────────────
+# ── CHECK 43 sub-check C (was CHECK 5, merged 2026-12-18) — sector name strings ──
 
 _C5_ROOTS = ("backend", "audit", "frontend/src", "scripts")
 _C5_EXT = {".py", ".js", ".jsx", ".ts", ".tsx"}
@@ -54,20 +54,16 @@ def _near_miss(word: str, canonical: set[str]) -> str | None:
     return None
 
 
-def check5():
+def _near_miss_scan(num: int, name: str, canonical: set[str]) -> None:
     """
     A quoted sector-shaped string in code that is a near miss of a roster key (data/tickers.json): the class of the
-    2026-03-28 founding case (a sector name typo, silent sector mismatch). Redesigned 2026-12-14 at R176's definition
-    role: the first form searched config.py for a `SECTORS = [...]` list that never existed and never evaluated (found
-    2026-12-08); ported as it stood it would compare its own 11 names with the roster's keys and could never fire.
-    Spaced display forms ("Real Estate", "Health Care") are labels, not keys, and are not read; CHECK 57 reads the one
-    map where a GICS name stood in for a key.
+    2026-03-28 founding case (a sector name typo, silent sector mismatch). Was CHECK 5 (redesigned 2026-12-14 at R176's
+    definition role: the first form searched config.py for a `SECTORS = [...]` list that never existed and never
+    evaluated, found 2026-12-08); merged into CHECK 43 as sub-check C on 2026-12-18 (riktning, Niclas 12-14: "ja slå
+    samman på lördag"), since both ask whether the code spells the roster the same everywhere. Spaced display forms
+    ("Real Estate", "Health Care") are labels, not keys, and are not read; CHECK 57 reads the one map where a GICS name
+    stood in for a key.
     """
-    name = "Sector name strings"
-    roster = _roster(5, name)
-    if roster is None:
-        return
-    canonical = set(roster)
     for root in _C5_ROOTS:
         for fpath in sorted((REPO / root).rglob("*")):
             if fpath.suffix not in _C5_EXT or "node_modules" in fpath.parts or not fpath.is_file():
@@ -75,8 +71,8 @@ def check5():
             for i, line in enumerate(fpath.read_text(errors="ignore").splitlines(), 1):
                 for word in _C5_WORD.findall(line):
                     if word not in canonical and (c := _near_miss(word, canonical)):
-                        flag(5, name, "WARNING", f"{fpath.relative_to(REPO)}:{i}",
-                             f"'{word}' is a near miss of the roster key '{c}' (data/tickers.json)")
+                        flag(num, name, "WARNING", f"{fpath.relative_to(REPO)}:{i}",
+                             f"sub-check C: '{word}' is a near miss of the roster key '{c}' (data/tickers.json)")
 
 
 # ── CHECK 27 — GICS sector classification parity ─────────────────────────────
@@ -401,6 +397,9 @@ def check43():
     Prevented by: 2026-05-23 incident where Homebuilders and Transportation were added
     to SECTORS and the frontend grid but missed companyNames.js and CYCLICAL, causing
     blank company labels and permanent regime_alignment=0.1 for both sectors.
+
+      C. Sector name strings (was CHECK 5, merged 2026-12-18): a quoted string in backend/, audit/, frontend/src or
+         scripts/ that is a near miss of a roster key is a WARNING (_near_miss_scan).
     """
     # ── Sub-check A: company names ─────────────────────────────────────────────
     roster = _roster(43, "Sector addition completeness")
@@ -435,6 +434,9 @@ def check43():
                  "backend/sector_regime.py",
                  f'sector "{sector}" not in CYCLICAL or DEFENSIVE — regime_alignment=0.1 '
                  f'in all non-neutral regimes; excluded from cyclical/defensive avg')
+
+    # ── Sub-check C: sector name strings (was CHECK 5) ────────────────────────
+    _near_miss_scan(43, "Sector addition completeness", sector_names)
 
 
 # ── CHECK 57 — SIC_TO_SECTOR / SECTORS parity ────────────────────────────────
@@ -997,7 +999,6 @@ def check65():
 
 
 def run() -> None:
-    check5()
     check27()
     check36()
     check41()
