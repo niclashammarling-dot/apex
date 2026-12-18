@@ -1723,6 +1723,67 @@ def check108(rows: list[dict] | None = None, register: Path | None = None, today
              f"{sum(1 for k in fired if sites.get(k, {}).get('treatment') == 'expected')} registered site(s)")
 
 
+# ── CHECK 109 — Money-path rule census against stated reasons ────────────────
+
+RULE_REASONS = REPO / "audit" / "rule_census_reasons.json"
+
+
+def check109(db_path: Path | None = None, reasons: Path | None = None) -> None:
+    """
+    CHECK 109 — Money-path rules and exits that never fired, against their stated reasons (built 2026-12-18, INDEX
+    "APEX money-path rule census"; Niclas 2026-10-18: "ja ruling").
+
+    audit/rule_census.py counts, per book, every registered gate rule's fail verdicts (since its `since`) and every
+    exit's closed trades. Four sessions found a rule dead or firing through an undesigned path by a one-off question.
+      WARNING  a rule or required exit that never fired with no row in audit/rule_census_reasons.json; the register or
+               the database unreadable (did not evaluate).
+      INFO     a reason row for a rule that now fires (remove it); per book, the go-live line: rules and exits
+               measured firing against the total, the rest standing on a stated reason.
+    Arguments for tests.
+    """
+    import json
+    import sqlite3
+    from audit import rule_census as rcen
+    name = "Money-path rule census against stated reasons"
+    reasons = reasons or RULE_REASONS
+    try:
+        stated = json.loads(reasons.read_text())["reasons"]
+    except (OSError, ValueError, KeyError) as e:
+        flag(109, name, "WARNING", "audit/rule_census_reasons.json",
+             f"did not evaluate: the reasons register is unreadable ({type(e).__name__}: {e})")
+        return
+    if db_path is None:
+        db_path = REPO / "data/apex.db"
+        if not require_data_file(109, name, db_path):
+            return
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            books = {b: rcen.census(conn, b) for b in rcen.GATE_TABLE}
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        flag(109, name, "WARNING", "data/apex.db", f"did not evaluate: {type(e).__name__}: {e}")
+        return
+    for book, c in books.items():
+        required = dict(c["rules"])
+        required.update({k: v for k, v in c["exits"].items() if k[5:] in rcen.EXITS})
+        fired = [k for k, v in required.items() if v["fails"] > 0]
+        for key, v in required.items():
+            row = stated.get(f"{book}:{key}")
+            if v["fails"] == 0 and row is None:
+                flag(109, name, "WARNING", rcen.GATE_TABLE[book] if not key.startswith("EXIT_") else rcen.TRADE_TABLE[book],
+                     f"{book} {key} has never fired{' since ' + v['since'] if v.get('since') else ''} and no reason is "
+                     f"stated: read why at the code and the data, and state it in audit/rule_census_reasons.json, or fix "
+                     f"the rule")
+            elif v["fails"] > 0 and row is not None:
+                flag(109, name, "INFO", "audit/rule_census_reasons.json",
+                     f"{book} {key} now fires ({v['fails']}, last {v['last']}): remove its reason row")
+        flag(109, name, "INFO", rcen.GATE_TABLE[book],
+             f"go-live line, {book}: {len(fired)} of {len(required)} rules and exits measured firing; "
+             f"{len(required) - len(fired)} stand on a stated reason or a WARNING above")
+
+
 def _ny_today() -> str:
     from datetime import datetime, timezone
     from zoneinfo import ZoneInfo
@@ -1828,3 +1889,4 @@ def run() -> None:
     check104()
     check106()
     check108()
+    check109()

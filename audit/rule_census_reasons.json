@@ -1,0 +1,28 @@
+{
+  "_doc": "Why a money-path rule or exit has never fired in a book (2026-12-18, CHECK 109; audit/rule_census.py). Key: <book>:<rule_key or EXIT_name>. A row states the measured reason it has not fired (read at the code and the data on its date). CHECK 109: a rule or exit that never fired with no row here is a WARNING; a row for one that now fires is INFO (remove it). The go-live line 'every money-path rule measured firing at least once' counts the rows here as not yet measured.",
+  "reasons": {
+    "live:L0_PORTFOLIO_HALT_M4_DRAWDOWN": {"why": "M4 rule 1 at its place since 2026-11-23: the realised drawdown has not reached its limit; no fail row and no halted cycle in gate_cycles (measured 2026-12-18)", "read": "2026-12-18"},
+    "live:L0_PORTFOLIO_LOSS_CAP": {"why": "M4 rule 2 since 2026-11-23: the daily realised loss has not reached its cap; no fail row (measured 2026-12-18)", "read": "2026-12-18"},
+    "live:L0_PORTFOLIO_HALT_M4_EXPECTANCY": {"why": "no_data by design until L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT (40) in-session trades close after the frozen reference (l0_portfolio.py:144, :151); no_data on all 10,134 rows since 2026-11-02", "read": "2026-12-18"},
+    "live:L0_PORTFOLIO_DRAWDOWN_GUARD": {"why": "the 20 % drawdown guard (l0_portfolio_drawdown_guard_max 0.2) has not been reached in live; demo's fired 21 times in July", "read": "2026-12-18"},
+    "live:L1_ELIGIBILITY_BLOCKLIST": {"why": "live_config.json holds no blocklist entry (read 2026-12-18), so the rule has nothing to stop", "read": "2026-12-18"},
+    "live:L1_ELIGIBILITY_MARKET_TREND": {"why": "since 2026-12-16 no live row reached it: every live row stopped earlier (regime 165, exit cooloff win 54); demo, with rows past those, failed 7 on 12-16", "read": "2026-12-18"},
+    "live:L1_ELIGIBILITY_PRICE_MISSING": {"why": "no candidate without a price since its placement; the rule fails closed when one appears", "read": "2026-12-18"},
+    "live:L1_ELIGIBILITY_BROKER_HOLDS": {"why": "since 2026-11-30 the broker has held no position the gate did not know (optional rule, live only)", "read": "2026-12-18"},
+    "live:L1_ELIGIBILITY_BROKER_READ_FAILED": {"why": "since 2026-11-30 the broker's open-orders read before an entry has not failed", "read": "2026-12-18"},
+    "live:L2_RISK_EARNINGS": {"why": "shadow mode since 2026-11-14 (config.L2_RISK_EARNINGS_SHADOW True): the blackout blocks nothing; every row past L1 since 11-29 carries a verdict (pass), so the rule runs", "read": "2026-12-18"},
+    "live:L2_RISK_EARNINGS_NEAR": {"why": "shadow mode with the earnings blackout (config.L2_RISK_EARNINGS_SHADOW True since 2026-11-14)", "read": "2026-12-18"},
+    "live:L6_REVIEW_BROKER_ERROR": {"why": "no broker error at order submission since the rule was registered (2026-11-21)", "read": "2026-12-18"},
+    "live:L6_REVIEW_BROKER_UNKNOWN": {"why": "no unknown broker outcome at submission since the rule was registered", "read": "2026-12-18"},
+    "demo:L0_PORTFOLIO_HALT_M4_DRAWDOWN": {"why": "M4 rule 1 in demo since 2026-11-23: the realised drawdown has not reached its limit; no fail row", "read": "2026-12-18"},
+    "demo:L0_PORTFOLIO_LOSS_CAP": {"why": "M4 rule 2 in demo since 2026-11-23: the daily cap (a share of equity, R111 a) not reached; no fail row", "read": "2026-12-18"},
+    "demo:L0_PORTFOLIO_HALT_M4_EXPECTANCY": {"why": "no_data by design until 40 in-session trades close after demo's frozen reference (DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF); no_data on all 4,125 rows since 2026-11-24", "read": "2026-12-18"},
+    "demo:L1_ELIGIBILITY_NOTIONAL_TOO_SMALL": {"why": "the simulator's sizing has never fallen below the minimum notional", "read": "2026-12-18"},
+    "demo:L1_ELIGIBILITY_PRICE_MISSING": {"why": "no candidate without a price since its placement", "read": "2026-12-18"},
+    "demo:L2_RISK_EARNINGS": {"why": "shadow mode since 2026-11-14 (config.L2_RISK_EARNINGS_SHADOW True)", "read": "2026-12-18"},
+    "demo:L2_RISK_EARNINGS_NEAR": {"why": "shadow mode since 2026-11-14", "read": "2026-12-18"},
+    "demo:L2_RISK_ETF": {"why": "demo_config.json l2_risk_etf_penalty 0 (live 0.15) and floor -1: the rule cannot fail in demo as configured; 40 pass rows since 11-02", "read": "2026-12-18"},
+    "demo:L2_RISK_MAX_POSITIONS": {"why": "demo has not held its cap (l2_risk_max_positions_count 10) when a candidate reached the check", "read": "2026-12-18"},
+    "demo:L2_RISK_SECTOR_CAP": {"why": "demo's cap is 0.4 (live 0.3); 24 pass rows since 11-02, none at the cap; live failed 14 (11-04..11-17)", "read": "2026-12-18"}
+  }
+}
