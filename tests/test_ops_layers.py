@@ -61,7 +61,7 @@ def test_every_test_card_names_a_layer_and_none_was_lost():
     assert {l for l, _ in cards} <= {"Q-OPS", "Q-DAT", "Q-SIG", "Q-EXE"}
     # The fourteen cards the tab held before sub-tabs (2026-12-17), BACKTEST RESULTS folded into the engine card.
     before = {"WEEKEND BUNDLE", "MARKET WINDOW", "REFUSALS", "LIVE CONFIG", "DEMO CONFIG", "ROSTER", "M4 RESETS",
-              "CONFIG CHANGES", "GATE CAPACITY", "SIGNAL FRESHNESS", "L3 SHADOW", "ENTRY FILLS", "NIGHTLY AUDIT",
+              "CONFIG CHANGES", "GATE CAPACITY", "SIGNAL FRESHNESS", "SCORE SHADOW", "ENTRY FILLS", "NIGHTLY AUDIT",
               "BACKTEST ENGINE"}
     assert before <= {t for _, t in cards}
     assert 'fetch("/api/ops/layers")' in src

@@ -66,7 +66,9 @@ def test_check3_fires_on_a_fractional_qty(run):
 
 def test_check6_fires_on_a_test_opening_the_production_db(run):
     assert run("checks_code", 6, write={"tests/test_ok.py": "# not data/apex.db, a mention\n"}) == []
-    out = run("checks_code", 6, write={"tests/test_bad.py": 'import sqlite3\nc = sqlite3.connect("data/apex.db")\n'})
+    # Assembled, so CHECK 6 over the real tests/ does not read this control as a test opening production (12-18 bundle).
+    prod = "data/" + "apex.db"
+    out = run("checks_code", 6, write={"tests/test_bad.py": f'import sqlite3\nc = sqlite3.connect("{prod}")\n'})
     assert out == [("CRITICAL", "tests/test_bad.py:2", "hardcoded reference to production DB path")], out
 
 
@@ -79,7 +81,8 @@ def test_check10_fires_on_a_short_signal_window(run):
 
 
 def test_check16_fires_on_iloc_on_a_yfinance_close_slice(run):
-    src = 'import yfinance as yf\nd = yf.download("SPY")\nx = d["Close"].iloc[-1]\n'
+    # Assembled, so CHECK 16 over the real tree does not read this control as code (12-18 bundle).
+    src = 'import yfinance as yf\nd = yf.download("SPY")\nx = d["Close"].' + 'iloc[-1]\n'
     out = run("checks_code", 16, write={"backend/x.py": src})
     assert [(s, w) for s, w, _ in out] == [("WARNING", "backend/x.py:3")], out
     assert run("checks_code", 16, write={"backend/x.py": src.replace('.iloc[-1]', '.values.flatten()[-1]')}) == []

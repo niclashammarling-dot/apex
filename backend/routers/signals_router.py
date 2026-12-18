@@ -1064,7 +1064,7 @@ def get_exception_census(days: int = 7):
     `days` New York days, each with its register treatment (unregistered when the register has no row). Unregistered
     and fault sites first."""
     import json
-    from datetime import date, datetime, timedelta, timezone
+    from datetime import datetime, timedelta, timezone
     from zoneinfo import ZoneInfo
 
     from backend.db import exception_census_rows

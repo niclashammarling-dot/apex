@@ -10,6 +10,16 @@
       "treatment": "expected",
       "why": "falls back to {} (the flat cap), the stricter cap on all 66 rows with a cap_check through 2026-12-03, 0 fallbacks (measured 2026-12-07); a regime error already raises earlier in the runner (gate_runner_live.py:554)",
       "read": "2026-12-07"
+    },
+    "backend/db.py:_ticker_gate_fails:KeyError": {
+      "treatment": "expected",
+      "why": "parse_stop_code has no owner for TRADE_EXECUTED: an executed row stops at no lock, so owner None and stage 'Executed' is the intended reading. Measured 2026-12-18 over both tables since 12-12: TRADE_EXECUTED is the only stored stop_code that raises; an unknown code would also land here, and CHECK 94 (stored gate codes are the register's) is what flags that",
+      "read": "2026-12-18"
+    },
+    "backend/sentiment/sentiment_prefetch.py:_fetch_rss_feed:ReadTimeout": {
+      "treatment": "expected",
+      "why": "one RSS feed read through the Jina reader past REQUEST_TIMEOUT (10 s): the feed adds no text to that ticker's L4 context and the other feeds and sources stand; a third-party reader's timeouts are not an APEX defect. The rate is read on the Test tab's HANDLED EXCEPTIONS card (29 in 12-12..12-18)",
+      "read": "2026-12-18"
     }
   }
 }
