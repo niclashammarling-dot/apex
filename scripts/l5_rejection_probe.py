@@ -25,7 +25,7 @@ Known-present controls (the run exits 2 if any misses):
   - every rejection ticker-day has a hand label, and every label has a rejection.
 
 Opens data/apex.db with mode=ro; writes only OUT.json.
-Usage: .venv/bin/python -u scripts/l5_rejection_probe.py OUT.json
+Usage: venv/bin/python -u scripts/l5_rejection_probe.py OUT.json
 """
 import json
 import sqlite3
@@ -108,7 +108,7 @@ def main(out: str) -> int:
                             capture_output=True, text=True).stdout.strip()
     result = {
         "producer": {"repo": "apex", "commit": commit, "script": "scripts/l5_rejection_probe.py",
-                     "run": f".venv/bin/python -u scripts/l5_rejection_probe.py {out}", "why": WHY,
+                     "run": f"venv/bin/python -u scripts/l5_rejection_probe.py {out}", "why": WHY,
                      "run_at": datetime.now(timezone.utc).isoformat(), "db": "data/apex.db (mode=ro)",
                      "unit": "ticker-day", "since": SINCE, "last_row": last_row,
                      "classes": "hand-read 2026-11-07, docstring"},

@@ -1,7 +1,7 @@
 """
 Unit tests for the signal engine.
-Run: cd ~/apex && .venv/bin/python -m pytest tests/test_signals.py -v
-  or: .venv/bin/python tests/test_signals.py
+Run: cd ~/apex && venv/bin/python -m pytest tests/test_signals.py -v
+  or: venv/bin/python tests/test_signals.py
 """
 import math
 import sys

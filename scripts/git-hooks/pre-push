@@ -30,10 +30,10 @@ record() {  # $1 = rc, $2 = seconds, $3 = summary
     printf '%s | %s | rc=%s | %ss | %s\n' "$(date -Iseconds)" "$(git -C "$repo" rev-parse --short HEAD 2>/dev/null)" "$1" "$2" "$3" >> "$hist" \
         || echo "pre-push: could not append to $hist" >&2
 }
-py="$repo/.venv/bin/python"
-[ -x "$py" ] || py=$(command -v python3)   # CI has no .venv
+py="$repo/venv/bin/python"   # production's interpreter (requirements.lock); .venv/ retired for tests 2026-12-18
+[ -x "$py" ] || py=$(command -v python3)   # CI has no venv/
 if [ -z "$py" ]; then
-    echo "pre-push: no .venv/bin/python and no python3 — cannot run the registry ratchet; push blocked (--no-verify to bypass)" >&2
+    echo "pre-push: no venv/bin/python and no python3 — cannot run the registry ratchet; push blocked (--no-verify to bypass)" >&2
     record 1 0 "no python — blocked"
     exit 1
 fi

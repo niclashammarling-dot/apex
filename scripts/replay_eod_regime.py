@@ -22,8 +22,8 @@ The trace JSONL is redirected to <workdir>/regime_signal_trace.replay.jsonl in e
 mode: the production trace keeps the contaminated rows as evidence and is append-only.
 
 Usage:
-  .venv/bin/python scripts/replay_eod_regime.py --from 2026-09-02 --to 2026-09-16              # dry run on a copy
-  APEX_ALLOW_PRODUCTION_MIGRATION=1 .venv/bin/python scripts/replay_eod_regime.py --from 2026-09-02 --to 2026-09-16 --apply      # write to data/apex.db (init_db's migration needs the flag since 2026-11-29, OT-apex-113)
+  venv/bin/python scripts/replay_eod_regime.py --from 2026-09-02 --to 2026-09-16              # dry run on a copy
+  APEX_ALLOW_PRODUCTION_MIGRATION=1 venv/bin/python scripts/replay_eod_regime.py --from 2026-09-02 --to 2026-09-16 --apply      # write to data/apex.db (init_db's migration needs the flag since 2026-11-29, OT-apex-113)
 """
 from __future__ import annotations
 

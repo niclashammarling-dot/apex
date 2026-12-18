@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
         "repo": "apex", "commit": _git("rev-parse", "--short", "HEAD"),
         "dirty": bool(_git("status", "--porcelain", "--", "scripts/m5_universe_a.py", "backend/backtest/universe.py")),
         "script": "scripts/m5_universe_a.py",
-        "run": f".venv/bin/python scripts/m5_universe_a.py MEMBERSHIP.csv {a.out} --source-sha {a.source_sha} --as-of {a.as_of}",
+        "run": f"venv/bin/python scripts/m5_universe_a.py MEMBERSHIP.csv {a.out} --source-sha {a.source_sha} --as-of {a.as_of}",
         "source": {"repo": "fja05680/sp500", "commit": a.source_sha, "file": SOURCE_FILE, "licence": "MIT",
                    "sha256": hashlib.sha256(a.membership.read_bytes()).hexdigest(), "rows": len(rows),
                    "first_row": rows[0][0], "last_row": rows[-1][0]},

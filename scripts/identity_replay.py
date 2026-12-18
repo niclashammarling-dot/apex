@@ -21,8 +21,8 @@ Positive control: `--mutate` raises the VIX maximum to 40 for that run only, a b
 an unmutated run it must give differences (AAD passes L1), or the comparison is blind.
 
 Usage (run once per checkout, then compare):
-  .venv/bin/python -u scripts/identity_replay.py --root CHECKOUT [--mutate] [--earnings-live] OUT.json
-  .venv/bin/python -u scripts/identity_replay.py --compare PARENT.json BRANCH.json
+  venv/bin/python -u scripts/identity_replay.py --root CHECKOUT [--mutate] [--earnings-live] OUT.json
+  venv/bin/python -u scripts/identity_replay.py --compare PARENT.json BRANCH.json
 Vault: the phase 3 merge note of 2026-11-07 (producer block in each OUT.json).
 """
 import importlib
@@ -221,7 +221,7 @@ def run(root: Path, out: Path, mutate: bool = False, earnings_live: bool = False
     me = Path(__file__).resolve()
     # commit: where this script lives (the archive's producer); replayed: the checkout whose code ran.
     producer = {"repo": "apex", "commit": head(me.parent), "replayed": head(root), "script": "scripts/identity_replay.py",
-                "run": f".venv/bin/python -u {me} --root {root}{' --mutate' if mutate else ''}{' --earnings-live' if earnings_live else ''} {out}",
+                "run": f"venv/bin/python -u {me} --root {root}{' --mutate' if mutate else ''}{' --earnings-live' if earnings_live else ''} {out}",
                 "why": "raw/notes/2026-10/2026-10-31-apex-lock-labels-phase3-plan.md § Verification",
                 "db": "temp schema from the checkout's own init_db()", "mutate": mutate,
                 "earnings_live": earnings_live}

@@ -27,7 +27,7 @@
 set -o pipefail
 repo=$(git rev-parse --show-toplevel) || exit 2
 cd "$repo" || exit 2
-py="$repo/.venv/bin/python"
+py="$repo/venv/bin/python"   # production's interpreter (requirements.lock); .venv/ retired for tests 2026-12-18
 [ -x "$py" ] || py=$(command -v python3)
 export PYTHONPATH=.
 unset APEX_REAL_BROKER_TESTS APEX_REAL_YAHOO_TESTS   # the recorded pass sees what CI sees

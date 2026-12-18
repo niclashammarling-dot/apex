@@ -51,7 +51,8 @@ jobs:
           python-version: '3.12'
 
       - name: Install calendar
-        run: pip install -q 'pandas-market-calendars>=4.0.0'
+        # The lock's version (2026-12-18): production venv/'s, not the newest release.
+        run: pip install -q "$(grep -i '^pandas[-_]market[-_]calendars==' requirements.lock)"
 
       - name: Forced date
         id: force

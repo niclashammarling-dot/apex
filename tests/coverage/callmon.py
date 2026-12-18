@@ -22,7 +22,9 @@ import sys
 from pathlib import Path
 
 REPO = os.environ.get("APEX_CALLMON_REPO") or str(Path(__file__).resolve().parents[2]) + os.sep   # override: its test only
-VENV = REPO + ".venv" + os.sep
+# Both venvs are third-party code (2026-12-18: the hooks moved from .venv/ to venv/, production's; with only .venv
+# excluded, every venv/ site-packages function would have entered the call map as repo code).
+VENVS = (REPO + ".venv" + os.sep, REPO + "venv" + os.sep)
 M = sys.monitoring
 seen: set[tuple[str, str]] = set()
 MAP_OUT = os.environ.get("APEX_CALLMAP_OUT")
@@ -45,7 +47,7 @@ TOOL = _free_tool_id()
 
 def _start(code, offset):
     f = code.co_filename
-    if f.startswith(REPO) and not f.startswith(VENV):
+    if f.startswith(REPO) and not f.startswith(VENVS):
         key = (os.path.relpath(f, REPO), code.co_qualname)
         seen.add(key)
         if MAP_OUT:

@@ -477,7 +477,7 @@ def producer(argv: list[str], why: str) -> dict:
     git = lambda *a: subprocess.run(["git", *a], cwd=root, capture_output=True, text=True).stdout.strip()
     return {"repo": "apex", "commit": git("rev-parse", "--short", "HEAD"),
             "script": "backend/backtest/rejected_candidates_2026_10.py",
-            "run": " ".join([".venv/bin/python", "-u", "-m", "backend.backtest.rejected_candidates_2026_10", *argv]),
+            "run": " ".join(["venv/bin/python", "-u", "-m", "backend.backtest.rejected_candidates_2026_10", *argv]),
             "why": why, "run_at": datetime.now(timezone.utc).isoformat(),
             "dirty": bool(git("status", "--porcelain", "--", "backend/", "scripts/")),
             "pushed": subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", "origin/master"], cwd=root).returncode == 0}

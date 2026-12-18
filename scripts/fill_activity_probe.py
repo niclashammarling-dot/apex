@@ -7,7 +7,7 @@ The order object carries only filled_at and the average; the activities feed car
 minute bars over the same window so each slice can be placed against the tape.
 
 GET only; writes only OUT.json. Usage:
-  .venv/bin/python -u scripts/fill_activity_probe.py OUT.json TICKER AFTER_ISO [BARS_FROM_ISO BARS_TO_ISO]
+  venv/bin/python -u scripts/fill_activity_probe.py OUT.json TICKER AFTER_ISO [BARS_FROM_ISO BARS_TO_ISO]
 """
 import json
 import os
@@ -46,7 +46,7 @@ def main(out: str, ticker: str, after: str, bars_from: str | None = None, bars_t
                 for b in client.get_stock_bars(req).data.get(ticker, [])]
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
                             text=True).stdout.strip()
-    run = " ".join([".venv/bin/python", "-u", "scripts/fill_activity_probe.py", *sys.argv[1:]])
+    run = " ".join(["venv/bin/python", "-u", "scripts/fill_activity_probe.py", *sys.argv[1:]])
     result = {"producer": {"repo": "apex", "commit": commit, "script": "scripts/fill_activity_probe.py", "run": run,
                            "why": os.environ.get("APEX_PROBE_WHY", WHY),
                            "run_at": datetime.now(timezone.utc).isoformat(),

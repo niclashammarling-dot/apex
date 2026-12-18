@@ -1,6 +1,6 @@
 """
 Unit tests for API endpoint validation and rate limiting.
-Run: cd ~/apex && .venv/bin/python tests/test_api.py
+Run: cd ~/apex && venv/bin/python tests/test_api.py
 """
 import sys
 import time

@@ -11,8 +11,8 @@ are compared after the column map; any other difference is a finding.
 Settings and Promote read config keys, not columns (phase 3 part a keys, already on the branch); the locks
 table (as_api) changes by design and is not compared.
 
-Usage: .venv/bin/python -u scripts/surface_replay.py --root CHECKOUT --db DB OUT.json
-       .venv/bin/python -u scripts/surface_replay.py --compare PARENT.json BRANCH.json [SUMMARY.json]
+Usage: venv/bin/python -u scripts/surface_replay.py --root CHECKOUT --db DB OUT.json
+       venv/bin/python -u scripts/surface_replay.py --compare PARENT.json BRANCH.json [SUMMARY.json]
 The run outputs are large (every row of the week); SUMMARY.json keeps both producer blocks, each surface's size and
 the differing surfaces, for archiving.
 """
@@ -61,7 +61,7 @@ def run(root: Path, dbfile: Path, out: Path) -> None:
     # commit: where this script lives (the archive's producer); replayed: the checkout whose readers ran.
     producer = {"repo": "apex", "commit": head(Path(__file__).resolve().parent), "replayed": head(root),
                 "script": "scripts/surface_replay.py",
-                "run": f".venv/bin/python -u {Path(__file__).resolve()} --root {root} --db {dbfile} {out}",
+                "run": f"venv/bin/python -u {Path(__file__).resolve()} --root {root} --db {dbfile} {out}",
                 "why": "raw/notes/2026-10/2026-10-31-apex-lock-labels-phase3-plan.md § Verification (Surfaces)",
                 "db": f"{dbfile} (read through the checkout's readers)"}
     out.write_text(json.dumps({"producer": producer, **res}, indent=1, default=str))
@@ -89,7 +89,7 @@ def compare(parent: Path, branch: Path, summary: Path | None = None) -> int:
     if summary:
         me = Path(__file__).resolve()
         summary.write_text(json.dumps({
-            "producer": {**b["producer"], "run": f".venv/bin/python -u {me} --compare {parent} {branch} {summary}"},
+            "producer": {**b["producer"], "run": f"venv/bin/python -u {me} --compare {parent} {branch} {summary}"},
             "parent_producer": p["producer"], "branch_producer": b["producer"],
             "sizes": {k: len(v) for k, v in b.items() if k != "producer" and hasattr(v, "__len__")},
             "differing": diffs}, indent=1))

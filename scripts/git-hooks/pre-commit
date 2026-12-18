@@ -5,10 +5,10 @@
 # Installed as a symlink: ln -sf ../../scripts/git-hooks/pre-commit .git/hooks/pre-commit
 # Bypass for an emergency only: git commit --no-verify (say so in the commit message).
 repo=$(git rev-parse --show-toplevel) || exit 1
-py="$repo/.venv/bin/python"
+py="$repo/venv/bin/python"   # production's interpreter (requirements.lock); .venv/ retired for tests 2026-12-18
 [ -x "$py" ] || py=$(command -v python3)
 if [ -z "$py" ]; then
-    echo "pre-commit: no .venv/bin/python and no python3 — the register-dates guard cannot run; commit blocked (--no-verify to bypass)" >&2
+    echo "pre-commit: no venv/bin/python and no python3 — the register-dates guard cannot run; commit blocked (--no-verify to bypass)" >&2
     exit 1
 fi
 cd "$repo" && exec "$py" -m audit.register_dates --staged

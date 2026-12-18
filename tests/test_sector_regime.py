@@ -1,6 +1,6 @@
 """
 Tests for sector_regime velocity, regime confidence, and transition matrix layers.
-Run: cd ~/apex && PYTHONPATH=. .venv/bin/pytest tests/test_sector_regime.py -v
+Run: cd ~/apex && PYTHONPATH=. venv/bin/pytest tests/test_sector_regime.py -v
 """
 import pytest
 from backend.sector_regime import (

@@ -10,9 +10,9 @@ run by init_db; this script runs init_db on a copy and proves, table by table:
   - a second init_db renames nothing.
 Known-present control: the snapshot itself still has the old names (otherwise the comparison is vacuous).
 
-Usage: .venv/bin/python -u scripts/verify_gate_column_rename.py SNAPSHOT.db WORKDIR OUT.json
+Usage: venv/bin/python -u scripts/verify_gate_column_rename.py SNAPSHOT.db WORKDIR OUT.json
   SNAPSHOT.db is read only; the copy is made in WORKDIR and migrated there.
-       .venv/bin/python -u scripts/verify_gate_column_rename.py SNAPSHOT.db --existing MIGRATED.db OUT.json
+       venv/bin/python -u scripts/verify_gate_column_rename.py SNAPSHOT.db --existing MIGRATED.db OUT.json
   compares a database already migrated by init_db (production after the merge) against its snapshot; nothing is
   copied or migrated, and the second-run check renames nothing on a migrated database.
 """
@@ -96,7 +96,7 @@ def main(snapshot: Path, workdir: Path | None, out: Path, existing: Path | None 
                             capture_output=True, text=True).stdout.strip()
     result = {
         "producer": {"repo": "apex", "commit": commit, "script": "scripts/verify_gate_column_rename.py",
-                     "run": f".venv/bin/python -u scripts/verify_gate_column_rename.py {snapshot} "
+                     "run": f"venv/bin/python -u scripts/verify_gate_column_rename.py {snapshot} "
                             f"{'--existing ' + str(existing) if existing else workdir} {out}",
                      "why": WHY, "run_at": datetime.now(timezone.utc).isoformat(),
                      "db": f"{snapshot} (read only); " + (f"migrated database {existing}" if existing

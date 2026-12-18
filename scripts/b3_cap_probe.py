@@ -32,7 +32,7 @@ Known-present controls (the run exits 2 if any misses):
   - every evaluable FILTERED_L2_RISK_OVERFLOW row rebuilds to open_count >= max_positions.
 
 Opens data/apex.db with mode=ro; reads Alpaca FILL activities and positions (GET only); writes only OUT.json.
-Usage: .venv/bin/python -u scripts/b3_cap_probe.py OUT.json
+Usage: venv/bin/python -u scripts/b3_cap_probe.py OUT.json
 """
 import bisect
 import json
@@ -249,7 +249,7 @@ def main(out: str) -> int:
 
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
                             text=True).stdout.strip()
-    run = " ".join([".venv/bin/python", "-u", "scripts/b3_cap_probe.py", *sys.argv[1:]])
+    run = " ".join(["venv/bin/python", "-u", "scripts/b3_cap_probe.py", *sys.argv[1:]])
     result = {"producer": {"repo": "apex", "commit": commit, "script": "scripts/b3_cap_probe.py", "run": run,
                            "why": WHY,
                            "run_at": datetime.now(timezone.utc).isoformat(), "db": "data/apex.db (mode=ro)",

@@ -28,8 +28,12 @@ os.environ["LIVE_ENABLED"] = "false"
 # the interpreter's path: venv/ (production's) and CI's runner python are complete; .venv lacks pytest-mock only.
 # Dev tools are named in the refusal when missing but never refused: their absence changes no result silently, and
 # refusing them is what reverted the 10-23 attempt. Not covered: a package that matters but is not in
-# requirements.txt (CI installs only that file, so CI would miss it too), versions, and extras' dependencies.
-# APEX_REQUIREMENTS_FILE replaces the file only for the guard's own induced-firing test.
+# requirements.txt, and extras' dependencies.
+# Versions (2026-12-18, the row's scope 1): a runtime package whose installed version differs from requirements.lock
+# (venv/'s freeze, which CI installs) is refused too, so a green run tests what production serves. Founding case: the
+# hooks ran .venv/ with yfinance 0.2.66 while production served 1.2.2. A package absent from the lock is refused (the
+# lock is stale); dev tools again only named.
+# APEX_REQUIREMENTS_FILE and APEX_REQUIREMENTS_LOCK replace the files only for the guard's own induced-firing tests.
 _DEV_TOOLS = frozenset({"pytest", "pytest-mock", "ruff"})
 
 
@@ -61,6 +65,37 @@ def missing_requirements(path: Path, installed=None) -> tuple[list[str], list[st
     return runtime, dev
 
 
+def lock_mismatches(req: Path, lock: Path, version=None) -> tuple[list[str], list[str]]:
+    """(runtime, dev) 'name installed X, lock Y' for requirements in `req` whose installed version is not the lock's.
+    Only installed packages are compared (a missing one is missing_requirements' finding)."""
+    import re
+    from importlib import metadata
+
+    def _version(name: str):
+        try:
+            return metadata.version(name)
+        except metadata.PackageNotFoundError:
+            return None
+    version = version or _version
+    pins = {}
+    for raw in lock.read_text().splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if "==" in line:
+            name, _, ver = line.partition("==")
+            pins[_canon(name)] = ver.strip()
+    runtime, dev = [], []
+    for raw in req.read_text().splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line or line.startswith("-"):
+            continue
+        name = re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", line).group(0)
+        have = version(name)
+        if have is None or have == pins.get(_canon(name)):
+            continue
+        (dev if _canon(name) in _DEV_TOOLS else runtime).append(f"{name} installed {have}, lock {pins.get(_canon(name), 'absent')}")
+    return runtime, dev
+
+
 def _refuse_incomplete_interpreter() -> None:
     import sys
     req = Path(os.environ.get("APEX_REQUIREMENTS_FILE") or Path(__file__).resolve().parent.parent / "requirements.txt")
@@ -72,6 +107,17 @@ def _refuse_incomplete_interpreter() -> None:
                     f"weekdays), so the run would fail for a reason no test shows. Run with an interpreter that has "
                     f"requirements.txt installed: venv/bin/python -m pytest (production's), or pip install -r "
                     f"requirements.txt.{also}", returncode=3)
+    lock = Path(os.environ.get("APEX_REQUIREMENTS_LOCK") or Path(__file__).resolve().parent.parent / "requirements.lock")
+    if not lock.is_file():
+        pytest.exit(f"APEX tests refused before collection: {lock} is missing; the version check has nothing to read "
+                    f"(venv/bin/python scripts/write_requirements_lock.py writes it).", returncode=3)
+    runtime, dev = lock_mismatches(req, lock)
+    if runtime:
+        also = f" Dev tools also differ (not refused): {'; '.join(dev)}." if dev else ""
+        pytest.exit(f"APEX tests refused before collection: {sys.executable} runs other versions than {lock.name} "
+                    f"(production's venv/): {'; '.join(runtime)}. A green run here would test code production does not "
+                    f"run. Use venv/bin/python -m pytest, or pip install -r requirements.lock; an upgrade is made with "
+                    f"scripts/write_requirements_lock.py.{also}", returncode=3)
 
 
 _APEX_TMP: str | None = None

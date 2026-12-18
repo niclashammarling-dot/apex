@@ -1,0 +1,81 @@
+# The lock (INDEX "APEX test suite refuses the wrong interpreter", scope 1; 2026-12-18): every distribution in venv/,
+# the interpreter production serves from (scripts/market_window.sh, eod_window.sh). CI installs this file, the hooks
+# run venv/bin/python, and tests/conftest.py refuses a run whose runtime packages differ from it, so a green suite
+# tests what production runs. Until 12-18 CI installed requirements.txt unpinned and the hooks ran .venv/ (yfinance
+# 0.2.66 against production's 1.2.2). requirements.txt stays the list of direct needs; an upgrade is a choice:
+#   venv/bin/pip install -U <pkg> && venv/bin/python scripts/write_requirements_lock.py
+# Written by venv/bin/python (Python 3.12.3).
+alpaca-py==0.43.2
+annotated-doc==0.0.4
+annotated-types==0.7.0
+anthropic==0.89.0
+anyio==4.13.0
+APScheduler==3.11.2
+beautifulsoup4==4.14.3
+certifi==2026.2.25
+cffi==2.0.0
+charset-normalizer==3.4.6
+click==8.3.1
+curl_cffi==0.15.0
+distro==1.9.0
+docstring_parser==0.17.0
+exchange_calendars==4.13.2
+fastapi==0.135.3
+feedparser==6.0.12
+frozendict==2.4.7
+h11==0.16.0
+httpcore==1.0.9
+httptools==0.7.1
+httpx==0.28.1
+idna==3.11
+iniconfig==2.3.0
+jiter==0.13.0
+korean-lunar-calendar==0.3.1
+loguru==0.7.3
+lxml==6.2.0
+markdown-it-py==4.0.0
+mdurl==0.1.2
+msgpack==1.1.2
+multitasking==0.0.12
+numpy==2.4.4
+openai==2.30.0
+packaging==26.0
+pandas==3.0.2
+pandas_market_calendars==5.3.2
+peewee==4.0.3
+platformdirs==4.9.4
+pluggy==1.6.0
+protobuf==7.34.1
+pyarrow==23.0.1
+pycparser==3.0
+pydantic==2.12.5
+pydantic_core==2.41.5
+Pygments==2.20.0
+pyluach==2.3.0
+pytest-mock==3.15.1
+pytest==9.0.2
+python-dateutil==2.9.0.post0
+python-dotenv==1.2.2
+pytz==2026.1.post1
+PyYAML==6.0.3
+requests==2.33.1
+rich==15.0.0
+ruff==0.16.8
+sgmllib3k==1.0.0
+six==1.17.0
+sniffio==1.3.1
+soupsieve==2.8.3
+sseclient-py==1.9.0
+starlette==1.0.0
+toolz==1.1.0
+tqdm==4.67.3
+typing-inspection==0.4.2
+typing_extensions==4.15.0
+tzdata==2026.2
+tzlocal==5.3.1
+urllib3==2.6.3
+uvicorn==0.42.0
+uvloop==0.22.1
+watchfiles==1.1.1
+websockets==16.0
+yfinance==1.2.2

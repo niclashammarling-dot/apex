@@ -25,10 +25,11 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.11'
+          python-version: '3.12'   # production's venv/ (requirements.lock, 2026-12-18)
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        # requirements.lock = production venv/'s freeze (2026-12-18): CI tests the versions production serves.
+        run: pip install -r requirements.lock
 
       - name: Fetch host-published audit state
         # Orphan branch written nightly by the APEX host (audit/publish_state.py).

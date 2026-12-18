@@ -13,7 +13,7 @@ Limit, by construction of frames: a flow reported only inside a 10-K's annual to
 so flow coverage reads lower than what an annual-minus-nine-months derivation would give; the summary shows coverage
 by calendar quarter so the Q4 gap is visible, not hidden.
 
-Run: .venv/bin/python -u scripts/s6_edgar_inventory.py CANDIDATES.csv SP500.html SP400.html OUT_DIR
+Run: venv/bin/python -u scripts/s6_edgar_inventory.py CANDIDATES.csv SP500.html SP400.html OUT_DIR
 Per-frame saves in OUT_DIR/frames/ (a rerun skips frames already saved).
 """
 from __future__ import annotations

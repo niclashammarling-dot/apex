@@ -51,8 +51,8 @@ def test_hook_passes_on_a_green_tree_and_records_the_run(tmp_path):
 def test_a_failing_ratchet_is_recorded_as_blocked(tmp_path):
     # the induced failure: a python that exits 1 stands in for a red ratchet
     fake = tmp_path / "repo"
-    (fake / ".venv" / "bin").mkdir(parents=True)
-    py = fake / ".venv" / "bin" / "python"
+    (fake / "venv" / "bin").mkdir(parents=True)
+    py = fake / "venv" / "bin" / "python"
     py.write_text("#!/bin/sh\necho '1 failed in 0.1s'\nexit 1\n")
     py.chmod(0o755)
     subprocess.run(["git", "init", "-q", str(fake)], check=True)

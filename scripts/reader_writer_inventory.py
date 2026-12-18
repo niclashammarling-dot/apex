@@ -24,7 +24,7 @@ Known-present controls (the run exits 2 if any misses):
     schema must be.
 
 Opens no database except a temp schema built by init_db(); writes only OUT.json.
-Usage: .venv/bin/python -u scripts/reader_writer_inventory.py OUT.json
+Usage: venv/bin/python -u scripts/reader_writer_inventory.py OUT.json
 """
 import ast
 import json
@@ -217,7 +217,7 @@ def main(out: str) -> int:
     commit = _git("rev-parse", "--short", "HEAD").strip()
     result = {
         "producer": {"repo": "apex", "commit": commit, "script": "scripts/reader_writer_inventory.py",
-                     "run": f".venv/bin/python -u scripts/reader_writer_inventory.py {out}", "why": WHY,
+                     "run": f"venv/bin/python -u scripts/reader_writer_inventory.py {out}", "why": WHY,
                      "run_at": datetime.now(timezone.utc).isoformat(), "db": "temp schema from init_db() only"},
         "a_readers_with_no_writer": a,
         "b1_columns_with_no_reader": b1,
