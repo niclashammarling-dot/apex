@@ -1036,6 +1036,10 @@ def _run_startup_catchup(name: str) -> None:
 
 
 def start_scheduler() -> None:
+    # Handled-exception census flush (2026-12-18, CHECK 108): counts since the last flush into exception_census.
+    from backend import exception_census
+    scheduler.add_job(exception_census.flush, "interval", minutes=10, id="exception_census_flush",
+                      replace_existing=True)
     scheduler.add_job(
         poll_all_sectors,
         "interval",

@@ -136,8 +136,12 @@ def test_the_real_register_names_live_functions_and_the_serving_start_runs_the_c
     assert not [f for f in core.findings if f[0] == 108 and "gone" in f[4]]
     import ast
     main = (ec.REPO and __import__("pathlib").Path(ec.REPO) / "backend" / "main.py").read_text()
-    serving = main[main.index("start_scheduler()\n        # Handled-exception census"):main.index("    yield\n")]
-    assert "exception_census.start()" in serving and "exception_census_flush" in serving
+    serving = main[main.index("# Handled-exception census"):main.index("    yield\n")]
+    assert "exception_census.start()" in serving and "start_scheduler()" in serving
+    sched = (__import__("pathlib").Path(ec.REPO) / "backend" / "scheduler.py").read_text()
+    body = sched[sched.index("def start_scheduler()"):]
+    nxt = body.find("\ndef ", 1)
+    assert 'id="exception_census_flush"' in (body if nxt < 0 else body[:nxt])
     ast.parse(main)
 
 
@@ -165,3 +169,21 @@ def test_the_probe_summary_splits_backend_from_library_counts():
     assert s["total"] == 14 and s["backend_total"] == 4
     assert s["by_site"] == {"backend/db.py:f:KeyError": 3, "audit/checks_code.py:c:OSError": 1}
     assert s["top_library"] == [["/usr/lib/python3.12/pathlib.py:p:AttributeError", 10]]
+
+
+
+def test_ny_today_is_new_yorks_date():
+    from audit.checks_code import _ny_today
+    from zoneinfo import ZoneInfo
+    assert _ny_today() == datetime.now(timezone.utc).astimezone(ZoneInfo("America/New_York")).date().isoformat()
+
+
+def test_the_callback_itself_filters_and_counts():
+    """Called directly too: a sys.monitoring callback runs with monitoring off, so the call recorder cannot see it."""
+    ec.take()
+    code_in = compile("pass", ec.BACKEND + "direct.py", "exec")
+    code_bt = compile("pass", ec.BACKEND + "backtest/direct.py", "exec")
+    code_out = compile("pass", "/elsewhere/direct.py", "exec")
+    for c in (code_in, code_in, code_bt, code_out):
+        ec._handled(c, 0, ValueError("x"))
+    assert ec.take() == {("backend/direct.py", "<module>", "ValueError"): 2}
