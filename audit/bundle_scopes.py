@@ -120,6 +120,9 @@ BY_CHECK: dict[int, str] = {
          "unreadable: CHECK 98's scope. ~10 min."),
     5: ("Retired 2026-12-18, merged into CHECK 43 as sub-check C; a stored CHECK 5 finding is read under 43's scope "
         "(C: a quoted near miss of a roster key)."),
+    110: ("A module past 2500 lines. Scope: a named proposal → build its next step (the finding names it; db.py: "
+          "phase 1, init_db and migrations to backend/db_schema.py, S, with the dir() re-export test); no proposal → "
+          "write one (module boundary, size, importers moved) as a vault note and add it to _C110_PROPOSALS. ~1 h."),
     13: ("A config file changed in its last commit and no later commit acknowledges it. Scope: find the commit "
          "(the finding quotes it) and the ruling behind it (vault INDEX/notes); ruled → acknowledge with an empty "
          "commit whose message holds 'config:' and the key; not ruled → revert, or put it to Niclas. Precedent: "

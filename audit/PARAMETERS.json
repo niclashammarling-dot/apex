@@ -1412,6 +1412,13 @@
       "date": "2026-12-18",
       "source": "CHECK 36 fail reasons (R053 a): a majority of a sub-check's non-error fails on a data shortfall. On the real history (12-18 replay) the founding months read 59-98 % (July live 37/42, demo 37/46; August 50/52, 51/52) and September-November at most 10 % per sub-check; December demo unusual_calls reads 9 of 14 ('no volume today', 0 contracts), above the share but under the 10-fail minimum, the nearest the real population comes to the alarm. 0.5 is the plain majority. Report-only: no gate, size or exit reads it."
     },
+    "audit/checks_code.py::_C110_LIMIT": {
+      "value": 2500,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-18",
+      "source": "CHECK 110: the vault file-length lint's FAIL level for .py (WARN 2000, FAIL 2500), the level its 11-08..12-14 reports printed for db.py and checks_gate.py. Report-only."
+    },
     "audit/checks_gate.py::_C100_EVENT_DAYS": {
       "value": 2,
       "kind": "chosen",

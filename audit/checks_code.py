@@ -1791,6 +1791,40 @@ def check106(census_dir: Path | None = None, treatments: Path | None = None, gap
                  f"stated")
 
 
+
+# ── CHECK 110 — Module length past the split limit ───────────────────────────
+# The vault's file-length lint printed `FAIL /home/promenix/apex/backend/db.py: … (limit 2500)` from 11-08 with no
+# reader in APEX (vault INDEX "APEX lint split part (3)"; ruling 3 of 2026-10-23: "fortsätt flagga, men behövs en
+# läsare och förslag på agerande"). The check is the reader inside APEX: each tracked module past the limit is a
+# WARNING that names its split proposal when one exists (then the action is that proposal's next phase) or asks for one.
+_C110_LIMIT = 2500
+_C110_ROOTS = ("backend", "audit", "scripts")
+_C110_PROPOSALS = {
+    "backend/db.py": ("vault raw/notes/2026-11/2026-11-10-apex-db-split-proposal-scope.md",
+                      "phase 1: init_db and its migrations to backend/db_schema.py, S"),
+}
+
+
+def check110(proposals: dict | None = None):
+    name = "Module length past the split limit"
+    proposals = _C110_PROPOSALS if proposals is None else proposals
+    listed = run_tool(110, name, ["git", "ls-files", "-z", "--", *_C110_ROOTS])
+    if listed is None:
+        return
+    for rel in sorted(p for p in listed.stdout.split("\0") if p.endswith(".py")):
+        path = REPO / rel
+        if not path.is_file():
+            continue
+        n = len(path.read_text(errors="ignore").splitlines())
+        if n <= _C110_LIMIT:
+            continue
+        if rel in proposals:
+            where, step = proposals[rel]
+            action = f"split proposal exists ({where}); build its next step: {step}"
+        else:
+            action = "no split proposal yet: write one naming the module boundary, its size and the importers it moves"
+        flag(110, name, "WARNING", rel, f"{n} lines (limit {_C110_LIMIT}); {action}")
+
 def run() -> None:
     check3()
     check6()
@@ -1821,3 +1855,4 @@ def run() -> None:
     check106()
     check108()
     check109()
+    check110()
