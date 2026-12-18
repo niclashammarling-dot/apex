@@ -689,7 +689,11 @@ _C74_REVIEWED: dict[str, tuple[str, str, str]] = {
         "never back into another branch; re-reviewed 2026-11-28 after the config stubs were built through tests/book_cfg.py from the tracked live file (R150 b; measured, no test in the population depends on a value it does not state; no date change)", "2027-04-10", "3ea21e824dd47551"),
     "tests/test_lock_codes.py": (
         "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the cooloff rows are written at now; the absolute dates feed the funnel counts (2099) and "
-        "decorate_rows, compared to nothing that reads the clock", "2027-06-10", "eaf314a84885cca5"),
+        "decorate_rows, compared to nothing that reads the clock; re-reviewed 2026-12-18 after ed3690d added the market-trend row test: its 2026-12-11 and 2026-12-17 "
+        "timestamps are compared to lock_codes.ADDED_CHECKS' fixed day (2026-12-17), not to a clock (no date change)", "2027-06-10", "18406100bddb31e5"),
+    "tests/test_exception_census.py": (
+        "reviewed 2026-12-18 (built the same day, 4c089c7): check108 takes today as an argument and the census rows carry fixed days; start_scheduler "
+        "appears only as text in a read of the serving and scheduler sources, never called, so nothing compares a fixed date to a clock", "2027-06-18", "664849c2c1de6e84"),
     "tests/test_demo_exit_catch_up.py": (
         "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the trade's timestamp is now minus at most 150 minutes against max_hold_days 25; the dated "
         "bars feed _walk_bars, which reads no clock", "2027-06-10", "d9ce476cb2910c9e"),
