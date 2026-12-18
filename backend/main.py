@@ -13,6 +13,7 @@ from loguru import logger
 from backend.code_identity import identity_line, read_code_identity
 from backend.db import init_db
 from backend.routers.live_router import router as live_router
+from backend.routers.real_router import router as real_router
 from backend.routers.signals_router import router as signals_router
 from backend.scheduler import is_session_today, poll_all_sectors, scheduler, start_scheduler
 
@@ -182,6 +183,7 @@ async def require_client_header(request, call_next):
 
 app.include_router(signals_router)
 app.include_router(live_router)
+app.include_router(real_router)
 
 
 @app.get("/health")

@@ -9,6 +9,19 @@ import LiveRejectionsPanel from "./LiveRejectionsPanel.jsx";
 import SignalFreshnessPanel from "./SignalFreshnessPanel.jsx";
 import L3ShadowPanel from "./L3ShadowPanel.jsx";
 import PnlCalendar from "./PnlCalendar.jsx";
+
+// One lookup per book (REAL tab phase 1, 2026-12-18): D.books[mode]. A missing book is an empty object with the
+// mode as its label and an offline reason, never another book's data.
+export const bookOf = (D, mode) => D?.books?.[mode] ?? { label: String(mode).toUpperCase(), offline: "no data for this book" };
+
+function OfflineCard({ title, book }) {
+  return (
+    <div className="t-card">
+      <div className="t-card-head"><div className="t-card-title">{title} · {book.label}</div><span className="t-meta" style={{ color: "var(--t-red)" }}>OFFLINE</span></div>
+      <div className="t-card-body t-meta" style={{ fontFamily: "var(--mono)", fontSize: 12 }}>{book.offline}</div>
+    </div>
+  );
+}
 import EntryFillsPanel from "./EntryFillsPanel.jsx";
 import CriticalLedgerPanel from "./CriticalLedgerPanel.jsx";
 import WeekendBundlePanel from "./WeekendBundlePanel.jsx";
@@ -31,11 +44,13 @@ const fmtPct = (n, d = 2) => (n >= 0 ? "+" : "−") + Math.abs(n * 100).toFixed(
 const cls = (...a) => a.filter(Boolean).join(" ");
 
 function EquityHero({ D, mode }) {
-  const eq = mode === "live" ? D.liveEq : D.equity;
+  const book = bookOf(D, mode);
+  if (book.offline) return <OfflineCard title="EQUITY" book={book} />;
+  const eq = book.equity;
   if (!eq || eq.length < 2) {
     return (
       <div className="t-card">
-        <div className="t-card-head"><div className="t-card-title">EQUITY · {mode === "live" ? "LIVE" : "DEMO"}</div></div>
+        <div className="t-card-head"><div className="t-card-title">EQUITY · {book.label}</div></div>
         <div className="t-card-body" style={{ color: "var(--t-text-2)", fontFamily: "var(--mono)", fontSize: 12 }}>No equity data</div>
       </div>
     );
@@ -78,7 +93,7 @@ function EquityHero({ D, mode }) {
   return (
     <div className="t-card">
       <div className="t-card-head">
-        <div className="t-card-title">EQUITY · {mode === "live" ? "LIVE" : "DEMO"}</div>
+        <div className="t-card-title">EQUITY · {book.label}</div>
         <div className="t-row" style={{ gap: 18 }}>
           {calDays != null && <span className="t-meta">{calDays}D</span>}
           {mtdPct != null && <span className="t-meta">MTD · {fmtPct(mtdPct)}</span>}
@@ -151,14 +166,16 @@ function EquityHero({ D, mode }) {
 }
 
 function Wallet({ D, mode }) {
-  const w = mode === "live" ? D.liveWallet : D.wallet;
+  const book = bookOf(D, mode);
+  if (book.offline) return <OfflineCard title="WALLET" book={book} />;
+  const w = book.wallet;
   if (!w) return null;
   const total = (w.unrealized ?? 0) + (w.realized ?? 0);
   return (
     <div className="t-card">
       <div className="t-card-head">
         <div className="t-card-title">WALLET</div>
-        <div className="t-meta">{mode === "live" ? "ALPACA · PAPER" : `SIM · ${w.starting != null ? fmt$(w.starting, 0) : "—"}`}</div>
+        <div className="t-meta">{book.kind === "paper" ? "ALPACA · PAPER" : book.kind === "real" ? "ALPACA · REAL" : `SIM · ${w.starting != null ? fmt$(w.starting, 0) : "—"}`}</div>
       </div>
       <div className="t-card-body">
         <div className="t-num-lg">{fmt$(w.balance)}</div>
@@ -169,8 +186,8 @@ function Wallet({ D, mode }) {
         <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, fontSize: 12 }}>
           <KV k="CASH"       v={fmt$(w.cash ?? 0)} />
           <KV k="INVESTED"   v={fmt$(w.invested ?? 0)} />
-          <div title={mode === "live" ? undefined : "The simulator charges no fees; live shows its broker fees as FEES, not netted into REALIZED"}>
-            <KV k={mode === "live" ? "REALIZED" : "REALIZED · PRE-FEE"} v={<span className={(w.realized ?? 0) >= 0 ? "t-pos" : "t-neg"}>{fmt$(w.realized ?? 0)}</span>} />
+          <div title={book.kind !== "sim" ? undefined : "The simulator charges no fees; live shows its broker fees as FEES, not netted into REALIZED"}>
+            <KV k={book.kind !== "sim" ? "REALIZED" : "REALIZED · PRE-FEE"} v={<span className={(w.realized ?? 0) >= 0 ? "t-pos" : "t-neg"}>{fmt$(w.realized ?? 0)}</span>} />
           </div>
           <KV k="UNREALIZED" v={<span className={(w.unrealized ?? 0) >= 0 ? "t-pos" : "t-neg"}>{fmt$(w.unrealized ?? 0)}</span>} />
           <KV k="WIN RATE"   v={((w.winRate ?? 0) * 100).toFixed(0) + "%"} />
@@ -284,7 +301,7 @@ function RegimeDial({ D }) {
 }
 
 function LockChain({ D, mode }) {
-  const funnel = mode === "live" ? D.liveFunnel : D.funnel;
+  const funnel = bookOf(D, mode).funnel;
   if (!funnel || funnel.length === 0) return null;
   const total = funnel[0].count || 1;
   return (
@@ -321,7 +338,9 @@ function LockChain({ D, mode }) {
 }
 
 function Positions({ D, mode }) {
-  const positions = mode === "live" ? (D.livePositions || []) : (D.positions || []);
+  const book = bookOf(D, mode);
+  if (book.offline) return <OfflineCard title="POSITIONS" book={book} />;
+  const positions = book.positions || [];
   // One value per fact (M12, 2026-11-21): the config's own values, or "—"; no numeric fallback.
   const maxPos = D.settings?.[mode]?.l2_risk_max_positions_count ?? null;
   const capBase = D.settings?.[mode]?.l2_risk_sector_cap_max;
@@ -546,18 +565,19 @@ function getGateLockStates(r, locks) {
 function GateFeed({ D, mode }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState({});
-  const rows = mode === "live" ? (D.liveGateRows || []) : (D.gateRows || []);
+  const book = bookOf(D, mode);
+  const rows = book.gateRows || [];
   const cols = D.gateLocks?.columns ?? [];
   if (rows.length === 0) {
-    if (mode === "live" && D.liveGateBlocked) {
+    if (book.gateBlocked) {
       return (
         <div className="t-card">
           <div className="t-card-head">
             <div className="t-card-title">GATE ACTIVITY</div>
-            <span className="t-meta">LIVE · BLOCKED</span>
+            <span className="t-meta">{book.label} · BLOCKED</span>
           </div>
           <div className="t-card-body" style={{ padding: "10px 14px" }}>
-            <span className="t-meta" style={{ color: "var(--t-red)" }}>{D.liveGateBlocked}</span>
+            <span className="t-meta" style={{ color: "var(--t-red)" }}>{book.gateBlocked}</span>
           </div>
         </div>
       );
@@ -589,7 +609,7 @@ function GateFeed({ D, mode }) {
       <div className="t-card-head" style={{ cursor: "pointer", userSelect: "none" }} onClick={() => setOpen(v => !v)}>
         <div className="t-card-title">GATE ACTIVITY</div>
         <div className="t-row" style={{ gap: 10 }}>
-          <span className="t-meta">TODAY · {grouped.length} · {mode === "live" ? "LIVE" : "DEMO"}</span>
+          <span className="t-meta">TODAY · {grouped.length} · {book.label}</span>
           <span className="t-meta">{open ? "▲" : "▼"}</span>
         </div>
       </div>
@@ -877,7 +897,7 @@ function JobCountdown({ jobId, label }) {
   );
 }
 
-function Header({ mode, setMode, onSettings, onPromote, marketOpen }) {
+function Header({ mode, setMode, onSettings, onPromote, marketOpen, realOffline }) {
   const now = new Date();
   const timeStr = now.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
   return (
@@ -898,6 +918,10 @@ function Header({ mode, setMode, onSettings, onPromote, marketOpen }) {
             LIVE
             <span className="t-pill t-pill-paper" style={{ marginLeft: 8 }}>PAPER</span>
           </button>
+          <button className={cls("t-tab", mode === "real" && "t-tab-on")} onClick={() => setMode("real")}>
+            REAL
+            {realOffline && <span className="t-pill" style={{ marginLeft: 8, color: "var(--t-red)" }}>OFFLINE</span>}
+          </button>
         </div>
         <JobCountdown jobId="poll_sectors" label="POLL" />
         <JobCountdown jobId="run_gate" label="GATE" />
@@ -915,14 +939,15 @@ function Header({ mode, setMode, onSettings, onPromote, marketOpen }) {
 export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromote, marketOpen, supplemental }) {
   // ?tab=test|pyramid|live opens that view (deep link; also how the pyramid sketch was screenshotted 2026-10-19).
   const urlTab = new URLSearchParams(window.location.search).get("tab");
-  const [mode, setMode] = useState(["demo", "live", "test", "pyramid"].includes(urlTab) ? urlTab : (tweaks.mode || "demo"));
+  const [mode, setMode] = useState(["demo", "live", "real", "test", "pyramid"].includes(urlTab) ? urlTab : (tweaks.mode || "demo"));
   useEffect(() => { if (tweaks.mode) setMode(tweaks.mode); }, [tweaks.mode]);
 
   if (!D) return null;
 
   return (
     <div className="t-root" data-density={tweaks.density || "comfortable"} data-theme={tweaks.theme || "dark"} data-palette={tweaks.palette || "neon"} data-font={tweaks.font || "mono"}>
-      <Header mode={mode} setMode={setMode} onSettings={onSettings} onPromote={onPromote} marketOpen={marketOpen} />
+      <Header mode={mode} setMode={setMode} onSettings={onSettings} onPromote={onPromote} marketOpen={marketOpen}
+              realOffline={bookOf(D, "real").offline} />
       {mode === "test" ? (
         <TestView D={D} />
       ) : mode === "pyramid" ? (
@@ -936,11 +961,13 @@ export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromo
               <SectorGrid D={D} />
               <GateFeed D={D} mode={mode} />
               <Watchlist />
-              {mode === "live"
-                ? <LiveTradeLog trades={D.liveTrades || []} stats={D.liveStats} />
-                : <DemoTradeLog trades={D.demoTrades || []} />
-              }
-              {mode === "live" && <LiveOrderLog orders={D.liveOrders || []} />}
+              {(() => {
+                const book = bookOf(D, mode);
+                if (book.kind === "paper") return <LiveTradeLog trades={book.trades || []} stats={book.stats} />;
+                if (book.kind === "sim") return <DemoTradeLog trades={book.trades || []} />;
+                return null;            // REAL phase 1 books no trades
+              })()}
+              {bookOf(D, mode).orders && <LiveOrderLog orders={bookOf(D, mode).orders} />}
             </div>
             <div className="t-col-side">
               <Wallet D={D} mode={mode} />

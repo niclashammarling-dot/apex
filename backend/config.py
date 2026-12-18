@@ -15,6 +15,10 @@ ALPACA_SECRET_KEY = os.getenv("ALPACA_SECRET_KEY", "")
 # Paper trading URL: https://paper-api.alpaca.markets
 # Live trading URL:  https://api.alpaca.markets
 ALPACA_BASE_URL   = os.getenv("ALPACA_BASE_URL", "https://paper-api.alpaca.markets")
+# The REAL account (REAL tab phase 1, read-only; backend/brokers/alpaca_real.py): its own keys, always paper=False.
+# Unset = the tab shows OFFLINE.
+ALPACA_REAL_API_KEY    = os.getenv("ALPACA_REAL_API_KEY", "")
+ALPACA_REAL_SECRET_KEY = os.getenv("ALPACA_REAL_SECRET_KEY", "")
 # Master kill switch — set LIVE_ENABLED=true in .env to allow real order placement
 LIVE_ENABLED      = os.getenv("LIVE_ENABLED", "false").lower() == "true"
 

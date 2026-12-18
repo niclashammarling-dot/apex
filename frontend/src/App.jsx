@@ -350,6 +350,49 @@ function adaptLiveWallet(account, livePositions, settings, equityPoints, liveSta
   };
 }
 
+// The terminal's data, one entry per book (REAL tab phase 1, 2026-12-18; vault design note 2026-11-10). Every
+// book-dependent panel reads D.books[mode]; a book without a key shows that, never another book's value (until 12-18
+// twelve `mode === "live" ? D.liveX : D.X` ternaries sent every other mode, REAL included, to demo's data).
+export function buildTerminalData(s) {
+  const eq     = adaptEquity(s.equity,     s.wallet?.balance);
+  const liveEq = adaptEquity(s.liveEquity, s.liveAccount?.equity);
+  const realEq = adaptEquity(s.realEquity, s.realAccount?.equity);
+  const rs = s.realStatus;
+  const realOffline = !rs ? "status not read yet"
+    : rs.configured === false ? "no real-account keys"
+    : !rs.connected ? (rs.message || "not connected") : null;
+  return {
+    SECTORS:       buildSECTORS(s.sectors),
+    EXCLUDED:      EXCLUDED_CODES,
+    tickers:       adaptTickers(s.sectors),
+    regime:        adaptRegime(s.regimeData),
+    regimeDate:    s.regimeData?.date ?? null,
+    regimeStale:   s.regimeData?.stale ?? null,
+    regimeExpected: s.regimeData?.expected_date ?? null,
+    gateLocks:     s.gateHist?.locks || s.liveGateHist?.locks || null,
+    alerts:        adaptAlerts(s.driftAlerts),
+    settings:      s.settings,
+    auditReports:  s.auditReports,
+    books: {
+      demo: { label: "DEMO", kind: "sim", offline: null, equity: eq,
+              wallet: adaptWallet(s.wallet, eq), funnel: adaptFunnel(s.gateHist?.funnel),
+              positions: adaptPositions(s.wallet?.open_positions ?? []), gateRows: adaptGateRows(s.gateHist?.rows),
+              gateBlocked: null, trades: s.demoTrades, stats: null, orders: null },
+      live: { label: "LIVE", kind: "paper", offline: null, equity: liveEq,
+              wallet: adaptLiveWallet(s.liveAccount, s.livePositions, s.settings, liveEq, s.liveStats),
+              funnel: adaptFunnel(s.liveGateHist?.funnel), positions: adaptPositions(s.livePositions),
+              gateRows: adaptGateRows(s.liveGateHist?.rows), gateBlocked: s.liveGateHist?.blocked_reason || null,
+              trades: s.liveTrades, stats: s.liveStats, orders: s.liveOrders },
+      // Phase 1 reads only: no gate, no booked trades. Starting balance unknown (live's is not real's).
+      real: { label: "REAL", kind: "real", offline: realOffline, equity: realOffline ? null : realEq,
+              wallet: realOffline ? null : adaptLiveWallet(s.realAccount, s.realPositions, null, realEq, null),
+              funnel: null, positions: realOffline ? null : adaptPositions(s.realPositions),
+              gateRows: null, gateBlocked: null, trades: null, stats: null,
+              orders: realOffline ? null : s.realOrders },
+    },
+  };
+}
+
 function adaptPositions(openPositions) {
   return (openPositions || []).map(p => ({
     sym:    p.ticker,
@@ -748,6 +791,13 @@ export default function App() {
   const [liveGateHist,  setLiveGateHist]  = useState({ rows: [], funnel: null });
   const [liveEquity,    setLiveEquity]    = useState([]);
 
+  // ── REAL state (phase 1, read-only: backend/routers/real_router.py) ─────────
+  const [realStatus,    setRealStatus]    = useState(null);
+  const [realAccount,   setRealAccount]   = useState(null);
+  const [realPositions, setRealPositions] = useState([]);
+  const [realOrders,    setRealOrders]    = useState([]);
+  const [realEquity,    setRealEquity]    = useState([]);
+
   // ── UI state ────────────────────────────────────────────────────────────────
   const [settings,      setSettings]      = useState(null);
   const [tickers,       setTickers]       = useState(null);
@@ -778,6 +828,18 @@ export default function App() {
     pollOnce("/api/live/equity").then(d => setLiveEquity(d || [])).catch(() => {});
   }
 
+  function fetchRealData() {
+    // Status first: without keys the other endpoints answer 503 and are not asked (the tab shows OFFLINE).
+    pollOnce("/api/real/status").then(st => {
+      setRealStatus(st);
+      if (!st?.configured || !st?.connected) return;
+      pollOnce("/api/real/account").then(d => setRealAccount(d)).catch(() => {});
+      pollOnce("/api/real/positions").then(d => setRealPositions(d || [])).catch(() => {});
+      pollOnce("/api/real/orders").then(d => setRealOrders(d || [])).catch(() => {});
+      pollOnce("/api/real/equity").then(d => setRealEquity(d || [])).catch(() => {});
+    }).catch(() => setRealStatus({ configured: null, connected: false, message: "status unreadable" }));
+  }
+
   function fetchSettings() {
     fetchWithRetry("/api/settings").then(d => setSettings(d || null)).catch(() => {});
     fetchWithRetry("/api/tickers").then(d => setTickers(d || null)).catch(() => {});
@@ -790,45 +852,19 @@ export default function App() {
   useEffect(() => {
     fetchDemoData();
     fetchLiveData();
+    fetchRealData();
     fetchSettings();
     fetchAuditReports();
-    const iv = setInterval(() => { fetchDemoData(); fetchLiveData(); }, 30_000);
+    const iv = setInterval(() => { fetchDemoData(); fetchLiveData(); fetchRealData(); }, 30_000);
     return () => clearInterval(iv);
   }, []);
 
   // ── Adapted data ────────────────────────────────────────────────────────────
-  const adaptedData = useMemo(() => {
-    const eq     = adaptEquity(equity,     wallet?.balance);
-    const liveEq = adaptEquity(liveEquity, liveAccount?.equity);
-    return {
-      SECTORS:       buildSECTORS(sectors),
-      EXCLUDED:      EXCLUDED_CODES,
-      tickers:       adaptTickers(sectors),
-      regime:        adaptRegime(regimeData),
-      regimeDate:    regimeData?.date ?? null,
-      regimeStale:   regimeData?.stale ?? null,
-      regimeExpected: regimeData?.expected_date ?? null,
-      equity:        eq,
-      liveEq,
-      funnel:        adaptFunnel(gateHist.funnel),
-      liveFunnel:    adaptFunnel(liveGateHist.funnel),
-      gateRows:      adaptGateRows(gateHist.rows),
-      liveGateRows:    adaptGateRows(liveGateHist.rows),
-      liveGateBlocked: liveGateHist.blocked_reason || null,
-      gateLocks:     gateHist.locks || liveGateHist.locks || null,
-      positions:     adaptPositions(wallet?.open_positions ?? []),
-      livePositions: adaptPositions(livePositions),
-      wallet:        adaptWallet(wallet, eq),
-      liveWallet:    adaptLiveWallet(liveAccount, livePositions, settings, liveEq, liveStats),
-      alerts:        adaptAlerts(driftAlerts),
-      demoTrades,
-      liveTrades,
-      liveStats,
-      settings,
-      auditReports,
-      liveOrders,
-    };
-  }, [sectors, wallet, gateHist, liveGateHist, equity, regimeData, driftAlerts, liveEquity, liveAccount, livePositions, settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats]);
+  const adaptedData = useMemo(() => buildTerminalData({
+    sectors, wallet, gateHist, liveGateHist, equity, regimeData, driftAlerts, liveEquity, liveAccount, livePositions,
+    settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats,
+    realStatus, realAccount, realPositions, realOrders, realEquity,
+  }), [sectors, wallet, gateHist, liveGateHist, equity, regimeData, driftAlerts, liveEquity, liveAccount, livePositions, settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats, realStatus, realAccount, realPositions, realOrders, realEquity]);
 
   const marketOpen = isMarketOpen();
 

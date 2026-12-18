@@ -96,7 +96,9 @@ def test_fee_activities_pages_through_and_keeps_the_signed_amount(monkeypatch):
 # ── alpaca.get_portfolio_history ────────────────────────────────────────────────────────────────────────────────
 
 def test_portfolio_history_drops_zero_equity_days_and_raises_on_a_broker_error(monkeypatch):
-    day = int(datetime(2026, 11, 26, tzinfo=timezone.utc).timestamp())
+    # Alpaca stamps a 1D point 01:00 UTC after the session it closes: 11-27 01:00 UTC is 11-26 20:00 ET, session 11-26
+    # (2026-12-18: the helper labelled it 11-27, the UTC date; now the New York date).
+    day = int(datetime(2026, 11, 27, 1, 0, tzinfo=timezone.utc).timestamp())
     hist = SimpleNamespace(base_value=100000.0, timestamp=[day - 86400, day], equity=[0.0, 101234.567])
     client = MagicMock()
     client.get_portfolio_history.return_value = hist

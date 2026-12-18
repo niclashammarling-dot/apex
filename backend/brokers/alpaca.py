@@ -51,10 +51,11 @@ def _client():
 
 # ── Account ───────────────────────────────────────────────────────────────────
 
-def get_account() -> dict:
-    """Return account summary (equity, cash, buying_power, day P&L)."""
+def get_account(client=None) -> dict:
+    """Return account summary (equity, cash, buying_power, day P&L). `client`: another account's TradingClient
+    (the REAL tab's read-only client, backend/brokers/alpaca_real.py); default this process's."""
     try:
-        acct = _client().get_account()
+        acct = (client or _client()).get_account()
         return {
             "equity":            float(acct.equity),
             "cash":              float(acct.cash),
@@ -75,10 +76,10 @@ def get_account() -> dict:
 
 # ── Positions ─────────────────────────────────────────────────────────────────
 
-def get_positions() -> list[dict]:
-    """Return all open positions."""
+def get_positions(client=None) -> list[dict]:
+    """Return all open positions (`client` as get_account's)."""
     try:
-        positions = _client().get_all_positions()
+        positions = (client or _client()).get_all_positions()
         return [
             {
                 "ticker":           p.symbol,
@@ -107,11 +108,11 @@ def get_positions() -> list[dict]:
 
 # ── Orders ────────────────────────────────────────────────────────────────────
 
-def get_orders(limit: int = 50, nested: bool = False) -> list[dict]:
-    """Return recent orders (all statuses). Pass nested=True to include bracket legs."""
+def get_orders(limit: int = 50, nested: bool = False, client=None) -> list[dict]:
+    """Return recent orders (all statuses). Pass nested=True to include bracket legs (`client` as get_account's)."""
     try:
         req = GetOrdersRequest(status=QueryOrderStatus.ALL, limit=limit, nested=nested)
-        orders = _client().get_orders(filter=req)
+        orders = (client or _client()).get_orders(filter=req)
         return [
             {
                 "id":           str(o.id),
@@ -443,24 +444,27 @@ def get_order_by_id(order_id: str) -> dict:
         raise
 
 
-def get_portfolio_history(period: str = "1M") -> list[dict]:
+def get_portfolio_history(period: str = "1M", client=None) -> list[dict]:
     """
     Return daily equity curve from Alpaca portfolio history.
     Returns list of {ts, balance} dicts compatible with the demo EquityCurve format.
-    Filters out zero-equity days (pre-activity on a fresh account).
+    Filters out zero-equity days (pre-activity on a fresh account). Each point is labelled with the New York date of
+    its stamp, the session it closes (2026-12-18: the stamp is 01:00 UTC, 20:00 ET of that session; the UTC date
+    labelled every point one day late, found 2026-11-25 and fixed when the REAL tab became the first caller).
     """
     from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
 
     try:
         req  = GetPortfolioHistoryRequest(period=period, timeframe="1D")
-        hist = _client().get_portfolio_history(history_filter=req)
+        hist = (client or _client()).get_portfolio_history(history_filter=req)
         base = float(hist.base_value) if hist.base_value else 0.0
 
         points = [{"ts": "Start", "balance": base}]
         for ts, eq in zip(hist.timestamp or [], hist.equity or []):
             if not eq or eq == 0.0:
                 continue
-            date_str = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d")
+            date_str = datetime.fromtimestamp(ts, tz=timezone.utc).astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
             points.append({"ts": date_str, "balance": round(float(eq), 2)})
 
         return points

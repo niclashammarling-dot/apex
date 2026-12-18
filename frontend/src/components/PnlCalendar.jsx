@@ -8,13 +8,15 @@ const fmt$ = (v) => "$" + Number(v).toLocaleString("en-US", { minimumFractionDig
 // month at a time. The book is chosen by the endpoint, never by a mode ternary over shared data (the live/demo wiring
 // class); live is the canonical sample (backend/pnl_calendar.py). Rows that cannot be placed on a day are shown.
 export default function PnlCalendar({ mode }) {
-  const book = mode === "live" ? "live" : "demo";
+  const book = mode;                       // demo, live; REAL books no trades in phase 1 (below)
+  const booked = book === "demo" || book === "live";
   const [cal, setCal] = useState(null);
   const [err, setErr] = useState(null);
   const [ym, setYm] = useState(() => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 7));
   useEffect(() => {
     let alive = true;
     setCal(null); setErr(null);
+    if (!booked) return () => { alive = false; };
     fetch(`/api/${book}/pnl_calendar`)
       .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
       .then(d => { if (alive) setCal(d); })
@@ -35,7 +37,7 @@ export default function PnlCalendar({ mode }) {
   return (
     <div className="t-card">
       <div className="t-card-head">
-        <div className="t-card-title">REALISED P&amp;L · {book === "live" ? "LIVE" : "DEMO"}</div>
+        <div className="t-card-title">REALISED P&amp;L · {String(book).toUpperCase()}</div>
         <div className="t-row" style={{ gap: 8 }}>
           <button className="t-btn" onClick={() => shift(-1)}>‹</button>
           <span className="t-meta" style={{ fontFamily: "var(--mono)" }}>{ym}</span>
@@ -43,7 +45,8 @@ export default function PnlCalendar({ mode }) {
         </div>
       </div>
       <div className="t-card-body">
-        {err ? <div className="t-neg" style={{ fontFamily: "var(--mono)", fontSize: 12 }}>Calendar unavailable: {err}</div>
+        {!booked ? <div className="t-meta" style={{ fontFamily: "var(--mono)", fontSize: 12 }}>No trades booked for {String(book).toUpperCase()} (phase 1 reads the account only)</div>
+         : err ? <div className="t-neg" style={{ fontFamily: "var(--mono)", fontSize: 12 }}>Calendar unavailable: {err}</div>
          : !cal ? <div className="t-meta">Loading…</div> : (
           <>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 3, fontFamily: "var(--mono)", fontSize: 10 }}>
