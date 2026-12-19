@@ -620,7 +620,14 @@ def _check_unusual_call_volume(chains: list[tuple], fetch_err: str | None = None
     if call_vol + put_vol == 0:
         return {"pass": False, "reason": "no volume today", "call_vol": 0, "put_vol": 0, **days}
 
-    ratio  = call_vol / put_vol if put_vol > 0 else float("inf")
+    # R208 a (Niclas 2026-12-20): with no put volume the ratio is undefined, not infinite. It used to read
+    # inf and pass on any call volume (DLR 11-17: 1 call, 0 puts, decided a live entry, SL). A fail with no
+    # compared value, which CHECK 36 counts as a shortfall; no volume floor (R122's read, 2026-12-19).
+    if put_vol == 0:
+        return {"pass": False, "cv_ratio": None, "call_vol": call_vol, "put_vol": 0, **days,
+                "reason": f"no put volume today: call/put ratio undefined ({call_vol} calls)"}
+
+    ratio  = call_vol / put_vol
     passed = ratio >= 2.0
 
     return {

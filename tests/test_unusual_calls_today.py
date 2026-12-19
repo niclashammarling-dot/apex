@@ -55,3 +55,17 @@ def test_the_11_02_eog_chain_shape_reproduces_the_measured_ratios():
     r = l5._check_unusual_call_volume([(calls, puts, "2026-11-06")], session=SESSION)
     assert r["cv_ratio"] == 0.3 and (r["call_vol_all_days"], r["put_vol_all_days"]) == (352, 446)
     assert round(352 / 446, 2) == 0.79                       # the old all-days reading of the same chain
+
+
+def test_no_put_volume_is_an_undefined_ratio_not_a_pass():
+    # R208 a (2026-12-20): the DLR 11-17 shape, 1 call and 0 puts today, read inf and passed.
+    calls = _side([(1, "2026-11-02T15:00:00Z")])
+    puts = _side([(70, "2026-10-29T15:00:00Z")])            # earlier days only: today's put volume 0
+    r = l5._check_unusual_call_volume([(calls, puts, "x")], session=SESSION)
+    assert r["pass"] is False and r["cv_ratio"] is None and "error" not in r
+    assert (r["call_vol"], r["put_vol"]) == (1, 0) and "undefined" in r["reason"]
+    big = _side([(5000, "2026-11-02T15:00:00Z")])           # no floor: any call volume, still no ratio
+    assert l5._check_unusual_call_volume([(big, puts, "x")], session=SESSION)["pass"] is False
+    one = _side([(1, "2026-11-02T15:00:00Z")])               # positive control: one put contract gives a ratio
+    r = l5._check_unusual_call_volume([(big, one, "x")], session=SESSION)
+    assert r["pass"] is True and r["cv_ratio"] == 5000.0
