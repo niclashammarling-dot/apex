@@ -115,14 +115,20 @@ def evaluate(
     except Exception as e:
         logger.error(f"L6 REVIEW [{ticker}]: Sonnet failed ({e}) — failing closed")
         return _fail_closed(_classify_api_error(e))
+    stop = rest[0] if rest else None
+    out  = usage.get("output_tokens") if isinstance(usage, dict) else getattr(usage, "output_tokens", None)
     try:
-        return _parse_to_result(raw, effective_min, ticker, _SONNET_MODEL)
+        result = _parse_to_result(raw, effective_min, ticker, _SONNET_MODEL)
     except Exception as e:
-        stop = rest[0] if rest else None
-        out  = usage.get("output_tokens") if isinstance(usage, dict) else getattr(usage, "output_tokens", None)
         logger.error(f"L6 REVIEW [{ticker}]: reply not usable ({e}; stop_reason={stop}, output_tokens={out}) "
                      f"— failing closed")
         return _fail_closed(_classify_api_error(e))
+    # R215 a (vault, 2026-12-20, Niclas: "a med review om 6 veckor då. Samla observationer tills dess"): every usable
+    # reply's output tokens and stop reason are logged and kept in the lock's data, so the 2027-01-31 review reads how
+    # close replies come to L6_REVIEW_MAX_TOKENS, not only whether one failed (0 of 35 unusable 11-21..12-18).
+    result.data["output_tokens"], result.data["stop_reason"] = out, stop
+    logger.info(f"L6 REVIEW [{ticker}]: output_tokens={out} of {L6_REVIEW_MAX_TOKENS}, stop_reason={stop}")
+    return result
 
 
 def _classify_api_error(e: Exception) -> str:

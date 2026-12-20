@@ -1399,11 +1399,12 @@
       "value": 2048,
       "kind": "chosen",
       "tier": "money",
-      "source": "R124 a (2026-11-21, vault Vault/data/ruling-positions.tsv): at 500 a reply that reasons in prose before its JSON could be cut before the JSON (live 11-02..11-20: 8 of 34 L6 calls failed closed on unparseable replies, the raw replies logged in logs/apex_2026-11-12.log and _11-17.log). 2048 chosen as headroom, not fitted; billing is per token used. Output tokens and stop_reason are logged on every unusable reply so the level can be measured.",
+      "source": "R124 a (2026-11-21, vault Vault/data/ruling-positions.tsv): at 500 a reply that reasons in prose before its JSON could be cut before the JSON (live 11-02..11-20: 8 of 34 L6 calls failed closed on unparseable replies, the raw replies logged in logs/apex_2026-11-12.log and _11-17.log). 2048 chosen as headroom, not fitted; billing is per token used. Output tokens and stop_reason are logged on every unusable reply so the level can be measured. Read 2026-12-20 (vault R215): 0 of 35 L6 replies unusable 11-21..12-18, logs and gate tables agree, so the cap never bound; R215 a keeps it (bounded: measured, accepted) with a review on 2027-01-31, and every usable reply's output tokens and stop_reason are logged and kept in the lock's data from then on.",
       "engine": "none (API request cap, no backtest engine)",
       "commit": "0efa6a9",
       "date": "2026-11-21",
-      "review": "INDEX \"APEX money parameter reviews (R132)\""
+      "review": "INDEX \"APEX money parameter reviews (R132)\"",
+      "kept": "R215 (bounded)"
     },
     "audit/checks_sector.py::_C36_SHORT_SHARE": {
       "value": 0.5,

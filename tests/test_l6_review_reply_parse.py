@@ -87,6 +87,15 @@ def test_evaluate_fails_closed_with_the_cause_when_no_object(monkeypatch):
     assert r.reason == f"{l6.L5_UNAVAILABLE_PREFIX}: JSONDecodeError"   # CHECK 81's cause tag is unchanged
 
 
+def test_every_usable_reply_keeps_its_output_tokens_and_stop_reason(monkeypatch):
+    """R215 a (2026-12-20): observations for the cap's review are collected on every reply, not only on an unusable one
+    (until then only failures logged them, so a reply near the cap left no trace)."""
+    r = _evaluate_with(monkeypatch, PROSE_THEN_JSON)
+    assert r.passed and r.data["output_tokens"] == 7 and r.data["stop_reason"] == "end_turn"
+    r = _evaluate_with(monkeypatch, json.dumps({**FINAL, "decision": "HOLD"}))
+    assert not r.passed and r.data["output_tokens"] == 7 and r.data["stop_reason"] == "end_turn"
+
+
 def test_evaluate_accepts_the_old_two_tuple(monkeypatch):
     """scripts/identity_replay.py replaced _call_anthropic with a two-tuple fake before 2026-11-21."""
     monkeypatch.setattr(l6, "ANTHROPIC_API_KEY", "test-key")
