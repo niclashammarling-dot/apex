@@ -779,3 +779,9 @@ def test_r211_evidence_needs_the_floor_the_bootstrap_and_no_oos_veto():
     v = bt.r211_evidence(_r211_store(0.35, 0.05, arm_drift=0.0002), bt.R2, bt.R1, floors, draws=300)
     assert not v["evidence"] and not v["bootstrap_start0"]["passes"]                    # no lead in the paths
 
+
+def test_r211_evidence_reads_a_subset_of_starts():
+    """The members-only cell has five starts (RND_STARTS): R211 a reads the paired difference over those."""
+    v = bt.r211_evidence(_r211_store(0.35, 0.05), bt.R2, bt.R1, {"IS": 0.2, "OOS": 0.3}, draws=200, starts_=[0, 4, 8])
+    assert v["IS"]["n"] == 3 and v["OOS"]["n"] == 3 and v["IS"]["above_floor"]
+

@@ -295,8 +295,10 @@ def years_ahead(a: dict, b: dict, metric: str = "calmar") -> tuple[int, int]:
 
 
 def paired(store: "Store", arm: Callable[[int], Unit], base: Callable[[int], Unit],
-           metric: Callable[[dict], float] = _cal, n: int = N_STARTS) -> dict:
-    d = np.array([metric(store.get(arm(s))) - metric(store.get(base(s))) for s in range(n)])
+           metric: Callable[[dict], float] = _cal, n: int = N_STARTS, ss=None) -> dict:
+    ss = list(range(n)) if ss is None else list(ss)
+    n = len(ss)
+    d = np.array([metric(store.get(arm(s))) - metric(store.get(base(s))) for s in ss])
     se = float(d.std(ddof=1) / math.sqrt(n))
     return {"mean": float(d.mean()), "se": se, "t": float(d.mean() / se) if se > 0 else None,
             "better_in": int((d > 0).sum()), "n": n}
@@ -336,8 +338,18 @@ def bootstrap_two_lengths(ra: pd.Series, rb: pd.Series, draws: int = 2000) -> di
     return {"pw_abs_r": main, "fixed": beside, "undecided": split, "p": None if split else main["p_le0"]}
 
 
+def r211_floors(store: "Store") -> dict[str, float]:
+    """R211 a's floor per window: the larger of R2's and R1's readable single-run differences, 2*sqrt(2)*sd of the
+    Calmar over the N_STARTS start shifts on today's list (the noise_floor cell's units)."""
+    out = {}
+    for w in WINDOWS:
+        sds = [np.array([_cal(store.get(unit(w, b, s))) for s in starts()]).std(ddof=1) for b in (R2, R1)]
+        out[w] = float(2 * math.sqrt(2) * max(sds))
+    return out
+
+
 def r211_evidence(store: "Store", arm: dict, base: dict, floors: dict[str, float], draws: int = 2000,
-                  expected_oos_opposite: str | None = None) -> dict:
+                  expected_oos_opposite: str | None = None, starts_=None) -> dict:
     """Whether `arm` is evidence of an improvement over `base` under R211 a (vault, ruled 2026-12-20, Niclas: "211: kör a";
     "Här måste vi bestämma på förhand vad som räknas som bevis. Mycket noga"), fixed before this read:
       IS: the mean paired Calmar difference over the N_STARTS starts is above the IS noise floor, AND the block-bootstrap
@@ -353,7 +365,7 @@ def r211_evidence(store: "Store", arm: dict, base: dict, floors: dict[str, float
 
     def v(w):
         return lambda s: unit(w, base, s)
-    pis, poos = paired(store, u("IS"), v("IS")), paired(store, u("OOS"), v("OOS"))
+    pis, poos = paired(store, u("IS"), v("IS"), ss=starts_), paired(store, u("OOS"), v("OOS"), ss=starts_)
     bs = bootstrap_two_lengths(_returns(store.get(unit("IS", arm))), _returns(store.get(unit("IS", base))), draws)
     above = pis["mean"] > floors["IS"]
     boot = (not bs["undecided"]) and bs["p"] is not None and bs["p"] <= FAMILY_ALPHA
@@ -561,6 +573,13 @@ def read_profit_read_pit_a(store: Store) -> dict:
                          "expectancy_start0": [today["by_start"]["0"]["expectancy"], pita["by_start"]["0"]["expectancy"]],
                          "pre_entry_in_today": _pre_entry_share(store.get(unit(w, b, 0)), pit)}
         out[w] = row
+    # R211 a on the members-only universe (2026-12-20, Niclas: "Bör vi invänta det andra oos urvalet innan vi beslutar
+    # om 216?"): the same rule on the second sample the battery already holds, the five RND starts, today's-list floors.
+    try:
+        out["r211_regime_layer_pit_a"] = r211_evidence(store, {**R2, "universe": spec}, {**R1, "universe": spec},
+                                                       r211_floors(store), starts_=list(RND_STARTS))
+    except MissingUnit as e:
+        out["r211_regime_layer_pit_a"] = {"blocked": f"missing unit {e}"}
     return out
 
 
@@ -626,8 +645,7 @@ def read_noise_floor(store: Store) -> dict:
         out[w] = row
     out["read"] = "No rule: the floor is the yardstick for every single-run portfolio comparison."
     # R211 a's first read (2026-12-20): the regime layer, R2 against R1, the battery's own question since 10-19.
-    floors = {w: max(out[w]["readable_single_run_diff_R2"], out[w]["readable_single_run_diff_R1"]) for w in WINDOWS}
-    out["r211_regime_layer"] = r211_evidence(store, R2, R1, floors)
+    out["r211_regime_layer"] = r211_evidence(store, R2, R1, r211_floors(store))
     return out
 
 
