@@ -114,6 +114,13 @@ def run(
     tp_cooldown_days:   int   | None = None,
     l2_risk_sector_cap_max: float | None = None,   # None: config DEMO_L2_RISK_SECTOR_CAP_MAX
     l0_portfolio_loss_cap_max:     float | None = None,   # None: L0_PORTFOLIO_LOSS_CAP_MAX × initial_balance
+    # L0's M4 drawdown halt modelled (Niclas 2026-12-20: "Därför behöver stoppet modelleras i motorn … Gör så"): no new
+    # entry while realised equity (start + closed P&L, in exit order, as l0_portfolio.realised_drawdown) is this share or
+    # more under its peak. None = off, the engine as before (existing units unchanged). Open trades keep running and can
+    # lift the halt by closing up. m4_reset_sessions: after this many halted sessions the peak is reset to realised equity
+    # (an m4_resets row, R174 a); None = no reset, as live without a human act.
+    l0_portfolio_halt_m4_drawdown: float | None = None,
+    m4_reset_sessions:             int   | None = None,
     precomputed:        dict  | None = None,
     intraday_stops:     bool        = True,
     ratchet_from_high:  bool        = False,
@@ -314,6 +321,9 @@ def run(
     equity_curve = [{"date": start_date, "balance": round(balance, 2)}]
     daily_losses: dict[str, float] = {}
     sl_cooldown:  dict[str, date]  = {}
+    m4_eq = m4_peak = float(initial_balance)
+    m4_halted_run = 0
+    m4_log: list[dict] = []
 
     for today in trading_days:
         today_str = today.isoformat()
@@ -338,6 +348,8 @@ def run(
             open_trades.remove(trade)
             closed_trades.append(record)
             balance += trade["amount"] + (record["pnl"] or 0)
+            m4_eq += float(record["pnl"] or 0)
+            m4_peak = max(m4_peak, m4_eq)
             if record["outcome"] in ("LOSS", "EXPIRED") and (record["pnl"] or 0) < 0:
                 daily_losses[today_str] = daily_losses.get(today_str, 0) + abs(record["pnl"] or 0)
             _window = reentry_cooloff_days if cooloff_per_exit else reentry_cooloff_days_before_row23
@@ -402,6 +414,21 @@ def run(
         sector_exposure  = _sector_exposure(open_trades, exp_base)
         daily_loss_today = daily_losses.get(today_str, 0.0)
         entries_today    = 0
+        m4_halted = False
+        if l0_portfolio_halt_m4_drawdown is not None:
+            if m4_reset_sessions is not None and m4_halted_run >= m4_reset_sessions:
+                m4_log[-1]["reset"] = today_str
+                m4_peak, m4_halted_run = m4_eq, 0
+            m4_halted = m4_peak > 0 and (m4_peak - m4_eq) / m4_peak >= l0_portfolio_halt_m4_drawdown
+            if m4_halted:
+                if m4_halted_run == 0:
+                    m4_log.append({"start": today_str, "end": None, "reset": None, "sessions": 0})
+                m4_halted_run += 1
+                m4_log[-1]["sessions"] += 1
+            elif m4_halted_run:
+                if m4_log[-1]["reset"] is None:
+                    m4_log[-1]["end"] = today_str
+                m4_halted_run = 0
 
         vix_blocked = (
             l1_eligibility_vix_max is not None
@@ -449,6 +476,8 @@ def run(
             if sl_cooldown.get(sig["ticker"], date.min) > today:
                 continue
             if daily_loss_today >= loss_cap:
+                break
+            if m4_halted:
                 break
 
             if earnings is not None and _earnings_blocks(sig["ticker"], today):
@@ -563,6 +592,9 @@ def run(
         closed_trades, equity_curve, raw_data, trading_days,
     )
     result["etf_penalty_blocked"] = etf_penalty_blocked
+    if l0_portfolio_halt_m4_drawdown is not None:
+        result["m4"] = {"threshold": l0_portfolio_halt_m4_drawdown, "reset_sessions": m4_reset_sessions,
+                        "halted_sessions": sum(h["sessions"] for h in m4_log), "halts": m4_log}
     result["universe"] = describe_universe(pit)
     if earnings is not None:
         result["earnings_coverage"] = earnings_coverage(earnings, stock_tickers, start, end, hole_days)

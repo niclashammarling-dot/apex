@@ -1211,6 +1211,8 @@ class Runner:
                "open_after_entries": open_after_entries(res["trade_log"], [d.isoformat() for d in days]),
                "trading_days": [d.isoformat() for d in days],
                "equity_curve": res["equity_curve"], "trade_log": res["trade_log"]}
+        if "m4" in res:      # an arm that models L0's M4 halt (engine_fast, 2026-12-20): its halts, sessions, resets
+            rec["m4"] = res["m4"]
         if u.regime_layer:
             tl = self._timeline(u.window, u.regime, u.kwargs.get("universe"))["days"]
             rec["regime_days"] = {d: {"bucket": v["bucket"], "allocated": sum(1 for a in v["allocation"].values() if a > 0)}
@@ -1377,7 +1379,8 @@ def risk_and_capital(cell: Cell, store: Store) -> dict:
         r = _returns(rec)
         a["rows"].append({"start": u.start, "calmar": rec["summary"].get("calmar"),
                           "max_drawdown": rec["summary"].get("max_drawdown"), "cagr": rec["summary"].get("cagr"),
-                          "m4": pm.m4_halt(r, m4), **pm.capital_days(rec["trade_log"], rec["equity_curve"])})
+                          "m4": pm.m4_halt(r, m4), "m4_modelled": rec.get("m4"),
+                          **pm.capital_days(rec["trade_log"], rec["equity_curve"])})
     out = {}
     for label, a in arms.items():
         rows = a.pop("rows")
