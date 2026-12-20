@@ -943,7 +943,10 @@ CHECK76_ACCEPTED_FAST_ONLY = {"precomputed", "regime_layer",   # regime_layer: r
                               "candidate_ledger",
                               # M5 (A) point-in-time universe, off by default (None = today's list); the battery's
                               # R156 (d) re-read runs engine_fast only (2026-11-29)
-                              "universe"}
+                              "universe",
+                              # L0's M4 drawdown halt and its time reset, off by default (2026-12-20, PRODUCTION_GAP
+                              # row 33 partial; engine.py not ported: the battery runs engine_fast only)
+                              "l0_portfolio_halt_m4_drawdown", "m4_reset_sessions"}
 
 # Layer 2 — production components documented ABSENT from engine_fast.py
 # (PRODUCTION_GAP.md rows). If a symbol appears, the row is stale, not wrong —

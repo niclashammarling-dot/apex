@@ -279,8 +279,13 @@ NOISE_FLOOR = {
     "kept_sigma": 2.9,
     "discarded": [0] * 20,
     "roster": {"n_tickers": 103, "hash": "6fa09571"},   # scripts/noise_floor_runs.py roster(); not in the key
-    "objective_hash": "b395fa1a",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14, 2026-12-15 x2 (below)
+    "objective_hash": "544c137f",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14, 2026-12-15 x2, 2026-12-20 (below)
 }
+# Re-keyed 2026-12-20 without a re-measurement (b395fa1a -> 544c137f): engine_fast gained L0's M4 drawdown halt behind
+# l0_portfolio_halt_m4_drawdown=None (Niclas 2026-12-20, PRODUCTION_GAP row 33). The optimizer never sets it, so the
+# branch never runs; two float additions on a realised-equity tally decide nothing. Measured: three synthetic runs
+# (default, regime off, no loss cap) on the parent engine and this one give byte-identical results (final balance, trade
+# log, equity curve). This is logic behind an off switch, not a no-logic change: the re-key rests on that measurement.
 # Re-keyed 2026-12-15 a second time (d549fd9e -> b395fa1a): the engine defaults row added a counter call to each cache
 # builder's except branch (_handled); every fill and skip is unchanged, so no run can differ.
 # Re-keyed 2026-12-15 without a re-measurement (2eae53ca -> d549fd9e): ratchet round 6 made engine_fast._download_all
