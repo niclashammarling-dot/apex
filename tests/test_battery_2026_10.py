@@ -720,3 +720,24 @@ def test_run_reads_with_the_head_it_started_on(tmp_path, monkeypatch):
     monkeypatch.setattr("backend.backtest.gap_bounds.describe", lambda **k: "")
     assert bt.main([str(tmp_path), "--cells", "regime_weights_3b", "--run", "--ruling", "ja"]) == 0
     assert json.loads((tmp_path / "verdicts" / "regime_weights_3b.json").read_text())["producer"]["commit"] == "start1"
+
+
+def test_every_cell_reports_risk_capital_and_the_m4_line_per_arm(tmp_path):
+    # Niclas 2026-12-20: Calmar and profit per capital-day in every test; M4 visible, the engine counts, not halts.
+    idx = pd.bdate_range("2019-01-02", periods=4)
+    eq = [{"date": d.date().isoformat(), "balance": b} for d, b in zip(idx, (10000, 11000, 10300, 10400))]
+    rec = {"summary": {"calmar": 0.5, "max_drawdown": 0.064, "cagr": 0.1}, "equity_curve": eq,
+           "trade_log": [{"amount": 1000.0, "pnl": 40.0, "days_held": 2}]}
+    s = FakeStore()
+    cell = bt.Cell("t", "note", [bt.unit("IS", bt.R2, 0), bt.unit("IS", bt.R2, 1), bt.unit("IS", bt.R1, 0)]
+                   + bt.rnd_units(bt.unit("IS", bt.R2, 0))[:2])
+    s.put(bt.unit("IS", bt.R2, 0), rec)
+    s.put(bt.unit("IS", bt.R2, 1), rec)
+    out = bt.risk_and_capital(cell, s)
+    assert len(out) == 2                                          # two arms; RND units left out
+    r2 = next(v for k, v in out.items() if '"regime_layer": true' in k)
+    assert r2["starts_read"] == 2 and r2["starts_halted"] == 2 and r2["m4_threshold"] == 0.06
+    assert r2["by_start"][0]["m4"]["first_halt"] == idx[2].date().isoformat()
+    assert r2["median"]["profit_per_capital_day_252"] == 40.0 / 2000.0 * 252
+    r1 = next(v for k, v in out.items() if '"regime_layer": false' in k)
+    assert (r1["units"], r1["missing"], r1["starts_read"]) == (1, 1, 0)   # not run: counted, not skipped

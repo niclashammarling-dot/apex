@@ -71,3 +71,29 @@ def test_spy_em_mixes_spy_and_cash():
     spy = pd.Series([100.0, 110.0, 99.0], index=IDX[:3])
     r = pm.spy_em_returns(spy, IDX[1:3], 0.4, cash_daily=0.001)
     assert np.allclose(r.to_numpy(), [0.4 * 0.1 + 0.6 * 0.001, 0.4 * -0.1 + 0.6 * 0.001])
+
+
+def test_m4_halt_marks_where_production_would_have_stopped():
+    # Niclas 2026-12-20: "Gör så att det syns". Wealth 1.00 -> 1.10 (peak) -> 1.03 (6.4 % down) -> 1.12 -> 1.04.
+    idx = pd.bdate_range("2024-01-02", periods=5)
+    w = pd.Series([1.10, 1.03, 1.12, 1.04, 1.05], index=idx)
+    r = w.pct_change().fillna(w.iloc[0] - 1)
+    h = pm.m4_halt(r, 0.06)
+    assert h["first_halt"] == "2024-01-03" and h["sessions_after"] == 4 and h["share_after"] == 0.8
+    assert h["crossings"] == 2 and h["days_past"] == 3          # 1.04 and 1.05 are 7.1 % and 6.3 % under 1.12
+    calm = pm.m4_halt(r, 0.08)                                   # positive control: a deeper line is never reached
+    assert calm["first_halt"] is None and calm["crossings"] == 0
+    assert pm.m4_halt(pd.Series(dtype=float), 0.06)["first_halt"] is None
+
+
+def test_capital_days_profit_hold_and_turnover():
+    trades = [{"amount": 1000.0, "pnl": 30.0, "days_held": 3},
+              {"amount": 500.0, "pnl": -10.0, "days_held": 0},   # same-day exit counts one session
+              {"amount": 800.0, "pnl": None, "days_held": 2}]    # open: left out
+    eq = [{"date": d.date().isoformat(), "balance": 10000.0} for d in pd.bdate_range("2024-01-02", periods=252)]
+    c = pm.capital_days(trades, eq)
+    assert c["profit_per_capital_day"] == 20.0 / 3500.0
+    assert c["profit_per_capital_day_252"] == 20.0 / 3500.0 * 252
+    assert c["mean_hold_days"] == 3500.0 / 1500.0
+    assert c["turnover_per_year"] == 1500.0 / 10000.0
+    assert pm.capital_days([], eq)["profit_per_capital_day"] is None

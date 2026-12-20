@@ -1355,6 +1355,42 @@ def identical_refs(cell: "Cell", store: "Store") -> list[dict]:
     return out
 
 
+def risk_and_capital(cell: Cell, store: Store) -> dict:
+    """Beside every cell's own rules, never a rule (Niclas 2026-12-20): per arm (window and overrides, starts pooled),
+    Calmar, max drawdown, CAGR, profit per capital-day, turnover, and where L0's M4 drawdown halt (shared constant,
+    backend/config.py) would have stopped the path: the engine counts, it does not halt. RND units are left out (their
+    paths copy another unit's entry counts). A unit that has not run is counted, not skipped."""
+    from backend.backtest import profit_metrics as pm
+    from backend.config import L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX as m4
+    arms: dict = {}
+    for u in cell.units:
+        if u.rnd_ref is not None:
+            continue
+        label = json.dumps([u.window, dict(u.kw), dict(u.regime), u.vix9d_kelly, u.book_c, u.book_window],
+                           default=str, sort_keys=True)
+        a = arms.setdefault(label, {"units": 0, "missing": 0, "rows": []})
+        a["units"] += 1
+        if not store.has(u):
+            a["missing"] += 1
+            continue
+        rec = store.get(u)
+        r = _returns(rec)
+        a["rows"].append({"start": u.start, "calmar": rec["summary"].get("calmar"),
+                          "max_drawdown": rec["summary"].get("max_drawdown"), "cagr": rec["summary"].get("cagr"),
+                          "m4": pm.m4_halt(r, m4), **pm.capital_days(rec["trade_log"], rec["equity_curve"])})
+    out = {}
+    for label, a in arms.items():
+        rows = a.pop("rows")
+        med = lambda k: float(np.median([x[k] for x in rows if x[k] is not None])) if any(x[k] is not None for x in rows) else None
+        out[label] = {**a, "m4_threshold": m4, "starts_read": len(rows),
+                      "median": {k: med(k) for k in ("calmar", "max_drawdown", "cagr", "profit_per_capital_day_252",
+                                                     "turnover_per_year", "mean_hold_days")},
+                      "starts_halted": sum(x["m4"]["first_halt"] is not None for x in rows),
+                      "median_share_after_halt": float(np.median([x["m4"]["share_after"] for x in rows])) if rows else None,
+                      "by_start": rows}
+    return out
+
+
 def read_all(cells: dict[str, Cell], store: Store, outdir: Path, commit: str = "", argv: list[str] = ()) -> dict:
     verdicts: dict = {}
     for c in cells.values():
@@ -1370,6 +1406,7 @@ def read_all(cells: dict[str, Cell], store: Store, outdir: Path, commit: str = "
                 v = {"incomplete": f"unit {e.args[0].key()} ({e.args[0].window}) has not run"}
             except IdenticalArms as e:
                 v = {"refused": f"identical arms: {e}"}
+            v["risk_and_capital"] = risk_and_capital(c, store)
         v["note"] = c.note
         v["producer"] = producer(commit, list(argv), c.note.split(" ")[0])
         verdicts[c.name] = v

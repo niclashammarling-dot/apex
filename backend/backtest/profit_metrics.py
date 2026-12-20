@@ -117,6 +117,46 @@ def deployed_fraction(trade_log: list[dict], equity_curve: list[dict]) -> pd.Ser
     return (dep / eq).clip(lower=0.0)
 
 
+def m4_halt(returns: pd.Series, threshold: float) -> dict:
+    """Where L0's M4 drawdown halt would have stopped new entries (Niclas 2026-12-20: "Gör så att det syns").
+    The engine counts and does not halt, so every metric of the run still describes the unhalted path; this
+    says how much of that path production would not have traded. Read on the equity curve (open positions
+    marked), with the peak starting at 1.0 as max_drawdown's; live L0 reads realised P&L from closed trades
+    (l0_portfolio.realised_drawdown), so this line is near production's, not identical. Once halted, live
+    opens nothing until its drawdown recovers or a reset, so `sessions_after` bounds the halted time.
+    `crossings` counts each move from below the threshold to at or past it."""
+    if not len(returns):
+        return {"threshold": threshold, "first_halt": None, "sessions_after": 0, "share_after": 0.0,
+                "crossings": 0, "days_past": 0}
+    wealth = (1 + returns).cumprod()
+    dd = (wealth.cummax().clip(lower=1.0) - wealth) / wealth.cummax().clip(lower=1.0)
+    past = (dd >= threshold - 1e-12).to_numpy()
+    crossings = int(past[0]) + int(((~past[:-1]) & past[1:]).sum())
+    if not past.any():
+        return {"threshold": threshold, "first_halt": None, "sessions_after": 0, "share_after": 0.0,
+                "crossings": 0, "days_past": 0}
+    i = int(past.argmax())
+    after = len(returns) - i
+    return {"threshold": threshold, "first_halt": returns.index[i].date().isoformat(), "sessions_after": after,
+            "share_after": after / len(returns), "crossings": crossings, "days_past": int(past.sum())}
+
+
+def capital_days(trade_log: list[dict], equity_curve: list[dict]) -> dict:
+    """Capital efficiency and turnover (Niclas 2026-12-20, beside Calmar in every test): profit per capital-day =
+    closed P&L / sum(entry amount x trading days held, at least 1), and its 252-day figure; mean hold in trading
+    days weighted by amount; turnover = entry amounts per year over mean equity."""
+    closed = [t for t in trade_log if t.get("pnl") is not None]
+    cd = sum(t["amount"] * max(t.get("days_held") or 0, 1) for t in closed)
+    amt = sum(t["amount"] for t in closed)
+    pnl = sum(t["pnl"] for t in closed)
+    eq = pd.Series({pd.Timestamp(p["date"]): p["balance"] for p in equity_curve}).dropna()
+    years = len(eq) / TRADING_DAYS if len(eq) else 0.0
+    return {"profit_per_capital_day": pnl / cd if cd else None,
+            "profit_per_capital_day_252": pnl / cd * TRADING_DAYS if cd else None,
+            "mean_hold_days": cd / amt if amt else None,
+            "turnover_per_year": amt / years / float(eq.mean()) if years and len(eq) else None}
+
+
 def spy_em_returns(spy_close: pd.Series, days: pd.DatetimeIndex, fraction: float,
                    cash_daily: pd.Series | float = 0.0) -> pd.Series:
     """Exposure-matched SPY: `fraction` in SPY, the rest in cash at `cash_daily`
