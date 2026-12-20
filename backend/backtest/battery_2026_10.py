@@ -320,6 +320,7 @@ def block_bootstrap_calmar_diff(ra: pd.Series, rb: pd.Series, block: int = 21, d
             out.append(ca - cb)
     lo, hi = np.percentile(out, [2.5, 97.5])
     return {"block": block, "draws": len(out), "ci95": [float(lo), float(hi)], "mean": float(np.mean(out)),
+            "lo95_one_sided": float(np.percentile(out, 5)),
             "p_le0": float((np.sum(np.asarray(out) <= 0) + 1) / (len(out) + 1))}
 
 
@@ -333,6 +334,43 @@ def bootstrap_two_lengths(ra: pd.Series, rb: pd.Series, draws: int = 2000) -> di
     main, beside = block_bootstrap_calmar_diff(df["a"], df["b"], pw, draws), block_bootstrap_calmar_diff(df["a"], df["b"], BLOCK_FIXED, draws)
     split = (main["p_le0"] <= FAMILY_ALPHA) != (beside["p_le0"] <= FAMILY_ALPHA)
     return {"pw_abs_r": main, "fixed": beside, "undecided": split, "p": None if split else main["p_le0"]}
+
+
+def r211_evidence(store: "Store", arm: dict, base: dict, floors: dict[str, float], draws: int = 2000,
+                  expected_oos_opposite: str | None = None) -> dict:
+    """Whether `arm` is evidence of an improvement over `base` under R211 a (vault, ruled 2026-12-20, Niclas: "211: kör a";
+    "Här måste vi bestämma på förhand vad som räknas som bevis. Mycket noga"), fixed before this read:
+      IS: the mean paired Calmar difference over the N_STARTS starts is above the IS noise floor, AND the block-bootstrap
+          one-sided 95 % interval of the start-0 difference lies above 0 (bootstrap_two_lengths: PW on |r| decides, the
+          fixed 21 beside; split across FAMILY_ALPHA is undecided, never a pass);
+      OOS: no opposite sign beyond the OOS floor, unless `expected_oos_opposite` (the pre-registered reason) is given;
+          an OOS sign inside its floor is no counter-evidence and no evidence.
+    The floor per window is the larger of the two arms' readable single-run differences (2*sqrt(2)*sd over starts), the
+    conservative reading. Reported beside (R211 b): whether IS and OOS share a sign. Evidence sends a change to demo;
+    live needs demo's forward criterion, named before the demo period (R210 c)."""
+    def u(w):
+        return lambda s: unit(w, arm, s)
+
+    def v(w):
+        return lambda s: unit(w, base, s)
+    pis, poos = paired(store, u("IS"), v("IS")), paired(store, u("OOS"), v("OOS"))
+    bs = bootstrap_two_lengths(_returns(store.get(unit("IS", arm))), _returns(store.get(unit("IS", base))), draws)
+    above = pis["mean"] > floors["IS"]
+    boot = (not bs["undecided"]) and bs["p"] is not None and bs["p"] <= FAMILY_ALPHA
+    opposite = (pis["mean"] > 0) != (poos["mean"] > 0) and poos["mean"] != 0
+    veto = opposite and abs(poos["mean"]) > floors["OOS"] and not expected_oos_opposite
+    evidence = above and boot and not veto
+    why = ("evidence: to demo; live needs demo's forward criterion (R210 c)" if evidence else
+           "not evidence: " + "; ".join(x for x, bad in (
+               (f"IS mean {pis['mean']:+.3f} not above the floor {floors['IS']:.3f}", not above),
+               ("bootstrap undecided (the two block lengths disagree)" if bs["undecided"] else
+                f"bootstrap p {bs['p']} > {FAMILY_ALPHA}", not boot),
+               (f"OOS opposite sign {poos['mean']:+.3f} beyond its floor {floors['OOS']:.3f}", veto)) if bad))
+    return {"rule": "R211 a", "IS": {**pis, "floor": floors["IS"], "above_floor": above},
+            "bootstrap_start0": {**bs, "lo95_one_sided": bs["pw_abs_r"]["lo95_one_sided"], "passes": boot},
+            "OOS": {**poos, "floor": floors["OOS"], "opposite_sign": opposite, "veto": veto,
+                    "expected_opposite": expected_oos_opposite},
+            "same_sign_IS_OOS": not opposite, "evidence": evidence, "read": why}
 
 
 def pw_block_length(x) -> dict:
@@ -587,6 +625,9 @@ def read_noise_floor(store: Store) -> dict:
         row["readable_single_run_diff_R1"] = 2 * math.sqrt(2) * row["R1"]["calmar_sd"]
         out[w] = row
     out["read"] = "No rule: the floor is the yardstick for every single-run portfolio comparison."
+    # R211 a's first read (2026-12-20): the regime layer, R2 against R1, the battery's own question since 10-19.
+    floors = {w: max(out[w]["readable_single_run_diff_R2"], out[w]["readable_single_run_diff_R1"]) for w in WINDOWS}
+    out["r211_regime_layer"] = r211_evidence(store, R2, R1, floors)
     return out
 
 

@@ -741,3 +741,41 @@ def test_every_cell_reports_risk_capital_and_the_m4_line_per_arm(tmp_path):
     assert r2["median"]["profit_per_capital_day_252"] == 40.0 / 2000.0 * 252
     r1 = next(v for k, v in out.items() if '"regime_layer": false' in k)
     assert (r1["units"], r1["missing"], r1["starts_read"]) == (1, 1, 0)   # not run: counted, not skipped
+
+
+def _r211_store(is_diff, oos_diff, arm_drift=0.0012, base_drift=0.0002, n_days=500):
+    """IS and OOS, R2 and R1, 20 starts with given Calmars; start 0 carries equity curves for the bootstrap."""
+    rng = np.random.default_rng(7)
+    s = FakeStore()
+    noise = rng.normal(0, 0.01, n_days)
+    for w in ("IS", "OOS"):
+        idx = pd.bdate_range("2019-01-02" if w == "IS" else "2015-01-02", periods=n_days)
+        diff = is_diff if w == "IS" else oos_diff
+        for st in range(bt.N_STARTS):
+            jit = 0.01 * ((st % 5) - 2)
+            for b, cal, drift in ((bt.R2, 0.5 + diff + jit, arm_drift), (bt.R1, 0.5 + jit, base_drift)):
+                bal = 10000 * np.cumprod(1 + drift + noise)
+                eq = [{"date": d.date().isoformat(), "balance": float(x)} for d, x in zip(idx, bal)]
+                s.put(bt.unit(w, b, st), {"summary": {"calmar": cal}, "equity_curve": eq})
+    return s
+
+
+def test_r211_evidence_needs_the_floor_the_bootstrap_and_no_oos_veto():
+    """R211 a (vault, 2026-12-20): fixed before the read. A clear IS lead above the floor with a bootstrap above 0 is
+    evidence; the same lead below the floor is not; an OOS sign the other way beyond its floor vetoes, unless the
+    test pre-registered why OOS should go the other way; an OOS sign the other way inside its floor does not."""
+    floors = {"IS": 0.2, "OOS": 0.3}
+    v = bt.r211_evidence(_r211_store(0.35, 0.05), bt.R2, bt.R1, floors, draws=300)
+    assert v["evidence"] and v["IS"]["above_floor"] and v["bootstrap_start0"]["passes"], v["read"]
+    assert v["same_sign_IS_OOS"] and v["bootstrap_start0"]["lo95_one_sided"] > 0
+    v = bt.r211_evidence(_r211_store(0.15, 0.05), bt.R2, bt.R1, floors, draws=300)
+    assert not v["evidence"] and "not above the floor" in v["read"]
+    v = bt.r211_evidence(_r211_store(0.35, -0.04), bt.R2, bt.R1, floors, draws=300)
+    assert v["evidence"] and not v["same_sign_IS_OOS"] and not v["OOS"]["veto"]          # inside its floor
+    v = bt.r211_evidence(_r211_store(0.35, -0.40), bt.R2, bt.R1, floors, draws=300)
+    assert not v["evidence"] and v["OOS"]["veto"] and "beyond its floor" in v["read"]
+    v = bt.r211_evidence(_r211_store(0.35, -0.40), bt.R2, bt.R1, floors, draws=300, expected_oos_opposite="crisis rule")
+    assert v["evidence"] and not v["OOS"]["veto"]
+    v = bt.r211_evidence(_r211_store(0.35, 0.05, arm_drift=0.0002), bt.R2, bt.R1, floors, draws=300)
+    assert not v["evidence"] and not v["bootstrap_start0"]["passes"]                    # no lead in the paths
+
