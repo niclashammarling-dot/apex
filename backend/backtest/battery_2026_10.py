@@ -578,8 +578,8 @@ def read_profit_read_pit_a(store: Store) -> dict:
     try:
         out["r211_regime_layer_pit_a"] = r211_evidence(store, {**R2, "universe": spec}, {**R1, "universe": spec},
                                                        r211_floors(store), starts_=list(RND_STARTS))
-    except MissingUnit as e:
-        out["r211_regime_layer_pit_a"] = {"blocked": f"missing unit {e}"}
+    except (MissingUnit, KeyError) as e:          # a unit or a unit's summary missing: a visible state, never skipped
+        out["r211_regime_layer_pit_a"] = {"blocked": f"R211 a not readable: {type(e).__name__} {e}"}
     return out
 
 

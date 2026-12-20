@@ -209,3 +209,4 @@ def test_read_profit_read_pit_a_reads_both_arms(pit, monkeypatch):
     assert out["IS"]["R2"]["expectancy_start0"] == [0.02, 0.01]
     assert out["OOS"]["R1"]["pre_entry_in_today"]["pre_entry_trades"] == 1
     assert ("IS", "R2_pitA", spec) in seen and ("OOS", "R1", None) in seen
+    assert out["r211_regime_layer_pit_a"]["blocked"].startswith("R211 a not readable: KeyError")   # records with no summary
