@@ -229,3 +229,16 @@ def test_publish_line_counts_only_undisposed_episodes_as_open(tmp_path, monkeypa
     ps.write_critical_ledger()
     out = capsys.readouterr().out
     assert "CRITICAL ledger: 1 open, 2 in the ledger after 2026-11-18" in out, out
+
+
+def test_stamp_run_writes_the_kind_into_the_state_file(tmp_path, monkeypatch):
+    """The readers tell the noon run from the evening run by this field (2026-12-21)."""
+    from audit import publish_state as ps
+    f = tmp_path / "latest.json"
+    f.write_text(json.dumps({"generated_at": "2026-12-21T11:00:00+00:00", "findings": []}))
+    monkeypatch.setattr(ps, "STATE_FILE", f)
+    ps.stamp_run("midday")
+    d = json.loads(f.read_text())
+    assert d["run"] == "midday" and d["generated_at"] == "2026-12-21T11:00:00+00:00"
+    ps.stamp_run("evening")
+    assert json.loads(f.read_text())["run"] == "evening"
