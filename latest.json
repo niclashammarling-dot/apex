@@ -1,20 +1,13 @@
 {
- "generated_at": "2026-12-18T21:34:34+00:00",
- "host_commit": "4283d53",
+ "generated_at": "2026-12-21T07:20:08+00:00",
+ "host_commit": "0ee755c",
  "findings": [
-  [
-   54,
-   "gate funnel label/lock semantic parity",
-   "WARNING",
-   "frontend/src/components/ApexTerminal.jsx",
-   "1 lock number(s) written in the frontend (L3) \u2014 take the label from the gate-history responses' locks table"
-  ],
   [
    80,
    "L5 POSITIONING PCR channel under per-ticker P25 (demo)",
    "INFO",
    "data/apex.db:demo_gate_history",
-   "Session coverage since build (cycles written / expected at 20m): 12-11 20/20, 12-14 20/20, 12-15 20/20, 12-16 19/20, 12-17 20/20; trailing-3 mean 98%. baseline (0.85, demo since 2026-05-21): 92/229 PCR passes = 40.2% of ticker-days (rows 234/1049). per_ticker_p25: 37/150 = 24.7% [18.5%, 32.1%] of ticker-days, first evaluation of each day (rows 60/1056). Composition of passes \u2014 blocked-under-0.85 names: 19% of passes vs 25% of evaluations (baseline 0% by construction); open-under-0.85 names: 46% of passes vs 48% of evaluations (baseline 79% of passes)."
+   "Session coverage since build (cycles written / expected at 20m): 12-14 20/20, 12-15 20/20, 12-16 19/20, 12-17 20/20, 12-18 20/20; trailing-3 mean 98%. baseline (0.85, demo since 2026-05-21): 92/229 PCR passes = 40.2% of ticker-days (rows 234/1049). per_ticker_p25: 37/150 = 24.7% [18.5%, 32.1%] of ticker-days, first evaluation of each day (rows 60/1056). Composition of passes \u2014 blocked-under-0.85 names: 19% of passes vs 25% of evaluations (baseline 0% by construction); open-under-0.85 names: 46% of passes vs 48% of evaluations (baseline 79% of passes)."
   ],
   [
    82,
@@ -28,7 +21,7 @@
    "Two schedulers on one book (off-phase gate cycles)",
    "INFO",
    "data/apex.db:live_gate_history",
-   "examined over the last 3 days: live 54 pair(s), 54 from gate_cycles, 0 between stamped row starts, 0 off-phase; demo 56 pair(s), 56 from gate_cycles, 0 between stamped row starts, 0 off-phase"
+   "examined over the last 3 days: live 0 pair(s), 0 from gate_cycles, 0 between stamped row starts, 0 off-phase; demo 0 pair(s), 0 from gate_cycles, 0 between stamped row starts, 0 off-phase"
   ],
   [
    87,
@@ -47,9 +40,16 @@
   [
    88,
    "weekend bundle built",
+   "WARNING",
+   "audit/bundle_scopes.py",
+   "6 bundle item(s) without a proposed scope \u2014 write them before the bundle day (first: act:6|tests/test_audit_controls_sweep.py:69|2026-12-18)"
+  ],
+  [
+   88,
+   "weekend bundle built",
    "INFO",
    "audit/state/bundle.json",
-   "built 2026-12-11T16:35-05:00 \u2014 act 0, findings 6, todos 1, parity 5, config 2, weekly 4, book 1, signals 25, go 7, retirement 1, no_scope 4; 8 excepted"
+   "built 2026-12-18T16:34-05:00 \u2014 act 2, findings 11, todos 1, parity 13, config 0, weekly 5, t7 1, book 0, signals 25, go 7, retirement 0, no_scope 6; 8 excepted"
   ],
   [
    90,
@@ -77,7 +77,7 @@
    "Split exit at Alpaca",
    "INFO",
    "backend/brokers/alpaca.py:get_orders",
-   "last 30 days: 16 closed live trade(s), 16 bracket(s) found, 14 filled exit leg(s), 0 split(s)"
+   "last 30 days: 14 closed live trade(s), 14 bracket(s) found, 12 filled exit leg(s), 0 split(s)"
   ],
   [
    101,
@@ -98,7 +98,35 @@
    "Gate cycle raised",
    "INFO",
    "data/apex.db:gate_cycles",
-   "78 scheduler cycle(s) since 2026-12-17, 0 raised, 0 unfinished"
+   "0 scheduler cycle(s) since 2026-12-20, 0 raised, 0 unfinished"
+  ],
+  [
+   14,
+   "EOD regime freshness",
+   "WARNING",
+   "data/apex.db:sector_posteriors",
+   "EOD regime last updated 3.4 days ago (2026-12-17) \u2014 catch-up may have failed"
+  ],
+  [
+   15,
+   "Calibration freshness",
+   "WARNING",
+   "data/calibration_done.txt:\u2014",
+   "calibration last ran 2026-W51, current week 2026-W52 \u2014 catch-up may have failed"
+  ],
+  [
+   17,
+   "Sentiment cache freshness",
+   "WARNING",
+   "data/apex.db:sentiment_cache",
+   "sentiment_cache last populated 64.6h ago \u2014 pre-fetch may have failed"
+  ],
+  [
+   22,
+   "Yahoo data pipeline health",
+   "WARNING",
+   "data/apex.db:sector_snapshots",
+   "Last sector snapshot 58.5h ago \u2014 polling may have failed due to Yahoo rate limit or API outage"
   ],
   [
    77,
@@ -124,23 +152,9 @@
   [
    89,
    "live entry recorded at the fill",
-   "WARNING",
-   "data/apex.db:live_trades",
-   "1 close(s) this week booked at the quote, the close order unfilled within the readback: TMO id=108 TIME \u2014 QUOTE_EXIT: close order 1239700c-d3c4-44d9-aa4a-0322e60d1def unfilled after 3s readback, booked at the quote \u2014 reconcile each against the broker's fill"
-  ],
-  [
-   89,
-   "live entry recorded at the fill",
    "INFO",
    "data/apex.db:live_trades",
-   "1 close(s) booked at the quote since 2026-07-07 (QUOTE_EXIT, audit finding 5)"
-  ],
-  [
-   89,
-   "live entry recorded at the fill",
-   "INFO",
-   "data/apex.db:live_trades",
-   "1 quote-booked close(s) since 2026-07-07 reconciled to the broker's fill: VTR id=107"
+   "2 quote-booked close(s) since 2026-07-07 reconciled to the broker's fill: VTR id=107, TMO id=108"
   ],
   [
    89,
@@ -152,9 +166,9 @@
   [
    89,
    "live entry recorded at the fill",
-   "WARNING",
-   "data/apex.db:live_trades",
-   "recorded book differs from broker fills by $+1.94 over 89 closed rows since 2026-07-07 (entries $+0.00, exits $+1.94): TMO id=108 $+1.94 \u2014 correct with scripts/backfill_entry_fills.py (--exits for exits), backup and dry run first"
+   "INFO",
+   "data/fill_reconcile.json",
+   "book vs broker fills: 89 closed rows since 2026-07-07, gap $+0.00 (entries $+0.00, exits $+0.00); fees $-2.24 over 133 fee rows, not in row P&L"
   ],
   [
    95,
@@ -175,21 +189,21 @@
    "earnings rule has its date",
    "INFO",
    "data/apex.db:live_gate_history",
-   "7 ticker-days (28 rows) since 2026-12-08: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
+   "7 ticker-days (28 rows) since 2026-12-11: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
   ],
   [
    36,
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:live_gate_history",
-   "live (PCR mode by ticker-day: pooled_scalar 19): 19 ticker-days, 50 rows since 2026-11-18; first evaluation of each day passed: put_call_ratio 12/19 (63%); relative_strength 16/19 (84%); unusual_calls 11/19 (58%); volume_accumulation 11/19 (58%)"
+   "live (PCR mode by ticker-day: pooled_scalar 19): 19 ticker-days, 50 rows since 2026-11-21; first evaluation of each day passed: put_call_ratio 12/19 (63%); relative_strength 16/19 (84%); unusual_calls 11/19 (58%); volume_accumulation 11/19 (58%)"
   ],
   [
    36,
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:demo_gate_history",
-   "demo (PCR mode by ticker-day: per_ticker_p25 25): 25 ticker-days, 117 rows since 2026-11-18; first evaluation of each day passed: put_call_ratio 5/25 (20%); relative_strength 22/25 (88%); unusual_calls 11/25 (44%); volume_accumulation 15/25 (60%). PCR per-ticker P25: gate 5/25 (20%), universe 583/2136 (27%) below the same estimator (lock4_pcr_history)"
+   "demo (PCR mode by ticker-day: per_ticker_p25 25): 25 ticker-days, 117 rows since 2026-11-21; first evaluation of each day passed: put_call_ratio 5/25 (20%); relative_strength 22/25 (88%); unusual_calls 11/25 (44%); volume_accumulation 15/25 (60%). PCR per-ticker P25: gate 5/25 (20%), universe 524/1932 (27%) below the same estimator (lock4_pcr_history)"
   ],
   [
    63,
@@ -220,32 +234,11 @@
    "Technology avg_score=0.5166 (at 2026-12-18T20:46:44.014252+00:00) below 0.56, and 0.4877 without ANET: the breach does not come from the additions (they move it +0.0289); removing them would not clear it"
   ],
   [
-   6,
-   "Test DB isolation",
-   "CRITICAL",
-   "tests/test_audit_controls_sweep.py:69",
-   "hardcoded reference to production DB path"
-  ],
-  [
-   16,
-   "yfinance scalar extraction",
-   "WARNING",
-   "tests/test_audit_controls_sweep.py:82",
-   "`.iloc[-1]` on column slice without `.flatten()`: src = 'import yfinance as yf\\nd = yf.download(\"SPY\")\\nx = d[\"Close\"].i"
-  ],
-  [
-   45,
-   "Static code analysis",
-   "WARNING",
-   "backend/routers/signals_router.py:1067",
-   "ruff: F401 [*] `datetime.date` imported but unused"
-  ],
-  [
    103,
    "Register forward dates point to INDEX",
    "INFO",
    "audit/QUESTIONS.md",
-   "1 register line(s) with a forward date in 341 lines; 0 date(s) without their INDEX tag"
+   "0 register line(s) with a forward date in 341 lines; 0 date(s) without their INDEX tag"
   ],
   [
    1,
@@ -259,7 +252,7 @@
    "Exception-catch coverage in tests",
    "INFO",
    "tests/",
-   "285 test file(s) read, 0 unasserted persistence test(s)"
+   "288 test file(s) read, 0 unasserted persistence test(s)"
   ],
   [
    8,
@@ -285,9 +278,23 @@
   [
    104,
    "CRITICAL undisposed at Monday's open",
+   "CRITICAL",
+   "82|scripts/market_window.sh|2026-12-16",
+   "open since 2026-12-16 with no action after the bundle it reached: dispose it with a reference (python -m audit.critical_ledger dispose KEY --action fixed|scoped|dated --ref ...)"
+  ],
+  [
+   104,
+   "CRITICAL undisposed at Monday's open",
    "INFO",
    "audit/state/critical_ledger.json",
-   "1 open item(s), 0 past the bundle they reached"
+   "1 open item(s), 1 past the bundle they reached"
+  ],
+  [
+   106,
+   "Backtest coverage gaps against their stated treatment",
+   "WARNING",
+   "data/backtest_coverage/2019-01-02_2026-10-16.json",
+   "IS: census written under engine digest 6ad63e6021a07b74, now 975527359c8d5356; re-run precompute for the window"
   ],
   [
    106,
@@ -295,6 +302,13 @@
    "INFO",
    "data/backtest_coverage/2019-01-02_2026-10-16.json",
    "IS: 1 input(s) with gap days, every consumer as stated"
+  ],
+  [
+   106,
+   "Backtest coverage gaps against their stated treatment",
+   "WARNING",
+   "data/backtest_coverage/2015-01-02_2018-12-31.json",
+   "OOS: census written under engine digest 6ad63e6021a07b74, now 975527359c8d5356; re-run precompute for the window"
   ],
   [
    106,
@@ -307,15 +321,15 @@
    108,
    "Handled exceptions against their register",
    "WARNING",
-   "backend/db.py",
-   "backend/db.py:_ticker_gate_fails:KeyError fired 48 time(s) since 2026-12-12 with no register row: read the catch and register its treatment (expected, with why, or fault)"
+   "backend/data/l5_positioning_pcr_collector.py",
+   "backend/data/l5_positioning_pcr_collector.py:_fetch_pcr:TypeError fired 2 time(s) since 2026-12-15 with no register row: read the catch and register its treatment (expected, with why, or fault)"
   ],
   [
    108,
    "Handled exceptions against their register",
-   "WARNING",
-   "backend/sentiment/sentiment_prefetch.py",
-   "backend/sentiment/sentiment_prefetch.py:_fetch_rss_feed:ReadTimeout fired 29 time(s) since 2026-12-12 with no register row: read the catch and register its treatment (expected, with why, or fault)"
+   "INFO",
+   "exception_census",
+   "77 expected handled exception(s) since 2026-12-15 across 2 registered site(s)"
   ],
   [
    109,
@@ -343,7 +357,7 @@
    "Module length past the split limit",
    "WARNING",
    "audit/checks_gate.py",
-   "2843 lines (limit 2500); no split proposal yet: write one naming the module boundary, its size and the importers it moves"
+   "2886 lines (limit 2500); no split proposal yet: write one naming the module boundary, its size and the importers it moves"
   ],
   [
    110,
@@ -354,7 +368,20 @@
   ]
  ],
  "skipped": [],
- "idle": [],
+ "idle": [
+  [
+   97,
+   "Demo exit checks kept up",
+   "audit/checks_gate.py",
+   "too early in the session for the exit-check horizon"
+  ],
+  [
+   111,
+   "Midday audit run",
+   "audit/checks_gate.py:_C111_SINCE",
+   "no day due since the task's first day"
+  ]
+ ],
  "evaluated": [
   1,
   2,
@@ -453,11 +480,13 @@
   106,
   108,
   109,
-  110
+  110,
+  111
  ],
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok as niclas.hammarling@gmail.com via smtp.gmail.com",
-  "checked_at": "2026-12-18T21:34:35+00:00"
- }
+  "checked_at": "2026-12-21T07:20:09+00:00"
+ },
+ "run": "midday"
 }
