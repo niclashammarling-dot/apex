@@ -4,7 +4,6 @@
 backend/code_identity.py::read_code_identity#1
 backend/data/fetcher_rss.py::fetch_headlines#1
 backend/demo_config.py::_write_atomic#1
-backend/drift_monitor.py::_compute_metrics#1
 backend/json_io.py::_default#1
 backend/regime/regime_bayes.py::RegimeBayes._etf_signed_streak#1
 backend/regime/regime_bayes.py::RegimeBayes._sector_decline_stats#1

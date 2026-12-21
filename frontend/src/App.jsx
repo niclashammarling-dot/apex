@@ -370,7 +370,6 @@ export function buildTerminalData(s) {
     regimeStale:   s.regimeData?.stale ?? null,
     regimeExpected: s.regimeData?.expected_date ?? null,
     gateLocks:     s.gateHist?.locks || s.liveGateHist?.locks || null,
-    alerts:        adaptAlerts(s.driftAlerts),
     settings:      s.settings,
     auditReports:  s.auditReports,
     books: {
@@ -453,15 +452,6 @@ function adaptGateRows(rows) {
     badge:               r.badge ?? null,
     badge_kind:          r.badge_kind ?? null,
     reason_label:        r.reason_label ?? null,
-  }));
-}
-
-function adaptAlerts(alerts) {
-  return (alerts || []).map(a => ({
-    sev:   a.severity ?? "LOW",
-    id:    `DRIFT-${a.id ?? a.parameter}`,
-    label: `${a.parameter} · ${a.metric} · dev ${a.deviation_pct != null ? (a.deviation_pct * 100).toFixed(1) + "%" : "?"}`,
-    ts:    new Date(a.updated_at ?? a.created_at ?? Date.now()).getTime(),
   }));
 }
 
@@ -781,7 +771,6 @@ export default function App() {
   const [gateHist,    setGateHist]    = useState({ rows: [], funnel: null });
   const [equity,      setEquity]      = useState([]);
   const [regimeData,  setRegimeData]  = useState(null);
-  const [driftAlerts, setDriftAlerts] = useState([]);
   const [demoTrades,  setDemoTrades]  = useState([]);
 
   // ── Live state ─────────────────────────────────────────────────────────────
@@ -816,7 +805,6 @@ export default function App() {
     pollOnce("/api/gate/history").then(d => setGateHist(d || { rows: [], funnel: null })).catch(() => {});
     pollOnce("/api/wallet/equity").then(d => setEquity(d || [])).catch(() => {});
     pollOnce("/api/sectors/regime-bayes").then(d => setRegimeData(d || null)).catch(() => {});
-    pollOnce("/api/drift/alerts").then(d => setDriftAlerts(d?.alerts || [])).catch(() => {});
     pollOnce("/api/demo/trades").then(d => setDemoTrades(Array.isArray(d) ? d : d?.trades || [])).catch(() => {});
   }
 
@@ -864,10 +852,10 @@ export default function App() {
 
   // ── Adapted data ────────────────────────────────────────────────────────────
   const adaptedData = useMemo(() => buildTerminalData({
-    sectors, wallet, gateHist, liveGateHist, equity, regimeData, driftAlerts, liveEquity, liveAccount, livePositions,
+    sectors, wallet, gateHist, liveGateHist, equity, regimeData, liveEquity, liveAccount, livePositions,
     settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats,
     realStatus, realAccount, realPositions, realOrders, realEquity,
-  }), [sectors, wallet, gateHist, liveGateHist, equity, regimeData, driftAlerts, liveEquity, liveAccount, livePositions, settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats, realStatus, realAccount, realPositions, realOrders, realEquity]);
+  }), [sectors, wallet, gateHist, liveGateHist, equity, regimeData, liveEquity, liveAccount, livePositions, settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats, realStatus, realAccount, realPositions, realOrders, realEquity]);
 
   const marketOpen = isMarketOpen();
 

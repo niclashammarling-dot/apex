@@ -2850,6 +2850,58 @@ def check111(today: date | None = None) -> None:
     return  # clean: every due day has a run ending rc=0 (or a WARNING above names the day)
 
 
+# ── CHECK 112 — Drift read wake ──────────────────────────────────────────────
+_C112_MIN = 30
+
+
+def check112(db_path: Path | None = None) -> None:
+    """
+    The wake of R205 (d) (2026-12-21; R205 a, Niclas 2026-12-18: "men spara idén tills någon sektor stängt 30 affärer
+    då"): the drift monitor is retired; its idea, a per-sector outcome parity read of live against demo on the same
+    signals inside the T7 monthly read, waits until a sector has _C112_MIN closed trades in both books, the sample the
+    retired monitor needed (its ROLLING_N). Live counts the canonical sample (db.live_sample_predicate since
+    live_account_since); demo counts outcomes WIN, LOSS and EXPIRED.
+
+      INFO     WAKE: a sector at or past _C112_MIN in both books, named, with both counts: run (d) in that month's T7
+               read, then retire this check
+      INFO     otherwise the sector nearest the bar (the lower of its two counts), so each run shows it read
+      WARNING  the database unreadable (did not evaluate)
+    """
+    from backend import db as bdb
+    name = "Drift read wake (R205 d)"
+    if db_path is None:
+        db_path = REPO / "data/apex.db"
+        if not require_data_file(112, name, db_path):
+            return
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            since = bdb.live_sample_since()
+            live = dict(conn.execute(f"SELECT sector, COUNT(*) FROM live_trades WHERE timestamp >= ? AND "
+                                     f"{bdb.live_sample_predicate()} GROUP BY sector", (since,)).fetchall())
+            demo = dict(conn.execute("SELECT sector, COUNT(*) FROM trades WHERE outcome IN ('WIN', 'LOSS', 'EXPIRED') "
+                                     "GROUP BY sector").fetchall())
+        finally:
+            conn.close()
+    except Exception as e:   # sqlite3.Error, or the live config unreadable (live_account_since)
+        flag(112, name, "WARNING", "data/apex.db", f"did not evaluate: {type(e).__name__}: {e}")
+        return
+    both = {s: (live.get(s, 0), demo.get(s, 0)) for s in set(live) | set(demo)}
+    ready = sorted(s for s, (lv, dm) in both.items() if min(lv, dm) >= _C112_MIN)
+    for s in ready:
+        lv, dm = both[s]
+        flag(112, name, "INFO", "data/apex.db",
+             f"WAKE: {s} has {lv} closed live trades (since {since}) and {dm} closed demo trades, both >= {_C112_MIN}: "
+             f"run R205 (d), the per-sector outcome parity read, in this month's T7 read, then retire CHECK 112")
+    if not ready:
+        if not both:
+            flag(112, name, "INFO", "data/apex.db", "no closed trade in either book")
+            return
+        s = max(both, key=lambda k: (min(both[k]), sum(both[k])))
+        flag(112, name, "INFO", "data/apex.db",
+             f"nearest: {s}, live {both[s][0]} / demo {both[s][1]} closed (bar {_C112_MIN} in both)")
+
+
 def run() -> None:
     check24()
     check25()
@@ -2884,3 +2936,4 @@ def run() -> None:
     check102()
     check105()
     check111()
+    check112()

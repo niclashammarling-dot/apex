@@ -50,6 +50,13 @@
       "source": "Claude 2026-12-21, CHECK 111: one week back, so a missed midday run stays visible through one Monday planning and one Friday bundle and then leaves; CHECK 82's cycle-watch read looks back over its session window the same way.",
       "date": "2026-12-21"
     },
+    "audit/checks_gate.py::_C112_MIN": {
+      "value": 30,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "R205 a (Niclas 2026-12-18: \"spara idén tills någon sektor stängt 30 affärer\"): the sample the retired drift monitor required per sector (its ROLLING_N 30), in both books, before the per-sector parity read is run.",
+      "date": "2026-12-21"
+    },
     "audit/checks_gate.py::C93_GAP_WINDOW_MIN": {
       "value": 5,
       "kind": "chosen",

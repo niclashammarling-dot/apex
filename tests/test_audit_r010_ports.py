@@ -62,7 +62,8 @@ def test_check8_a_handler_that_uses_its_exception_records_it_and_one_that_drops_
 def test_check8_today_matches_its_baseline(monkeypatch):
     out, skipped = _run(monkeypatch, cc.check8)
     assert not skipped and not [o for o in out if o[1] == "WARNING"]
-    assert any(o[3].startswith("27 silent broad except(s), baseline 27") for o in out)
+    # 27 until R205 a retired drift_monitor (12-21)
+    assert any(o[3].startswith("26 silent broad except(s), baseline 26") for o in out)
 
 
 def test_check8_without_its_baseline_is_skipped_by_name(monkeypatch, tmp_path):

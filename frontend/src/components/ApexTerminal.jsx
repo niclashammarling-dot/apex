@@ -725,30 +725,6 @@ function GateFeed({ D, mode }) {
   );
 }
 
-function Alerts({ D }) {
-  const alerts = D.alerts || [];
-  return (
-    <div className="t-card">
-      <div className="t-card-head">
-        <div className="t-card-title">DRIFT MONITOR</div>
-        <div className="t-meta">{alerts.length > 0 ? `${alerts.length} ACTIVE` : "CLEAR"}</div>
-      </div>
-      <div className="t-card-body" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {alerts.length === 0 ? (
-          <div style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--t-text-2)" }}>No active alerts</div>
-        ) : alerts.map(a => (
-          <div key={a.id} className="t-alert">
-            <span className={"t-pill t-sev-" + a.sev.toLowerCase()}>{a.sev}</span>
-            <span style={{ fontFamily: "var(--mono)", color: "var(--t-text-1)", fontSize: 12 }}>{a.id}</span>
-            <span className="t-meta" style={{ flex: 1 }}>{a.label}</span>
-            <span className="t-meta">{Math.round((Date.now() - a.ts) / 3_600_000)}h</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // The Test tab by layer (Inkommet 5 of 2026-12-12, riktning, Niclas: sub-tabs by layer now; non-OK on top). Every
 // card names its layer (QUESTIONS.md § Layers, bottom up) and the CHECKs it shows; /api/ops/layers places each nightly
 // finding on its check's layer. A card whose checks are not OK moves to the top of its tab, and each tab opens with
@@ -977,7 +953,6 @@ export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromo
               <PnlCalendar mode={mode} />
               <LockChain D={D} mode={mode} />
               <RegimeBayes />
-              <Alerts D={D} />
             </div>
           </div>
           {supplemental && (

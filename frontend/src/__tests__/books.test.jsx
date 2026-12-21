@@ -12,7 +12,7 @@ import { buildTerminalData } from "../App.jsx";
 const pos = (ticker) => ({ ticker, sector: "Technology", shares: 3, qty: 3, entry_price: 10, current_price: 11,
                            unrealized_pnl: 3, market_value: 33 });
 const input = (real) => ({
-  sectors: [], regimeData: null, driftAlerts: [], settings: null, auditReports: [],
+  sectors: [], regimeData: null, settings: null, auditReports: [],
   wallet: { balance: 11111.11, starting_balance: 10000, open_positions: [pos("DMOX")] },
   equity: [{ ts: "Start", balance: 10000 }, { ts: "2026-12-17", balance: 11111.11 }],
   gateHist: { rows: [], funnel: null }, demoTrades: [],
