@@ -330,7 +330,6 @@ backend/db.py::set_pcr_dislocation	money
 backend/db.py::update_signal_gate	money
 backend/db.py::upsert_watchlist	money
 backend/gate/chain.py::ChainResult.to_dict	money
-backend/gate/freshness.py::written_before_open	money
 backend/gate/l1_eligibility.py::_get_regime_result	money
 backend/gate/l1_eligibility.py::_get_vix	money
 backend/gate/l4_sentiment.py::_build_prompt	money

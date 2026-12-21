@@ -53,3 +53,23 @@ describe("REAL without keys is OFFLINE, never another book's data", () => {
     for (const s of [...SENT.demo, ...SENT.live]) expect(text).not.toContain(s);
   });
 });
+
+describe("the wallet shows the same in-session rows in every book, each from its own rows (2026-12-21)", () => {
+  const demoStats = { since: "2026-03-30", overall: { avg_win: 41, avg_loss: 17 },
+                      by_class: { in_session: { trades: 13, wins: 10, win_rate: 0.77, profit_factor: 2.34 } } };
+  it("demo shows its own in-session figures; live and real do not show demo's", () => {
+    const demo = textIn("demo", { ...REAL_ON, demoStats });
+    expect(demo).toContain("77% · n 13");
+    expect(demo).toContain("2.34");
+    for (const mode of ["live", "real"]) {
+      const t = textIn(mode, { ...REAL_ON, demoStats });
+      expect(t).toContain("IN-SESSION WR");                // the row is there, empty for a book with no figure
+      expect(t).not.toContain("77% · n 13");
+    }
+  });
+  it("demo's adapter carries inSession and its averages from /api/demo/stats", () => {
+    const w = buildTerminalData(input({ ...REAL_ON, demoStats })).books.demo.wallet;
+    expect(w.inSession.trades).toBe(13);
+    expect([w.avgWin, w.avgLoss]).toEqual([41, 17]);
+  });
+});

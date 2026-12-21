@@ -292,6 +292,14 @@ def get_demo_trades():
     return get_all_trades()
 
 
+@router.get("/demo/stats")
+def get_demo_stats():
+    """Closed demo trades overall and per signal_class, in /api/live/stats' form (db.demo_trade_stats): the wallet
+    panel shows the same in-session figures for both books."""
+    from backend.db import demo_trade_stats
+    return demo_trade_stats()
+
+
 @router.get("/demo/pnl_calendar")
 def get_demo_pnl_calendar():
     """Realised P&L per New York exit date, demo book (backend/pnl_calendar.py)."""

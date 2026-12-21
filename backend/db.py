@@ -2016,26 +2016,64 @@ def live_trade_stats(since: str | None = None) -> dict:
     since = since or live_sample_since()
     rows = live_sample_rows(since)
 
-    def summarise(rs: list[dict]) -> dict:
-        wins   = [r for r in rs if r["outcome"] == "WIN"]
-        losses = [r for r in rs if r["outcome"] != "WIN"]
-        gw = sum(r["pnl"] or 0 for r in wins)
-        gl = abs(sum(r["pnl"] or 0 for r in losses))
-        return {
-            "trades":        len(rs),
-            "wins":          len(wins),
-            "win_rate":      round(len(wins) / len(rs), 4) if rs else None,
-            "realized":      round(sum(r["pnl"] or 0 for r in rs), 2),
-            "avg_win":       round(gw / len(wins), 2) if wins else None,
-            "avg_loss":      round(gl / len(losses), 2) if losses else None,
-            "profit_factor": round(gw / gl, 2) if gl else None,
-        }
-
     classes: dict[str, list[dict]] = {}
     for r in rows:
         classes.setdefault(r["signal_class"] or "unclassified", []).append(r)
-    return {"since": since, "sample": LIVE_SAMPLE, "overall": summarise(rows),
-            "by_class": {k: summarise(v) for k, v in sorted(classes.items())}}
+    return {"since": since, "sample": LIVE_SAMPLE, "overall": _trade_summary(rows),
+            "by_class": {k: _trade_summary(v) for k, v in sorted(classes.items())}}
+
+
+def _trade_summary(rs: list[dict]) -> dict:
+    """One book's closed-trade figures, the same for every book (the wallet panel renders them side by side)."""
+    wins   = [r for r in rs if r["outcome"] == "WIN"]
+    losses = [r for r in rs if r["outcome"] != "WIN"]
+    gw = sum(r["pnl"] or 0 for r in wins)
+    gl = abs(sum(r["pnl"] or 0 for r in losses))
+    return {
+        "trades":        len(rs),
+        "wins":          len(wins),
+        "win_rate":      round(len(wins) / len(rs), 4) if rs else None,
+        "realized":      round(sum(r["pnl"] or 0 for r in rs), 2),
+        "avg_win":       round(gw / len(wins), 2) if wins else None,
+        "avg_loss":      round(gl / len(losses), 2) if losses else None,
+        "profit_factor": round(gw / gl, 2) if gl else None,
+    }
+
+
+# The executing gate row is written seconds before its trade (probe 2026-12-21: 6-24 s on the 10-13..10-15 rows); a
+# gate row older than this is another decision, and the trade reads as unclassified.
+_DEMO_ENTRY_MATCH_S = 600
+
+
+def demo_trade_stats() -> dict:
+    """
+    Closed demo-trade statistics, overall and per signal_class, in live_trade_stats' form (2026-12-21, Niclas 12-20:
+    "Det är bra om både demo och live visar samma saker i wallet modulen"). Demo's trades carry no signal_class: each
+    is classified from its own executing gate row (same ticker, TRADE_EXECUTED, at or before the trade and within
+    _DEMO_ENTRY_MATCH_S) by freshness.signal_class on that row's signal_ts. Rows before signal_ts was recorded
+    (2026-10-10) or with no matching gate row are "unclassified", never counted as in_session.
+    """
+    from backend.gate.freshness import signal_class
+    conn = get_db()
+    try:
+        trades = [dict(r) for r in conn.execute(
+            "SELECT id, ticker, timestamp, outcome, pnl FROM trades "
+            "WHERE outcome IN ('WIN','LOSS','EXPIRED') ORDER BY timestamp").fetchall()]
+        for t in trades:
+            g = conn.execute(
+                "SELECT timestamp, signal_ts FROM demo_gate_history WHERE ticker = ? "
+                "AND gate_decision = 'TRADE_EXECUTED' AND timestamp <= ? ORDER BY timestamp DESC LIMIT 1",
+                (t["ticker"], t["timestamp"])).fetchone()
+            near = g is not None and (datetime.fromisoformat(t["timestamp"])
+                                      - datetime.fromisoformat(g["timestamp"])).total_seconds() <= _DEMO_ENTRY_MATCH_S
+            t["signal_class"] = signal_class(g["signal_ts"], t["timestamp"]) if near and g["signal_ts"] else None
+    finally:
+        conn.close()
+    classes: dict[str, list[dict]] = {}
+    for t in trades:
+        classes.setdefault(t["signal_class"] or "unclassified", []).append(t)
+    return {"since": trades[0]["timestamp"][:10] if trades else None, "overall": _trade_summary(trades),
+            "by_class": {k: _trade_summary(v) for k, v in sorted(classes.items())}}
 
 
 

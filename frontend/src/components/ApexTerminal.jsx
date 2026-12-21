@@ -193,8 +193,9 @@ function Wallet({ D, mode }) {
           <KV k="UNREALIZED" v={<span className={(w.unrealized ?? 0) >= 0 ? "t-pos" : "t-neg"}>{fmt$(w.unrealized ?? 0)}</span>} />
           <KV k="WIN RATE"   v={((w.winRate ?? 0) * 100).toFixed(0) + "%"} />
           <KV k="TRADES"     v={w.trades ?? 0} />
-          {w.inSession && <KV k="IN-SESSION WR" v={`${((w.inSession.win_rate ?? 0) * 100).toFixed(0)}% · n ${w.inSession.trades}`} />}
-          {w.inSession && <KV k="IN-SESSION PF" v={w.inSession.profit_factor != null ? w.inSession.profit_factor.toFixed(2) : "—"} />}
+          {/* Every book shows the in-session rows (2026-12-21): "—" where the book has no in-session closed trade. */}
+          <KV k="IN-SESSION WR" v={w.inSession ? `${((w.inSession.win_rate ?? 0) * 100).toFixed(0)}% · n ${w.inSession.trades}` : "—"} />
+          <KV k="IN-SESSION PF" v={w.inSession?.profit_factor != null ? w.inSession.profit_factor.toFixed(2) : "—"} />
           {w.fees && (
             <div title={w.fees.missing ?? `Broker fee activities, ${w.fees.days} days since ${w.fees.since}; not in REALIZED; as of ${w.fees.as_of}`}>
               <KV k="FEES" v={w.fees.total != null ? <span className="t-neg">{w.fees.total < 0 ? "−" : ""}{fmt$(w.fees.total)}</span> : "—"} />

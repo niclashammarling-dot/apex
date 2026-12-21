@@ -1725,6 +1725,13 @@
       "source": "Hand-set 2026-12-17: one bound on the weekly report's yf.download of the open demo tickers (a handful), several times yfinance's own 10 s per-request timeout so a slow but live fetch completes; past it the positions are valued at cost and the report says so. Timing only: no gate, size or exit reads it.",
       "commit": "97206ac",
       "date": "2026-12-17"
+    },
+    "backend/db.py::_DEMO_ENTRY_MATCH_S": {
+      "value": 600,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Demo wallet in-session class (2026-12-21): the executing gate row precedes its trade by 6-24 s (probe on the copy of production, 10-13..10-15 rows); 600 s admits that with margin and refuses a gate row from another decision (the test's 90-minute row). On production all 35 closed demo trades since signal_ts was recorded (2026-10-10) matched.",
+      "date": "2026-12-21"
     }
   }
 }

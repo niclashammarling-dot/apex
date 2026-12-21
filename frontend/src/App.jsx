@@ -301,8 +301,12 @@ function _maxDD(equityPoints) {
   return dd;
 }
 
-function adaptWallet(wallet, equityPoints) {
+// Demo's trade figures come from /api/demo/stats (db.demo_trade_stats), in live's form, so the wallet panel shows
+// the same figures for both books (2026-12-21, Niclas 12-20: "Det är bra om både demo och live visar samma saker i
+// wallet modulen"): in-session win rate and profit factor from demo's own rows, average win and loss.
+function adaptWallet(wallet, equityPoints, demoStats) {
   if (!wallet) return null;
+  const o = demoStats?.overall || {};
   return {
     balance:    wallet.balance ?? 0,
     starting:   wallet.starting_balance ?? null,   // the demo config's value, or unknown (M12)
@@ -312,8 +316,10 @@ function adaptWallet(wallet, equityPoints) {
     unrealized: wallet.unrealized_pnl ?? 0,
     winRate:    wallet.win_rate ?? 0,
     trades:     wallet.total_trades ?? 0,
-    avgWin:     0,
-    avgLoss:    0,
+    avgWin:     o.avg_win ?? 0,
+    avgLoss:    o.avg_loss ?? 0,
+    inSession:  demoStats?.by_class?.in_session || null,
+    statsSince: demoStats?.since ?? null,
     drawdown:   _maxDD(equityPoints),
   };
 }
@@ -374,7 +380,7 @@ export function buildTerminalData(s) {
     auditReports:  s.auditReports,
     books: {
       demo: { label: "DEMO", kind: "sim", offline: null, equity: eq,
-              wallet: adaptWallet(s.wallet, eq), funnel: adaptFunnel(s.gateHist?.funnel),
+              wallet: adaptWallet(s.wallet, eq, s.demoStats), funnel: adaptFunnel(s.gateHist?.funnel),
               positions: adaptPositions(s.wallet?.open_positions ?? []), gateRows: adaptGateRows(s.gateHist?.rows),
               gateBlocked: null, trades: s.demoTrades, stats: null, orders: null },
       live: { label: "LIVE", kind: "paper", offline: null, equity: liveEq,
@@ -780,6 +786,7 @@ export default function App() {
   const [liveOrders,    setLiveOrders]    = useState([]);
   const [liveTrades,    setLiveTrades]    = useState([]);
   const [liveStats,     setLiveStats]     = useState(null);
+  const [demoStats,     setDemoStats]     = useState(null);
   const [liveGateHist,  setLiveGateHist]  = useState({ rows: [], funnel: null });
   const [liveEquity,    setLiveEquity]    = useState([]);
 
@@ -805,6 +812,7 @@ export default function App() {
     pollOnce("/api/gate/history").then(d => setGateHist(d || { rows: [], funnel: null })).catch(() => {});
     pollOnce("/api/wallet/equity").then(d => setEquity(d || [])).catch(() => {});
     pollOnce("/api/sectors/regime-bayes").then(d => setRegimeData(d || null)).catch(() => {});
+    pollOnce("/api/demo/stats").then(d => setDemoStats(d || null)).catch(() => {});
     pollOnce("/api/demo/trades").then(d => setDemoTrades(Array.isArray(d) ? d : d?.trades || [])).catch(() => {});
   }
 
@@ -853,9 +861,9 @@ export default function App() {
   // ── Adapted data ────────────────────────────────────────────────────────────
   const adaptedData = useMemo(() => buildTerminalData({
     sectors, wallet, gateHist, liveGateHist, equity, regimeData, liveEquity, liveAccount, livePositions,
-    settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats,
+    settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats, demoStats,
     realStatus, realAccount, realPositions, realOrders, realEquity,
-  }), [sectors, wallet, gateHist, liveGateHist, equity, regimeData, liveEquity, liveAccount, livePositions, settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats, realStatus, realAccount, realPositions, realOrders, realEquity]);
+  }), [sectors, wallet, gateHist, liveGateHist, equity, regimeData, liveEquity, liveAccount, livePositions, settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats, demoStats, realStatus, realAccount, realPositions, realOrders, realEquity]);
 
   const marketOpen = isMarketOpen();
 
