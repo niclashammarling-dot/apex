@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-21T07:20:08+00:00",
- "host_commit": "0ee755c",
+ "generated_at": "2026-12-21T11:02:01+00:00",
+ "host_commit": "32de633",
  "findings": [
   [
    80,
@@ -101,11 +101,18 @@
    "0 scheduler cycle(s) since 2026-12-20, 0 raised, 0 unfinished"
   ],
   [
+   112,
+   "Drift read wake (R205 d)",
+   "INFO",
+   "data/apex.db",
+   "nearest: Healthcare, live 21 / demo 21 closed (bar 30 in both)"
+  ],
+  [
    14,
    "EOD regime freshness",
    "WARNING",
    "data/apex.db:sector_posteriors",
-   "EOD regime last updated 3.4 days ago (2026-12-17) \u2014 catch-up may have failed"
+   "EOD regime last updated 3.6 days ago (2026-12-17) \u2014 catch-up may have failed"
   ],
   [
    15,
@@ -119,14 +126,14 @@
    "Sentiment cache freshness",
    "WARNING",
    "data/apex.db:sentiment_cache",
-   "sentiment_cache last populated 64.6h ago \u2014 pre-fetch may have failed"
+   "sentiment_cache last populated 68.3h ago \u2014 pre-fetch may have failed"
   ],
   [
    22,
    "Yahoo data pipeline health",
    "WARNING",
    "data/apex.db:sector_snapshots",
-   "Last sector snapshot 58.5h ago \u2014 polling may have failed due to Yahoo rate limit or API outage"
+   "Last sector snapshot 62.2h ago \u2014 polling may have failed due to Yahoo rate limit or API outage"
   ],
   [
    77,
@@ -252,14 +259,14 @@
    "Exception-catch coverage in tests",
    "INFO",
    "tests/",
-   "288 test file(s) read, 0 unasserted persistence test(s)"
+   "292 test file(s) read, 0 unasserted persistence test(s)"
   ],
   [
    8,
    "General code health",
    "INFO",
    "backend/",
-   "27 silent broad except(s), baseline 27"
+   "26 silent broad except(s), baseline 26"
   ],
   [
    18,
@@ -273,21 +280,14 @@
    "Import path integrity",
    "INFO",
    "backend/",
-   "136 file(s) read"
-  ],
-  [
-   104,
-   "CRITICAL undisposed at Monday's open",
-   "CRITICAL",
-   "82|scripts/market_window.sh|2026-12-16",
-   "open since 2026-12-16 with no action after the bundle it reached: dispose it with a reference (python -m audit.critical_ledger dispose KEY --action fixed|scoped|dated --ref ...)"
+   "135 file(s) read"
   ],
   [
    104,
    "CRITICAL undisposed at Monday's open",
    "INFO",
    "audit/state/critical_ledger.json",
-   "1 open item(s), 1 past the bundle they reached"
+   "0 open item(s), 0 past the bundle they reached"
   ],
   [
    106,
@@ -357,14 +357,14 @@
    "Module length past the split limit",
    "WARNING",
    "audit/checks_gate.py",
-   "2886 lines (limit 2500); no split proposal yet: write one naming the module boundary, its size and the importers it moves"
+   "2939 lines (limit 2500); no split proposal yet: write one naming the module boundary, its size and the importers it moves"
   ],
   [
    110,
    "Module length past the split limit",
    "WARNING",
    "backend/db.py",
-   "3274 lines (limit 2500); split proposal exists (vault raw/notes/2026-11/2026-11-10-apex-db-split-proposal-scope.md); build its next step: phase 1: init_db and its migrations to backend/db_schema.py, S"
+   "3123 lines (limit 2500); split proposal exists (vault raw/notes/2026-11/2026-11-10-apex-db-split-proposal-scope.md); build its next step: phase 1: init_db and its migrations to backend/db_schema.py, S"
   ]
  ],
  "skipped": [],
@@ -481,12 +481,13 @@
   108,
   109,
   110,
-  111
+  111,
+  112
  ],
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok as niclas.hammarling@gmail.com via smtp.gmail.com",
-  "checked_at": "2026-12-21T07:20:09+00:00"
+  "checked_at": "2026-12-21T11:02:02+00:00"
  },
  "run": "midday"
 }
