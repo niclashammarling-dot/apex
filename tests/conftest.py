@@ -347,6 +347,27 @@ class YahooReachedInTest(BaseException):
     `except Exception` and fall back, which would swallow the guard."""
 
 
+@pytest.hookimpl(hookwrapper=True)
+def pytest_collection(session):
+    """
+    The Yahoo refusal during collection too (2026-12-21, the Monday 12-21 order's row 6): `_never_reach_yahoo` is a
+    fixture and guards only a running test, while a module-level fetch runs at import, before any fixture. Founding
+    case: tests/test_wallet.py was a module-level script that fetched NVDA and MSFT at collection until 2026-12-17
+    (016b757). A module that reaches Yahoo at import is now a collection error naming the module.
+    """
+    import curl_cffi.requests as cr
+    real = cr.Session.request
+
+    def _refuse(self, method, url, *args, **kwargs):
+        if "yahoo." in str(url):
+            raise YahooReachedInTest(f"a test module called Yahoo at import ({method} {str(url)[:80]}); "
+                                     "move the fetch into a test and patch it")
+        return real(self, method, url, *args, **kwargs)
+
+    with patch.object(cr.Session, "request", _refuse):
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _never_reach_yahoo(request):
     """
