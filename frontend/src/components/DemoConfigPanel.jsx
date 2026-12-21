@@ -42,7 +42,7 @@ export default function DemoConfigPanel() {
             </div>
           </div>}
       <div className="t-meta" style={{ marginTop: 6 }}>
-        LAST GOOD · {data.last_good_path} · {lg.valid ? `written ${sthlm(lg.written_at)}` : <span style={{ color: "var(--t-red)" }}>{lg.cause}</span>}
+        LAST GOOD · {data.last_good_path} · {lg.valid ? `last valid read ${sthlm(lg.last_valid_read)}` : <span style={{ color: "var(--t-red)" }}>{lg.cause}</span>}
       </div>
     </div>
   );

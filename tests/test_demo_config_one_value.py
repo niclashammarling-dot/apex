@@ -12,6 +12,7 @@ good config, so the levels are the file's last values, not the defaults.
 """
 import json
 import shutil
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -269,3 +270,23 @@ def test_the_starting_balance_reads_like_the_exits(paths):
         last_good.unlink()
         with pytest.raises(dc.DemoConfigUnavailable):
             dc.starting_balance()
+
+
+def test_the_copy_age_is_the_last_valid_read_refreshed_at_most_hourly(paths):
+    # 2026-12-21 (INDEX "APEX demo Test-tab age reads its last valid read"): the Test tab showed the copy's last change,
+    # so a file read fine every cycle could show a months-old copy. The roster's form (ticker_config, 12-03).
+    import os
+    import time
+    cfg, last_good = paths
+    cfg.write_text(json.dumps(_full()))
+    dc.get_demo_config()
+    old = time.time() - 2 * 3600
+    os.utime(last_good, (old, old))
+    dc.get_demo_config()                               # same content, two hours old: refreshed
+    assert time.time() - last_good.stat().st_mtime < 60
+    recent = time.time() - 600
+    os.utime(last_good, (recent, recent))
+    dc.get_demo_config()                               # ten minutes old: left alone
+    assert abs(last_good.stat().st_mtime - recent) < 1
+    lg = dc.state()["last_good"]
+    assert lg["valid"] and abs(datetime.fromisoformat(lg["last_valid_read"]).timestamp() - recent) < 1

@@ -17,6 +17,7 @@ Usage:
 import json
 import os
 import tempfile
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -55,6 +56,8 @@ _KEYS = [
 
 
 _LAST_GOOD_PATH = _CONFIG_PATH.with_name("demo_config.last_good.json")
+# The copy's age is the time since the last valid read, within this interval: ticker_config's value, one source (12-21).
+from backend.ticker_config import _TOUCH_EVERY_S  # noqa: E402
 
 
 class DemoConfigUnavailable(RuntimeError):
@@ -119,9 +122,13 @@ def _read(path: Path) -> dict:
 
 
 def _keep_last_good(cfg: dict) -> None:
-    """The last good copy's one writer: a valid read of the file, written only when it differs from the copy."""
+    """The last good copy's one writer: a valid read of the file, written only when it differs from the copy; otherwise
+    its mtime is refreshed at most hourly, so the age the Test tab shows is the time since the last valid read, not the
+    last change (2026-12-21, the roster's form; found 2026-12-03)."""
     try:
         if _LAST_GOOD_PATH.exists() and json.loads(_LAST_GOOD_PATH.read_text()) == cfg:
+            if time.time() - _LAST_GOOD_PATH.stat().st_mtime >= _TOUCH_EVERY_S:
+                os.utime(_LAST_GOOD_PATH)
             return
     except (OSError, ValueError):
         pass                                          # an unreadable copy is replaced by this valid read
@@ -180,10 +187,10 @@ def state() -> dict:
         file = {"available": False, "cause": str(e), "keys": 0}
     try:
         _read(_LAST_GOOD_PATH)
-        written = datetime.fromtimestamp(_LAST_GOOD_PATH.stat().st_mtime, UTC).isoformat()
-        last_good = {"valid": True, "written_at": written, "cause": None}
+        read_at = datetime.fromtimestamp(_LAST_GOOD_PATH.stat().st_mtime, UTC).isoformat()
+        last_good = {"valid": True, "last_valid_read": read_at, "cause": None}
     except _Unreadable as e:
-        last_good = {"valid": False, "written_at": None, "cause": str(e)}
+        last_good = {"valid": False, "last_valid_read": None, "cause": str(e)}
     exits = "file" if file["available"] else "last_good" if last_good["valid"] else "halted"
     return {**out, **file, "last_good": last_good, "exits": exits}
 
