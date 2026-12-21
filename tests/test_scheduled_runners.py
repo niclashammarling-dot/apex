@@ -49,3 +49,18 @@ def test_audit_publish_fires_at_noon_every_day_and_runs_the_midday_script():
     assert args.endswith("/home/promenix/apex/scripts/audit_publish.sh")
     sh = (REPO / "scripts" / "audit_publish.sh").read_text()
     assert "-m audit.publish_state --midday" in sh and "end: rc=" in sh
+
+
+def test_t7_monthly_read_fires_weekdays_at_2250_and_runs_the_read_with_its_due_guard():
+    """R028 (Niclas 2026-11-10): the T7 monthly read runs in the evening after the other jobs (the evening audit
+    22:33), weekdays, through the read's own due guard; the task decides nothing."""
+    root = _root("APEX-T7-monthly-read.xml")
+    trig = root.find("t:Triggers/t:CalendarTrigger", NS)
+    assert trig.findtext("t:StartBoundary", namespaces=NS).endswith("T22:50:00")
+    days = {e.tag.split("}")[1] for e in trig.find("t:ScheduleByWeek/t:DaysOfWeek", NS)}
+    assert days == {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday"}
+    assert root.findtext("t:Settings/t:StartWhenAvailable", namespaces=NS) == "true"
+    args = root.findtext("t:Actions/t:Exec/t:Arguments", namespaces=NS)
+    assert args.endswith("/home/promenix/apex/scripts/t7_monthly_read.sh")
+    sh = (REPO / "scripts" / "t7_monthly_read.sh").read_text()
+    assert "-m backend.backtest.rejected_candidates_2026_10" in sh and "--if-due" in sh and "end: rc=" in sh

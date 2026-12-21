@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>APEX T7 monthly read (2026-12-21; R028, Niclas 2026-11-10: automate the run, not the decision, in the evening after the other jobs). At 22:50 Stockholm on weekdays scripts/t7_monthly_read.sh runs rejected_candidates_2026_10 --if-due: its due guard reads the oldest passed month with no archive, else the current month from the 20th, and writes data/t7_reads/YYYY-MM.json; other evenings it prints not due. Listed in audit/CHECKS.md Scheduled runners. A missed run: audit/bundle.py monthly_items (TODO from the 20th, WARNING once the month has passed). Recovery: delete this task; the read runs by hand as before 2026-12-21.</Description>
+    <URI>\APEX T7 monthly read</URI>
+  </RegistrationInfo>
+  <Principals>
+    <Principal id="Author">
+      <UserId>S-1-5-21-1373519885-1135261235-1213761684-1003</UserId>
+      <LogonType>InteractiveToken</LogonType>
+    </Principal>
+  </Principals>
+  <Settings>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT1H</ExecutionTimeLimit>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <WakeToRun>true</WakeToRun>
+    <IdleSettings>
+      <Duration>PT10M</Duration>
+      <WaitTimeout>PT1H</WaitTimeout>
+      <StopOnIdleEnd>true</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>
+  </Settings>
+  <Triggers>
+    <CalendarTrigger>
+      <StartBoundary>2026-12-21T22:50:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByWeek>
+        <DaysOfWeek>
+          <Monday />
+          <Tuesday />
+          <Wednesday />
+          <Thursday />
+          <Friday />
+        </DaysOfWeek>
+        <WeeksInterval>1</WeeksInterval>
+      </ScheduleByWeek>
+    </CalendarTrigger>
+  </Triggers>
+  <Actions Context="Author">
+    <Exec>
+      <Command>C:\Windows\System32\wscript.exe</Command>
+      <Arguments>C:\Users\Nix\apex-launch\run_hidden.vbs wsl.exe -d Ubuntu -u promenix -- /home/promenix/apex/scripts/t7_monthly_read.sh</Arguments>
+    </Exec>
+  </Actions>
+</Task>

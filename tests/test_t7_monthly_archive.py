@@ -157,3 +157,27 @@ def test_the_writer_keeps_numpy_booleans_booleans_for_the_bundle(tmp_path):
     assert back["controls"]["negative_valid"] is True and back["t7_line"]["m9_looks"]["count"] == 6
     items = bundle._t7_month_items("2026-12", back, None, str(path))
     assert not any("not valid" in i["text"] for i in items), items
+
+
+def test_due_month_reads_a_passed_month_first_then_the_current_from_the_20th(tmp_path):
+    """R028's due guard: nothing before the 20th, the current month from it, none once archived, and an unfiled passed
+    month before the current one (read late; the file is that month's)."""
+    assert rc.due_month("2026-12-19", tmp_path) is None
+    assert rc.due_month("2026-12-20", tmp_path) == "2026-12"
+    _plant(tmp_path, "2026-12", {"read_date": "2026-12-18"})
+    assert rc.due_month("2026-12-28", tmp_path) is None
+    assert rc.due_month("2027-01-05", tmp_path) is None
+    assert rc.due_month("2027-02-03", tmp_path) == "2027-01"        # January passed unread
+    _plant(tmp_path, "2027-01", {"read_date": "2027-01-20"})
+    assert rc.due_month("2027-02-21", tmp_path) == "2027-02"
+    assert rc.due_month("2026-11-25", tmp_path) is None             # before T7_MONTHLY_START
+
+
+def test_if_due_runs_nothing_when_not_due_and_archives_the_due_month(tmp_path, monkeypatch):
+    monkeypatch.setattr(rc, "T7_READS", tmp_path)
+    monkeypatch.setattr(rc, "due_month", lambda today, d: None)
+    monkeypatch.setattr(rc, "dated_window", lambda end: pytest.fail("not due: nothing may run"))
+    assert rc.main([str(tmp_path / "o.json"), "--end", "latest", "--if-due"]) == 0
+    monkeypatch.setattr(rc, "due_month", lambda today, d: "2026-11")
+    _plant(tmp_path, "2026-11", {"read_date": "2026-11-20"})          # the archive check sees the due month
+    assert rc.main([str(tmp_path / "o.json"), "--end", "latest", "--if-due"]) == 2

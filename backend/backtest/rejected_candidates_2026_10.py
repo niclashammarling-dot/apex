@@ -496,6 +496,24 @@ def producer(argv: list[str], why: str) -> dict:
             "pushed": subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", "origin/master"], cwd=root).returncode == 0}
 
 
+def due_month(today: str, reads_dir: Path) -> str | None:
+    """R028's due guard (Niclas 2026-11-10: automate the run, not the decision): the month whose read is due today,
+    or None. The bundle's rule (audit/bundle.py monthly_items) read forward: the oldest passed month from
+    T7_MONTHLY_START with no archive first (read late, the file is that month's), else the current month from the
+    T7_DUE_DAY-th when it has none. `today` is the New York date, as read_date is."""
+    from audit.bundle import T7_DUE_DAY, T7_MONTHLY_START
+    current = today[:7]
+    y, m = map(int, T7_MONTHLY_START.split("-"))
+    while f"{y:04d}-{m:02d}" < current:
+        month = f"{y:04d}-{m:02d}"
+        if not (reads_dir / f"{month}.json").exists():
+            return month
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    if current >= T7_MONTHLY_START and int(today[8:10]) >= T7_DUE_DAY and not (reads_dir / f"{current}.json").exists():
+        return current
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("out", type=Path)
@@ -510,7 +528,17 @@ def main(argv: list[str] | None = None) -> int:
                     help="also write data/t7_reads/YYYY-MM.json for the read's month (refused if it exists)")
     ap.add_argument("--month", default="", help="with --archive: the month the file is for (YYYY-MM), for a month "
                                                 "that passed unread; default the read's own month")
+    ap.add_argument("--if-due", action="store_true",
+                    help="R028's scheduled run: --archive for the month due_month() names, else print 'not due' and exit 0")
     a = ap.parse_args(argv)
+    if a.if_due:
+        due = due_month(datetime.now(ZoneInfo("America/New_York")).date().isoformat(), T7_READS)
+        if due is None:
+            print("T7 monthly read: not due (archived, or before the due day)", flush=True)
+            return 0
+        a.archive = True
+        a.month = due
+        print(f"T7 monthly read: due for {due}", flush=True)
     argv_used = list(argv if argv is not None else sys.argv[1:])
     t0 = time.time()
     month = a.month or datetime.now(ZoneInfo("America/New_York")).date().isoformat()[:7]
