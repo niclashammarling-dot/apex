@@ -58,6 +58,9 @@ finish() {  # $1 rc, $2 selection text, $3 ratchet rc
 # A test that stops for 5 minutes writes every thread's stack into the log (2026-12-16: two 40-minute hangs at 96 %
 # were blind until a rerun with this set named yf.download). Kept if the caller set PYTEST_ADDOPTS.
 export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:--o faulthandler_timeout=300}"
+rw_gate() {  # $1 base: the reader-writer gate (a), 2026-12-21, as CI runs it after the ratchet; a failure counts as the ratchet's
+    "$py" -m audit.reader_writer --base "$1" > "$logdir/ci_local_reader_writer.out" 2>&1 || { rrc=1; grep -E '^FAIL' "$logdir/ci_local_reader_writer.out" >&2; }
+}
 run_full() {  # $1 change-gate base
     "$py" -m pytest -q -rsfE -p no:cacheprovider \
         > "$out" 2>&1 < /dev/null \
@@ -66,6 +69,7 @@ run_full() {  # $1 change-gate base
     rrc=0
     "$py" -m tests.coverage.ratchet check --seen "$logdir/ci_local_seen.json" --base "$1" > "$logdir/ci_local_ratchet.out" 2>&1 || rrc=$?
     grep -E '^(FAIL|RATCHET)' "$logdir/ci_local_ratchet.out" >&2
+    rw_gate "$1"
     [ -s "$logdir/callmap.json.tmp" ] && mv "$logdir/callmap.json.tmp" "$logdir/callmap.json"
 }
 case "$mode" in
@@ -111,6 +115,7 @@ case "$mode" in
         rrc=0
         "$py" -m tests.coverage.ratchet check --changed --seen "$seen" --base "$base" > "$logdir/ci_local_ratchet.out" 2>&1 || rrc=$?
         grep -E '^(FAIL|RATCHET)' "$logdir/ci_local_ratchet.out" >&2
+        rw_gate "$base"
         finish "$prc" "selected $n" "$rrc"; exit $? ;;
     *)
         echo "Usage: scripts/ci_local.sh --changed BASE [--no-full] | --full [BASE]" >&2; exit 2 ;;

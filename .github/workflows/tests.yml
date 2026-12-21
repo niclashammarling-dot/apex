@@ -72,7 +72,7 @@ jobs:
           grep -E '^(FAILED|ERROR) ' pytest.out | head -50 | sed 's/^/::error title=pytest::/'
           exit $status
 
-      - name: Function ratchet and change gate
+      - name: Function ratchet, change gate and reader-writer gate
         # tests/coverage/ratchet.py (2026-11-07, the every-object-tested rule): a new or regressed untested
         # money-path function fails, the baseline only shrinks, and a baseline function edited without a test
         # fails. Base: the branch's merge-base with master; on master, the commit before the push.
@@ -86,6 +86,9 @@ jobs:
           fi
           echo "change gate base: $BASE"
           python -m tests.coverage.ratchet check --seen seen.json --base "$BASE"
+          # Reader-writer gate (a), 2026-12-21: a writer removed since BASE fails while a reader remains
+          # (audit/reader_writer.py; founding case 0b4f32d's etf_consecutive_days).
+          python -m audit.reader_writer --base "$BASE"
 
       # tests/test_exit_parity.py is EXIT_PARITY.md test 1a and its consumer is
       # this job. Its inputs are frozen (tests/fixtures/exit_parity_cases.json),

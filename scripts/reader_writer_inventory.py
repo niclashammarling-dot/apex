@@ -33,7 +33,6 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -41,9 +40,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 WHY = "raw/notes/2026-11/2026-11-02-apex-saturday-scopes-11-07.md"   # § 12 (producer block, vault DATA-PROVENANCE)
 PY_DIRS = ("backend", "audit")
-READ_DIRS = ("backend", "audit", "scripts", "frontend/src")
 IDENT = re.compile(r"^[a-z_][a-z0-9_]*$")
 # Inventory A's definitions live in audit/reader_writer.py since 2026-12-18 (the CI test reads the same ones).
+import audit.reader_writer as _rw  # noqa: E402  (B since 2026-12-21)
 from audit.reader_writer import JS, NOT_API, backend_universe, frontend_defined, frontend_reads, inventory_a  # noqa: E402,F401
 
 
@@ -64,66 +63,12 @@ def schema_columns(extra_sql: str = "") -> dict[str, set[str]]:
     return cols
 
 
-def _write_spans(text: str) -> list[str]:
-    """Column-bearing text of write contexts in a Python file: CREATE/ALTER/INSERT constants, UPDATE SET lists,
-    _add_column_if_missing(...) calls."""
-    spans = []
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
-        return spans
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Constant) and isinstance(n.value, str):
-            s = n.value.strip()
-            head = s[:12].upper()
-            if head.startswith(("CREATE", "ALTER", "INSERT")):
-                spans.append(s)
-            elif head.startswith("UPDATE"):
-                m = re.search(r"\bSET\b(.*?)(\bWHERE\b|$)", s, re.S | re.I)
-                if m:
-                    spans.append(m.group(1))
-        elif isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", "")) == "_add_column_if_missing":
-            spans.append(ast.get_source_segment(text, n) or "")
-    return spans
-
-
 def inventory_b1(cols: dict[str, set[str]]) -> dict[str, list[str]]:
-    total, written = defaultdict(int), defaultdict(int)
-    allcols = set().union(*cols.values())
-    pat = re.compile(r"\b(" + "|".join(sorted(map(re.escape, allcols), key=len, reverse=True)) + r")\b")
-    for d in READ_DIRS:
-        for p in (ROOT / d).rglob("*"):
-            if p.suffix not in (".py", ".js", ".jsx") or "node_modules" in p.parts or p.resolve() == Path(__file__).resolve():
-                continue
-            text = p.read_text(errors="replace")
-            for m in pat.finditer(text):
-                total[m.group(1)] += 1
-            if p.suffix == ".py":
-                for span in _write_spans(text):
-                    for m in pat.finditer(span):
-                        written[m.group(1)] += 1
-    out = {}
-    for t, cs in sorted(cols.items()):
-        if t.startswith("sqlite_"):
-            continue
-        cand = sorted(c for c in cs if total[c] - written[c] <= 0)
-        if cand:
-            out[t] = cand
-    return out
+    return _rw.inventory_b1(cols)
 
 
 def inventory_b2() -> dict[str, list[str]]:
-    names = sorted(p.name for p in (ROOT / "data").iterdir() if p.is_file() and not p.name.endswith(("-shm", "-wal")))
-    refs = defaultdict(list)
-    for d in READ_DIRS + ("tests",):
-        for p in (ROOT / d).rglob("*"):
-            if p.suffix not in (".py", ".js", ".jsx", ".ps1", ".bat") or "node_modules" in p.parts:
-                continue
-            text = p.read_text(errors="replace")
-            for n in names:
-                if n in text:
-                    refs[n].append(str(p.relative_to(ROOT)))
-    return {n: refs.get(n, []) for n in names}
+    return _rw.inventory_b2()
 
 
 def main(out: str) -> int:
