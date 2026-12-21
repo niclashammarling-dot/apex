@@ -207,3 +207,15 @@ def test_the_real_history_fires_in_july_and_august_and_not_september_to_november
         cs.check36(today=day)
         fired[day.month] = sorted(f[4].split(":")[0] for f in core.findings if f[0] == 36 and "data shortfall" in f[4])
     assert fired == {7: ["demo", "live"], 8: ["demo", "live"], 9: [], 10: [], 11: []}, fired
+
+
+def test_unusual_calls_before_the_options_market_traded_is_not_a_shortfall():
+    # Saturday 12-19 Inkommet 8: every demo "no volume today" fail sat 6-26 minutes after the open, the session's first
+    # cycle; later cycles read real volume. Fails on the parent: [3, 3].
+    nv = {"unusual_calls": {"pass": False, "reason": "no volume today", "call_vol": 0, "n_contracts_today": 0}}
+    rows = [(f"2026-12-0{d}T14:36:31+00:00", "T", json.dumps(nv)) for d in (1, 2, 3)]          # 09:36 ET
+    assert cs._c36_shortfalls(rows) == {}
+    late = [("2026-12-04T17:36:00+00:00", "T", json.dumps(nv))]                                 # 12:36 ET: no volume all morning
+    assert cs._c36_shortfalls(rows + late) == {"unusual_calls": [1, 1]}
+    traded = {"unusual_calls": {"pass": False, "reason": "no volume today", "n_contracts_today": 4}}
+    assert cs._c36_shortfalls([("2026-12-07T14:36:00+00:00", "T", json.dumps(traded))]) == {"unusual_calls": [1, 1]}

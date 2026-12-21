@@ -1732,6 +1732,13 @@
       "tier": "ops",
       "source": "Demo wallet in-session class (2026-12-21): the executing gate row precedes its trade by 6-24 s (probe on the copy of production, 10-13..10-15 rows); 600 s admits that with margin and refuses a gate row from another decision (the test's 90-minute row). On production all 35 closed demo trades since signal_ts was recorded (2026-10-10) matched.",
       "date": "2026-12-21"
+    },
+    "audit/checks_sector.py::_C36_OPEN_GRACE_MIN": {
+      "value": 30,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Saturday 12-19 Inkommet 8 (the Monday 12-21 order's row 8): scripts/first_cycle_unusual_calls_probe.py on the production copy 2026-12-21 found every demo unusual_calls 'no volume today' fail (13 rows, 2026-11-16..12-14) at 6-26 minutes after the 09:30 ET open with 0 contracts; the gate cycles every 20 minutes, so 30 covers the first cycle and the second's start, and a fail later than that still counts.",
+      "date": "2026-12-21"
     }
   }
 }

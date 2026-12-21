@@ -221,6 +221,22 @@ _C36_MEASURE = {"put_call_ratio": "pc_ratio", "unusual_calls": "cv_ratio", "volu
 _C36_SHORT = re.compile(r"\bonly \d+|\bno (?:volume|data|history|bars|options)\b|insufficient|not enough|"
                         r"too few|short history|unavailable", re.I)
 _C36_SHORT_SHARE = 0.5
+# unusual_calls before the options market has traded (2026-12-21, Saturday 12-19 Inkommet 8; the class of CHECK 92's
+# first-cycle alert): a "no volume today" fail with 0 contracts within this many minutes of the 09:30 ET open measured a
+# session that had not started, not a leg starved of data. Probe scripts/first_cycle_unusual_calls_probe.py: every such
+# demo row from 2026-11-16 to 2026-12-14 at 6-26 minutes after the open, the gate cycling every 20.
+_C36_OPEN_GRACE_MIN = 30
+
+
+def _c36_before_options_trade(ts, name: str, r: dict) -> bool:
+    """An unusual_calls fail read before the session's options had traded (_C36_OPEN_GRACE_MIN)."""
+    if name != "unusual_calls" or r.get("reason") != "no volume today" or r.get("n_contracts_today") not in (0, None):
+        return False
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+    t = datetime.fromisoformat(str(ts))
+    t = (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).astimezone(ZoneInfo("America/New_York"))   # stored UTC
+    return 0 <= (t - t.replace(hour=9, minute=30, second=0, microsecond=0)).total_seconds() / 60 < _C36_OPEN_GRACE_MIN
 
 
 def _c36_shortfalls(rows) -> dict:
@@ -228,7 +244,9 @@ def _c36_shortfalls(rows) -> dict:
 
     A shortfall is a fail that measured nothing: the sub-check's compared value is absent, or its reason says the
     data ran short ("only 8 trading days", "no volume today"). Founding case: VA's short-history return silenced the
-    leg on 62 % and 75 % of `signals` rows in July and August 2026 while the pass rate read 22 %, above the floor."""
+    leg on 62 % and 75 % of `signals` rows in July and August 2026 while the pass rate read 22 %, above the floor.
+    An unusual_calls fail before the options market traded (_c36_before_options_trade) is neither: the first
+    evaluation of a day is the session's first cycle, and its "no volume today" is the clock, not the data."""
     first: dict = {}
     for ts, ticker, raw in rows:
         key = (ticker, str(ts)[:10])
@@ -239,11 +257,13 @@ def _c36_shortfalls(rows) -> dict:
         except Exception:
             continue
         if isinstance(checks, dict):
-            first[key] = checks
+            first[key] = (ts, checks)
     out: dict = {}
-    for checks in first.values():
+    for ts, checks in first.values():
         for name, r in checks.items():
             if not isinstance(r, dict) or r.get("pass") or "error" in r:
+                continue
+            if _c36_before_options_trade(ts, name, r):
                 continue
             c = out.setdefault(name, [0, 0])
             c[0] += 1
