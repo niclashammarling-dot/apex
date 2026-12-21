@@ -113,6 +113,9 @@ def update(findings: list, night: str, path: Path | None = None) -> dict:
         k = _standing(items, base)
         if k is None:
             k = f"{base}|{night}"
+            n = 2
+            while k in items:                          # cleared and back on the same day (two runs a day, 2026-12-21)
+                k, n = f"{base}|{night}#{n}", n + 1
             items[k] = {"base": base, "check": f[0], "name": f[1], "where": f[3], "text": f[4],
                         "first_seen": night, "nights": [night], "cleared": None, "disposition": None}
         else:
@@ -125,8 +128,12 @@ def update(findings: list, night: str, path: Path | None = None) -> dict:
             if d and d.get("action") == "dated" and d.get("date") and d["date"] < night:
                 it.setdefault("history", []).append(dict(d, reopened=night))
                 it["disposition"] = None
+    # A later run without it clears it, the same day included: two runs a day from 2026-12-21 (12:00 and 22:33
+    # Stockholm), so a CRITICAL in the noon run that the evening run no longer carries is cleared that day. Until then
+    # `nights[-1] < night`: one run per ET date, so a run on the same date was the same run replayed. `nights` keeps its
+    # key (the bundle reads it) and holds ET dates, days in the honest sense (Niclas 2026-12-21: "dygn").
     for k, it in items.items():
-        if it.get("cleared") is None and it.get("base") not in tonight and it["nights"] and it["nights"][-1] < night:
+        if it.get("cleared") is None and it.get("base") not in tonight and it["nights"] and it["nights"][-1] <= night:
             it["cleared"] = night
     led["updated"] = night
     save(led, path)

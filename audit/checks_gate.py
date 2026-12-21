@@ -2808,6 +2808,48 @@ def check105(db=None, now=None) -> None:
          f"{len(unfinished)} unfinished")
 
 
+# ── CHECK 111 — Midday audit run ─────────────────────────────────────────────
+_C111_SINCE = "2026-12-21"   # first day of the Windows task "APEX audit publish"
+_C111_DAYS = 7
+
+
+def check111(today: date | None = None) -> None:
+    """
+    The midday audit run happened and succeeded on every day of the last week (2026-12-21; riktning 2026-12-20,
+    Niclas: "Det räcker med 2: kl 12 och 22:33"). The Windows task "APEX audit publish" runs scripts/audit_publish.sh
+    at 12:00 Stockholm every day, weekends included, and the script writes logs/audit_publish_<date>.log with a
+    final `end: rc=N` line. Same pattern as CHECK 82's cycle-watch log: a later run reads the earlier days, so a
+    task that was unregistered, failed or did not start shows at the next run of either kind.
+
+      WARNING  a day from _C111_SINCE to yesterday (Stockholm) with no log, or with no `end: rc=0` line
+
+    Today is not judged (before 12:00 the run is not due). The opener's reader of the same gap is vault
+    layer_gate.py, which reads a newest published day older than yesterday as stale.
+    """
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    name = "Midday audit run"
+    today = today or datetime.now(ZoneInfo("Europe/Stockholm")).date()
+    days = [today - timedelta(days=i) for i in range(_C111_DAYS, 0, -1)]
+    days = [d for d in days if d.isoformat() >= _C111_SINCE]
+    if not days:
+        nothing_to_judge(111, name, "audit/checks_gate.py:_C111_SINCE", "no day due since the task's first day")
+        return
+    for d in days:
+        log = REPO / "logs" / f"audit_publish_{d.isoformat()}.log"
+        text = log.read_text(errors="replace") if log.exists() else ""
+        ends = re.findall(r"end: rc=(\d+)", text)
+        if not text:
+            flag(111, name, "WARNING", "scripts/windows/APEX-audit-publish.xml",
+                 f"{d}: no midday audit run (no logs/{log.name}) — task unregistered or failing, or the PC was off; "
+                 f"a fix that day showed first at the evening run, or on Monday after a weekend")
+        elif "0" not in ends:
+            flag(111, name, "WARNING", "scripts/audit_publish.sh",
+                 f"{d}: the midday audit run did not succeed (rc {', '.join(ends) or 'never written: killed or hung'}); "
+                 f"see logs/{log.name}")
+    return  # clean: every due day has a run ending rc=0 (or a WARNING above names the day)
+
+
 def run() -> None:
     check24()
     check25()
@@ -2841,3 +2883,4 @@ def run() -> None:
     check101()
     check102()
     check105()
+    check111()

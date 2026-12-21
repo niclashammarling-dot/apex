@@ -173,7 +173,7 @@ def test_publish_main_writes_the_ledger_after_routing_and_before_the_bundle(monk
     """The order is the property: a bundle built before the ledger write would miss tonight's CRITICALs."""
     from audit import publish_state as ps
     order = []
-    for name in ("write_fill_reconcile", "run_checks", "stamp_alert_channel", "route_criticals",
+    for name in ("write_fill_reconcile", "run_checks", "stamp_alert_channel", "stamp_run", "route_criticals",
                  "write_critical_ledger", "publish_bundle", "check_watcher_ran"):
         monkeypatch.setattr(ps, name, (lambda n: lambda *a, **k: order.append(n))(name))
     monkeypatch.setattr(ps, "push_state", lambda: order.append("push_state") or "abcdef123456")
@@ -181,6 +181,39 @@ def test_publish_main_writes_the_ledger_after_routing_and_before_the_bundle(monk
     assert ps.main() == 0
     assert order.index("route_criticals") < order.index("write_critical_ledger") < order.index("publish_bundle")
     assert not hasattr(ps, "check_ci_liveness") and not hasattr(ps, "_liveness_due")   # retired by R161 (a), 2026-11-29
+
+
+def test_the_midday_run_stamps_itself_and_skips_the_evening_only_steps(monkeypatch, capsys):
+    """2026-12-21 (riktning 12-20, Niclas: "Det räcker med 2: kl 12 och 22:33"): the noon run publishes and writes the
+    ledger, but a Friday noon run must not build the weekend bundle before the session, and the counter-watch reads the
+    08:45 ET watcher, which has not run at 06:00 ET."""
+    from audit import publish_state as ps
+    order = []
+    for name in ("write_fill_reconcile", "run_checks", "stamp_alert_channel", "route_criticals",
+                 "write_critical_ledger", "publish_bundle", "check_watcher_ran"):
+        monkeypatch.setattr(ps, name, (lambda n: lambda *a, **k: order.append(n))(name))
+    monkeypatch.setattr(ps, "stamp_run", lambda kind: order.append(f"stamp_run:{kind}"))
+    monkeypatch.setattr(ps, "push_state", lambda: order.append("push_state") or "abcdef123456")
+    assert ps.main(["--midday"]) == 0
+    assert "stamp_run:midday" in order and "write_critical_ledger" in order
+    assert "publish_bundle" not in order and "check_watcher_ran" not in order
+    assert "(midday run)" in capsys.readouterr().out
+    order.clear()
+    assert ps.main([]) == 0
+    assert "stamp_run:evening" in order and "publish_bundle" in order and "check_watcher_ran" in order
+
+
+def test_a_critical_gone_at_the_evening_run_clears_the_same_day_and_a_return_is_a_new_episode(tmp_path):
+    """Two runs a day from 2026-12-21: noon carries it, the evening run does not -> cleared that day; back at the next
+    noon on the same ET date -> a new episode with its own key (no collision with the cleared one)."""
+    p = tmp_path / "ledger.json"
+    cl.update([C81], "2026-12-21", p)            # noon
+    led = cl.update([], "2026-12-21", p)         # evening, fixed in between
+    k = "81|backend/gate/l6_review.py:_fail_closed|2026-12-21"
+    assert led["items"][k]["cleared"] == "2026-12-21"
+    led = cl.update([C81], "2026-12-21", p)      # back on the same day (a replay or a third run)
+    assert led["items"][k]["cleared"] == "2026-12-21"
+    assert led["items"][k + "#2"]["cleared"] is None and led["items"][k + "#2"]["nights"] == ["2026-12-21"]
 
 
 def test_publish_line_counts_only_undisposed_episodes_as_open(tmp_path, monkeypatch, capsys):

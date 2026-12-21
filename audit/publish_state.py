@@ -13,6 +13,17 @@ The reverse-direction liveness alert (origin/master's newest CI nightly report o
 2026-06-27, so it mailed weekly with nothing to act on; its CI twin, CHECK 73, was retired by R011, which writes the gap
 as accepted while the account is paper. If the CI audit is re-enabled, its liveness watch is rebuilt with it.
 
+Two runs a day from 2026-12-21 (riktning 2026-12-20, Niclas: "Det räcker med 2: kl 12 och 22:33"; vault, the
+Saturday 12-19 order's Inkommet 9, placed in the Monday 12-21 order's Inkommet 1): 22:33 Stockholm from the backend
+scheduler on weekdays (16:33 ET, unchanged), and `--midday` at 12:00 Stockholm every day from the Windows task
+"APEX audit publish" (scripts/audit_publish.sh, scripts/windows/APEX-audit-publish.xml), so a fix shows the next noon
+instead of the next weekday evening. The noon run stamps `run: midday` and skips the two evening-only steps: the weekend
+bundle (built on the week's last session, which a Friday noon run would build before the session) and the heartbeat
+counter-watch (it reads the 08:45 ET watcher, which has not run at 06:00 ET). Readers count days, not runs: a day is
+an ET date, its state its newest run (vault layer_gate.by_day; critical_ledger.update per ET date).
+
+Usage: python -m audit.publish_state [--midday]
+
 Stdlib + git only on the publish path. Exit non-zero on any failure so the
 scheduler logs it.
 """
@@ -249,6 +260,14 @@ def publish_bundle(now: datetime | None = None) -> None:
         print(f"(weekend bundle dispatch failed: {e})", file=sys.stderr)
 
 
+def stamp_run(kind: str) -> None:
+    """Which run this is, `evening` (the backend's 16:33 ET job) or `midday` (the 12:00 Stockholm task)."""
+    import json
+    payload = json.loads(STATE_FILE.read_text())
+    payload["run"] = kind
+    STATE_FILE.write_text(json.dumps(payload, indent=1))
+
+
 def write_critical_ledger(night: str | None = None) -> None:
     """Every CRITICAL of tonight's run into the ledger the weekend bundle opens with (2026-11-21, audit/critical_ledger.py):
     before publish_bundle, so a Friday bundle carries every CRITICAL of the week, cleared or standing. A failure is
@@ -279,14 +298,23 @@ def write_fill_reconcile() -> None:
         print(f"(fill reconcile failed: {e!r})", file=sys.stderr)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(prog="python -m audit.publish_state")
+    ap.add_argument("--midday", action="store_true",
+                    help="the 12:00 Stockholm run: stamps run=midday, skips the weekend bundle and the counter-watch")
+    args = ap.parse_args([] if argv is None else argv)
     write_fill_reconcile()
     run_checks()
     stamp_alert_channel()
+    stamp_run("midday" if args.midday else "evening")
     commit = push_state()
-    print(f"Published {STATE_FILE.relative_to(REPO)} → origin/{BRANCH} @ {commit[:8]}")
+    print(f"Published {STATE_FILE.relative_to(REPO)} → origin/{BRANCH} @ {commit[:8]} ({'midday' if args.midday else 'evening'} run)")
     route_criticals()
     write_critical_ledger()
+    if args.midday:
+        print("Midday run: weekend bundle and watcher counter-check are evening-only, skipped")
+        return 0
     try:
         publish_bundle()
     except Exception as e:  # the bundle must never mask the publish result
@@ -302,7 +330,7 @@ def main() -> int:
 
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        sys.exit(main(sys.argv[1:]))
     except Exception as e:
         print(f"publish_state failed: {e}", file=sys.stderr)
         sys.exit(1)
