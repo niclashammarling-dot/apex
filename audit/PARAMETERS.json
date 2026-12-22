@@ -1993,6 +1993,88 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: both books' l1_eligibility_vix_max. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-22"
+    },
+    "backend/backtest/industries_2026_12.py::SPLIT": {
+      "value": 2000,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: the year E2's two eras part, before the first of the seven windows. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/industries_2026_12.py::BLOCK_YEARS": {
+      "value": 4,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: the reading windows' length. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/industries_2026_12.py::FORMATION": {
+      "value": [
+        21,
+        63,
+        126,
+        252
+      ],
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: one, three, six and twelve months of sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/industries_2026_12.py::HOLD": {
+      "value": 21,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: a month of sessions, non-overlapping. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/industries_2026_12.py::SUBSET": {
+      "value": 11,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: as many as the active sectors. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/industries_2026_12.py::PICK": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: three of eleven. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/industries_2026_12.py::SUBSETS": {
+      "value": 300,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: random choices of eleven industries. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/industries_2026_12.py::WIDE_PICK": {
+      "value": 13,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: the same share of 49 as three of eleven. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/industries_2026_12.py::LEAD": {
+      "value": 126,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: E3's formation, six months. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/industries_2026_12.py::YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: sessions in a year. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/industries_2026_12.py::SEED": {
+      "value": 20261222,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: the day's date. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
     }
   }
 }
