@@ -1,32 +1,34 @@
 import React, { useState, useEffect } from "react";
 import {
-  LineChart, Line, XAxis, YAxis, Tooltip,
+  CartesianGrid, LineChart, Line, XAxis, YAxis, Tooltip,
   ResponsiveContainer, ReferenceLine,
 } from "recharts";
+import { AXIS_LINE, AXIS_TEXT, GRID, TOOLTIP_BOX, dateLabel, dateTicks, evenAxis, tint } from "../chartStyle.js";
 
+// Fifteen sectors on eight colours, each solid or dashed: eight is as many as stay apart on this background (measured
+// 2026-12-22 with the dataviz palette check, colour-blind reading included; the fifteen hues before gave Industrials,
+// Defense and RealEstate three neighbouring pinks). A dashed sector shares its colour with a solid one beside it.
 const SECTOR_COLORS = {
-  Financials:      "#ff3355",
-  Communication:   "#ff7722",
-  Energy:          "#ffaa00",
-  ConsumerStaples: "#aacc11",
-  Semiconductors:  "#77cc00",
-  Utilities:       "#22bb55",
-  Healthcare:      "#00ccaa",
-  ConsumerDisc:    "#00aaee",
-  Technology:      "#4477ff",
-  Materials:       "#8844ff",
-  Industrials:     "#cc44ee",
-  Defense:         "#ee44cc",
-  RealEstate:      "#ff44aa",
-  Homebuilders:    "#bb8844",
-  Transportation:  "#88aacc",
+  Technology:      "#338ced",
+  Semiconductors:  "#338ced",
+  Industrials:     "#e76624",
+  Defense:         "#e76624",
+  Healthcare:      "#00a888",
+  Utilities:       "#00a888",
+  Energy:          "#d28e05",
+  Materials:       "#d28e05",
+  ConsumerDisc:    "#e24d8b",
+  ConsumerStaples: "#e24d8b",
+  RealEstate:      "#0aac23",
+  Homebuilders:    "#0aac23",
+  Communication:   "#9887ef",
+  Transportation:  "#eb6263",
+  Financials:      "#eb6263",
 };
 
 const SECTOR_DASH = {
-  Communication: "5 3",
-  ConsumerDisc:  "5 3",
-  Materials:     "5 3",
-  Defense:       "5 3",
+  Semiconductors: "5 3", Defense: "5 3", Utilities: "5 3", Materials: "5 3",
+  ConsumerStaples: "5 3", Homebuilders: "5 3", Financials: "5 3",
 };
 
 const RANGES = [
@@ -39,28 +41,32 @@ const RANGES = [
   { label: "ALL", days: 0    },
 ];
 
-function formatTick(ts, days) {
-  const d = new Date(ts);
-  if (days === 0 || days > 365)
-    return d.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const DEFAULT_COLOR = "var(--t-text-3)";
+
+// The line as it is drawn, beside its name: the text itself stays in the text colour.
+function Key({ sector, off }) {
+  return (
+    <svg width="16" height="8" style={{ flexShrink: 0, opacity: off ? 0.4 : 1 }} aria-hidden="true">
+      <line x1="0" x2="16" y1="4" y2="4" stroke={SECTOR_COLORS[sector] ?? DEFAULT_COLOR} strokeWidth="2"
+            strokeDasharray={SECTOR_DASH[sector]} />
+    </svg>
+  );
 }
 
-function ChartTooltip({ active, payload, label }) {
+function ChartTooltip({ active, payload, label, intraday }) {
   if (!active || !payload?.length) return null;
-  const time = new Date(label).toLocaleString("en-US", {
-    month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
-  });
-  const sorted = [...payload].sort((a, b) => b.value - a.value);
+  const time = intraday
+    ? new Date(label).toLocaleString("sv-SE", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+    : String(label).slice(0, 10);
+  const sorted = payload.filter(p => p.value != null).sort((a, b) => b.value - a.value);
   return (
-    <div style={{
-      background: "var(--t-bg-3)", border: "1px solid var(--t-border)",
-      borderRadius: 4, padding: "10px 14px", fontFamily: "var(--mono)", fontSize: 12,
-    }}>
+    <div style={TOOLTIP_BOX}>
       <div className="t-meta" style={{ marginBottom: 6 }}>{time}</div>
       {sorted.map(p => (
-        <div key={p.dataKey} style={{ color: p.color, marginBottom: 2 }}>
-          {p.dataKey}: {p.value?.toFixed(3)}
+        <div key={p.dataKey} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
+          <Key sector={p.dataKey} />
+          <span style={{ flex: 1, color: "var(--t-text-2)" }}>{p.dataKey}</span>
+          <span style={{ marginLeft: 12 }}>{p.value.toFixed(2)}</span>
         </div>
       ))}
     </div>
@@ -78,6 +84,7 @@ export default function SectorRotation() {
       return saved ? new Set(JSON.parse(saved)) : new Set();
     } catch { return new Set(); }
   });
+  const [focus,         setFocus]      = useState(null);    // the sector under the pointer; the rest step back
   const [normalized,    setNormalized] = useState(false);
   const [thresholds,    setThresholds] = useState({});
   const [fallback,      setFallback]   = useState(null);   // backend sector_regime.TICKER_THRESHOLD_DEFAULT, served
@@ -120,7 +127,16 @@ export default function SectorRotation() {
   }
   const chartData = Object.values(tsMap).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
   const stride    = Math.max(1, Math.floor(chartData.length / 120));
-  const thinned   = chartData.filter((_, i) => i % stride === 0);
+  // the newest point is always drawn: it is the value the names above the chart carry
+  const thinned   = chartData.filter((_, i) => i % stride === 0 || i === chartData.length - 1);
+  const latest    = {};
+  for (const row of chartData) for (const s of sectors) if (row[s] != null) latest[s] = row[s];
+  const ranked    = [...sectors].sort((a, b) => latest[b] - latest[a]);
+  const shown     = sectors.filter(s => !hiddenSectors.has(s));
+  const limit     = normalized ? 1.0 : fallback;
+  const axis      = evenAxis([...thinned.flatMap(row => shown.map(s => row[s])), limit]);
+  const long      = days === 0 || days > 90;
+  const label     = ts => dateLabel(ts, long);
 
   function toggleSector(s) {
     setHidden(prev => {
@@ -226,23 +242,28 @@ export default function SectorRotation() {
         )}
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
-          {sectors.map(s => {
-            const color  = SECTOR_COLORS[s] ?? "var(--t-text-3)";
-            const dashed = !!SECTOR_DASH[s];
+          {ranked.map(s => {
             const hidden = hiddenSectors.has(s);
             return (
               <button
                 key={s}
                 onClick={() => toggleSector(s)}
+                onMouseEnter={() => setFocus(s)}
+                onMouseLeave={() => setFocus(null)}
+                title={hidden ? "Show" : "Hide"}
                 style={{
-                  fontFamily: "var(--mono)", fontSize: 10,
-                  padding: "2px 8px", borderRadius: 3, cursor: "pointer",
-                  border: `1px ${dashed ? "dashed" : "solid"} ${color}`,
-                  background: hidden ? "transparent" : `${color}22`,
-                  color: hidden ? "var(--t-text-3)" : color,
-                  opacity: hidden ? 0.45 : 1,
+                  display: "inline-flex", alignItems: "center", gap: 6,
+                  fontFamily: "var(--mono)", fontSize: 11,
+                  padding: "3px 8px", borderRadius: 3, cursor: "pointer",
+                  border: `1px solid ${focus === s ? "var(--t-text-2)" : "var(--t-border)"}`,
+                  background: focus === s ? tint("var(--t-text-2)") : "transparent",
+                  color: hidden ? "var(--t-text-3)" : "var(--t-text-2)",
                 }}
-              >{s}</button>
+              >
+                <Key sector={s} off={hidden} />
+                <span style={hidden ? { textDecoration: "line-through" } : undefined}>{s}</span>
+                <span style={{ color: hidden ? "var(--t-text-3)" : "var(--t-text-1)" }}>{latest[s].toFixed(2)}</span>
+              </button>
             );
           })}
         </div>
@@ -260,35 +281,30 @@ export default function SectorRotation() {
         )}
 
         {!loading && !error && thinned.length > 0 && (
-          <ResponsiveContainer width="100%" height={260}>
-            <LineChart data={thinned} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+          <ResponsiveContainer width="100%" height={280}>
+            <LineChart data={thinned} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
+              <CartesianGrid {...GRID} />
               <XAxis
-                dataKey="timestamp"
-                tickFormatter={ts => formatTick(ts, days)}
-                tick={{ fontFamily: "var(--mono)", fontSize: 10, fill: "var(--t-text-3)" }}
-                axisLine={false} tickLine={false}
-                interval="preserveStartEnd"
+                dataKey="timestamp" ticks={dateTicks(thinned.map(r => r.timestamp), label)} tickFormatter={label}
+                interval={0} tick={AXIS_TEXT} axisLine={AXIS_LINE} tickLine={false}
               />
-              <YAxis
-                domain={normalized ? [0.5, 1.5] : [0, 1]}
-                tick={{ fontFamily: "var(--mono)", fontSize: 10, fill: "var(--t-text-3)" }}
-                axisLine={false} tickLine={false}
-                tickFormatter={v => normalized ? `${v.toFixed(1)}×` : v.toFixed(1)}
-              />
-              <Tooltip content={<ChartTooltip />} />
-              <ReferenceLine y={normalized ? 1.0 : (fallback ?? 0)} stroke="var(--t-border)" strokeDasharray="3 3" />
-              {sectors
-                .filter(s => !hiddenSectors.has(s))
-                .map(s => (
-                  <Line
-                    key={s} type="monotone" dataKey={s}
-                    stroke={SECTOR_COLORS[s] ?? "var(--t-text-3)"}
-                    strokeWidth={1.5}
-                    strokeDasharray={SECTOR_DASH[s] ?? undefined}
-                    dot={false} connectNulls
-                  />
-                ))
-              }
+              {axis && <YAxis
+                domain={axis.domain} ticks={axis.ticks} interval={0} width={40}
+                tick={AXIS_TEXT} axisLine={AXIS_LINE} tickLine={false}
+                tickFormatter={v => `${v.toFixed(axis.decimals)}${normalized ? "×" : ""}`}
+              />}
+              <Tooltip content={<ChartTooltip intraday={days > 0 && days <= 7} />} cursor={{ stroke: "var(--t-text-3)" }} />
+              {limit != null && <ReferenceLine y={limit} stroke="var(--t-text-2)" strokeWidth={1.5} strokeDasharray="6 4" />}
+              {shown.map(s => (
+                <Line
+                  key={s} type="linear" dataKey={s}
+                  stroke={SECTOR_COLORS[s] ?? DEFAULT_COLOR}
+                  strokeWidth={focus === s ? 3 : 1.75}
+                  strokeOpacity={focus && focus !== s ? 0.18 : 1}
+                  strokeDasharray={SECTOR_DASH[s]}
+                  dot={false} connectNulls isAnimationActive={false}
+                />
+              ))}
             </LineChart>
           </ResponsiveContainer>
         )}
@@ -296,7 +312,7 @@ export default function SectorRotation() {
         <div className="t-meta" style={{ marginTop: 8 }}>
           {normalized
             ? "Normalized: score ÷ the sector's calibrated score threshold (the sector-regime default where a sector has none). 1.0× = at threshold."
-            : `Raw scores. Dashed line = ${fallback ?? "—"}, the sector-regime default for a sector without a calibrated threshold; the score lock tests each sector's calibrated one. Click sectors to toggle.`}
+            : `Raw scores. Dashed line = ${fallback ?? "—"}, the sector-regime default for a sector without a calibrated threshold; the score lock tests each sector's calibrated one. Newest score beside each name; point at a name to lift its line, click to hide it.`}
         </div>
       </div>
     </div>

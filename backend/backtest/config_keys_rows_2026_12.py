@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from backend.backtest.excluded_sectors_2026_12 import CONFIGS, trades
+from backend.backtest.excluded_sectors_2026_12 import CONFIGS, polled_peak, trades
 from backend.gate.l5_positioning import PCR_THRESHOLD  # live's pooled limit
 
 DB = Path(__file__).resolve().parents[2] / "data" / "apex.db"
@@ -83,8 +83,6 @@ def early_looks(rows) -> list[dict]:
 
 def with_outcomes(days: pd.DataFrame, P: dict, pre: dict) -> pd.DataFrame:
     """The ticker-days with prices, each with its outcome under demo's exits, in the shape `trades` reads."""
-    from backend.backtest import ladder_2026_10 as ld
-    ld.PEAK = ld.PEAK_MODELS["polled"]
     c = CONFIGS["demo"]
     di, ti = {d: k for k, d in enumerate(P["days"])}, {t: k for k, t in enumerate(P["tickers"])}
     rows = []
@@ -92,7 +90,8 @@ def with_outcomes(days: pd.DataFrame, P: dict, pre: dict) -> pd.DataFrame:
         i, j = di.get(r["date"]), ti.get(r["ticker"])
         if i is None or j is None or i == len(P["days"]) - 1 or not np.isfinite(P["close"].iat[i, j]):
             continue
-        s = ld._simulate(P, pre, i, j, {k: c[k] for k in ("tp", "sl", "pl", "tdays")})
+        with polled_peak() as ld:
+            s = ld._simulate(P, pre, i, j, {k: c[k] for k in ("tp", "sl", "pl", "tdays")})
         rows.append({**r, "score": 1.0, "market_ok": True, "allocated": True, "pnl_demo": float(s["pnl"]),
                      "reason_demo": s["reason"], "exit_demo": P["days"][s["exit_idx"]]})
     return pd.DataFrame(rows, columns=[*days.columns, "score", "market_ok", "allocated", "pnl_demo", "reason_demo", "exit_demo"])

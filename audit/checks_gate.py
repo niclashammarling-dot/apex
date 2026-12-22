@@ -149,27 +149,32 @@ def check25():
     regime_text    = regime_py.read_text()
     ticker_signals = set(re.findall(r'(?<!vel_)signal\s*=\s*"([a-z]+)"', regime_text))
 
-    signal_consumers = [
-        REPO / "frontend/src/components/ApexTerminal.jsx",
-        REPO / "frontend/src/components/Watchlist.jsx",
-        REPO / "frontend/src/components/RotationForecast.jsx",
-    ]
-    for comp_path in signal_consumers:
+    # One map since 2026-12-22 (frontend/src/meaning.js); a component that shows a signal reads it. A component with a map
+    # of its own is compared too, and one with neither shows signals nothing here can vouch for.
+    signal_map = REPO / "frontend/src/meaning.js"
+    maps = [signal_map]
+    for name in ("ApexTerminal", "Watchlist", "RotationForecast"):
+        comp_path = REPO / f"frontend/src/components/{name}.jsx"
         if not comp_path.exists():
             flag(25, "gate_decision string parity", "WARNING", str(comp_path.relative_to(REPO)),
                  "signal consumer file missing — the check reads nothing for it; retarget CHECK 25")
+            continue
+        text = comp_path.read_text()
+        if "breakout:" in text or "rising:" in text:
+            maps.append(comp_path)
+        elif "/meaning.js" not in text:
+            flag(25, "gate_decision string parity", "WARNING", str(comp_path.relative_to(REPO)),
+                 "shows ticker signals without the shared map (meaning.js) or one of its own; retarget CHECK 25")
+    if not signal_map.exists():
+        flag(25, "gate_decision string parity", "WARNING", str(signal_map.relative_to(REPO)),
+             "the shared signal map is missing — the check reads nothing for it; retarget CHECK 25")
+        maps.remove(signal_map)
     for sig in sorted(ticker_signals):
-        for comp_path in signal_consumers:
-            if not comp_path.exists():
-                continue
-            comp_text = comp_path.read_text()
-            if "breakout:" not in comp_text and "rising:" not in comp_text:
-                continue
-            if f'{sig}:' not in comp_text:
-                flag(25, "gate_decision string parity", "WARNING",
-                     str(comp_path.relative_to(REPO)),
+        for path in maps:
+            if f"{sig}:" not in path.read_text():
+                flag(25, "gate_decision string parity", "WARNING", str(path.relative_to(REPO)),
                      f'ticker signal "{sig}" emitted by sector_regime.py but missing from '
-                     f'{comp_path.name} signal map — renders as fallback/blank')
+                     f'{path.name} signal map — renders as fallback/blank')
 
 
 # ── CHECK 26 — Pre-filter / L3 SCORE threshold-source parity ─────────────────

@@ -40,9 +40,12 @@ import LiveOrderLog  from "./LiveOrderLog.jsx";
 import HoverTooltip, { TipRow, TipHeader } from "./HoverTooltip.jsx";
 import { COMPANY_NAMES } from "../companyNames.js";
 import { niceTicks } from "../niceTicks.js";
+import { signalMeta } from "../meaning.js";
 
 const fmt$ = (n, d = 2) => "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const fmtPct = (n, d = 2) => (n >= 0 ? "+" : "−") + Math.abs(n * 100).toFixed(d) + "%";
+// With its sign: fmt$ drops it, and an unrealized loss read "$0.26" (2026-12-22).
+const fmtSigned = n => (n < 0 ? "−" : "") + fmt$(n);
 const cls = (...a) => a.filter(Boolean).join(" ");
 
 function EquityHero({ D, mode }) {
@@ -107,15 +110,15 @@ function EquityHero({ D, mode }) {
         <div className="t-row" style={{ justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
           <div>
             <div className="t-num-xl">{fmt$(end)}</div>
-            <div style={{ marginTop: 2, fontSize: 12 }}>
+            <div style={{ marginTop: 2, fontSize: 12, fontFamily: "var(--mono)", whiteSpace: "nowrap" }}>
               <span className={pnl >= 0 ? "t-pos" : "t-neg"}>{pnl >= 0 ? "+" : "−"}{fmt$(Math.abs(pnl)).replace("$","")}</span>
               <span className="t-meta" style={{ marginLeft: 6 }}>{fmtPct(pct)}</span>
-              <span className="t-meta" style={{ marginLeft: 12 }}>vs start {fmt$(start, 0)}</span>
             </div>
           </div>
-          <div style={{ textAlign: "right" }}>
-            <div className="t-meta">PEAK · {fmt$(peak)}</div>
-            <div className="t-meta">DD · <span className="t-neg">{((peak - end)/peak * -100).toFixed(2)}%</span></div>
+          <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+            <div className="t-meta">START {fmt$(start, 0)}</div>
+            <div className="t-meta">PEAK {fmt$(peak, 0)}</div>
+            <div className="t-meta">FROM PEAK <span className="t-neg">{((peak - end)/peak * -100).toFixed(2)}%</span></div>
           </div>
         </div>
         {/* Axes as an HTML overlay (INDEX "APEX dashboard: equity curve gets axis lines and numbers", option b,
@@ -178,7 +181,9 @@ function Wallet({ D, mode }) {
   if (book.offline) return <OfflineCard title="WALLET" book={book} />;
   const w = book.wallet;
   if (!w) return null;
-  const total = (w.unrealized ?? 0) + (w.realized ?? 0);
+  // The account's change, so the amount and the percent beside it are one fact; until 2026-12-22 the amount was realized
+  // plus unrealized (553.39 beside +5.60 %, which is 560.12). Without a known start the trades' sum is what there is.
+  const total = w.starting ? w.balance - w.starting : (w.unrealized ?? 0) + (w.realized ?? 0);
   return (
     <div className="t-card">
       <div className="t-card-head">
@@ -187,7 +192,7 @@ function Wallet({ D, mode }) {
       </div>
       <div className="t-card-body">
         <div className="t-num-lg">{fmt$(w.balance)}</div>
-        <div style={{ marginTop: 4, fontSize: 12 }}>
+        <div style={{ marginTop: 4, fontSize: 12, fontFamily: "var(--mono)" }} title="The account's change since its start. Realized and unrealized below are the trades alone.">
           <span className={total >= 0 ? "t-pos" : "t-neg"}>{total >= 0 ? "+" : "−"}{fmt$(Math.abs(total)).replace("$","")}</span>
           <span className="t-meta" style={{ marginLeft: 8 }}>{w.starting ? fmtPct((w.balance - w.starting)/w.starting) : "—"}</span>
         </div>
@@ -195,9 +200,9 @@ function Wallet({ D, mode }) {
           <KV k="CASH"       v={fmt$(w.cash ?? 0)} />
           <KV k="INVESTED"   v={fmt$(w.invested ?? 0)} />
           <div title={book.kind !== "sim" ? undefined : "The simulator charges no fees; live shows its broker fees as FEES, not netted into REALIZED"}>
-            <KV k={book.kind !== "sim" ? "REALIZED" : "REALIZED · PRE-FEE"} v={<span className={(w.realized ?? 0) >= 0 ? "t-pos" : "t-neg"}>{fmt$(w.realized ?? 0)}</span>} />
+            <KV k={book.kind !== "sim" ? "REALIZED" : "REALIZED · PRE-FEE"} v={<span className={(w.realized ?? 0) >= 0 ? "t-pos" : "t-neg"}>{fmtSigned(w.realized ?? 0)}</span>} />
           </div>
-          <KV k="UNREALIZED" v={<span className={(w.unrealized ?? 0) >= 0 ? "t-pos" : "t-neg"}>{fmt$(w.unrealized ?? 0)}</span>} />
+          <KV k="UNREALIZED" v={<span className={(w.unrealized ?? 0) >= 0 ? "t-pos" : "t-neg"}>{fmtSigned(w.unrealized ?? 0)}</span>} />
           <KV k="WIN RATE"   v={((w.winRate ?? 0) * 100).toFixed(0) + "%"} />
           <KV k="TRADES"     v={w.trades ?? 0} />
           {/* Every book shows the in-session rows (2026-12-21): "—" where the book has no in-session closed trade. */}
@@ -208,7 +213,7 @@ function Wallet({ D, mode }) {
               <KV k="FEES" v={w.fees.total != null ? <span className="t-neg">{w.fees.total < 0 ? "−" : ""}{fmt$(w.fees.total)}</span> : "—"} />
             </div>
           )}
-          {w.drawdown > 0 && <KV k="DRAWDOWN" v={<span className="t-neg">{fmtPct(-w.drawdown)}</span>} />}
+          {w.drawdown > 0 && <KV k="MAX DRAWDOWN" v={<span className="t-neg">{fmtPct(-w.drawdown)}</span>} />}
         </div>
       </div>
     </div>
@@ -252,12 +257,12 @@ function RegimeDial({ D }) {
           {stale || "EOD · 08:30 ET pre-open"}
         </div>
       </div>
-      <div className="t-card-body" style={{ display: "grid", gridTemplateColumns: "260px 1fr", gap: 16 }}>
-        <svg viewBox="0 0 260 260" style={{ width: 260, height: 260 }}>
+      <div className="t-card-body" style={{ display: "grid", gridTemplateColumns: "274px 1fr", gap: 16 }}>
+        <svg viewBox="-14 0 288 260" style={{ width: 274, height: 248 }}>
           {[0.25, 0.5, 0.75, 1].map(r => (
-            <circle key={r} cx={cx} cy={cy} r={R * r} fill="none" stroke="var(--t-grid)" strokeDasharray="2 3" />
+            <circle key={r} cx={cx} cy={cy} r={R * r} fill="none" stroke="var(--t-text-3)" strokeOpacity="0.35" />
           ))}
-          <circle cx={cx} cy={cy} r={R * 0.5} fill="none" stroke="var(--t-accent)" strokeOpacity="0.35" strokeDasharray="3 3" />
+          <circle cx={cx} cy={cy} r={R * 0.5} fill="none" stroke="var(--t-accent)" strokeOpacity="0.5" />
           {D.regime.filter(s => !s.excluded).map((s, i) => {
             const slot  = DIAL_ORDER.indexOf(s.code);
             const ang   = ((slot >= 0 ? slot : i) / DIAL_ORDER.length) * Math.PI * 2 - Math.PI / 2;
@@ -272,7 +277,7 @@ function RegimeDial({ D }) {
             const ly = cy + Math.sin(ang) * (R + 14);
             return (
               <g key={s.code}>
-                <line x1={cx} y1={cy} x2={x2} y2={y2} stroke="var(--t-grid)" />
+                <line x1={cx} y1={cy} x2={x2} y2={y2} stroke="var(--t-text-3)" strokeOpacity="0.2" />
                 <line x1={cx} y1={cy} x2={xp} y2={yp} stroke={col} strokeWidth="2" opacity={above ? 1 : 0.45} />
                 <circle cx={xp} cy={yp} r="3" fill={col} opacity={above ? 1 : 0.45} />
                 <text x={lx} y={ly} fill={above ? "var(--t-text-2)" : "var(--t-text-3)"} fontFamily="var(--mono)" fontSize="9" textAnchor="middle" dominantBaseline="middle">{s.code}</text>
@@ -286,7 +291,7 @@ function RegimeDial({ D }) {
             <button className={cls("t-tab", span === "7d" && "t-tab-on")} style={{ padding: "2px 8px", fontSize: 10 }} onClick={() => setSpan("7d")}>7D</button>
           </div>
           <table className="t-tbl">
-            <thead><tr><th>RNK</th><th>SECTOR</th><th style={{textAlign:"right"}}>POST</th><th style={{textAlign:"right"}}>{`Δ${span.toUpperCase()}`}</th></tr></thead>
+            <thead><tr><th>RNK</th><th>SECTOR</th><th style={{textAlign:"right"}} title="Score × posterior: what the rank and the allocation go by">ADJ</th><th style={{textAlign:"right"}}>POST</th><th style={{textAlign:"right"}}>{`Δ${span.toUpperCase()}`}</th></tr></thead>
             <tbody>
               {D.regime.filter(s => !s.excluded).slice(0, 8).map((s, i) => {
                 const d = s[deltaKey];
@@ -294,6 +299,7 @@ function RegimeDial({ D }) {
                   <tr key={s.code}>
                     <td>{(i+1).toString().padStart(2,"0")}</td>
                     <td>{s.name}</td>
+                    <td style={{textAlign:"right"}}><strong>{s.adjusted == null ? "—" : s.adjusted.toFixed(3)}</strong></td>
                     <td style={{textAlign:"right"}}>{s.posterior.toFixed(3)}</td>
                     <td style={{textAlign:"right"}} className={d == null ? "t-meta" : d >= 0 ? "t-pos" : "t-neg"}>
                       {d == null ? "—" : `${d >= 0 ? "+" : ""}${d.toFixed(3)}`}
@@ -317,7 +323,7 @@ function LockChain({ D, mode }) {
     <div className="t-card">
       <div className="t-card-head">
         <div className="t-card-title">GATE FUNNEL</div>
-        <div className="t-meta">SESSION</div>
+        <div className="t-meta">ALL TIME</div>
       </div>
       <div className="t-card-body">
         <div className="t-funnel">
@@ -335,8 +341,8 @@ function LockChain({ D, mode }) {
                     opacity: f.stage === "TRADE_EXECUTED" ? 1 : 0.55,
                   }} />
                 </div>
-                <div className="t-funnel-count">{f.count.toString().padStart(2, "0")}</div>
-                <div className="t-funnel-pct">{(pct * 100).toFixed(0).padStart(2)}%</div>
+                <div className="t-funnel-count">{f.count.toLocaleString("en-US")}</div>
+                <div className="t-funnel-pct">{f.count > 0 && pct < 0.01 ? "<1" : (pct * 100).toFixed(0)}%</div>
               </div>
             );
           })}
@@ -373,7 +379,7 @@ function Positions({ D, mode }) {
               {positions.map(p => (
                 <tr key={p.sym}>
                   <td><strong>{p.sym}</strong> <span className="t-meta">{p.sector}</span></td>
-                  <td>{p.qty}</td>
+                  <td>{Number(p.qty).toLocaleString("en-US", { maximumFractionDigits: 3 })}</td>
                   <td>{(p.entry ?? 0).toFixed(2)}</td>
                   <td>{(p.mkt ?? 0).toFixed(2)}</td>
                   <td>
@@ -394,16 +400,15 @@ function Positions({ D, mode }) {
   );
 }
 
-const TIP_GREEN  = "#00d48c";
-const TIP_AMBER  = "#ffaa00";
-const TIP_RED    = "#ff3355";
-const TIP_DIM    = "#666";
+const TIP_GREEN  = "var(--t-accent)";
+const TIP_AMBER  = "var(--t-amber)";
+const TIP_RED    = "var(--t-red)";
+const TIP_DIM    = "var(--t-text-2)";
 
 const scoreColor = s => s >= 0.7 ? TIP_GREEN : s >= 0.55 ? TIP_AMBER : TIP_DIM;
 
 function TickerTooltip({ t }) {
-  const sigColor   = SIGNAL_COLORS[t.signal] ?? TIP_DIM;
-  const sigLabel   = SIGNAL_LABELS[t.signal]  ?? "WEAK";
+  const { color: sigColor, label: sigLabel } = signalMeta(t.signal);
   const streak     = t.streak_days >= 5 ? `${Math.round(t.streak_days / 5)}W` : t.streak_days > 0 ? `${t.streak_days}D` : null;
   const trendColor = t.trendDir === "up" ? TIP_GREEN : t.trendDir === "down" ? TIP_RED : TIP_DIM;
   return (
@@ -436,8 +441,8 @@ function Tile({ t }) {
       <HoverTooltip pos={tip}><TickerTooltip t={t} /></HoverTooltip>
       <div className="t-tile-sym">{t.sym}</div>
       <div className="t-tile-score" style={{ color: `var(--${c})` }}>{t.score.toFixed(2)}</div>
-      <div className={cls("t-tile-chg", (t.chg ?? 0) >= 0 ? "t-pos" : "t-neg")}>
-        {(t.chg ?? 0) >= 0 ? "+" : ""}{(t.chg ?? 0).toFixed(2)}%
+      <div className={cls("t-tile-chg", Math.abs(t.chg ?? 0) < 0.005 ? "t-meta" : t.chg > 0 ? "t-pos" : "t-neg")}>
+        {(t.chg ?? 0) >= 0.005 ? "+" : ""}{(t.chg ?? 0).toFixed(2)}%
       </div>
       <div className="t-tile-spark">
         {[
@@ -456,31 +461,13 @@ function Tile({ t }) {
           );
         })}
       </div>
-      <div className="t-tile-signal" style={{ color: SIGNAL_COLORS[t.signal] ?? "var(--t-text-3)" }}>
-        {SIGNAL_LABELS[t.signal] ?? "WEK"}{sigStreak(t.streak_days)}
+      <div className="t-tile-signal" style={{ color: signalMeta(t.signal).color }}>
+        {signalMeta(t.signal).short}{sigStreak(t.streak_days)}
       </div>
     </div>
   );
 }
 
-const SIGNAL_COLORS = {
-  breakout:   "#00d48c",
-  trending:   "#6aa0f0",
-  rising:     "#6aa0f0",
-  extended:   "#ffaa00",
-  breakdown:  "#ff3355",
-  recovering: "#ffaa00",
-  weak:       null,
-};
-const SIGNAL_LABELS = {
-  breakout:   "BRK",
-  trending:   "TRD",
-  rising:     "RIS",
-  extended:   "EXT",
-  breakdown:  "BDN",
-  recovering: "REC",
-  weak:       "WEK",
-};
 function sigStreak(days) {
   if (days <= 0) return "";
   return days < 5 ? ` ${days}D` : ` ${Math.round(days / 5)}W`;
@@ -679,7 +666,7 @@ function GateFeed({ D, mode }) {
                     <tr key={`${i}-d`}>
                       <td colSpan={4 + cols.length} style={{
                         padding: "8px 16px 12px",
-                        background: "color-mix(in oklab, var(--t-bg) 60%, #000)",
+                        background: "var(--t-bg)",
                         borderTop: "1px solid var(--t-border)",
                         fontSize: 12,
                         lineHeight: 1.7,
@@ -784,8 +771,8 @@ function TestView({ D }) {
     .filter(c => c.layer === active)
     .sort((a, b) => (LEVEL_RANK[b.level] - LEVEL_RANK[a.level]) || (a.i - b.i));
   return (
-    <div style={{ padding: "0 24px" }}>
-      <div className="t-subtabs" style={{ display: "flex", gap: 8, margin: "12px 0" }}>
+    <div style={{ padding: "0 24px 24px", display: "flex", flexDirection: "column", gap: 18 }}>
+      <div className="t-subtabs" style={{ display: "flex", gap: 8, marginTop: 18 }}>
         {tabs.map(t => (
           <button key={t.id} className={cls("t-btn", active === t.id && "t-tab-on")} onClick={() => setTab(t.id)}
                   style={{ borderColor: LEVEL_COLOR[t.worst] }}>
@@ -807,7 +794,7 @@ function TestView({ D }) {
           </div>
           <div className="t-card-body">
             {current.findings.map((f, k) => (
-              <div key={k} style={{ marginBottom: 4 }}>
+              <div key={k} style={{ marginBottom: 6, fontFamily: "var(--mono)", fontSize: 12, lineHeight: 1.5, color: "var(--t-text-2)" }}>
                 <span style={{ color: LEVEL_COLOR[f.level] }}>{f.level}</span> CHECK {f.check} {f.title}: {f.text}
               </div>
             ))}
@@ -876,7 +863,7 @@ function JobCountdown({ jobId, label }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", lineHeight: 1 }}>
       <span style={{ fontFamily: "var(--mono)", fontSize: 9, letterSpacing: "0.1em", color: "var(--t-text-3)", marginBottom: 2 }}>{label}</span>
-      <span style={{ fontFamily: "var(--mono)", fontSize: 22, fontWeight: 700, color: urgent ? "#ffe033" : "var(--t-accent)" }}>
+      <span style={{ fontFamily: "var(--mono)", fontSize: 22, fontWeight: 700, color: urgent ? "var(--t-amber)" : "var(--t-accent)" }}>
         {mm}:{ss}
       </span>
     </div>

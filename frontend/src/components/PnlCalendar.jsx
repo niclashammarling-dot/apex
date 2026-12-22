@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { tint } from "../chartStyle.js";
 
 const fmt$ = (v) => "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -28,8 +29,12 @@ export default function PnlCalendar({ mode }) {
   const first = new Date(Date.UTC(Y, M - 1, 1));
   const nDays = new Date(Date.UTC(Y, M, 0)).getUTCDate();
   const lead = (first.getUTCDay() + 6) % 7;                       // Monday first
-  const cells = [...Array(lead).fill(null), ...Array.from({ length: nDays }, (_, i) => i + 1)];
   const monthDays = (cal?.days || []).filter(d => d.date.startsWith(ym));
+  // Saturday and Sunday take room only in a month that books something on one (the market is closed, so it would be an
+  // error worth seeing). A month that opens on a weekend starts at its first Monday.
+  const width = monthDays.some(d => (lead + Number(d.date.slice(8)) - 1) % 7 > 4) ? 7 : 5;
+  const days = [...Array(lead).fill(null), ...Array.from({ length: nDays }, (_, i) => i + 1)].filter((_, i) => i % 7 < width);
+  const cells = days.slice(0, width).every(d => d == null) ? days.slice(width) : days;
   const monthPnl = monthDays.reduce((a, d) => a + d.pnl, 0);
   const maxAbs = Math.max(1, ...monthDays.map(d => Math.abs(d.pnl)));
   const shift = k => { const d = new Date(Date.UTC(Y, M - 1 + k, 1)); setYm(d.toISOString().slice(0, 7)); };
@@ -49,20 +54,19 @@ export default function PnlCalendar({ mode }) {
          : err ? <div className="t-neg" style={{ fontFamily: "var(--mono)", fontSize: 12 }}>Calendar unavailable: {err}</div>
          : !cal ? <div className="t-meta">Loading…</div> : (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 3, fontFamily: "var(--mono)", fontSize: 10 }}>
-              {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <div key={i} className="t-meta" style={{ textAlign: "center" }}>{d}</div>)}
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${width}, 1fr)`, gap: 3, fontFamily: "var(--mono)", fontSize: 10 }}>
+              {["M", "T", "W", "T", "F", "S", "S"].slice(0, width).map((d, i) => <div key={i} className="t-meta" style={{ textAlign: "center" }}>{d}</div>)}
               {cells.map((day, i) => {
                 if (day == null) return <div key={i} />;
                 const date = `${ym}-${String(day).padStart(2, "0")}`;
                 const c = byDate[date];
-                const a = c ? 0.15 + 0.55 * Math.abs(c.pnl) / maxAbs : 0;
-                const bg = !c ? "transparent" : c.pnl >= 0 ? `rgba(34,197,94,${a})` : `rgba(239,68,68,${a})`;
+                const bg = !c ? "transparent" : tint(c.pnl >= 0 ? "var(--t-pos)" : "var(--t-neg)", Math.round(12 + 38 * Math.abs(c.pnl) / maxAbs));
                 const tip = c ? `${date}: ${sign(c.pnl)}$${Math.abs(c.pnl).toFixed(2)} · ${c.n} closed, ${c.wins} won` : date;
                 return (
                   <div key={i} title={tip}
-                       style={{ background: bg, border: "1px solid var(--t-grid)", borderRadius: 3, padding: "3px 4px", minHeight: 30 }}>
+                       style={{ background: bg, border: "1px solid var(--t-border)", borderRadius: 3, padding: "4px 6px", minHeight: 38 }}>
                     <div className="t-meta">{day}</div>
-                    {c && <div className={c.pnl >= 0 ? "t-pos" : "t-neg"}>{sign(c.pnl)}{Math.abs(c.pnl).toFixed(0)}</div>}
+                    {c && <div style={{ color: "var(--t-text-1)", fontSize: 12, fontWeight: 600 }}>{sign(c.pnl)}{Math.abs(c.pnl).toFixed(0)}</div>}
                   </div>
                 );
               })}

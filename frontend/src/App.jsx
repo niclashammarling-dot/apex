@@ -10,7 +10,7 @@ const CSS = `
   body { font-family: 'Inter', system-ui, sans-serif; font-size: 14px; min-height: 100vh; -webkit-font-smoothing: antialiased; }
 
   :root {
-    --green: #faff69; --red: #ff7575;
+    --green: #7ce0a1; --red: #ef7382;      /* the terminal's mint palette (apex-dashboard.css) */
     --bg: #151515; --bg-card: #1f1f1c; --bg-header: #282828;
     --border: #343434; --text-1: #ffffff; --text-2: #bcbcbb; --text-3: #a0a0a0;
   }
@@ -32,10 +32,10 @@ const CSS = `
     padding: 0 28px; height: 48px; display: flex; align-items: center;
     justify-content: space-between; position: sticky; top: 0; z-index: 10;
   }
-  .test-overlay-title { font-family: 'Inconsolata', monospace; font-size: 13px; color: var(--text-2); letter-spacing: 0.08em; }
+  .test-overlay-title { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: var(--text-2); letter-spacing: 0.08em; }
   .test-close-btn {
     background: transparent; border: 1px solid var(--border); color: var(--text-3);
-    border-radius: 4px; font-family: 'Inconsolata', monospace; font-size: 11px;
+    border-radius: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px;
     letter-spacing: 0.06em; padding: 5px 12px; cursor: pointer; transition: all 0.15s;
   }
   .test-close-btn:hover { color: var(--text-1); border-color: var(--text-2); }
@@ -52,23 +52,23 @@ const CSS = `
     padding: 24px; min-width: 520px; max-width: 90vw; max-height: 90vh;
     overflow-y: auto; color: var(--text-1);
   }
-  .modal-title { font-family: 'Inconsolata', monospace; font-size: 14px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--green); margin-bottom: 8px; }
+  .modal-title { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--green); margin-bottom: 8px; }
   .modal-sub { font-size: 12px; color: var(--text-3); margin-bottom: 16px; }
   .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
-  .modal-table { width: 100%; border-collapse: collapse; font-family: 'Inconsolata', monospace; font-size: 12px; }
+  .modal-table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; }
   .modal-table th { color: var(--text-3); text-align: left; padding: 6px 8px; font-weight: 400; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid var(--border); }
   .modal-table td { padding: 5px 8px; color: var(--text-2); border-bottom: 1px solid #252523; }
   .modal-table td.changed { color: var(--green); }
   .btn-confirm {
-    background: #1a1a00; border: 1px solid #3a3a00; color: var(--green);
-    border-radius: 5px; font-family: 'Inconsolata', monospace; font-size: 12px;
+    background: color-mix(in oklab, var(--green) 10%, transparent); border: 1px solid color-mix(in oklab, var(--green) 40%, transparent); color: var(--green);
+    border-radius: 5px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px;
     letter-spacing: 0.06em; padding: 8px 18px; cursor: pointer;
     text-transform: uppercase; transition: all 0.15s;
   }
-  .btn-confirm:hover { background: #2a2a00; }
+  .btn-confirm:hover { background: color-mix(in oklab, var(--green) 20%, transparent); }
   .btn-cancel {
     background: transparent; border: 1px solid var(--border); color: var(--text-3);
-    border-radius: 5px; font-family: 'Inconsolata', monospace; font-size: 12px;
+    border-radius: 5px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px;
     letter-spacing: 0.06em; padding: 8px 18px; cursor: pointer;
     text-transform: uppercase; transition: all 0.15s;
   }
@@ -76,43 +76,43 @@ const CSS = `
 
   /* ── Settings modal ──────────────────────────────── */
   .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 20px; }
-  .settings-col-title { font-family: 'Inconsolata', monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); margin-bottom: 12px; }
+  .settings-col-title { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); margin-bottom: 12px; }
   .settings-field { margin-bottom: 12px; }
-  .settings-label { font-family: 'Inconsolata', monospace; font-size: 11px; color: var(--text-3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
-  .settings-input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text-1); font-family: 'Inconsolata', monospace; font-size: 13px; padding: 6px 10px; outline: none; transition: border-color 0.15s; }
-  .settings-input:focus { border-color: #4a4a38; }
-  .settings-save-btn { width: 100%; background: #1a1a00; border: 1px solid #3a3a00; color: var(--text-2); border-radius: 4px; font-family: 'Inconsolata', monospace; font-size: 11px; letter-spacing: 0.06em; padding: 7px; cursor: pointer; text-transform: uppercase; transition: all 0.15s; margin-top: 4px; }
-  .settings-save-btn:hover { background: #252500; border-color: #4a4a00; }
-  .settings-save-btn.saved { background: #1a1a00; border-color: var(--green); color: var(--green); }
-  .sector-thresholds-toggle { width: 100%; background: transparent; border: 1px solid var(--border); border-radius: 5px; color: var(--text-3); cursor: pointer; font-family: 'Inconsolata', monospace; font-size: 11px; letter-spacing: 0.07em; padding: 8px 12px; text-align: left; margin-top: 20px; display: flex; justify-content: space-between; align-items: center; transition: border-color 0.15s, color 0.15s; }
+  .settings-label { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--text-3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .settings-input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text-1); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; padding: 6px 10px; outline: none; transition: border-color 0.15s; }
+  .settings-input:focus { border-color: var(--text-3); }
+  .settings-save-btn { width: 100%; background: color-mix(in oklab, var(--green) 10%, transparent); border: 1px solid color-mix(in oklab, var(--green) 40%, transparent); color: var(--text-2); border-radius: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; padding: 7px; cursor: pointer; text-transform: uppercase; transition: all 0.15s; margin-top: 4px; }
+  .settings-save-btn:hover { background: color-mix(in oklab, var(--green) 20%, transparent); border-color: color-mix(in oklab, var(--green) 60%, transparent); }
+  .settings-save-btn.saved { background: color-mix(in oklab, var(--green) 10%, transparent); border-color: var(--green); color: var(--green); }
+  .sector-thresholds-toggle { width: 100%; background: transparent; border: 1px solid var(--border); border-radius: 5px; color: var(--text-3); cursor: pointer; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.07em; padding: 8px 12px; text-align: left; margin-top: 20px; display: flex; justify-content: space-between; align-items: center; transition: border-color 0.15s, color 0.15s; }
   .sector-thresholds-toggle:hover { border-color: #3a3a38; color: var(--text-2); }
   .sector-thresholds-body { margin-top: 8px; border: 1px solid var(--border); border-radius: 5px; padding: 12px 14px; }
   .sector-thresh-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #2a2a28; font-size: 11px; }
   .sector-thresh-row:last-child { border-bottom: none; }
-  .sector-thresh-name { color: var(--text-2); font-family: 'Inconsolata', monospace; }
-  .sector-thresh-val  { color: var(--text-1); font-weight: 600; font-family: 'Inconsolata', monospace; }
+  .sector-thresh-name { color: var(--text-2); font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .sector-thresh-val  { color: var(--text-1); font-weight: 600; font-family: 'JetBrains Mono', ui-monospace, monospace; }
   .sector-thresh-bar  { height: 3px; background: #2a2a28; border-radius: 2px; flex: 1; margin: 0 10px; overflow: hidden; }
   .sector-thresh-fill { height: 100%; background: var(--green); border-radius: 2px; opacity: 0.55; }
-  .sector-thresh-fallback { color: var(--text-3); font-size: 10px; margin-top: 10px; font-family: 'Inconsolata', monospace; }
-  .sector-thresh-recal { background: transparent; border: 1px solid #2a2a28; color: var(--text-3); border-radius: 4px; font-family: 'Inconsolata', monospace; font-size: 10px; letter-spacing: 0.06em; padding: 4px 10px; cursor: pointer; margin-top: 10px; transition: all 0.15s; }
-  .sector-thresh-recal:hover { background: #1a1a00; border-color: #3a3a00; color: var(--green); }
+  .sector-thresh-fallback { color: var(--text-3); font-size: 10px; margin-top: 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .sector-thresh-recal { background: transparent; border: 1px solid #2a2a28; color: var(--text-3); border-radius: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.06em; padding: 4px 10px; cursor: pointer; margin-top: 10px; transition: all 0.15s; }
+  .sector-thresh-recal:hover { background: color-mix(in oklab, var(--green) 10%, transparent); border-color: color-mix(in oklab, var(--green) 40%, transparent); color: var(--green); }
   .sector-thresh-recal:disabled { opacity: 0.5; cursor: not-allowed; }
   .settings-tabs { display: flex; gap: 2px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
-  .settings-tab { background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-3); cursor: pointer; font-family: 'Inconsolata', monospace; font-size: 11px; letter-spacing: 0.08em; padding: 8px 16px; text-transform: uppercase; transition: all 0.15s; }
+  .settings-tab { background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-3); cursor: pointer; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.08em; padding: 8px 16px; text-transform: uppercase; transition: all 0.15s; }
   .settings-tab:hover { color: var(--text-2); }
   .settings-tab.active { color: var(--green); border-bottom-color: var(--green); }
   .ticker-sector { margin-bottom: 16px; }
-  .ticker-sector-name { font-family: 'Inconsolata', monospace; font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .ticker-sector-name { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
   .ticker-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-  .ticker-chip { display: flex; align-items: center; gap: 5px; background: #141414; border: 1px solid #2a2a28; border-radius: 4px; padding: 3px 8px; font-family: 'Inconsolata', monospace; font-size: 12px; color: var(--text-2); }
+  .ticker-chip { display: flex; align-items: center; gap: 5px; background: #141414; border: 1px solid #2a2a28; border-radius: 4px; padding: 3px 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-2); }
   .ticker-chip-remove { background: none; border: none; color: var(--text-3); cursor: pointer; font-size: 13px; line-height: 1; padding: 0; transition: color 0.15s; }
   .ticker-chip-remove:hover { color: var(--red); }
   .ticker-add-row { display: flex; gap: 6px; }
-  .ticker-add-input { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text-1); font-family: 'Inconsolata', monospace; font-size: 12px; padding: 4px 8px; width: 80px; outline: none; text-transform: uppercase; }
-  .ticker-add-input:focus { border-color: #4a4a38; }
-  .ticker-add-btn { background: #1a1a00; border: 1px solid #3a3a00; border-radius: 4px; color: var(--green); font-family: 'Inconsolata', monospace; font-size: 11px; letter-spacing: 0.06em; padding: 4px 10px; cursor: pointer; text-transform: uppercase; transition: all 0.15s; }
-  .ticker-add-btn:hover { background: #252500; }
-  .error-banner { color: var(--red); font-family: 'Inconsolata', monospace; font-size: 12px; padding: 8px; }
+  .ticker-add-input { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text-1); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding: 4px 8px; width: 80px; outline: none; text-transform: uppercase; }
+  .ticker-add-input:focus { border-color: var(--text-3); }
+  .ticker-add-btn { background: color-mix(in oklab, var(--green) 10%, transparent); border: 1px solid color-mix(in oklab, var(--green) 40%, transparent); border-radius: 4px; color: var(--green); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; padding: 4px 10px; cursor: pointer; text-transform: uppercase; transition: all 0.15s; }
+  .ticker-add-btn:hover { background: color-mix(in oklab, var(--green) 20%, transparent); }
+  .error-banner { color: var(--red); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding: 8px; }
 `;
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -259,6 +259,7 @@ function adaptRegime(regimeData) {
       excluded:  meta?.excluded ?? false,
       prior:     r.posterior * 0.9,
       posterior: r.posterior ?? 0,
+      adjusted:  r.adjusted_score ?? null,
       delta:     r.delta ?? null,
       delta7d:   r.delta_7d ?? null,
       ipo:       r.allocation ?? 0,

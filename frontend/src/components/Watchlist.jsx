@@ -1,16 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { COMPANY_NAMES } from "../companyNames.js";
 import HoverTooltip, { TipRow, TipHeader } from "./HoverTooltip";
-
-const SIGNAL_META = {
-  recovering: { label: "RECOVERING", color: "#faff69" },
-  breakout:   { label: "BREAKOUT",   color: "#faff69" },
-  trending:   { label: "TRENDING",   color: "#6aa0f0" },
-  rising:     { label: "RISING",     color: "#7ab8ff" },
-  extended:   { label: "EXTENDED",   color: "#e8a020" },
-  breakdown:  { label: "BREAKDOWN",  color: "#ff7575" },
-  weak:       { label: "WEAK",       color: "#76766f" },
-};
+import { signalMeta } from "../meaning.js";
+import { tint } from "../chartStyle.js";
 
 const cls = (...a) => a.filter(Boolean).join(" ");
 
@@ -22,7 +14,7 @@ function weeks(days) {
 
 function WatchlistRow({ item, onRemove }) {
   const [tip, setTip] = useState(null);
-  const sm    = SIGNAL_META[item.signal] ?? SIGNAL_META.weak;
+  const sm    = signalMeta(item.signal);
   const score = item.score;
   const scoreClass = score == null ? "" : score >= 0.55 ? "t-pos" : score >= 0.40 ? "" : "t-neg";
   const streak = weeks(item.streak_days);
@@ -35,7 +27,7 @@ function WatchlistRow({ item, onRemove }) {
         display: "flex", alignItems: "center", gap: 10,
         borderTop: "1px solid var(--t-border)",
         padding: "8px 14px",
-        background: item.pre_rotation ? "rgba(250,255,105,0.03)" : "transparent",
+        background: item.pre_rotation ? tint("var(--t-accent)", 5) : "transparent",
       }}
     >
       <HoverTooltip pos={tip}>
@@ -43,7 +35,7 @@ function WatchlistRow({ item, onRemove }) {
         <TipRow label="Signal"       value={`${sm.label}${streak ? ` · ${streak}` : ""}`} color={sm.color} />
         <TipRow label="Sector"       value={item.sector ?? "—"} />
         <TipRow label="Score"        value={score?.toFixed(3) ?? "—"} />
-        <TipRow label="Pre-rotation" value={item.pre_rotation ? "YES" : "NO"} color={item.pre_rotation ? "#faff69" : "#76766f"} />
+        <TipRow label="Pre-rotation" value={item.pre_rotation ? "YES" : "NO"} color={item.pre_rotation ? "var(--t-accent)" : "var(--t-text-2)"} />
         <TipRow label="Source"       value={item.source ?? "—"} />
       </HoverTooltip>
 
@@ -52,7 +44,7 @@ function WatchlistRow({ item, onRemove }) {
           <span style={{ fontFamily: "var(--mono)", fontSize: 13, color: "var(--t-text-1)", fontWeight: 700 }}>
             {item.ticker}
           </span>
-          <span className="t-pill" style={{ color: sm.color, background: `${sm.color}18`, borderColor: `${sm.color}44`, fontSize: 9 }}>
+          <span className="t-pill" style={{ color: sm.color, background: tint(sm.color), fontSize: 9 }}>
             {sm.label}{streak ? <span style={{ fontWeight: 400, opacity: 0.7 }}> · {streak}</span> : null}
           </span>
           {item.pre_rotation && (

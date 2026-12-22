@@ -9,6 +9,7 @@ import pytest
 
 import backend.backtest.engine_fast as ef
 import backend.backtest.excluded_sectors_2026_12 as x
+import backend.backtest.ladder_2026_10 as ld
 from backend.config import EXCLUDED_SECTORS
 from tests.test_engine_flag_off_parity import END, START, synthetic_precomputed
 
@@ -143,10 +144,11 @@ def test_one_pass_on_the_synthetic_market(monkeypatch, tmp_path, capsys):
         key = (tuple(p["ticker_sector"]), tuple(EXCLUDED_SECTORS))
         return built.setdefault(key, None) or built.update({key: real(p)}) or built[key]
     monkeypatch.setattr(ef, "build_regime_timeline", timeline)
-    before = dict(EXCLUDED_SECTORS)
+    before, peak = dict(EXCLUDED_SECTORS), ld.PEAK
     args = [str(tmp_path), "--windows", "IS", "--workers", "1"]
     assert x.main(args) == 0 and x.main([*args, "--book"]) == 0 and x.main([*args, "--read"]) == 0
     assert opened == [{}, {}] and EXCLUDED_SECTORS == before             # every sector open for the signals, closed after
+    assert ld.PEAK is peak and peak is not ld.PEAK_MODELS["polled"]      # left as found (CI 537)
     assert len(built) == 3                                               # closed, open, open without two names
 
     df = pd.read_csv(tmp_path / "sessions_IS.csv")

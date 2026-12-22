@@ -1,16 +1,7 @@
 import { useState, useMemo } from "react";
 import { COMPANY_NAMES } from "../companyNames.js";
 import HoverTooltip, { TipRow, TipHeader } from "./HoverTooltip";
-
-const WIN_COLOR  = "#4ade80";
-const LOSS_COLOR = "#ff7575";
-
-const REASON_COLOR = {
-  TP:     "#faff69",
-  SL:     "#ff7575",
-  TSL:    "#e8a020",
-  REGIME: "#6aa0f0",
-};
+import { exitColor, outcomeColor } from "../meaning.js";
 
 function fmtDate(iso) {
   if (!iso) return "—";
@@ -23,10 +14,8 @@ const byExitDesc = (a, b) =>
 
 function TradeRow({ t }) {
   const [tip, setTip] = useState(null);
-  const win    = t.outcome === "WIN";
-  const loss   = t.outcome === "LOSS";
   const isOpen = !t.outcome || t.outcome === "OPEN";
-  const pnlColor = win ? WIN_COLOR : loss ? LOSS_COLOR : "#76766f";
+  const pnlColor = outcomeColor(t.outcome);
   const pnlPct = t.price_exit && t.price ? (t.price_exit - t.price) / t.price : null;
 
   return (
@@ -42,7 +31,7 @@ function TradeRow({ t }) {
         <TipRow label="Exit"        value={t.exited_at ? fmtDate(t.exited_at) : isOpen ? "open" : "—"} />
         <TipRow label="Entry Price" value={t.price != null ? `$${t.price.toFixed(2)}` : "—"} />
         <TipRow label="Exit Price"  value={t.price_exit != null ? `$${t.price_exit.toFixed(2)}` : "—"} />
-        {t.exit_reason && <TipRow label="Exit Reason" value={t.exit_reason} color={REASON_COLOR[t.exit_reason] ?? "#76766f"} />}
+        {t.exit_reason && <TipRow label="Exit Reason" value={t.exit_reason} color={exitColor(t.exit_reason)} />}
         <TipRow label="P&L %" value={pnlPct != null ? `${pnlPct >= 0 ? "+" : ""}${(pnlPct * 100).toFixed(2)}%` : isOpen ? "open" : "—"} color={pnlColor} />
         <TipRow label="P&L $" value={t.pnl != null ? `${t.pnl >= 0 ? "+" : "-"}$${Math.abs(t.pnl).toFixed(2)}` : isOpen ? "open" : "—"} color={pnlColor} />
       </HoverTooltip>
@@ -57,7 +46,7 @@ function TradeRow({ t }) {
         <div style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--t-text-3)", marginTop: 2 }}>
           {fmtDate(t.timestamp)}{!isOpen && t.exited_at && ` → ${fmtDate(t.exited_at)}`}
           {t.sector && <span style={{ marginLeft: 8 }}>{t.sector}</span>}
-          {t.exit_reason && <span style={{ marginLeft: 8, color: REASON_COLOR[t.exit_reason] ?? "var(--t-text-3)" }}>{t.exit_reason}</span>}
+          {t.exit_reason && <span style={{ marginLeft: 8, color: exitColor(t.exit_reason) }}>{t.exit_reason}</span>}
         </div>
       </div>
 

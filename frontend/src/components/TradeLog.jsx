@@ -1,14 +1,7 @@
 import { useState, useMemo } from "react";
 import { COMPANY_NAMES } from "../companyNames.js";
 import HoverTooltip, { TipRow, TipHeader } from "./HoverTooltip";
-
-const REASON_COLOR = {
-  TP:   "#faff69",
-  SL:   "#ff7575",
-  TSL:  "#e8a020",
-  TIME: "#76766f",
-  END_OF_BACKTEST: "#76766f",
-};
+import { exitColor, outcomeColor } from "../meaning.js";
 
 const COLS = [
   { col: "ticker",       label: "Ticker"  },
@@ -23,23 +16,21 @@ const COLS = [
 
 function TradeRow({ t, i, sort }) {
   const [tip, setTip] = useState(null);
-  const win  = t.outcome === "WIN";
-  const loss = t.outcome === "LOSS";
-  const pnlColor = win ? "#4ade80" : loss ? "#ff7575" : "#76766f";
+  const pnlColor = outcomeColor(t.outcome);
   return (
     <tr
       onMouseMove={e => setTip({ x: e.clientX, y: e.clientY })}
       onMouseLeave={() => setTip(null)}
-      style={{ borderBottom: "1px solid #242422" }}
+      style={{ borderBottom: "1px solid var(--t-border)" }}
     >
       <HoverTooltip pos={tip}>
         <TipHeader>{t.ticker}{COMPANY_NAMES[t.ticker] ? ` — ${COMPANY_NAMES[t.ticker]}` : ""}</TipHeader>
         <TipRow label="Sector"       value={t.sector ?? "—"} />
         <TipRow label="Entry"        value={t.entry_date ?? "—"} />
         <TipRow label="Exit"         value={t.exit_date ?? "—"} />
-        <TipRow label="Exit Reason"  value={t.exit_reason ?? "—"} color={REASON_COLOR[t.exit_reason] ?? "#76766f"} />
+        <TipRow label="Exit Reason"  value={t.exit_reason ?? "—"} color={exitColor(t.exit_reason)} />
         <TipRow label="P&L %"        value={t.pnl_pct != null ? `${t.pnl_pct >= 0 ? "+" : ""}${(t.pnl_pct * 100).toFixed(2)}%` : "—"} color={pnlColor} />
-        <TipRow label="P&L $"        value={t.pnl != null ? `${t.pnl >= 0 ? "+" : ""}$${Math.abs(t.pnl).toFixed(2)}` : "—"} color={pnlColor} />
+        <TipRow label="P&L $"        value={t.pnl != null ? `${t.pnl >= 0 ? "+" : "−"}$${Math.abs(t.pnl).toFixed(2)}` : "—"} color={pnlColor} />
         <TipRow label="Signal Score" value={t.signal_score?.toFixed(3) ?? "—"} />
       </HoverTooltip>
       <td style={{ padding: "7px 14px" }}>
@@ -51,12 +42,12 @@ function TradeRow({ t, i, sort }) {
       <td style={{ padding: "7px 14px", color: "var(--text-3)" }}>{t.sector}</td>
       <td style={{ padding: "7px 14px", color: "var(--text-3)" }}>{t.entry_date}</td>
       <td style={{ padding: "7px 14px", color: "var(--text-3)" }}>{t.exit_date ?? "—"}</td>
-      <td style={{ padding: "7px 14px", color: REASON_COLOR[t.exit_reason] ?? "var(--text-3)" }}>{t.exit_reason ?? "—"}</td>
+      <td style={{ padding: "7px 14px", color: exitColor(t.exit_reason) }}>{t.exit_reason ?? "—"}</td>
       <td style={{ padding: "7px 14px", color: pnlColor }}>
         {t.pnl_pct != null ? `${t.pnl_pct >= 0 ? "+" : ""}${(t.pnl_pct * 100).toFixed(2)}%` : "—"}
       </td>
       <td style={{ padding: "7px 14px", color: pnlColor }}>
-        {t.pnl != null ? `${t.pnl >= 0 ? "+" : ""}$${Math.abs(t.pnl).toFixed(2)}` : "—"}
+        {t.pnl != null ? `${t.pnl >= 0 ? "+" : "−"}$${Math.abs(t.pnl).toFixed(2)}` : "—"}
       </td>
       <td style={{ padding: "7px 14px", color: "var(--text-3)" }}>{t.signal_score?.toFixed(3) ?? "—"}</td>
     </tr>
@@ -96,7 +87,7 @@ export default function TradeLog({ result }) {
         </div>
       </div>
       <div className="card-body" style={{ padding: 0, overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "'Inconsolata', monospace", fontSize: 12 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "var(--mono)", fontSize: 12 }}>
           <thead>
             <tr style={{ borderBottom: "1px solid var(--border)" }}>
               {COLS.map(({ col, label }) => (

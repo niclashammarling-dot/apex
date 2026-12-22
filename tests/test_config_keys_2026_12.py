@@ -11,6 +11,7 @@ import pytest
 import backend.backtest.config_keys_2026_12 as k
 import backend.backtest.config_keys_rows_2026_12 as r
 import backend.backtest.engine_fast as ef
+import backend.backtest.ladder_2026_10 as ld
 from tests.test_engine_flag_off_parity import END, START, synthetic_precomputed
 
 CFG = {"l3_score_threshold_min": 0.45, "take_profit_pct": 0.06, "stop_loss_pct": 0.07, "profit_lock_trigger_pct": 0.04,
@@ -191,7 +192,9 @@ def test_the_rows_cell_end_to_end(monkeypatch, tmp_path):
     monkeypatch.setattr("backend.backtest.coverage.CENSUS_DIR", tmp_path / "never")
     for name, v in (("DB", db), ("PCR_SINCE", "2000"), ("GROK_SINCE", "2000")):
         monkeypatch.setattr(r, name, v)
+    peak = ld.PEAK
     assert r.main([str(tmp_path / "rows.json")]) == 0
+    assert ld.PEAK is peak and peak is not ld.PEAK_MODELS["polled"]      # left as found (CI 537)
     out = json.loads((tmp_path / "rows.json").read_text())
     assert out["pcr_mode"]["ticker_days"] == 3 and out["pcr_mode"]["only_other"]["ticker_days"] == 3     # the last session has no exit
     assert out["grok_min"]["live"]["scored_ticker_days"] == 3 and out["cooloff"]["live_entries_between_4_and_5_h"] == []

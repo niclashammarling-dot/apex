@@ -1,5 +1,6 @@
 import { useState } from "react";
 import HoverTooltip, { TipRow, TipHeader } from "./HoverTooltip";
+import { tint } from "../chartStyle.js";
 
 const STATUS_META = {
   filled:           { label: "FILLED",   color: "var(--t-accent)" },
@@ -55,7 +56,7 @@ function OrderRow({ o }) {
           {o.filled_price ? `$${parseFloat(o.filled_price).toFixed(2)}` : "—"}
         </div>
         <div style={{ marginTop: 2 }}>
-          <span className="t-pill" style={{ color: meta.color, borderColor: `${meta.color}44`, fontSize: 9 }}>
+          <span className="t-pill" style={{ color: meta.color, background: tint(meta.color), fontSize: 9 }}>
             {meta.label}
           </span>
         </div>

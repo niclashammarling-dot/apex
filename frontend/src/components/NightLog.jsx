@@ -32,10 +32,10 @@ const styles = `
   gap: 12px;
   padding: 10px 14px;
   cursor: pointer;
-  background: var(--card);
+  background: var(--t-bg-2);
   user-select: none;
 }
-.audit-entry-header:hover { background: #282826; }
+.audit-entry-header:hover { background: var(--t-bg-3); }
 
 .audit-date {
   font-size: 13px;
@@ -51,10 +51,10 @@ const styles = `
   border-radius: 10px;
   white-space: nowrap;
 }
-.audit-badge.critical { background: rgba(239,68,68,.15); color: #f87171; }
-.audit-badge.warning  { background: rgba(234,179,8,.15);  color: #facc15; }
-.audit-badge.clean    { background: rgba(34,197,94,.15);  color: #4ade80; }
-.audit-badge.info     { background: rgba(99,102,241,.15); color: #818cf8; }
+.audit-badge.critical { background: color-mix(in oklab, var(--t-red) 15%, transparent); color: var(--t-red); }
+.audit-badge.warning  { background: color-mix(in oklab, var(--t-amber) 15%, transparent); color: var(--t-amber); }
+.audit-badge.clean    { background: color-mix(in oklab, var(--t-accent) 15%, transparent); color: var(--t-accent); }
+.audit-badge.info     { background: color-mix(in oklab, var(--t-blue) 15%, transparent); color: var(--t-blue); }
 
 .audit-summary {
   font-size: 12px;
@@ -75,11 +75,11 @@ const styles = `
 .audit-body {
   padding: 14px 16px;
   border-top: 1px solid var(--border);
-  background: #151515;
+  background: var(--t-bg);
 }
 
 .audit-markdown {
-  font-family: 'Inconsolata', monospace;
+  font-family: var(--mono);
   font-size: 12px;
   line-height: 1.65;
   color: var(--text-2);
@@ -92,10 +92,10 @@ const styles = `
 /* Minimal markdown colouring */
 .audit-markdown .md-h1  { color: var(--text-1); font-size: 14px; font-weight: 700; }
 .audit-markdown .md-h2  { color: var(--text-1); font-size: 13px; font-weight: 600; margin-top: 8px; }
-.audit-markdown .md-h3  { color: #818cf8; font-size: 12px; font-weight: 600; }
-.audit-markdown .md-critical { color: #f87171; font-weight: 600; }
-.audit-markdown .md-warning  { color: #facc15; font-weight: 600; }
-.audit-markdown .md-clean    { color: #4ade80; }
+.audit-markdown .md-h3  { color: var(--t-blue); font-size: 12px; font-weight: 600; }
+.audit-markdown .md-critical { color: var(--t-red); font-weight: 600; }
+.audit-markdown .md-warning  { color: var(--t-amber); font-weight: 600; }
+.audit-markdown .md-clean    { color: var(--t-accent); }
 `;
 
 function parseCounts(summary) {

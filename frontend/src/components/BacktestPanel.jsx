@@ -1,21 +1,22 @@
 import { useState } from "react";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, CartesianGrid, Legend } from "recharts";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, CartesianGrid } from "recharts";
+import { AXIS_LINE, AXIS_TEXT, GRID, TOOLTIP_BOX, dateLabel, dateTicks, evenAxis, tint } from "../chartStyle.js";
 
 function StatRow({ label, valueA, valueB, colorA, colorB, ab }) {
   if (!ab) {
     return (
-      <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #2a2a28" }}>
-        <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 12, color: "var(--text-3)" }}>{label}</span>
-        <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 13, color: colorA || "var(--text-1)", fontWeight: 500 }}>{valueA}</span>
+      <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--t-border)" }}>
+        <span style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--text-3)" }}>{label}</span>
+        <span style={{ fontFamily: "var(--mono)", fontSize: 13, color: colorA || "var(--text-1)", fontWeight: 500 }}>{valueA}</span>
       </div>
     );
   }
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "5px 0", borderBottom: "1px solid #2a2a28" }}>
-      <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, color: "var(--text-3)", minWidth: 90 }}>{label}</span>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "5px 0", borderBottom: "1px solid var(--t-border)" }}>
+      <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-3)", minWidth: 90 }}>{label}</span>
       <div style={{ display: "flex", gap: 16 }}>
-        <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 12, color: colorA || "var(--text-1)", fontWeight: 500, minWidth: 72, textAlign: "right" }}>{valueA}</span>
-        <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 12, color: colorB || "var(--text-1)", fontWeight: 500, minWidth: 72, textAlign: "right" }}>{valueB}</span>
+        <span style={{ fontFamily: "var(--mono)", fontSize: 12, color: colorA || "var(--text-1)", fontWeight: 500, minWidth: 72, textAlign: "right" }}>{valueA}</span>
+        <span style={{ fontFamily: "var(--mono)", fontSize: 12, color: colorB || "var(--text-1)", fontWeight: 500, minWidth: 72, textAlign: "right" }}>{valueB}</span>
       </div>
     </div>
   );
@@ -32,8 +33,35 @@ function fmtPct(v) {
   return `${sign}${(v * 100).toFixed(2)}%`;
 }
 
-const COLOR_A = "#6aa0f0";
-const COLOR_B = "#00d48c";
+const COLOR_A = "var(--t-blue)";
+const COLOR_B = "var(--t-accent)";
+const usd = v => `$${Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+
+// One or two equity curves over the run's days. `lines`: [{key, name, color}]; the dashed line is the starting balance.
+function EquityChart({ data, lines, starting }) {
+  const axis = evenAxis([...data.flatMap(row => lines.map(l => row[l.key])), starting]);
+  if (!axis) return null;
+  const long = data.length > 130;                    // half a year of sessions: months, not days
+  const label = d => dateLabel(d, long);
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <LineChart data={data} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
+        <CartesianGrid {...GRID} />
+        <XAxis dataKey="date" ticks={dateTicks(data.map(r => r.date), label)} tickFormatter={label} interval={0}
+               tick={AXIS_TEXT} axisLine={AXIS_LINE} tickLine={false} />
+        <YAxis domain={axis.domain} ticks={axis.ticks} interval={0} width={64}
+               tick={AXIS_TEXT} axisLine={AXIS_LINE} tickLine={false} tickFormatter={usd} />
+        <Tooltip contentStyle={TOOLTIP_BOX} labelStyle={{ color: "var(--t-text-2)" }} cursor={{ stroke: "var(--t-text-3)" }}
+                 formatter={(v, name) => [usd(v), name]} />
+        <ReferenceLine y={starting} stroke="var(--t-text-2)" strokeWidth={1.5} strokeDasharray="6 4" />
+        {lines.map(l => (
+          <Line key={l.key} type="linear" dataKey={l.key} name={l.name} stroke={l.color} strokeWidth={2} dot={false}
+                connectNulls isAnimationActive={false} />
+        ))}
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
 
 export default function BacktestPanel({ onResult }) {
   const today = new Date().toISOString().slice(0, 10);
@@ -147,16 +175,16 @@ export default function BacktestPanel({ onResult }) {
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div className="card-title">Backtest</div>
           {/* Mode toggle */}
-          <div style={{ display: "flex", background: "#181816", border: "1px solid var(--border)", borderRadius: 5, overflow: "hidden" }}>
+          <div style={{ display: "flex", background: "var(--t-bg)", border: "1px solid var(--border)", borderRadius: 5, overflow: "hidden" }}>
             {["standard", "ab"].map(m => (
               <button
                 key={m}
                 onClick={() => { setMode(m); setResult(null); setAbResult(null); setError(null); }}
                 style={{
-                  fontFamily: "'Inconsolata', monospace", fontSize: 11, fontWeight: 600,
+                  fontFamily: "var(--mono)", fontSize: 11, fontWeight: 600,
                   padding: "4px 12px", border: "none", cursor: "pointer",
-                  background: mode === m ? "#1e1e00" : "transparent",
-                  color: mode === m ? "#7ab8f5" : "var(--text-3)",
+                  background: mode === m ? tint("var(--t-accent)") : "transparent",
+                  color: mode === m ? "var(--t-accent)" : "var(--text-3)",
                   letterSpacing: "0.06em",
                 }}
               >
@@ -173,7 +201,7 @@ export default function BacktestPanel({ onResult }) {
           </div>
         )}
         {abResult && mode === "ab" && (
-          <div style={{ display: "flex", gap: 12, fontSize: 12, fontFamily: "'Inconsolata', monospace" }}>
+          <div style={{ display: "flex", gap: 12, fontSize: 12, fontFamily: "var(--mono)" }}>
             <span style={{ color: COLOR_A }}>WR {fmtPct(abResult.a.total_return_pct)} · {fmt(abResult.a.sharpe)}</span>
             <span style={{ color: "var(--text-3)" }}>vs</span>
             <span style={{ color: COLOR_B }}>SR {fmtPct(abResult.b.total_return_pct)} · {fmt(abResult.b.sharpe)}</span>
@@ -194,7 +222,7 @@ export default function BacktestPanel({ onResult }) {
             { name: "l3_score_threshold_min",   label: "Score threshold",   type: "number", placeholder: "default", title: "Minimum quantitative signal score to enter a trade. Uses per-sector calibrated thresholds by default. Dead zone below 0.65 — the filter has no effect under that value." },
           ].map(({ name, label, type, placeholder, title }) => (
             <div key={name} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-              <label title={title} style={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, color: "var(--text-3)", letterSpacing: "0.06em", cursor: title ? "help" : "default", borderBottom: title ? "1px dotted #404040" : "none" }}>
+              <label title={title} style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-3)", letterSpacing: "0.06em", cursor: title ? "help" : "default", borderBottom: title ? "1px dotted var(--t-text-3)" : "none" }}>
                 {label.toUpperCase()}
               </label>
               <input
@@ -206,8 +234,8 @@ export default function BacktestPanel({ onResult }) {
                 step={type === "number" ? "any" : undefined}
                 title={title}
                 style={{
-                  background: "#181816", border: "1px solid var(--border)", borderRadius: 5,
-                  color: "var(--text-1)", fontFamily: "'Inconsolata', monospace", fontSize: 13,
+                  background: "var(--t-bg)", border: "1px solid var(--border)", borderRadius: 5,
+                  color: "var(--text-1)", fontFamily: "var(--mono)", fontSize: 13,
                   padding: "6px 10px", width: name.includes("date") ? 140 : 116, outline: "none",
                 }}
               />
@@ -216,14 +244,14 @@ export default function BacktestPanel({ onResult }) {
 
           {/* Sharpe params — only in A/B mode */}
           {mode === "ab" && (
-            <div style={{ display: "flex", gap: 8, alignItems: "flex-end", borderLeft: `2px solid ${COLOR_B}33`, paddingLeft: 12, marginLeft: 4 }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "flex-end", borderLeft: `2px solid ${tint(COLOR_B, 25)}`, paddingLeft: 12, marginLeft: 4 }}>
               {[
                 { name: "vol_target",   label: "Vol target",  placeholder: "0.15", title: "Annualized portfolio vol target. Positions shrink when realized vol exceeds this, grow when below. 0.15 = target 15% annual vol." },
                 { name: "vol_lookback", label: "Vol lookback", placeholder: "20",   title: "Trading days used to estimate realized vol from the equity curve. Shorter = more reactive, longer = smoother." },
                 { name: "max_leverage", label: "Max lev",      placeholder: "2.0",  title: "Cap on the vol-targeting multiplier. Prevents over-sizing when realized vol is very low. 2.0 = max 2× normal position size." },
               ].map(({ name, label, placeholder, title }) => (
                 <div key={name} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                  <label title={title} style={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, color: COLOR_B, letterSpacing: "0.06em", opacity: 0.8, cursor: "help", borderBottom: `1px dotted ${COLOR_B}66` }}>
+                  <label title={title} style={{ fontFamily: "var(--mono)", fontSize: 11, color: COLOR_B, letterSpacing: "0.06em", opacity: 0.8, cursor: "help", borderBottom: `1px dotted ${tint(COLOR_B, 50)}` }}>
                     {label.toUpperCase()}
                   </label>
                   <input
@@ -235,8 +263,8 @@ export default function BacktestPanel({ onResult }) {
                     step="any"
                     title={title}
                     style={{
-                      background: "#181816", border: `1px solid ${COLOR_B}44`, borderRadius: 5,
-                      color: "var(--text-1)", fontFamily: "'Inconsolata', monospace", fontSize: 13,
+                      background: "var(--t-bg)", border: `1px solid ${tint(COLOR_B, 35)}`, borderRadius: 5,
+                      color: "var(--text-1)", fontFamily: "var(--mono)", fontSize: 13,
                       padding: "6px 10px", width: 90, outline: "none",
                     }}
                   />
@@ -251,18 +279,18 @@ export default function BacktestPanel({ onResult }) {
                 type="checkbox"
                 checked={form.atr_exits}
                 onChange={e => setForm(f => ({ ...f, atr_exits: e.target.checked }))}
-                style={{ accentColor: "#7ab8f5", width: 14, height: 14 }}
+                style={{ accentColor: "var(--t-accent)", width: 14, height: 14 }}
               />
-              <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 12, color: "var(--text-2)" }}>ATR exits</span>
+              <span style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--text-2)" }}>ATR exits</span>
             </label>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <input
                 type="checkbox"
                 checked={form.earnings_filter}
                 onChange={e => setForm(f => ({ ...f, earnings_filter: e.target.checked }))}
-                style={{ accentColor: "#7ab8f5", width: 14, height: 14, cursor: "pointer" }}
+                style={{ accentColor: "var(--t-accent)", width: 14, height: 14, cursor: "pointer" }}
               />
-              <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 12, color: "var(--text-2)" }}>Skip earnings</span>
+              <span style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--text-2)" }}>Skip earnings</span>
               <input
                 type="number"
                 value={form.earnings_filter_days}
@@ -270,13 +298,13 @@ export default function BacktestPanel({ onResult }) {
                 disabled={!form.earnings_filter}
                 min="1" max="30"
                 style={{
-                  background: "#181816", border: "1px solid var(--border)", borderRadius: 4,
+                  background: "var(--t-bg)", border: "1px solid var(--border)", borderRadius: 4,
                   color: form.earnings_filter ? "var(--text-1)" : "var(--text-3)",
-                  fontFamily: "'Inconsolata', monospace", fontSize: 12,
+                  fontFamily: "var(--mono)", fontSize: 12,
                   padding: "3px 6px", width: 40, outline: "none",
                 }}
               />
-              <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, color: "var(--text-3)" }}>days</span>
+              <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-3)" }}>days</span>
             </div>
           </div>
 
@@ -284,9 +312,9 @@ export default function BacktestPanel({ onResult }) {
             type="submit"
             disabled={loading}
             style={{
-              background: loading ? "#282826" : "#1e1e00", border: "1px solid #3a3a00",
-              borderRadius: 5, color: loading ? "var(--text-3)" : "#7ab8f5",
-              fontFamily: "'Inconsolata', monospace", fontSize: 13, fontWeight: 500,
+              background: loading ? "var(--t-bg-3)" : tint("var(--t-accent)"), border: `1px solid ${tint("var(--t-accent)", 40)}`,
+              borderRadius: 5, color: loading ? "var(--text-3)" : "var(--t-accent)",
+              fontFamily: "var(--mono)", fontSize: 13, fontWeight: 500,
               padding: "7px 18px", cursor: loading ? "not-allowed" : "pointer",
             }}
           >
@@ -295,7 +323,7 @@ export default function BacktestPanel({ onResult }) {
         </form>
 
         {error && (
-          <div style={{ color: "var(--red)", fontFamily: "'Inconsolata', monospace", fontSize: 13, marginBottom: 12 }}>
+          <div style={{ color: "var(--red)", fontFamily: "var(--mono)", fontSize: 13, marginBottom: 12 }}>
             {error}
           </div>
         )}
@@ -303,33 +331,16 @@ export default function BacktestPanel({ onResult }) {
         {/* ── Standard result ── */}
         {result && mode === "standard" && (() => {
           const returnPositive = result.total_return_pct >= 0;
-          const stroke = returnPositive ? "#faff69" : "#e05555";
+          const stroke = returnPositive ? "var(--t-accent)" : "var(--t-red)";
           return (
             <>
-              <ResponsiveContainer width="100%" height={150}>
-                <LineChart data={result.equity_curve} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#343434" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, fill: "#a0a0a0" }}
-                    axisLine={false} tickLine={false} interval="preserveStartEnd" />
-                  <YAxis domain={["auto", "auto"]}
-                    tick={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, fill: "#a0a0a0" }}
-                    axisLine={false} tickLine={false} width={60}
-                    tickFormatter={v => `$${(v / 1000).toFixed(1)}k`} />
-                  <Tooltip
-                    contentStyle={{ background: "var(--bg-header)", border: "1px solid var(--border)", fontFamily: "'Inconsolata', monospace", fontSize: 13 }}
-                    labelStyle={{ color: "var(--text-3)" }}
-                    formatter={v => [`$${v.toLocaleString("en-US", { minimumFractionDigits: 2 })}`, "Balance"]}
-                  />
-                  <ReferenceLine y={starting} stroke="#343434" strokeDashboard="4 4" />
-                  <Line type="monotone" dataKey="balance" stroke={stroke} strokeWidth={2} dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
+              <EquityChart data={result.equity_curve} starting={starting} lines={[{ key: "balance", name: "Balance", color: stroke }]} />
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 24px", marginTop: 12 }}>
                 <div>
                   <StatRow label="Total Return"   valueA={fmtPct(result.total_return_pct)} colorA={returnPositive ? "var(--green)" : "var(--red)"} />
                   <StatRow label="SPY (buy&hold)" valueA={result.spy_return_pct != null ? fmtPct(result.spy_return_pct) : "—"} colorA={result.spy_return_pct != null && result.spy_return_pct >= 0 ? "var(--text-2)" : "var(--red)"} />
                   <StatRow label="CAGR"           valueA={fmtPct(result.cagr)} colorA={result.cagr >= 0 ? "var(--green)" : "var(--red)"} />
-                  <StatRow label="Sharpe"         valueA={fmt(result.sharpe)} colorA={result.sharpe >= 1 ? "var(--green)" : result.sharpe >= 0 ? "#e8a020" : "var(--red)"} />
+                  <StatRow label="Sharpe"         valueA={fmt(result.sharpe)} colorA={result.sharpe >= 1 ? "var(--green)" : result.sharpe >= 0 ? "var(--t-amber)" : "var(--red)"} />
                   <StatRow label="Max Drawdown"   valueA={fmtPct(-result.max_drawdown)} colorA="var(--red)" />
                 </div>
                 <div>
@@ -348,46 +359,29 @@ export default function BacktestPanel({ onResult }) {
           const a = abResult.a;
           const b = abResult.b;
           const merged = mergeEquityCurves(a.equity_curve, b.equity_curve);
-          const sharpeColor = (v) => v >= 1 ? "var(--green)" : v >= 0 ? "#e8a020" : "var(--red)";
+          const sharpeColor = (v) => v >= 1 ? "var(--green)" : v >= 0 ? "var(--t-amber)" : "var(--red)";
           const retColor    = (v) => v >= 0 ? "var(--green)" : "var(--red)";
           return (
             <>
               {/* Legend */}
               <div style={{ display: "flex", gap: 16, marginBottom: 8 }}>
-                <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, color: COLOR_A, fontWeight: 600 }}>
+                <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: COLOR_A, fontWeight: 600 }}>
                   — WR: Return-optimized
                 </span>
-                <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, color: COLOR_B, fontWeight: 600 }}>
+                <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: COLOR_B, fontWeight: 600 }}>
                   — SHARPE: Vol-targeted
                 </span>
               </div>
 
-              <ResponsiveContainer width="100%" height={160}>
-                <LineChart data={merged} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#343434" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, fill: "#a0a0a0" }}
-                    axisLine={false} tickLine={false} interval="preserveStartEnd" />
-                  <YAxis domain={["auto", "auto"]}
-                    tick={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, fill: "#a0a0a0" }}
-                    axisLine={false} tickLine={false} width={60}
-                    tickFormatter={v => `$${(v / 1000).toFixed(1)}k`} />
-                  <Tooltip
-                    contentStyle={{ background: "var(--bg-header)", border: "1px solid var(--border)", fontFamily: "'Inconsolata', monospace", fontSize: 12 }}
-                    labelStyle={{ color: "var(--text-3)" }}
-                    formatter={(v, name) => [`$${v?.toLocaleString("en-US", { minimumFractionDigits: 2 })}`, name === "a" ? "WR" : "SHARPE"]}
-                  />
-                  <ReferenceLine y={starting} stroke="#343434" strokeDasharray="4 4" />
-                  <Line type="monotone" dataKey="a" stroke={COLOR_A} strokeWidth={2} dot={false} connectNulls />
-                  <Line type="monotone" dataKey="b" stroke={COLOR_B} strokeWidth={2} dot={false} connectNulls />
-                </LineChart>
-              </ResponsiveContainer>
+              <EquityChart data={merged} starting={starting}
+                lines={[{ key: "a", name: "WR", color: COLOR_A }, { key: "b", name: "SHARPE", color: COLOR_B }]} />
 
               {/* Side-by-side stats */}
               <div style={{ marginTop: 12 }}>
                 {/* Column headers */}
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 16, marginBottom: 4, paddingRight: 0 }}>
-                  <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, color: COLOR_A, minWidth: 72, textAlign: "right", fontWeight: 600 }}>WR</span>
-                  <span style={{ fontFamily: "'Inconsolata', monospace", fontSize: 11, color: COLOR_B, minWidth: 72, textAlign: "right", fontWeight: 600 }}>SHARPE</span>
+                  <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: COLOR_A, minWidth: 72, textAlign: "right", fontWeight: 600 }}>WR</span>
+                  <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: COLOR_B, minWidth: 72, textAlign: "right", fontWeight: 600 }}>SHARPE</span>
                 </div>
                 <StatRow ab label="Total Return"   valueA={fmtPct(a.total_return_pct)}   colorA={retColor(a.total_return_pct)}    valueB={fmtPct(b.total_return_pct)}   colorB={retColor(b.total_return_pct)} />
                 <StatRow ab label="CAGR"           valueA={fmtPct(a.cagr)}               colorA={retColor(a.cagr)}                valueB={fmtPct(b.cagr)}               colorB={retColor(b.cagr)} />

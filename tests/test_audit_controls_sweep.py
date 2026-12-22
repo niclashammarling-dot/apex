@@ -387,10 +387,16 @@ def test_check24_fires_when_a_lock_drops_from_the_chain(run):
 def test_check25_fires_on_a_ticker_signal_no_consumer_maps(run):
     files = [*RUNNERS, "backend/db.py", "backend/sector_regime.py", "frontend/src/App.jsx",
              "frontend/src/components/ApexTerminal.jsx", "frontend/src/components/Watchlist.jsx",
-             "frontend/src/components/RotationForecast.jsx"]
+             "frontend/src/components/RotationForecast.jsx", "frontend/src/meaning.js"]
     assert run("checks_gate", 25, files) == []
     out = run("checks_gate", 25, files, {"backend/sector_regime.py": [('signal = "extended"', 'signal = "surging"')]})
     assert out and all(s == "WARNING" and '"surging"' in m for s, _, m in out), out
+    # 2026-12-22: the three maps became one file, and the check as it stood then read nothing and said nothing
+    watch = "frontend/src/components/Watchlist.jsx"
+    out = run("checks_gate", 25, files, {watch: [('from "../meaning.js"', 'from "../elsewhere.js"')]})
+    assert [(s, w) for s, w, _ in out] == [("WARNING", watch)] and "without the shared map" in out[0][2], out
+    out = run("checks_gate", 25, files[:-1])
+    assert [(s, w) for s, w, _ in out] == [("WARNING", "frontend/src/meaning.js")], out
 
 
 def test_check26_fires_when_a_runner_stops_reading_calibrated_thresholds(run):

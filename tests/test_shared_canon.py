@@ -102,7 +102,7 @@ def test_founding_an_excluded_sector_shown_as_active_and_a_sector_without_its_co
     _edit(repo, app, 'displayName: "Materials",      excluded: true', 'displayName: "Materials",      excluded: false')
     _edit(repo, reg, '"Utilities", "Materials"]', '"Utilities"]')
     _edit(repo, reg, '"Communication","RealEstate"', '"Communication","Materials","RealEstate"')
-    _edit(repo, rot, '  Homebuilders:    "#bb8844",\n', "")
+    _edit(repo, rot, '  Homebuilders:    "#0aac23",\n', "")
     got = _bad()
     assert {f[0] for f in got} == {"CRITICAL"}
     assert [(f[1], f[2]) for f in got] == [

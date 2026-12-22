@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 const sthlm = iso => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric",
   month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 import HoverTooltip, { TipRow, TipHeader } from "./HoverTooltip";
+import { tint } from "../chartStyle.js";
 
 const EXCLUDED_SECTORS = new Set(["Financials", "ConsumerStaples", "Utilities", "Materials"]);
 
@@ -15,9 +16,8 @@ const ACTIVE_SECTORS = [
   "Homebuilders","Transportation",
 ];
 
-const RANK_COLORS = ["var(--t-accent)", "#bcbcbb", "#a0a0a0", "#686868", "#686868"];
-
-function accent(i) { return RANK_COLORS[i] ?? "var(--t-text-3)"; }
+// The leader in the accent, the rest in the text colour: rank is already written on the row.
+const accent = i => i === 0 ? "var(--t-accent)" : "var(--t-text-2)";
 
 function TraceRow({ label, value, highlight }) {
   return (
@@ -39,7 +39,7 @@ function LeaderboardRow({ entry, i, isOpen, onToggle }) {
   const allocPct = Math.round(entry.allocation * 100);
 
   return (
-    <div style={{ opacity: hasAlloc ? 1 : 0.45 }}>
+    <div>
       <div
         onMouseMove={e => setTip({ x: e.clientX, y: e.clientY })}
         onMouseLeave={() => setTip(null)}
@@ -48,7 +48,7 @@ function LeaderboardRow({ entry, i, isOpen, onToggle }) {
           display: "flex", alignItems: "center", gap: 8,
           padding: "8px 14px", borderTop: "1px solid var(--t-border)",
           cursor: "pointer",
-          background: isOpen ? "rgba(255,255,255,0.03)" : "transparent",
+          background: isOpen ? "var(--t-bg-3)" : "transparent",
         }}
       >
         <HoverTooltip pos={tip}>
@@ -63,7 +63,7 @@ function LeaderboardRow({ entry, i, isOpen, onToggle }) {
           {trace.lr_ipo    != null && <TipRow label="LR IPO"     value={`×${trace.lr_ipo.toFixed(3)}`} />}
         </HoverTooltip>
 
-        <span className="t-pill" style={{ color: col, background: `${col}18`, borderColor: `${col}44`, fontSize: 9, minWidth: 24, textAlign: "center", flexShrink: 0 }}>
+        <span className="t-pill" style={{ color: col, background: tint(col), fontSize: 9, minWidth: 24, textAlign: "center", flexShrink: 0 }}>
           #{entry.rank}
         </span>
 
@@ -77,7 +77,7 @@ function LeaderboardRow({ entry, i, isOpen, onToggle }) {
 
         {hasAlloc ? (
           <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
-            <div style={{ background: "var(--t-grid)", borderRadius: 2, height: 4, width: 40 }}>
+            <div style={{ background: "var(--t-border)", borderRadius: 2, height: 4, width: 40 }}>
               <div style={{ width: `${allocPct}%`, height: "100%", background: col, borderRadius: 2 }} />
             </div>
             <span style={{ fontFamily: "var(--mono)", fontSize: 12, color: col, fontWeight: 700, minWidth: 32 }}>{allocPct}%</span>
@@ -93,7 +93,7 @@ function LeaderboardRow({ entry, i, isOpen, onToggle }) {
         <div style={{
           borderTop: `1px solid var(--t-border)`,
           padding: "8px 14px 10px 42px",
-          background: "rgba(0,0,0,0.15)",
+          background: "var(--t-bg)",
           display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2px 24px",
         }}>
           <TraceRow label="recovering tickers"   value={trace.recovering_tickers ?? "—"} />
@@ -178,9 +178,8 @@ export default function RegimeBayes() {
       <div className="t-card-head">
         <div className="t-card-title">
           SECTOR ALLOCATION
-          {data?.date && <span className="t-meta" style={{ marginLeft: 8 }}>
-            as of {data.date} close{data.computed_at ? ` · computed ${sthlm(data.computed_at)} Stockholm` : ""}
-          </span>}
+          {data?.date && <span className="t-meta" style={{ marginLeft: 8, whiteSpace: "nowrap" }}
+            title={data.computed_at ? `Computed ${sthlm(data.computed_at)} Stockholm` : undefined}>{String(data.date).slice(5)} CLOSE</span>}
           {data?.date && data.stale !== false && <span className="t-meta" style={{ marginLeft: 8, color: "var(--t-amber)" }}>
             {data.stale ? `STALE · due ${data.expected_date}` : "STALENESS UNKNOWN"}
           </span>}
@@ -222,7 +221,7 @@ export default function RegimeBayes() {
           {showIpo && (
             <pre style={{
               fontFamily: "var(--mono)", fontSize: 10, color: "var(--t-text-2)",
-              background: "rgba(0,0,0,0.2)", border: "1px solid var(--t-border)",
+              background: "var(--t-bg)", border: "1px solid var(--t-border)",
               borderRadius: 4, padding: "8px 12px", marginTop: 8,
               whiteSpace: "pre-wrap", lineHeight: 1.6,
             }}>

@@ -100,15 +100,26 @@ def _timeline_job(cell: str | None) -> tuple[str | None, dict]:
     return cell, tl
 
 
-def _outcome_job(chunk: list[tuple[int, int]]) -> list[tuple[int, int, str, float, str, int]]:
+@contextmanager
+def polled_peak():
+    """The simulator's peak model as live polls it, for this block only: ladder_2026_10 holds it as a module value, and a
+    run in this process that left it changed reddened CI 537 (test_ladder_2026_10 read the wrong model)."""
     from backend.backtest import ladder_2026_10 as ld
+    old, ld.PEAK = ld.PEAK, ld.PEAK_MODELS["polled"]
+    try:
+        yield ld
+    finally:
+        ld.PEAK = old
+
+
+def _outcome_job(chunk: list[tuple[int, int]]) -> list[tuple[int, int, str, float, str, int]]:
     P, pre = _SHARED["P"], _SHARED["pre"]
-    ld.PEAK = ld.PEAK_MODELS["polled"]
     out = []
-    for i, j in chunk:
-        for name, c in CONFIGS.items():
-            r = ld._simulate(P, pre, i, j, {k: c[k] for k in ("tp", "sl", "pl", "tdays")})
-            out.append((i, j, name, float(r["pnl"]), r["reason"], int(r["exit_idx"])))
+    with polled_peak() as ld:
+        for i, j in chunk:
+            for name, c in CONFIGS.items():
+                r = ld._simulate(P, pre, i, j, {k: c[k] for k in ("tp", "sl", "pl", "tdays")})
+                out.append((i, j, name, float(r["pnl"]), r["reason"], int(r["exit_idx"])))
     return out
 
 
