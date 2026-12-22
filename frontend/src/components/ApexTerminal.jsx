@@ -32,7 +32,10 @@ import LiveConfigPanel from "./LiveConfigPanel.jsx";
 import DemoConfigPanel from "./DemoConfigPanel.jsx";
 import RosterPanel from "./RosterPanel.jsx";
 import M4ResetPanel from "./M4ResetPanel.jsx";
-import RegimeBayes   from "./RegimeBayes.jsx";
+import SectorRotation from "./SectorRotation.jsx";
+import RotationForecast from "./RotationForecast.jsx";
+import { ChallengerCard, LevelBar, RiskCard, StatusLine, TodayCard, useCockpit } from "./Cockpit.jsx";
+import { withLevels } from "../risk.js";
 import Watchlist     from "./Watchlist.jsx";
 import DemoTradeLog  from "./DemoTradeLog.jsx";
 import LiveTradeLog  from "./LiveTradeLog.jsx";
@@ -229,133 +232,39 @@ function KV({ k, v }) {
   );
 }
 
-const DIAL_ORDER = ["TECH","HLTH","ENER","INDU","CDIS","COMM","MATR","REIT","SEMI","DEF","HOME","TRAN"];
-
-// Stale = older than the newest session whose row should exist. The backend decides it on the NYSE
-// calendar (scheduler.eod_newest_due_session) and sends stale/expected_date with the result. Until
-// 2026-11-30 this counted weekdays as sessions here, so the day after an NYSE holiday read STALE
-// (2026-11-27: "STALE · last updated 2026-11-25" while 11-25 was the newest due session). Niclas:
-// "Regimratten: bygg. Inget får vara stale." No answer (a calendar failure, or a backend started before
-// this change, which omits the field) is shown as unknown, never read as fresh.
-function regimeStaleness(dateStr, stale, expected) {
-  if (!dateStr) return null;
-  if (stale == null) return "STALENESS UNKNOWN · no due session from the backend";
-  return stale ? `STALE · last updated ${dateStr}, due ${expected}` : null;
-}
-
-function RegimeDial({ D }) {
-  const [span, setSpan] = useState("1d");
-  if (!D.regime || D.regime.length === 0) return null;
-  const R = 110, cx = 130, cy = 130;
-  const stale = regimeStaleness(D.regimeDate, D.regimeStale, D.regimeExpected);
-  const deltaKey = span === "7d" ? "delta7d" : "delta";
-  return (
-    <div className="t-card">
-      <div className="t-card-head">
-        <div className="t-card-title">SECTOR REGIME · BAYES</div>
-        <div className="t-meta" style={stale ? { color: "var(--t-amber)" } : undefined}>
-          {stale || "EOD · 08:30 ET pre-open"}
-        </div>
-      </div>
-      <div className="t-card-body" style={{ display: "grid", gridTemplateColumns: "274px 1fr", gap: 16 }}>
-        <svg viewBox="-14 0 288 260" style={{ width: 274, height: 248 }}>
-          {[0.25, 0.5, 0.75, 1].map(r => (
-            <circle key={r} cx={cx} cy={cy} r={R * r} fill="none" stroke="var(--t-text-3)" strokeOpacity="0.35" />
-          ))}
-          <circle cx={cx} cy={cy} r={R * 0.5} fill="none" stroke="var(--t-accent)" strokeOpacity="0.5" />
-          {D.regime.filter(s => !s.excluded).map((s, i) => {
-            const slot  = DIAL_ORDER.indexOf(s.code);
-            const ang   = ((slot >= 0 ? slot : i) / DIAL_ORDER.length) * Math.PI * 2 - Math.PI / 2;
-            const rr    = R * s.posterior;
-            const above = s.posterior >= 0.5;
-            const col   = above ? "var(--t-accent)" : "var(--t-text-3)";
-            const x2 = cx + Math.cos(ang) * R;
-            const y2 = cy + Math.sin(ang) * R;
-            const xp = cx + Math.cos(ang) * rr;
-            const yp = cy + Math.sin(ang) * rr;
-            const lx = cx + Math.cos(ang) * (R + 14);
-            const ly = cy + Math.sin(ang) * (R + 14);
-            return (
-              <g key={s.code}>
-                <line x1={cx} y1={cy} x2={x2} y2={y2} stroke="var(--t-text-3)" strokeOpacity="0.2" />
-                <line x1={cx} y1={cy} x2={xp} y2={yp} stroke={col} strokeWidth="2" opacity={above ? 1 : 0.45} />
-                <circle cx={xp} cy={yp} r="3" fill={col} opacity={above ? 1 : 0.45} />
-                <text x={lx} y={ly} fill={above ? "var(--t-text-2)" : "var(--t-text-3)"} fontFamily="var(--mono)" fontSize="9" textAnchor="middle" dominantBaseline="middle">{s.code}</text>
-              </g>
-            );
-          })}
-        </svg>
-        <div>
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 4, marginBottom: 6 }}>
-            <button className={cls("t-tab", span === "1d" && "t-tab-on")} style={{ padding: "2px 8px", fontSize: 10 }} onClick={() => setSpan("1d")}>1D</button>
-            <button className={cls("t-tab", span === "7d" && "t-tab-on")} style={{ padding: "2px 8px", fontSize: 10 }} onClick={() => setSpan("7d")}>7D</button>
-          </div>
-          <table className="t-tbl">
-            <thead><tr><th>RNK</th><th>SECTOR</th><th style={{textAlign:"right"}} title="Score × posterior: what the rank and the allocation go by">ADJ</th><th style={{textAlign:"right"}}>POST</th><th style={{textAlign:"right"}}>{`Δ${span.toUpperCase()}`}</th></tr></thead>
-            <tbody>
-              {D.regime.filter(s => !s.excluded).slice(0, 8).map((s, i) => {
-                const d = s[deltaKey];
-                return (
-                  <tr key={s.code}>
-                    <td>{(i+1).toString().padStart(2,"0")}</td>
-                    <td>{s.name}</td>
-                    <td style={{textAlign:"right"}}><strong>{s.adjusted == null ? "—" : s.adjusted.toFixed(3)}</strong></td>
-                    <td style={{textAlign:"right"}}>{s.posterior.toFixed(3)}</td>
-                    <td style={{textAlign:"right"}} className={d == null ? "t-meta" : d >= 0 ? "t-pos" : "t-neg"}>
-                      {d == null ? "—" : `${d >= 0 ? "+" : ""}${d.toFixed(3)}`}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function LockChain({ D, mode }) {
-  const funnel = bookOf(D, mode).funnel;
-  if (!funnel || funnel.length === 0) return null;
+// Every stop since the book began, by lock (today's reasons are the card's first view).
+function Funnel({ funnel }) {
+  if (!funnel?.length) return <div className="t-meta">No candidates on record</div>;
   const total = funnel[0].count || 1;
   return (
-    <div className="t-card">
-      <div className="t-card-head">
-        <div className="t-card-title">GATE FUNNEL</div>
-        <div className="t-meta">ALL TIME</div>
-      </div>
-      <div className="t-card-body">
-        <div className="t-funnel">
-          {funnel.map(f => {
-            const pct = f.count / total;
-            return (
-              <div key={f.stage} className="t-funnel-row">
-                <div className="t-funnel-label">{f.label}</div>
-                <div className="t-funnel-track">
-                  <div className="t-funnel-fill" style={{
-                    width: (pct * 100) + "%",
-                    background: f.stage === "TRADE_EXECUTED" ? "var(--t-accent)"
-                      : f.stage.startsWith("SKIPPED") ? "var(--t-text-3)"
-                      : "var(--t-amber)",
-                    opacity: f.stage === "TRADE_EXECUTED" ? 1 : 0.55,
-                  }} />
-                </div>
-                <div className="t-funnel-count">{f.count.toLocaleString("en-US")}</div>
-                <div className="t-funnel-pct">{f.count > 0 && pct < 0.01 ? "<1" : (pct * 100).toFixed(0)}%</div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+    <div className="t-funnel">
+      {funnel.map(f => {
+        const pct = f.count / total;
+        return (
+          <div key={f.stage} className="t-funnel-row">
+            <div className="t-funnel-label">{f.label}</div>
+            <div className="t-funnel-track">
+              <div className="t-funnel-fill" style={{
+                width: (pct * 100) + "%",
+                background: f.stage === "TRADE_EXECUTED" ? "var(--t-accent)"
+                  : f.stage.startsWith("SKIPPED") ? "var(--t-text-3)"
+                  : "var(--t-amber)",
+                opacity: f.stage === "TRADE_EXECUTED" ? 1 : 0.55,
+              }} />
+            </div>
+            <div className="t-funnel-count">{f.count.toLocaleString("en-US")}</div>
+            <div className="t-funnel-pct">{f.count > 0 && pct < 0.01 ? "<1" : (pct * 100).toFixed(0)}%</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-function Positions({ D, mode }) {
+function Positions({ D, mode, cockpit }) {
   const book = bookOf(D, mode);
   if (book.offline) return <OfflineCard title="POSITIONS" book={book} />;
-  const positions = book.positions || [];
+  const positions = withLevels(book.positions || [], cockpit?.books?.[mode]?.risk?.positions);
   // One value per fact (M12, 2026-11-21): the config's own values, or "—"; no numeric fallback.
   const maxPos = D.settings?.[mode]?.l2_risk_max_positions_count ?? null;
   const capBase = D.settings?.[mode]?.l2_risk_sector_cap_max;
@@ -373,7 +282,7 @@ function Positions({ D, mode }) {
         ) : (
           <table className="t-tbl t-tbl-pad">
             <thead>
-              <tr><th>SYM</th><th>QTY</th><th>ENTRY</th><th>MKT</th><th>STOP</th><th>P&L</th><th title="From the fill (the broker's average entry). The profit lock measures from the signal price, so the two differ by the slippage.">% FILL</th><th>HOLD</th></tr>
+              <tr><th>SYM</th><th>QTY</th><th>ENTRY</th><th>MKT</th><th title="The price between the stop (left) and the target (right); the marks are the entry and where the profit lock starts">STOP TO TARGET</th><th>P&L</th><th title="From the fill (the broker's average entry). The profit lock measures from the signal price, so the two differ by the slippage.">% FILL</th><th>HOLD</th></tr>
             </thead>
             <tbody>
               {positions.map(p => (
@@ -382,14 +291,10 @@ function Positions({ D, mode }) {
                   <td>{Number(p.qty).toLocaleString("en-US", { maximumFractionDigits: 3 })}</td>
                   <td>{(p.entry ?? 0).toFixed(2)}</td>
                   <td>{(p.mkt ?? 0).toFixed(2)}</td>
-                  <td>
-                    {p.trail
-                      ? <span className="t-pill t-pill-lock">PROFIT-LOCK</span>
-                      : <span className="t-meta">{p.sl ? `SL ${p.sl.toFixed(2)}` : "—"}</span>}
-                  </td>
+                  <td><LevelBar level={p.level} /></td>
                   <td className={(p.pnl ?? 0) >= 0 ? "t-pos" : "t-neg"}>{(p.pnl ?? 0) >= 0 ? "+" : ""}{(p.pnl ?? 0).toFixed(2)}</td>
                   <td className={p.pct == null ? "t-meta" : p.pct >= 0 ? "t-pos" : "t-neg"}>{p.pct == null ? "—" : `${p.pct >= 0 ? "+" : ""}${p.pct.toFixed(2)}%`}</td>
-                  <td>{p.held != null ? `${p.held}d` : "—"}</td>
+                  <td title={p.level ? `Sold at the latest in ${p.level.sessions_left} sessions` : undefined}>{p.held != null ? `${p.held}d` : "—"}{p.level && <span className="t-meta"> of {p.held + p.level.sessions_left}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -735,6 +640,7 @@ const TEST_CARDS = [
   { layer: "Q-DAT", title: "SIGNAL FRESHNESS", meta: "SESSION BOUND · CHECK 87", checks: [87], body: () => <SignalFreshnessPanel /> },
   { layer: "Q-DAT", title: "ROSTER", meta: "DATA/TICKERS.JSON IS THE ONLY SOURCE · UNREADABLE RUNS ON THE LAST GOOD COPY, NEITHER RAISES (R176)", checks: [], body: () => <RosterPanel /> },
   { layer: "Q-SIG", title: "SCORE SHADOW", meta: "SCORE THRESHOLDS FROM 07-07 · R088 A", checks: [], body: () => <L3ShadowPanel /> },
+  { layer: "Q-SIG", title: "ROTATION FORECAST", meta: "NOT MEASURED YET · MOST TICKERS SHARE ONE SCORE", checks: [], body: () => <RotationForecast /> },
   { layer: "Q-SIG", title: "BACKTEST ENGINE", meta: "SECTOR-FILTERED · KELLY SIZING", checks: [], backtest: true },
   { layer: "Q-EXE", title: "REFUSALS", meta: "LIVE AND DEMO · REASONS · LIVE SECTOR CAP TESTS", checks: [], body: () => <LiveRejectionsPanel /> },
   { layer: "Q-EXE", title: "ENTRY FILLS", meta: "FILL VS QUOTE · CHECK 89", checks: [89], body: () => <EntryFillsPanel /> },
@@ -909,11 +815,16 @@ function Header({ mode, setMode, onSettings, onPromote, marketOpen, realOffline 
   );
 }
 
-export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromote, marketOpen, supplemental }) {
+// The demo and live tabs in the order of the questions (R221 a, Niclas 2026-12-22: "Vi vill ha en informativ dashboard först
+// och främst"): does it work; how is it going and what can be lost; what is held; does the challenger win; what happened
+// today and why; what is the market doing; the record.
+export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromote, marketOpen }) {
   // ?tab=test|pyramid|live opens that view (deep link; also how the pyramid sketch was screenshotted 2026-10-19).
   const urlTab = new URLSearchParams(window.location.search).get("tab");
   const [mode, setMode] = useState(["demo", "live", "real", "test", "pyramid"].includes(urlTab) ? urlTab : (tweaks.mode || "demo"));
   useEffect(() => { if (tweaks.mode) setMode(tweaks.mode); }, [tweaks.mode]);
+
+  const cockpit = useCockpit();
 
   if (!D) return null;
 
@@ -927,10 +838,13 @@ export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromo
         <OverviewPyramid />
       ) : (
         <>
+          <StatusLine cockpit={cockpit} onOpen={() => setMode("test")} />
           <div className="t-grid">
             <div className="t-col-main">
-              <RegimeDial D={D} />
-              <Positions D={D} mode={mode} />
+              <EquityHero D={D} mode={mode} />
+              <Positions D={D} mode={mode} cockpit={cockpit} />
+              <TodayCard cockpit={cockpit} mode={mode} funnel={<Funnel funnel={bookOf(D, mode).funnel} />} />
+              <SectorRotation />
               <SectorGrid D={D} />
               <GateFeed D={D} mode={mode} />
               <Watchlist />
@@ -944,17 +858,11 @@ export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromo
             </div>
             <div className="t-col-side">
               <Wallet D={D} mode={mode} />
-              <EquityHero D={D} mode={mode} />
+              <RiskCard cockpit={cockpit} mode={mode} positions={bookOf(D, mode).positions} balance={bookOf(D, mode).wallet?.balance} />
+              {mode !== "real" && <ChallengerCard cockpit={cockpit} />}
               <PnlCalendar mode={mode} />
-              <LockChain D={D} mode={mode} />
-              <RegimeBayes />
             </div>
           </div>
-          {supplemental && (
-            <div style={{ padding: "0 24px 24px" }}>
-              {supplemental}
-            </div>
-          )}
         </>
       )}
     </div>

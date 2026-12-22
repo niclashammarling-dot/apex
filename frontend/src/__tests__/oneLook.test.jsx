@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import ApexTerminal from "../components/ApexTerminal.jsx";
 import { buildTerminalData } from "../App.jsx";
 import PnlCalendar from "../components/PnlCalendar.jsx";
@@ -77,8 +77,10 @@ describe("the P&L calendar", () => {
 });
 
 describe("the wallet and the positions say one thing per fact (2026-12-22)", () => {
+  const day = { session: "2026-12-22", is_today: true, looked_at: 0, bought: [], sold: [], reasons: [], last_bought: null };
   const show = wallet => {
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) })));
+    vi.stubGlobal("fetch", vi.fn(u => Promise.resolve({ ok: String(u).includes("cockpit"), status: 503,
+      json: () => Promise.resolve({ books: { demo: { today: day } } }) })));
     const data = buildTerminalData({ sectors: [], regimeData: null, settings: null, auditReports: [], equity: [], demoTrades: [],
       gateHist: { rows: [], funnel: { total_candidates: 34533, overflow_executed: 2, stages: [{ code: "FILTERED_L2_RISK", label: "L2", kind: "lock", count: 86 }] } },
       liveAccount: null, livePositions: [], liveOrders: [], liveTrades: [], liveStats: null, liveGateHist: null, liveEquity: [], wallet });
@@ -92,9 +94,10 @@ describe("the wallet and the positions say one thing per fact (2026-12-22)", () 
   });
   it("a loss carries its sign", () => expect(text()).toContain("−$0.26"));
   it("a fraction of a share is three decimals", () => { const t = text(); expect(t).toContain("0.447"); expect(t).not.toContain("0.44687"); });
-  it("the funnel says it counts all time, and a small share is not zero", () => {
-    const t = text();
-    expect(t).toContain("ALL TIME");
+  it("the funnel says it counts all time, and a small share is not zero", async () => {
+    text();
+    fireEvent.click(await screen.findByText("ALL TIME"));
+    const t = document.body.textContent;
     expect(t).toContain("34,533");
     expect(t).toContain("86<1%");
   });

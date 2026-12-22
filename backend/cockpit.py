@@ -1,0 +1,227 @@
+"""The dashboard's first four questions, answered per book (R221 a, 2026-12-22): does it work, what can be lost, does the
+challenger win, and why was nothing bought. GET /api/ops/cockpit. Read only; no broker call and no price fetch: the page
+already holds the positions' prices and puts them beside the levels given here.
+
+Every part that cannot be read is given as {"error": cause}, never as an empty or zero answer.
+"""
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+NIGHT = REPO / "audit" / "state" / "latest.json"
+BOOK_NAMES = ("demo", "live")
+JOB = {"demo": "run_gate", "live": "run_live_gate"}
+GATE_TABLE = {"demo": "demo_gate_history", "live": "live_gate_history"}
+
+# Why a ticker was not bought, in words, by the rule that stopped it (lock_codes.RULES holds the rules; a rule without
+# words here fails tests/test_cockpit.py).
+WORDS = {
+    (0, "halt_m4_drawdown"): "the book is halted: it has fallen too far from its peak",
+    (0, "loss_cap"): "the book is halted: today's loss reached its cap",
+    (0, "halt_m4_expectancy"): "the book is halted: its trades earn less than the reference",
+    (0, "drawdown_guard"): "the account is too far under its start",
+    (1, "blocklist"): "on the blocklist",
+    (1, "position_open"): "already held",
+    (1, "cooloff"): "stopped by the sentiment or the review within hours",
+    (1, "exit_cooloff"): "sold without a gain in the last day",
+    (1, "exit_cooloff_win"): "sold with a gain in the last week",
+    (1, "regime"): "its sector has no allocation",
+    (1, "vix"): "VIX is too high",
+    (1, "market_trend"): "the market is under its 50-day average",
+    (1, "macro_event"): "a macro release is near",
+    (1, "macro_pre_event"): "a macro release is near and lowered the score",
+    (1, "notional_too_small"): "too little cash for one order",
+    (1, "price_missing"): "no price",
+    (1, "broker_holds"): "an order is already open at the broker",
+    (1, "broker_read_failed"): "the broker did not answer",
+    (2, "earnings"): "a report is due",
+    (2, "earnings_near"): "a report is near and lowered the score",
+    (2, "etf"): "its sector fund is falling",
+    (2, "overflow"): "the book is full and the score too low for an extra place",
+    (2, "max_positions"): "the book is full",
+    (2, "sector_cap"): "its sector has reached its cap",
+    (3, "threshold"): "the score is under the sector's bar",
+    (4, "grok"): "the sentiment is weak",
+    (4, "unavailable"): "the sentiment source did not answer",
+    (5, "leading"): "neither price nor options confirm",
+    (5, "unavailable"): "price or options data failed",
+    (6, "claude"): "the review said no",
+    (6, "unavailable"): "the review did not answer",
+    (6, "broker_error"): "the broker refused the order",
+    (6, "broker_unknown"): "the order's state at the broker is unknown",
+}
+
+
+def _part(fn, *a):
+    try:
+        return fn(*a)
+    except Exception as e:  # noqa: BLE001 — shown on its card with the cause (module docstring)
+        return {"error": f"{type(e).__name__}: {e}"}
+
+
+# ── what can be lost ──────────────────────────────────────────────────────────
+
+def levels(trade: dict, book: str, cfg: dict, logged_stop: float | None = None) -> dict:
+    """One open trade's exits as its book runs them. Demo computes them from its config every cycle (wallet.check_exits);
+    live rests them at the broker: the row's levels, or the ratchet's last logged stop."""
+    trigger, trail = cfg["profit_lock_trigger_pct"], cfg["profit_lock_trail_pct"]
+    if book == "demo":
+        anchor = float(trade["price"])
+        target, stop = anchor * (1 + cfg["take_profit_pct"]), anchor * (1 - cfg["stop_loss_pct"])
+        peak = float(trade.get("peak_price") or anchor)
+        locked = bool(trigger and trail) and peak / anchor - 1 >= trigger
+        if locked:
+            stop = max(stop, peak * (1 - trail))
+    else:
+        from backend.live_trades_tracker import _exit_anchor
+        anchor, target = float(_exit_anchor(trade)), trade.get("tp_price")
+        stop, locked = logged_stop or trade.get("sl_price"), logged_stop is not None
+    return {"ticker": trade["ticker"], "qty": trade.get("shares") or trade.get("qty"), "anchor": anchor, "stop": stop,
+            "target": target, "lock_at": anchor * (1 + trigger) if trigger else None, "locked": locked}
+
+
+def risk(book: str) -> dict:
+    """The open trades' levels, the sessions each has left, and how much more may be lost before M4 halts the book."""
+    from backend import db
+    from backend.gate.l0_portfolio import rule1_now
+    from backend.market_calendar import trading_days_since
+    if book == "demo":
+        from backend.demo_config import get_demo_exit_config
+        cfg, rows, logged = get_demo_exit_config(), db.get_open_trades(), {}
+    else:
+        from backend.live_config import get_live_config
+        cfg, rows, logged = get_live_config(), db.get_open_live_trades(), db.stop_ratchet_summary()[1]
+    halt = rule1_now(book)
+    dd = halt["drawdown"]
+    return {"positions": [{**levels(t, book, cfg, logged.get(t["id"])),
+                           "sessions_left": cfg["max_hold_days"] - trading_days_since(t["timestamp"])} for t in rows],
+            "halt": {"max": halt["max"], "drawdown": dd["drawdown"], "peak": dd["peak"], "equity": dd["equity"],
+                     "room": dd["equity"] - dd["peak"] * (1 - halt["max"]), "halted": halt["failed"]}}
+
+
+# ── why nothing was bought ────────────────────────────────────────────────────
+
+def reasons(rows: list[dict]) -> list[dict]:
+    """The day's tickers by the rule that stopped each at its newest look, the most common first."""
+    from backend.gate.lock_codes import parse_stop_code
+    newest: dict[str, dict] = {}
+    for r in rows:
+        if r["ticker"] not in newest or r["timestamp"] > newest[r["ticker"]]["timestamp"]:
+            newest[r["ticker"]] = r
+    out: dict[str, dict] = {}
+    for t, r in sorted(newest.items()):
+        if r["gate_decision"] == "TRADE_EXECUTED":
+            continue
+        code = r.get("stop_code") or "UNKNOWN"
+        try:
+            words = WORDS[parse_stop_code(code)]
+        except KeyError:
+            words = code.lower()
+        g = out.setdefault(code, {"code": code, "words": words, "tickers": [], "detail": None})
+        g["tickers"].append(t)
+        g["detail"] = g["detail"] or r.get("l1_eligibility_reason") or r.get("decision_reason")
+    return sorted(out.values(), key=lambda g: (-len(g["tickers"]), g["code"]))
+
+
+def today(book: str, now: datetime) -> dict:
+    """The newest session the gate looked at: candidates, entries, exits, the reasons, and when the book last bought."""
+    from zoneinfo import ZoneInfo
+
+    from backend.db import get_db
+    from backend.market_calendar import trading_days_since
+    ny = ZoneInfo("America/New_York")
+    table, trades = GATE_TABLE[book], "trades" if book == "demo" else "live_trades"
+    conn = get_db()
+    try:
+        last = conn.execute(f"SELECT MAX(timestamp) FROM {table}").fetchone()[0]
+        bought = conn.execute(f"SELECT MAX(timestamp) FROM {trades}").fetchone()[0]
+        day = datetime.fromisoformat(last).astimezone(ny).date() if last else None
+        start = datetime.combine(day, datetime.min.time(), tzinfo=ny).astimezone(UTC).isoformat() if day else None
+        rows = [dict(r) for r in conn.execute(
+            f"SELECT ticker, timestamp, gate_decision, stop_code, l1_eligibility_reason, decision_reason FROM {table} "
+            "WHERE timestamp >= ? ORDER BY timestamp", (start,))] if day else []
+        exits = [dict(r) for r in conn.execute(
+            f"SELECT ticker, exit_reason, pnl, exited_at FROM {trades} WHERE exited_at >= ? ORDER BY exited_at", (start,))] if day else []
+    finally:
+        conn.close()
+    return {"session": day.isoformat() if day else None, "is_today": day == now.astimezone(ny).date(),
+            "looked_at": len({r["ticker"] for r in rows}), "bought": sorted({r["ticker"] for r in rows if r["gate_decision"] == "TRADE_EXECUTED"}),
+            "sold": exits, "reasons": reasons(rows), "last_bought": bought,
+            "sessions_since_bought": trading_days_since(bought) if bought else None}
+
+
+# ── does the challenger win ───────────────────────────────────────────────────
+
+def figures(rows: list[dict]) -> dict:
+    """Entries and closed trades of one book over one window: result, and the mean return on what each trade cost."""
+    closed = [r for r in rows if r.get("pnl") is not None and r.get("notional")]
+    x = [float(r["pnl"]) / float(r["notional"]) for r in closed]
+    gain, loss = sum(float(r["pnl"]) for r in closed if r["pnl"] > 0), -sum(float(r["pnl"]) for r in closed if r["pnl"] <= 0)
+    return {"entries": len(rows), "closed": len(closed), "pnl": sum(float(r["pnl"]) for r in closed),
+            "mean_return": sum(x) / len(x) if x else None, "win_rate": sum(v > 0 for v in x) / len(x) if x else None,
+            "profit_factor": gain / loss if loss > 0 else None}
+
+
+def challenger() -> dict:
+    """Demo against live over the same days: since live's sample began, and since demo's newest change; and every key the
+    two differ on, with why and since when (data/config_book_differences.json, held to the files by its test)."""
+    from backend import db
+    start = db.live_sample_since()
+    changes = [c for c in db.get_config_changes(limit=200) if c["file"] == "demo_config.json"]
+    since = max((c["ts"] for c in changes), default=None)
+
+    def both(t: str) -> dict:
+        return {"since": t, "demo": figures(db.demo_m4_rows(t)[0]), "live": figures(db.live_sample_rows(t))}
+    newest = [c for c in changes if c["ts"] == since]
+    keys = json.loads((REPO / "data" / "config_book_differences.json").read_text(encoding="utf-8"))["differences"]
+    return {"since_start": both(start), "since_change": both(since) if since else None,
+            "changed": [{"key": c["key"], "old": json.loads(c["old"]) if c["old"] else None,
+                         "new": json.loads(c["new"]) if c["new"] else None} for c in newest],
+            "keys": [{"key": k, "live": v["live"], "demo": v["demo"], "since": v["since"], "why": v["why"]} for k, v in keys.items()]}
+
+
+# ── does it work ──────────────────────────────────────────────────────────────
+
+def status(now: datetime) -> dict:
+    """The last gate cycle of each book, the age of the newest sector scores, open CRITICALs and halts."""
+    from audit import critical_ledger as cl
+    from backend.config import GATE_INTERVAL
+    from backend.db import get_db
+    from backend.gate.l0_portfolio import REASONS
+    from backend.scheduler import NY, _nyse_session_bounds
+    bounds = _nyse_session_bounds(now.astimezone(NY).date().isoformat())
+    in_session = bool(bounds) and bounds[0] <= now <= bounds[1]
+    # the first cycle is due one interval after the open; before that nothing is late
+    due = in_session and (now - bounds[0]).total_seconds() / 60 > 2 * GATE_INTERVAL
+
+    def age(ts: str | None) -> float | None:
+        return round((now - datetime.fromisoformat(ts)).total_seconds() / 60, 1) if ts else None
+    conn = get_db()
+    try:
+        gate = {}
+        for book, job in JOB.items():
+            r = conn.execute("SELECT started_at, reason, outcome FROM gate_cycles WHERE job = ? ORDER BY started_at DESC LIMIT 1", (job,)).fetchone()
+            a = age(r["started_at"]) if r else None
+            gate[book] = {"last": r["started_at"] if r else None, "age_min": a, "reason": r["reason"] if r else None,
+                          "outcome": r["outcome"] if r else None, "late": due and (a is None or a > 2 * GATE_INTERVAL),
+                          "halted": bool(r and r["reason"] in REASONS)}
+        newest = conn.execute("SELECT MAX(timestamp) FROM sector_snapshots").fetchone()[0]
+    finally:
+        conn.close()
+    led = cl.load()
+    opened = [k for k, it in led.get("items", {}).items() if not it.get("disposition")]
+    night = json.loads(NIGHT.read_text(encoding="utf-8"))
+    levels_ = [f[2] for f in night.get("findings", [])]
+    return {"in_session": in_session, "interval_min": GATE_INTERVAL, "gate": gate,
+            "scores": {"last": newest, "age_min": age(newest), "late": due and (newest is None or age(newest) > 2 * GATE_INTERVAL)},
+            "criticals": {"open": len(opened), "names": opened[:5]},
+            "night": {"at": night.get("generated_at"), "critical": levels_.count("CRITICAL"), "warning": levels_.count("WARNING")}}
+
+
+def summary(now: datetime | None = None) -> dict:
+    now = now or datetime.now(UTC)
+    return {"as_of": now.isoformat(), "status": _part(status, now), "challenger": _part(challenger),
+            "books": {b: {"risk": _part(risk, b), "today": _part(today, b, now)} for b in BOOK_NAMES}}

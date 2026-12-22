@@ -90,9 +90,6 @@ def test_a_calendar_failure_is_unknown_not_fresh(tmp_path):
 
 def test_the_dashboard_reads_the_backend_decision_not_weekdays():
     terminal = (ROOT / "frontend/src/components/ApexTerminal.jsx").read_text()
-    app = (ROOT / "frontend/src/App.jsx").read_text()
     card = (ROOT / "frontend/src/components/RegimeBayes.jsx").read_text()
     assert "_prevWeekday" not in terminal and "getUTCDay" not in terminal
-    assert "regimeStaleness(D.regimeDate, D.regimeStale, D.regimeExpected)" in terminal
-    assert "regimeData?.stale" in app and "regimeData?.expected_date" in app
     assert "data.stale" in card and "STALENESS UNKNOWN" in card

@@ -1,0 +1,129 @@
+"""The dashboard's first questions per book (R221 a, 2026-12-22): backend/cockpit.py, /api/ops/cockpit."""
+import json
+from datetime import UTC, datetime
+
+import pytest
+
+from backend import cockpit, db
+from backend.gate.lock_codes import RULES
+
+CFG = {"take_profit_pct": 0.06, "stop_loss_pct": 0.08, "profit_lock_trigger_pct": 0.04, "profit_lock_trail_pct": 0.01, "max_hold_days": 25}
+NOW = datetime(2026, 12, 22, 16, 0, tzinfo=UTC)          # 11:00 in New York, an open session
+
+
+@pytest.fixture
+def base(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "t.db")
+    db.init_db()
+
+
+def _row(table, **kw):
+    conn = db.get_db()
+    try:
+        conn.execute(f"INSERT INTO {table} ({', '.join(kw)}) VALUES ({', '.join('?' * len(kw))})", tuple(kw.values()))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_every_rule_that_can_stop_a_ticker_has_words():
+    rules = {(r.owner, r.name) for r in RULES if not r.history_only}
+    assert set(cockpit.WORDS) == rules
+
+
+def test_demos_levels_are_the_exit_passes_own():
+    t = {"ticker": "GD", "price": 100.0, "shares": 2, "peak_price": 103.0}
+    a = cockpit.levels(t, "demo", CFG)
+    assert (a["stop"], a["target"], a["lock_at"], a["locked"]) == (92.0, 106.0, 104.0, False)
+    b = cockpit.levels({**t, "peak_price": 105.0}, "demo", CFG)                  # the lock is on: the trail is the stop
+    assert b["locked"] and b["stop"] == pytest.approx(105 * 0.99)
+
+
+def test_lives_levels_are_the_brokers_legs_and_the_logged_ratchet():
+    t = {"ticker": "RTX", "entry_price": 206.64, "signal_price": 206.41, "qty": 3, "tp_price": 218.79, "sl_price": 194.03}
+    a, b = cockpit.levels(t, "live", CFG), cockpit.levels(t, "live", CFG, 212.5)
+    assert (a["stop"], a["target"], a["locked"], a["anchor"]) == (194.03, 218.79, False, 206.41)
+    assert (b["stop"], b["locked"]) == (212.5, True)
+
+
+def _stop(ticker, code, ts, detail=None, decision="FILTERED_L1_ELIGIBILITY"):
+    return {"ticker": ticker, "timestamp": ts, "gate_decision": decision, "stop_code": code, "l1_eligibility_reason": detail, "decision_reason": None}
+
+
+def test_the_reasons_count_each_ticker_once_at_its_newest_look():
+    m, g = "FILTERED_L1_ELIGIBILITY_MARKET_TREND", "FILTERED_L1_ELIGIBILITY_REGIME"
+    rows = [_stop("AMT", g, "1"), _stop("AMT", m, "2", "SPY under"), _stop("DIS", m, "1"), _stop("ANET", g, "1"),
+            _stop("GD", None, "1", decision="TRADE_EXECUTED"), _stop("X", "FILTERED_NEW_THING", "1")]
+    out = cockpit.reasons(rows)
+    assert [(r["words"], r["tickers"]) for r in out] == [
+        ("the market is under its 50-day average", ["AMT", "DIS"]), ("its sector has no allocation", ["ANET"]),
+        ("filtered_new_thing", ["X"])]                                            # an unknown code is shown, not dropped
+    assert out[0]["detail"] == "SPY under"
+
+
+def test_figures_are_per_trade_on_what_it_cost():
+    f = cockpit.figures([{"pnl": 10, "notional": 100}, {"pnl": -5, "notional": 100}, {"pnl": None, "notional": 100}])
+    assert (f["entries"], f["closed"], f["pnl"], f["profit_factor"], f["win_rate"]) == (3, 2, 5, 2.0, 0.5)
+    assert f["mean_return"] == pytest.approx(0.025)
+    assert cockpit.figures([])["mean_return"] is None and cockpit.figures([])["profit_factor"] is None
+
+
+def test_today_reads_the_newest_session_of_its_own_book(base):
+    for t, table in (("AAA", "demo_gate_history"), ("BBB", "live_gate_history")):
+        _row(table, ticker=t, sector="Technology", signal_score=0.7, timestamp="2026-12-22T15:36:00+00:00",
+             gate_decision="FILTERED_L1_ELIGIBILITY", stop_code="FILTERED_L1_ELIGIBILITY_VIX")
+    _row("demo_gate_history", ticker="OLD", sector="Technology", signal_score=0.7, timestamp="2026-12-21T15:36:00+00:00",
+         gate_decision="FILTERED_L1_ELIGIBILITY", stop_code="FILTERED_L1_ELIGIBILITY_VIX")
+    d, v = cockpit.today("demo", NOW), cockpit.today("live", NOW)
+    assert (d["session"], d["is_today"], d["looked_at"], d["reasons"][0]["tickers"]) == ("2026-12-22", True, 1, ["AAA"])
+    assert v["reasons"][0]["tickers"] == ["BBB"] and v["last_bought"] is None
+
+
+def _cycle(job, at, reason="evaluated"):
+    _row("gate_cycles", job=job, trigger="scheduler", started_at=at, finished_at=at, outcome="ok", reason=reason)
+
+
+def test_a_missed_cycle_is_late_in_the_session_and_not_outside_it(base, monkeypatch, tmp_path):
+    from audit import critical_ledger as cl
+    monkeypatch.setattr(cl, "load", lambda path=None: {"items": {"a": {}, "b": {"disposition": "fixed"}}})
+    _cycle("run_gate", "2026-12-22T14:40:00+00:00")
+    _cycle("run_live_gate", "2026-12-22T15:50:00+00:00", "halt_m4_drawdown")
+    night = tmp_path / "latest.json"
+    night.write_text(json.dumps({"generated_at": "2026-12-22T11:01:58+00:00", "findings": [[1, "t", "WARNING", "w", "x"], [2, "t", "INFO", "w", "x"]]}))
+    monkeypatch.setattr(cockpit, "NIGHT", night)
+    s = cockpit.status(NOW)
+    assert s["gate"]["demo"]["late"] and not s["gate"]["demo"]["halted"]
+    assert s["gate"]["live"]["halted"] and not s["gate"]["live"]["late"]
+    assert s["criticals"]["open"] == 1 and (s["night"]["warning"], s["night"]["critical"]) == (1, 0)
+    assert not cockpit.status(datetime(2026, 12, 23, 2, 0, tzinfo=UTC))["gate"]["demo"]["late"]      # the market is closed
+
+
+def test_a_part_that_fails_says_so_and_the_others_answer(base, monkeypatch):
+    def boom(*a):
+        raise RuntimeError("disk")
+    monkeypatch.setattr(cockpit, "risk", boom)
+    monkeypatch.setattr(cockpit, "status", boom)
+    out = cockpit.summary(NOW)
+    assert out["status"] == {"error": "RuntimeError: disk"} and out["books"]["demo"]["risk"]["error"]
+    assert out["books"]["live"]["today"]["looked_at"] == 0
+
+
+def test_the_challenger_compares_the_same_days_and_lists_the_listed_keys(base, monkeypatch):
+    monkeypatch.setattr(db, "live_sample_since", lambda: "2026-07-07")
+    monkeypatch.setattr(db, "get_config_changes", lambda limit=20: [
+        {"ts": "2026-12-22T15:26:45", "file": "demo_config.json", "key": "stop_loss_pct", "old": "0.07", "new": "0.08"},
+        {"ts": "2026-12-11T12:36:28", "file": "live_config.json", "key": "max_hold_days", "old": "30", "new": "25"}])
+    asked = []
+    monkeypatch.setattr(db, "demo_m4_rows", lambda t: (asked.append(("demo", t)) or [], 0.0, 0.0))
+    monkeypatch.setattr(db, "live_sample_rows", lambda t: asked.append(("live", t)) or [])
+    c = cockpit.challenger()
+    assert asked == [("demo", "2026-07-07"), ("live", "2026-07-07"), ("demo", "2026-12-22T15:26:45"), ("live", "2026-12-22T15:26:45")]
+    assert c["changed"] == [{"key": "stop_loss_pct", "old": 0.07, "new": 0.08}]
+    listed = json.loads((cockpit.REPO / "data/config_book_differences.json").read_text())["differences"]
+    assert [k["key"] for k in c["keys"]] == list(listed)
+
+
+def test_the_endpoint_is_registered_and_the_page_reads_it():
+    from backend.routers import signals_router
+    assert "/ops/cockpit" in {r.path.replace("/api", "") for r in signals_router.router.routes}
+    assert '"/api/ops/cockpit"' in (cockpit.REPO / "frontend/src/components/Cockpit.jsx").read_text()

@@ -71,19 +71,24 @@ function LeaderboardRow({ entry, i, isOpen, onToggle }) {
           {entry.sector}
         </span>
 
-        <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--t-text-2)", minWidth: 38, textAlign: "right", flexShrink: 0 }}>
+        <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--t-text-2)", minWidth: 38, textAlign: "right", flexShrink: 0 }}
+              title="Score × posterior: what the rank and the allocation go by">
           {entry.adjusted_score.toFixed(3)}
+        </span>
+        <span style={{ fontFamily: "var(--mono)", fontSize: 11, minWidth: 52, textAlign: "right", flexShrink: 0 }}
+              className={entry.delta == null ? "t-meta" : entry.delta >= 0 ? "t-pos" : "t-neg"} title="The posterior's change since the session before">
+          {entry.delta == null ? "—" : `${entry.delta >= 0 ? "+" : "−"}${Math.abs(entry.delta).toFixed(3)}`}
         </span>
 
         {hasAlloc ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, flexShrink: 0, width: 88 }}>
             <div style={{ background: "var(--t-border)", borderRadius: 2, height: 4, width: 40 }}>
               <div style={{ width: `${allocPct}%`, height: "100%", background: col, borderRadius: 2 }} />
             </div>
             <span style={{ fontFamily: "var(--mono)", fontSize: 12, color: col, fontWeight: 700, minWidth: 32 }}>{allocPct}%</span>
           </div>
         ) : (
-          <span style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--t-text-3)", minWidth: 72, textAlign: "right" }}>no alloc</span>
+          <span style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--t-text-3)", width: 88, flexShrink: 0, textAlign: "right" }}>no alloc</span>
         )}
 
         <span style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--t-text-3)" }}>{isOpen ? "▲" : "▼"}</span>
@@ -173,11 +178,12 @@ export default function RegimeBayes() {
     <div style={{ padding: "10px 14px", fontFamily: "var(--mono)", fontSize: 11, color: "var(--t-red)" }}>{error}</div>
   );
 
+  // Drawn inside the sector card (2026-12-22): the list under the curve it explains.
   return (
-    <div className="t-card">
+    <div style={{ borderTop: "1px solid var(--t-border)" }}>
       <div className="t-card-head">
         <div className="t-card-title">
-          SECTOR ALLOCATION
+          ALLOCATION
           {data?.date && <span className="t-meta" style={{ marginLeft: 8, whiteSpace: "nowrap" }}
             title={data.computed_at ? `Computed ${sthlm(data.computed_at)} Stockholm` : undefined}>{String(data.date).slice(5)} CLOSE</span>}
           {data?.date && data.stale !== false && <span className="t-meta" style={{ marginLeft: 8, color: "var(--t-amber)" }}>

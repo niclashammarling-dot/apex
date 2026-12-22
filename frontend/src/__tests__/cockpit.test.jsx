@@ -1,0 +1,126 @@
+// @vitest-environment jsdom
+// The page's first questions (R221 a, 2026-12-22): each card against a case with a known answer, and what it says when a
+// part could not be read.
+import React from "react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { ChallengerCard, RiskCard, StatusLine, TodayCard, statusItems } from "../components/Cockpit.jsx";
+import { allStopsHit, withLevels } from "../risk.js";
+import { configValue } from "../configLabels.js";
+import ApexTerminal from "../components/ApexTerminal.jsx";
+import { buildTerminalData } from "../App.jsx";
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+const level = { ticker: "GD", stop: 90, target: 110, anchor: 100, lock_at: 104, locked: false, sessions_left: 19 };
+const pos = { sym: "GD", qty: 2, entry: 100, mkt: 105 };
+const book = (o = {}) => ({
+  risk: { positions: [level], halt: { max: 0.06, drawdown: 0.03, peak: 1000, equity: 970, room: 30, halted: false } },
+  today: { session: "2026-12-22", is_today: true, looked_at: 14, bought: [], sold: [], last_bought: "2026-12-14T18:17:03", sessions_since_bought: 6,
+           reasons: [{ code: "A", words: "the market is under its 50-day average", tickers: ["AMT", "DIS"], detail: "SPY 731.48 under 738.74" },
+                     { code: "B", words: "already held", tickers: ["GD"], detail: null }] }, ...o });
+const gate = { age_min: 5, late: false, halted: false };
+const status = { gate: { demo: gate, live: gate }, scores: { age_min: 9, late: false }, criticals: { open: 0 }, night: { critical: 0, warning: 10 } };
+const fig = (closed, r, pf = 1.2) => ({ closed, win_rate: 0.6, profit_factor: closed ? pf : null, mean_return: closed ? r : null });
+const challenger = { since_start: { since: "2026-07-07", demo: fig(87, 0.0024), live: fig(90, 0.0055) },
+  since_change: { since: "2026-12-22T15:26:45", demo: fig(0), live: fig(0) },
+  keys: [{ key: "stop_loss_pct", demo: 0.08, live: 0.06, why: "8 % read best" }, { key: "starting_balance", demo: 2000, live: 10000, why: "size" }] };
+const cockpit = { status, challenger, books: { demo: book(), live: book() } };
+
+describe("the arithmetic", () => {
+  it("measures each level from the price now, and a full stop from now and from the entry", () => {
+    const [r] = withLevels([pos], [level]);
+    expect(r.level.toStop).toBeCloseTo(90 / 105 - 1);
+    expect([r.level.now, r.level.entry, r.level.lock]).toEqual([0.75, 0.5, 0.7]);
+    expect(allStopsHit([r])).toEqual({ fromNow: -30, realised: -20, unknown: [] });
+  });
+  it("names a position without a level and never counts it as safe", () => {
+    const rows = withLevels([pos, { ...pos, sym: "RTX" }], [level]);
+    expect(rows[1].level).toBeNull();
+    expect(allStopsHit(rows).unknown).toEqual(["RTX"]);
+  });
+  it("writes shares as percent and names as words", () => {
+    expect([configValue("stop_loss_pct", 0.08), configValue("max_position_size", 0.15), configValue("l2_risk_max_positions_count", 14),
+            configValue("l5_positioning_leading_mode", "pooled_scalar"), configValue("l4_sentiment_grok_min", 0.2), configValue("x", null)])
+      .toEqual(["8%", "15%", "14", "pooled scalar", "0.2", "—"]);
+  });
+});
+
+describe("the status line", () => {
+  it("says WORKING when nothing is wrong, and opens the checks", () => {
+    const open = vi.fn();
+    render(<StatusLine cockpit={cockpit} onOpen={open} />);
+    fireEvent.click(screen.getByText("WORKING"));
+    expect(open).toHaveBeenCalled();
+  });
+  it("counts what is wrong in words: a late gate, a halt, an open CRITICAL", () => {
+    const c = { status: { ...status, gate: { demo: { ...gate, halted: true }, live: { age_min: 70, late: true } }, criticals: { open: 2 } } };
+    const { container } = render(<StatusLine cockpit={c} />);
+    expect(container.textContent).toContain("3 TO LOOK AT");
+    expect(container.textContent).toMatch(/halted.*70 min ago, late.*2 open/);
+  });
+  it("an unread status is something to look at, never WORKING", () => {
+    for (const c of [{ error: "HTTP 500" }, { status: { error: "locked" } }]) expect(statusItems(c)).toMatchObject([{ bad: true }]);
+  });
+});
+
+describe("the risk card", () => {
+  const card = b => render(<RiskCard cockpit={{ books: { demo: b } }} mode="demo" positions={[pos]} balance={1000} />).container.textContent;
+  it("gives the loss at every stop and the room before the halt", () => {
+    const t = card(book());
+    expect(t).toContain("−$30.00");
+    expect(t).toContain("−3.0% of the account");
+    expect(t).toContain("$30.00 more in realised losses halts the book.");
+    expect(t).not.toContain("would do it");
+  });
+  it("warns when the open stops alone would halt the book", () => {
+    const b = book();
+    b.risk.halt = { ...b.risk.halt, room: 15 };
+    expect(card(b)).toContain("The open stops alone would do it.");
+  });
+  it("says that a halted book buys nothing", () => {
+    const b = book();
+    b.risk.halt = { ...b.risk.halt, halted: true };
+    expect(card(b)).toContain("no new purchases until M4 is reset");
+  });
+  it("says why it could not be read", () => {
+    expect(card(book({ risk: { error: "DemoConfigUnavailable: gone" } }))).toContain("DemoConfigUnavailable: gone");
+  });
+});
+
+it("the day's card names the largest reason and lists its tickers on a click", () => {
+  const { container } = render(<TodayCard cockpit={cockpit} mode="demo" funnel={<i>ALLTIME</i>} />);
+  expect(container.textContent).toContain("Nothing bought. 2 of 14 stopped because the market is under its 50-day average.");
+  expect(container.textContent).toContain("Last purchase 2026-12-14, 6 sessions ago");
+  fireEvent.click(screen.getByText("the market is under its 50-day average"));
+  expect(container.textContent).toContain("AMT, DIS");
+  expect(container.textContent).toContain("SPY 731.48 under 738.74");
+  fireEvent.click(screen.getByText("ALL TIME"));
+  expect(container.textContent).toContain("ALLTIME");
+});
+
+it("demo against live: the results over the same days, the keys that are a contest, and why each differs", () => {
+  const { container } = render(<ChallengerCard cockpit={cockpit} />);
+  expect(container.textContent).toContain("1 KEYS DIFFER");
+  expect(container.textContent).toMatch(/LIVE ahead.*\+0\.55%/);
+  expect(container.textContent).not.toContain("2000");
+  fireEvent.click(screen.getByText("Stop Loss %"));
+  expect(container.textContent).toContain("8 % read best");
+});
+
+it("the page answers in the ruled order: works, money and risk, positions, challenger, today, market, record", async () => {
+  vi.stubGlobal("fetch", vi.fn(u => Promise.resolve({ ok: String(u).includes("cockpit"), status: 503, json: () => Promise.resolve(cockpit) })));
+  const p = { ticker: "GD", sector: "Defense", shares: 2, avg_entry_price: 100, current_price: 105, unrealized_pnl: 10 };
+  const data = buildTerminalData({ sectors: [], wallet: { balance: 1000, starting_balance: 1000, open_positions: [p] },
+    equity: [{ ts: "Start", balance: 1000 }, { ts: "2026-12-17", balance: 1000 }], gateHist: { rows: [], funnel: null }, demoTrades: [] });
+  const { container } = render(<ApexTerminal tweaks={{ mode: "demo" }} data={data} marketOpen={false} />);
+  await screen.findByText("WORKING");
+  const t = container.textContent;
+  const at = ["WORKING", "EQUITY", "OPEN POSITIONS", "TODAY, AND WHY", "SECTORS"].map(x => t.indexOf(x));
+  expect(at.every(i => i >= 0)).toBe(true);
+  expect(at).toEqual([...at].sort((a, b) => a - b));
+  const side = container.querySelector(".t-col-side").textContent;
+  const s = ["WALLET", "RISK", "DEMO AGAINST LIVE"].map(x => side.indexOf(x));
+  expect(s.every(i => i >= 0) && s[0] < s[1] && s[1] < s[2]).toBe(true);
+  expect(t).not.toContain("SECTOR REGIME · BAYES");
+});

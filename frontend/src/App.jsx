@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useMemo, Component } from "react";
-import RotationForecast  from "./components/RotationForecast.jsx";
-import SectorRotation    from "./components/SectorRotation.jsx";
 import ApexTerminal      from "./components/ApexTerminal.jsx";
 import M4ResetTab        from "./components/M4ResetTab.jsx";
+import { CONFIG_LABELS } from "./configLabels.js";
 
 // ── Modal / overlay CSS only ──────────────────────────────────────────────────
 const CSS = `
@@ -16,10 +15,6 @@ const CSS = `
   }
   @keyframes ping  { 0%{opacity:0.6;transform:scale(1)} 100%{opacity:0;transform:scale(2.4)} }
 
-  /* ── Supplemental panels ───────────────────────── */
-  .supp-grid {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start;
-  }
 
   /* ── Test overlay ──────────────────────────────── */
   .test-overlay {
@@ -246,36 +241,6 @@ function buildSECTORS(sectors) {
     }));
 }
 
-function adaptRegime(regimeData) {
-  if (!regimeData?.leaderboard) return [];
-  const seen = new Set();
-  const rows = regimeData.leaderboard.map(r => {
-    const meta = SECTOR_META[r.sector];
-    if (meta) seen.add(meta.code);
-    return {
-      code:      meta?.code ?? r.sector,
-      name:      meta?.displayName ?? r.sector,
-      etf:       meta?.etf ?? "",
-      excluded:  meta?.excluded ?? false,
-      prior:     r.posterior * 0.9,
-      posterior: r.posterior ?? 0,
-      adjusted:  r.adjusted_score ?? null,
-      delta:     r.delta ?? null,
-      delta7d:   r.delta_7d ?? null,
-      ipo:       r.allocation ?? 0,
-    };
-  });
-  // Inject placeholder rows for active sectors not yet in the backend leaderboard
-  // (e.g. newly added sectors with no EOD history yet). posterior=0 is accurate.
-  Object.entries(SECTOR_META).forEach(([, meta]) => {
-    if (!meta.excluded && !seen.has(meta.code)) {
-      rows.push({ code: meta.code, name: meta.displayName, etf: meta.etf,
-                  excluded: false, prior: 0, posterior: 0, delta: null, delta7d: null, ipo: 0 });
-    }
-  });
-  return rows;
-}
-
 function adaptEquity(equityData, walletBalance) {
   if (!equityData || equityData.length === 0) return [];
   const pts = equityData.map((p, i) => ({
@@ -372,10 +337,6 @@ export function buildTerminalData(s) {
     SECTORS:       buildSECTORS(s.sectors),
     EXCLUDED:      EXCLUDED_CODES,
     tickers:       adaptTickers(s.sectors),
-    regime:        adaptRegime(s.regimeData),
-    regimeDate:    s.regimeData?.date ?? null,
-    regimeStale:   s.regimeData?.stale ?? null,
-    regimeExpected: s.regimeData?.expected_date ?? null,
     gateLocks:     s.gateHist?.locks || s.liveGateHist?.locks || null,
     settings:      s.settings,
     auditReports:  s.auditReports,
@@ -705,20 +666,6 @@ function SettingsModal({ settings, tickers, locks, onSave, onTickerAdd, onTicker
 
 // ── Promote modal ─────────────────────────────────────────────────────────────
 
-const PROMOTE_LABELS = {
-  l3_score_threshold_min: "Fallback Threshold", l4_sentiment_grok_min: "Sentiment Min",
-  l6_review_claude_min: "Confidence Min",
-  l0_portfolio_drawdown_guard_max: "Max Drawdown Guard", take_profit_pct: "Take Profit %", stop_loss_pct: "Stop Loss %",
-  profit_lock_trigger_pct: "Profit-Lock Trigger %",
-  profit_lock_trail_pct: "Profit-Lock Trail %", l2_risk_max_positions_count: "Max Positions",
-  l2_risk_overflow_step: "Overflow Quant Step", max_position_size: "Max Position Size",
-  max_hold_days: "Time Stop (days)", l1_eligibility_vix_max: "VIX Block Threshold",
-  l1_eligibility_macro_event_days: "CPI/NFP Pre-Event Penalty Window (days)", l2_risk_earnings_days: "Earnings Hard Block (days)",
-  l2_risk_earnings_near_days: "Earnings Near-Term Window (days)", l2_risk_earnings_near_penalty: "Earnings Near-Term Penalty",
-  l1_eligibility_cooloff_hours: "Gate Cooloff (hours)", l2_risk_sector_cap_max: "Max Sector Exposure",
-  l5_positioning_leading_mode: "PCR Threshold Mode",
-};
-
 function PromoteModal({ config, locks, onConfirm, onCancel }) {
   const { live, demo } = config;
   const pct = v => `${(v * 100).toFixed(1)}%`;
@@ -735,12 +682,12 @@ function PromoteModal({ config, locks, onConfirm, onCancel }) {
         <table className="modal-table">
           <thead><tr><th>Setting</th><th>Demo (source)</th><th>Live (after promote)</th></tr></thead>
           <tbody>
-            {Object.keys(PROMOTE_LABELS).map(key => {
+            {Object.keys(CONFIG_LABELS).map(key => {
               const liveVal = live?.[key], demoVal = demo?.[key];
               const changed = liveVal !== demoVal;
               return (
                 <tr key={key}>
-                  <td>{lockLabel(locks, key, PROMOTE_LABELS[key])}</td>
+                  <td>{lockLabel(locks, key, CONFIG_LABELS[key])}</td>
                   <td>{demoVal != null ? fmt(key, demoVal) : "—"}</td>
                   <td className={changed ? "changed" : ""}>{liveVal != null ? fmt(key, liveVal) : "—"}</td>
                 </tr>
@@ -777,7 +724,6 @@ export default function App() {
   const [wallet,      setWallet]      = useState(null);
   const [gateHist,    setGateHist]    = useState({ rows: [], funnel: null });
   const [equity,      setEquity]      = useState([]);
-  const [regimeData,  setRegimeData]  = useState(null);
   const [demoTrades,  setDemoTrades]  = useState([]);
 
   // ── Live state ─────────────────────────────────────────────────────────────
@@ -812,7 +758,6 @@ export default function App() {
     pollOnce("/api/wallet").then(d => setWallet(d || null)).catch(() => {});
     pollOnce("/api/gate/history").then(d => setGateHist(d || { rows: [], funnel: null })).catch(() => {});
     pollOnce("/api/wallet/equity").then(d => setEquity(d || [])).catch(() => {});
-    pollOnce("/api/sectors/regime-bayes").then(d => setRegimeData(d || null)).catch(() => {});
     pollOnce("/api/demo/stats").then(d => setDemoStats(d || null)).catch(() => {});
     pollOnce("/api/demo/trades").then(d => setDemoTrades(Array.isArray(d) ? d : d?.trades || [])).catch(() => {});
   }
@@ -861,19 +806,12 @@ export default function App() {
 
   // ── Adapted data ────────────────────────────────────────────────────────────
   const adaptedData = useMemo(() => buildTerminalData({
-    sectors, wallet, gateHist, liveGateHist, equity, regimeData, liveEquity, liveAccount, livePositions,
+    sectors, wallet, gateHist, liveGateHist, equity, liveEquity, liveAccount, livePositions,
     settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats, demoStats,
     realStatus, realAccount, realPositions, realOrders, realEquity,
-  }), [sectors, wallet, gateHist, liveGateHist, equity, regimeData, liveEquity, liveAccount, livePositions, settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats, demoStats, realStatus, realAccount, realPositions, realOrders, realEquity]);
+  }), [sectors, wallet, gateHist, liveGateHist, equity, liveEquity, liveAccount, livePositions, settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats, demoStats, realStatus, realAccount, realPositions, realOrders, realEquity]);
 
   const marketOpen = isMarketOpen();
-
-  const supplementalPanels = (
-    <div className="supp-grid">
-      <ErrorBoundary label="Rotation Forecast"><RotationForecast /></ErrorBoundary>
-      <ErrorBoundary label="Sector Rotation"><SectorRotation /></ErrorBoundary>
-    </div>
-  );
 
   return (
     <>
@@ -889,7 +827,6 @@ export default function App() {
           marketOpen={marketOpen}
           onSettings={() => setShowSettings(true)}
           onPromote={liveStatus?.enabled ? () => setShowPromote(true) : null}
-          supplemental={supplementalPanels}
         />
       </ErrorBoundary>
 

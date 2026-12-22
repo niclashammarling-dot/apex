@@ -1040,6 +1040,14 @@ def get_pyramid():
         raise HTTPException(status_code=503, detail=f"pyramid: {e}")
 
 
+@router.get("/ops/cockpit")
+def get_cockpit():
+    """The demo and live tabs' first questions, per book (R221 a, 2026-12-22): does it work, what can be lost, does the
+    challenger win, why was nothing bought. Stored rows only: no broker call, no price fetch (backend/cockpit.py)."""
+    from backend.cockpit import summary
+    return summary()
+
+
 @router.get("/ops/critical-ledger")
 def get_critical_ledger():
     """

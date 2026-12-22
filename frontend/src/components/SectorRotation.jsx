@@ -3,6 +3,7 @@ import {
   CartesianGrid, LineChart, Line, XAxis, YAxis, Tooltip,
   ResponsiveContainer, ReferenceLine,
 } from "recharts";
+import RegimeBayes from "./RegimeBayes.jsx";
 import { AXIS_LINE, AXIS_TEXT, GRID, TOOLTIP_BOX, dateLabel, dateTicks, evenAxis, tint } from "../chartStyle.js";
 
 // Fifteen sectors on eight colours, each solid or dashed: eight is as many as stay apart on this background (measured
@@ -109,7 +110,7 @@ export default function SectorRotation() {
     setError(null);
     fetch(`/api/sectors/history?days=${days}`)
       .then(r => r.ok ? r.json() : Promise.reject(r.status))
-      .then(rows => { setRawData(rows); setLoading(false); })
+      .then(rows => { setRawData(Array.isArray(rows) ? rows : []); setLoading(false); })
       .catch(e => { setError(`Failed to load sector history (${e})`); setLoading(false); });
   }, [days]);
 
@@ -179,7 +180,7 @@ export default function SectorRotation() {
   return (
     <div className="t-card">
       <div className="t-card-head">
-        <div className="t-card-title">SECTOR ROTATION</div>
+        <div className="t-card-title">SECTORS</div>
         <div className="t-row" style={{ gap: 4 }}>
           <button
             className="t-btn"
@@ -315,6 +316,7 @@ export default function SectorRotation() {
             : `Raw scores. Dashed line = ${fallback ?? "—"}, the sector-regime default for a sector without a calibrated threshold; the score lock tests each sector's calibrated one. Newest score beside each name; point at a name to lift its line, click to hide it.`}
         </div>
       </div>
+      <RegimeBayes />
     </div>
   );
 }

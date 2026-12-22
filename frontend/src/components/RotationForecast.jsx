@@ -100,13 +100,13 @@ export default function RotationForecast() {
 
   if (loading) return null;
   if (error) return (
-    <div className="t-card">
-      <div className="t-card-body" style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--t-red)" }}>{error}</div>
+    <div>
+      <div style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--t-red)" }}>{error}</div>
     </div>
   );
   if (!data?.available) return (
-    <div className="t-card">
-      <div className="t-card-body" style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--t-text-3)" }}>
+    <div>
+      <div style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--t-text-3)" }}>
         Rotation forecast available after backfill.
       </div>
     </div>
@@ -116,10 +116,9 @@ export default function RotationForecast() {
   const predecessors = data.predecessors ?? [];
 
   return (
-    <div className="t-card">
-      <div className="t-card-head">
-        <div className="t-card-title">ROTATION FORECAST</div>
-        <div className="t-row" style={{ gap: 8 }}>
+    <div>
+      <div>
+        <div className="t-row" style={{ gap: 8, padding: "0 14px 8px" }}>
           {data.regime_conditioned != null && (
             <span className="t-pill" style={{
               color:       data.regime_conditioned ? "var(--t-accent)" : "var(--t-text-3)",
