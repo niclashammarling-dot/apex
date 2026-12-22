@@ -885,9 +885,11 @@ def _scope_for(it: dict) -> str | None:
     from audit import bundle_scopes as sc
     if it["key"] in sc.BY_KEY:
         return sc.BY_KEY[it["key"]]
-    if it["section"] == "findings":
-        m = re.match(r"finding:(\d+):", it["key"])
+    if it["section"] in ("findings", "act"):          # an open CRITICAL is its check's finding, so it has its scope (12-22)
+        m = re.match(r"(?:finding|act):(\d+)[:|]", it["key"])
         return sc.BY_CHECK.get(int(m.group(1))) if m else None
+    if it["section"] == "t7" and it["key"].startswith("t7:read:"):
+        return sc.T7_READ_SCOPE
     if it["section"] == "parity":
         return sc.BY_KIND.get(it["key"].split(":")[1])
     if it["section"] == "config":

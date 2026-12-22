@@ -20,6 +20,21 @@
       "treatment": "expected",
       "why": "one RSS feed read through the Jina reader past REQUEST_TIMEOUT (10 s): the feed adds no text to that ticker's L4 context and the other feeds and sources stand; a third-party reader's timeouts are not an APEX defect. The rate is read on the Test tab's HANDLED EXCEPTIONS card (29 in 12-12..12-18)",
       "read": "2026-12-18"
+    },
+    "backend/regime/ipo_sentiment.py:IpoSentiment._resolve_filings:ValueError": {
+      "treatment": "expected",
+      "why": "int() of an empty SIC code: EDGAR gives none for some filers, so the filing gets code 0 and is left out, as a filing without a ticker is. No sector could be named for it. 18 filings on 2026-12-21, beside 149 resolved in the day's two runs (78 and 71)",
+      "read": "2026-12-22"
+    },
+    "backend/regime/ipo_sentiment.py:IpoSentiment._fetch_edgar_filings:HTTPError": {
+      "treatment": "expected",
+      "why": "EDGAR's search answers 500 now and then; the page is asked for again up to three times with a WARNING each. 2026-12-21 22:41: one 500, answered at the second try. When all three fail the run is marked failed and nothing is cached, so a gap is not read as no IPOs",
+      "read": "2026-12-22"
+    },
+    "backend/data/l5_positioning_pcr_collector.py:_fetch_pcr:TypeError": {
+      "treatment": "expected",
+      "why": "Yahoo returned an expiry without its chain (yfinance gives calls None): the ticker is skipped with a WARNING naming it and gets no row that day, never a zero. ADI and ISRG on 2026-12-18, 99 rows that day against 102 the days beside it; the per-ticker baseline needs history, not every day",
+      "read": "2026-12-22"
     }
   }
 }

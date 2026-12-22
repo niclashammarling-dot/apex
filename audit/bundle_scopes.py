@@ -16,6 +16,20 @@ BY_KIND:  defaults for parity items, by kind.
 """
 
 BY_CHECK: dict[int, str] = {
+    # 6, 16, 108 and the T7 read: the six items of the 12-18 bundle that reached it without a scope (CHECK 88, 12-22).
+    6: ("A test that can reach the production database. Scope: read the line first. A path under data/ in a test that "
+        "opens or writes it is a real fault: point it at tmp_path or DB_PATH's temp copy, and check the file's rows and "
+        "mtime for what the runs already wrote. A path that is only text (a fixture for a check, as in "
+        "tests/test_audit_controls_sweep.py) is built from parts so the scan does not read it as a reference. "
+        "Verify: CHECK 6 clean the next night. ~10 min."),
+    16: ("yfinance scalar extraction. Scope: read the line. A column slice from yf.download is a one-column frame, so "
+         "`.iloc[-1]` gives a Series: use `.values.flatten()[-1]`, with a test on a two-level frame. A source string "
+         "inside a test of the check itself is built from parts. ~10 min."),
+    108: ("A handled exception with no register row. Scope: read the catch at the named function and the log line it "
+          "writes (logs/market_window_<date>.log, logs/eod_window_<date>.log). Decide: expected, with what the caller "
+          "gets instead, that it is visible, and the measured count; or fault, and then fix the raise. Write the row in "
+          "audit/exception_register.json with its read date. A catch that turns an error into a value the caller cannot "
+          "tell from data is a fault. ~10 min each."),
     88: ("The weekend bundle's own content (evaluated on the bundle as built, 2026-10-31): items without a proposed "
          "scope, or a parity scan that failed its known-present control. Scope: write each missing scope where its "
          "item comes from (BY_CHECK / BY_KEY here, or the TODO's '— scope:' segment) while the context is live; a "
@@ -157,6 +171,10 @@ BY_KIND: dict[str, str] = {
     "audit_path": "An audit check reads a file that does not exist: retarget the check to the rendered/current file.",
     "scan_broken": "A bundle scan failed its known-present control: fix audit/bundle.py before trusting that section.",
 }
+
+T7_READ_SCOPE = ("The month's T7 read is a record, not a fault. Read it in the vault note of its date "
+                 "(raw/notes/<month>/<date>-apex-t7-monthly-read-<month>.md); nothing acts on it unless a layer fires, which "
+                 "is an item of its own with its own scope.")
 
 CONFIG_SCOPE = ("A config value changed since the last bundle. Find the commit (git log -S on the key) and the "
                 "ruling behind it (vault INDEX/notes); if none, the change was not decided — revert or rule it.")

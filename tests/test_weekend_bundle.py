@@ -51,6 +51,14 @@ class TestScopes:
         assert "ADI" in bundle._scope_for(known)
         assert bundle._scope_for(unknown) is None
 
+    @pytest.mark.parametrize("key, section", [
+        ("act:6|tests/test_audit_controls_sweep.py:69|2026-12-18", "act"), ("finding:6:CRITICAL:tests/x.py:69", "findings"),
+        ("finding:16:WARNING:tests/x.py:82", "findings"), ("finding:108:WARNING:backend/db.py", "findings"), ("t7:read:2026-12", "t7")])
+    def test_the_12_18_bundle_items_without_a_scope_have_one(self, key, section):
+        """Six of them (CHECK 88, 2026-12-22): an open CRITICAL has its check's scope, and the T7 read says it is a record."""
+        assert bundle._scope_for({"key": key, "section": section})
+        assert bundle._scope_for({"key": key.replace("6|", "9999|").replace(":read:", ":act:"), "section": section}) is None or section == "findings"
+
     @pytest.mark.parametrize("key", ["finding:5:WARNING:backend/config.py",
                                      "finding:13:WARNING:data/live_config.json:—",
                                      "finding:71:WARNING:data/regime_signal_trace.jsonl"])

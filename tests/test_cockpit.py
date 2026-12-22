@@ -46,6 +46,29 @@ def test_lives_levels_are_the_brokers_legs_and_the_logged_ratchet():
     assert (b["stop"], b["locked"]) == (212.5, True)
 
 
+def test_the_endpoint_gives_each_book_its_own_open_trades_and_its_room_before_the_halt(base, monkeypatch):
+    """Through the route: demo's levels from its config, live's from its row and the ratchet's log, and the room as the
+    dollars between realised equity and the halt's line."""
+    from backend import demo_config, live_config
+    from backend.gate import l0_portfolio
+    from backend.routers.signals_router import get_cockpit
+    monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: CFG)
+    monkeypatch.setattr(live_config, "get_live_config", lambda: {**CFG, "stop_loss_pct": 0.06})
+    monkeypatch.setattr(l0_portfolio, "rule1_now", lambda book: {"max": 0.06, "failed": book == "live",
+                        "drawdown": {"equity": 950.0, "peak": 1000.0, "drawdown": 0.05}})
+    monkeypatch.setattr(db, "stop_ratchet_summary", lambda: (None, {7: 212.5}))
+    _row("trades", timestamp="2026-12-14T18:17:03+00:00", ticker="GD", sector="Defense", action="BUY", price=100.0, shares=2.0,
+         amount=200.0, signal_score=0.7, outcome="OPEN", peak_price=101.0)
+    _row("live_trades", id=7, timestamp="2026-12-14T16:09:19+00:00", ticker="RTX", sector="Defense", alpaca_order_id="x", entry_price=206.64,
+         qty=3.0, notional=620.0, tp_price=218.79, sl_price=194.03, outcome="OPEN", signal_price=206.41)
+    books = get_cockpit()["books"]
+    demo, live = books["demo"]["risk"], books["live"]["risk"]
+    assert [(p["ticker"], p["stop"], p["qty"]) for p in demo["positions"]] == [("GD", 92.0, 2.0)]
+    assert [(p["ticker"], p["stop"], p["locked"], p["qty"]) for p in live["positions"]] == [("RTX", 212.5, True, 3.0)]
+    assert demo["halt"]["room"] == pytest.approx(950 - 940) and not demo["halt"]["halted"] and live["halt"]["halted"]
+    assert demo["positions"][0]["sessions_left"] <= 25
+
+
 def _stop(ticker, code, ts, detail=None, decision="FILTERED_L1_ELIGIBILITY"):
     return {"ticker": ticker, "timestamp": ts, "gate_decision": decision, "stop_code": code, "l1_eligibility_reason": detail, "decision_reason": None}
 
