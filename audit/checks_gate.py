@@ -876,6 +876,16 @@ def _c80_session_coverage(cycles: dict[str, list[str]]) -> list[tuple[str, int, 
 _C80_MIN_PASSES = 30             # composition read needs this many PCR passes
 
 
+def _c80_demo_mode() -> str | None:
+    """The leading mode demo's config file gives, or None when the file does not say (its absence is reported by the
+    demo-config readers; the read then stays open)."""
+    import json
+    try:
+        return json.loads((REPO / "data/demo_config.json").read_text()).get("l5_positioning_leading_mode")
+    except Exception:
+        return None
+
+
 def _c80_wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     if n == 0:
         return (0.0, 1.0)
@@ -944,6 +954,10 @@ def check80() -> None:
                day's read is proportionate. A pro-rated read of today would add
                complexity and false-alarm risk to catch something that costs
                nothing until then.
+    CLOSED while demo's config gives another mode (2026-12-22, R218: demo is back on the pooled limit): no new
+    treatment rows arrive, so the rate and composition verdicts would stand at their last value every night. The
+    line then says so, INFO, with the final numbers and the session coverage, whose own WARNING stays. A config
+    back on per_ticker_p25 opens the read again.
     SKIPPED without apex.db.
     """
     import json
@@ -1006,7 +1020,9 @@ def check80() -> None:
         elif m == "per_ticker_p25":
             post.append((ticker, passed))
 
-    if fallback:
+    mode = _c80_demo_mode()
+    closed = mode is not None and mode != "per_ticker_p25"
+    if fallback and not closed:
         flag(80, name, "WARNING", "backend/gate/l5_positioning.py:_check_put_call_ratio",
              f"{fallback} demo L5 POSITIONING row(s) since {_C80_BUILD_TS} used pooled_scalar_fallback — "
              f"the PCR baseline table was empty in the serving process; per_ticker_p25 was configured "
@@ -1058,6 +1074,11 @@ def check80() -> None:
         f"open-under-0.85 names: {ps_opened:.0%} of passes vs {ev_opened:.0%} of evaluations "
         f"(baseline {base_ps_open:.0%} of passes)."
     )
+
+    if closed:
+        flag(80, name, "INFO", "data/demo_config.json",
+             f"read closed: demo's leading mode is {mode}, so no per_ticker_p25 rows arrive. Final numbers: {summary}")
+        return
 
     if n < _C80_MIN_ROWS:
         flag(80, name, "INFO", "data/apex.db:demo_gate_history",

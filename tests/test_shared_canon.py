@@ -80,7 +80,8 @@ def test_the_repo_as_it_stands_holds_the_canon_and_says_what_it_read(repo):
     out = _out()
     assert [f for f in out if f[0] != "INFO"] == []
     assert len(out) == 1 and "13 shared items read; 1 signals held by both books" in out[0][2]
-    assert "config (11 keys)" in out[0][2] and "real_behaviour" in out[0][2]
+    listed = json.loads((ROOT / "data/config_book_differences.json").read_text(encoding="utf-8"))["differences"]
+    assert f"config ({len(listed)} keys)" in out[0][2] and "real_behaviour" in out[0][2]
 
 
 def test_the_canon_names_things_that_exist():

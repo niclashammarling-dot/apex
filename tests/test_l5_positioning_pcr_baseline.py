@@ -104,15 +104,15 @@ def test_chain_passes_cfg_mode_to_l5_positioning():
     assert m5.call_args.kwargs["pcr_mode"] == "per_ticker_p25"
 
 
-def test_demo_runs_per_ticker_p25_from_its_file_and_neither_book_has_defaults():
+def test_demo_reads_its_leading_mode_from_its_file_and_neither_book_has_defaults():
     """Neither book has defaults (live since 2026-11-21, R090 a; demo since 2026-11-30, R162 a): each file is the only
-    source, so demo's leading mode is read from data/demo_config.json."""
+    source, so demo's leading mode is read from data/demo_config.json (per-ticker P25 until 2026-12-22, pooled since: R218)."""
     from pathlib import Path
 
     import backend.demo_config as demo
     import backend.live_config as live
     tracked = json.loads((Path(__file__).resolve().parents[1] / "data" / "demo_config.json").read_text())
-    assert tracked["l5_positioning_leading_mode"] == "per_ticker_p25"
+    assert tracked["l5_positioning_leading_mode"] == "pooled_scalar"
     assert not hasattr(demo, "_defaults") and not hasattr(live, "_defaults")
     from backend.live_config import _PROMOTE_EXCLUDE
     assert "l5_positioning_leading_mode" not in _PROMOTE_EXCLUDE   # promote carries it, deliberately
@@ -148,11 +148,13 @@ def _sessions_until(last):
     return lambda since: [d for d in real(since) if d <= last]
 
 
-def _run80(tmp_path, monkeypatch, base, post, hist, last="2026-09-18"):
+def _run80(tmp_path, monkeypatch, base, post, hist, last="2026-09-18", mode=None):
     from audit import checks_gate as cg
     from audit import _audit_core as core
     repo = tmp_path / "repo"
     (repo / "data").mkdir(parents=True)
+    if mode:
+        (repo / "data/demo_config.json").write_text(json.dumps({"l5_positioning_leading_mode": mode}))
     _c80_db(repo / "data/apex.db", base, post, hist)
     monkeypatch.setattr(cg, "_c80_closed_sessions", _sessions_until(last))
     monkeypatch.setattr(cg, "REPO", repo)
@@ -195,6 +197,18 @@ def test_check80_warns_when_rate_does_not_move(tmp_path, monkeypatch):
          + [("OPN", False, "per_ticker_p25")] * 45 + [("BLK", False, "per_ticker_p25")] * 45   # 25%, rotated
     out = _run80(tmp_path, monkeypatch, base, post, HIST)
     assert out[0][0] == "WARNING" and "estimator is not delivering" in out[0][1]
+
+
+def test_check80_is_closed_while_demo_runs_another_mode_and_opens_again(tmp_path, monkeypatch):
+    """2026-12-22 (R218): demo back on the pooled limit. The rows that warn under per_ticker_p25 are history then."""
+    base = [("OPN", True)] * 25 + [("BLK", False)] * 75
+    post = [("OPN", True, "per_ticker_p25")] * 30 + [("OPN", False, "per_ticker_p25")] * 138 \
+         + [("BLK", False, "per_ticker_p25")] * 72 + [("OPN", True, "pooled_scalar_fallback")] * 3
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    closed = _run80(tmp_path / "a", monkeypatch, base, post, HIST, mode="pooled_scalar")
+    assert [s for s, _ in closed] == ["INFO"] and "read closed" in closed[0][1] and "30/240" in closed[0][1]
+    opened = _run80(tmp_path / "b", monkeypatch, base, post, HIST, mode="per_ticker_p25")
+    assert [s for s, _ in opened] == ["WARNING", "WARNING"]
 
 
 def test_check80_clean_read_is_info_with_numbers(tmp_path, monkeypatch):

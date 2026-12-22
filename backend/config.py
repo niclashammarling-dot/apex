@@ -113,9 +113,10 @@ L2_RISK_ETF_PENALTY                    = 0.0   # score multiplier reduction when
 
 # --- L5 POSITIONING ---
 # PCR sub-check threshold form: "pooled_scalar" (PCR_THRESHOLD=0.85 for every ticker) or
-# "per_ticker_p25" (partial-pooled per-ticker P25, backend/gate/pcr_baseline.py). Demo runs
-# per-ticker first (2026-09-17); live stays pooled until CHECK 80 has read out on demo.
-DEMO_L5_POSITIONING_LEADING_MODE = "per_ticker_p25"
+# "per_ticker_p25" (partial-pooled per-ticker P25, backend/gate/pcr_baseline.py). Demo ran
+# per-ticker from 2026-09-17 to 2026-12-22 and is back on the pooled limit with live (R218): on the
+# 150 ticker-days read, the two rules agreed on 133 and the rest did not separate them.
+DEMO_L5_POSITIONING_LEADING_MODE = "pooled_scalar"
 LIVE_L5_POSITIONING_LEADING_MODE = "pooled_scalar"
 
 # --- Portfolio roof overflow ---

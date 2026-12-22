@@ -91,8 +91,8 @@ def _yf_slot():
 # pass rate of 24.8%, own-P25 would deliver ~13.8%; the options group (PCR ∪ unusual calls)
 # moves 32.2% → 31.3% because UC absorbs the difference.
 # BUILT 2026-09-17: backend/gate/pcr_baseline.py (partial-pooled per-ticker P25, K=3), selected
-# per config by l5_positioning_leading_mode — demo default "per_ticker_p25", live default "pooled_scalar"
-# until CHECK 80 (demo PCR-channel rate + per-ticker composition) has read out; Promote
+# per config by l5_positioning_leading_mode — demo ran "per_ticker_p25" 2026-09-17 to 2026-12-22, live always
+# "pooled_scalar"; both pooled since (R218: neither rule read better). CHECK 80 holds demo's read; Promote
 # carries the key. This constant is the pooled_scalar mode and the fallback when the
 # baseline table is empty — the fallback is a counted row in CHECK 80, not a silent one.
 PCR_THRESHOLD = 0.85
