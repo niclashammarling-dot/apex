@@ -33,12 +33,12 @@ DEMO_L6_REVIEW_CLAUDE_MIN   = 0.60
 # Sectors excluded from entry evaluation — no validated momentum edge.
 # Determined by 2021-2026 threshold sweep (2026-05-07): PF < 1.0 across all
 # viable threshold levels; structurally incompatible with momentum-based signals.
-# L1 ELIGIBILITY blocks these before any further evaluation.
+# L1 ELIGIBILITY blocks these before any further evaluation. Materials is the exception: excluded, never tested.
 EXCLUDED_SECTORS: dict[str, str] = {
     "Financials":      "Rate-driven sector; momentum signal has no structural validity; PF 0.46 at baseline, no crossover at any threshold",
     "Utilities":       "Rate-driven sector; PF never crosses 1.0 across 0.55–0.80 sweep; incompatible with momentum model. Anti-correlation confirmed: post≥0.50 PF 0.690 (2026-05-18 conditioned sweep) — same defensive rotation mechanism as ConsumerStaples.",
     "ConsumerStaples": "Anti-correlated with regime posterior: post≥0.60 PF 0.554 (2026-05-17 conditioned sweep). High posterior = defensive rotation = momentum entry conditions worst. Exclusion revalidated. KO exception: PF 2.025 at post≥0.50 (4 trades), manual-only.",
-    "Materials":       "PF never crosses 1.0 at any threshold (0.55–0.75 sweep, isolated backtest, 2026-05-18). Best: PF 0.81 at 0.55. Commodity-driven momentum not captured by APEX signal stack. ETF: XME.",
+    "Materials":       "UNTESTED. The 2026-05-18 sweep (best PF 0.81) was of the candidate basket Metals (XME: AA, VALE, MP, NUE, STLD), which never entered the roster; its key was renamed to Materials (XLB: LIN, APD, NEM, FCX, SHW) on 2026-07-07 (57bf2ca), read as a misspelling. Found 2026-12-22; excluded until vault R219 is ruled.",
 }
 
 # Minimum L3 SCORE floors per sector, applied above the calibrated
