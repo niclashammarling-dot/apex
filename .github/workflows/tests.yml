@@ -89,6 +89,9 @@ jobs:
           # Reader-writer gate (a), 2026-12-21: a writer removed since BASE fails while a reader remains
           # (audit/reader_writer.py; founding case 0b4f32d's etf_consecutive_days).
           python -m audit.reader_writer --base "$BASE"
+          # Book-pair check, 2026-12-22: a book-dependent function changed without its counterparts changed or a
+          # `Book-pair: <counterpart>: <what was checked>` trailer fails (audit/book_pairs.py, audit/book_pairs.json).
+          python -m audit.book_pairs --base "$BASE"
 
       # tests/test_exit_parity.py is EXIT_PARITY.md test 1a and its consumer is
       # this job. Its inputs are frozen (tests/fixtures/exit_parity_cases.json),

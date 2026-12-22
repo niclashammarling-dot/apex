@@ -60,6 +60,8 @@ finish() {  # $1 rc, $2 selection text, $3 ratchet rc
 export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:--o faulthandler_timeout=300}"
 rw_gate() {  # $1 base: the reader-writer gate (a), 2026-12-21, as CI runs it after the ratchet; a failure counts as the ratchet's
     "$py" -m audit.reader_writer --base "$1" > "$logdir/ci_local_reader_writer.out" 2>&1 || { rrc=1; grep -E '^FAIL' "$logdir/ci_local_reader_writer.out" >&2; }
+    # The book-pair check (2026-12-22), as CI runs it after the reader-writer gate; a failure counts as the ratchet's.
+    "$py" -m audit.book_pairs --base "$1" > "$logdir/ci_local_book_pairs.out" 2>&1 || { rrc=1; grep -E '^(FAIL|BOOK-PAIRS)' "$logdir/ci_local_book_pairs.out" >&2; }
 }
 run_full() {  # $1 change-gate base
     "$py" -m pytest -q -rsfE -p no:cacheprovider \

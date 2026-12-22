@@ -1,0 +1,197 @@
+{
+  "_doc": "Book-dependent functions and their counterparts in the other books (vault INDEX 'APEX book-pair check'; Niclas 2026-12-18: 'varje gång en funktion testas eller modifieras i ena boken så bör motsvarande funktion kontrolleras i de andra böckerna … Inget får förväxlas mellan de 3'). Read by audit/book_pairs.py. A change to one member needs each counterpart changed in the same push range or a commit trailer 'Book-pair: <counterpart path::function>: <what was checked>'. 'missing' says why a book has no member yet; add the member when it exists. Python only: the frontend's books are held apart by frontend/src/__tests__/books.test.jsx.",
+  "groups": [
+    {
+      "name": "gate runner",
+      "members": {
+        "demo": "backend/gate/gate_runner.py::run",
+        "live": "backend/gate/gate_runner_live.py::run"
+      },
+      "missing": "no real runner yet"
+    },
+    {
+      "name": "exits",
+      "members": {
+        "demo": "backend/wallet.py::check_exits",
+        "live": "backend/live_trades_tracker.py::check_live_exits"
+      },
+      "missing": "no real exits yet"
+    },
+    {
+      "name": "regime exits",
+      "members": {
+        "demo": "backend/wallet.py::check_regime_exits",
+        "live": "backend/live_trades_tracker.py::check_live_regime_exits"
+      },
+      "missing": "no real exits yet"
+    },
+    {
+      "name": "execution",
+      "members": {
+        "demo": "backend/wallet.py::execute_trade",
+        "live": "backend/brokers/alpaca.py::place_bracket_order"
+      },
+      "missing": "phase 1 is read-only: no real order function"
+    },
+    {
+      "name": "positions",
+      "members": {
+        "demo": "backend/wallet.py::get_portfolio",
+        "live": "backend/brokers/alpaca.py::get_positions",
+        "real": "backend/brokers/alpaca_real.py::get_positions"
+      }
+    },
+    {
+      "name": "account",
+      "members": {
+        "live": "backend/brokers/alpaca.py::get_account",
+        "real": "backend/brokers/alpaca_real.py::get_account"
+      },
+      "missing": "demo's account is the wallet (positions group)"
+    },
+    {
+      "name": "orders",
+      "members": {
+        "live": "backend/brokers/alpaca.py::get_orders",
+        "real": "backend/brokers/alpaca_real.py::get_orders"
+      },
+      "missing": "demo has no broker orders"
+    },
+    {
+      "name": "equity history",
+      "members": {
+        "demo": "backend/db.py::get_equity_curve",
+        "live": "backend/db.py::get_live_equity_curve",
+        "real": "backend/brokers/alpaca_real.py::get_equity"
+      }
+    },
+    {
+      "name": "gate result write",
+      "members": {
+        "demo": "backend/db.py::insert_demo_gate_result",
+        "live": "backend/db.py::insert_live_gate_result"
+      },
+      "missing": "no real gate yet"
+    },
+    {
+      "name": "gate history read",
+      "members": {
+        "demo": "backend/db.py::get_demo_gate_history",
+        "live": "backend/db.py::get_live_gate_history"
+      },
+      "missing": "no real gate yet"
+    },
+    {
+      "name": "gate funnel counts",
+      "members": {
+        "demo": "backend/db.py::get_demo_gate_funnel_counts",
+        "live": "backend/db.py::get_live_gate_funnel_counts"
+      },
+      "missing": "no real gate yet"
+    },
+    {
+      "name": "trade stats",
+      "members": {
+        "demo": "backend/db.py::demo_trade_stats",
+        "live": "backend/db.py::live_trade_stats"
+      },
+      "missing": "no real trades yet"
+    },
+    {
+      "name": "config read",
+      "members": {
+        "demo": "backend/demo_config.py::get_demo_config",
+        "live": "backend/live_config.py::get_live_config"
+      },
+      "missing": "real has no config yet (vault INDEX 'APEX configs for demo and paper when real starts')"
+    },
+    {
+      "name": "config write",
+      "members": {
+        "demo": "backend/demo_config.py::set_demo_config",
+        "live": "backend/live_config.py::set_live_config"
+      },
+      "missing": "real has no config yet"
+    },
+    {
+      "name": "config keys",
+      "members": {
+        "demo": "backend/demo_config.py::missing_keys",
+        "live": "backend/live_config.py::missing_keys"
+      },
+      "missing": "real has no config yet"
+    },
+    {
+      "name": "route account",
+      "members": {
+        "demo": "backend/routers/signals_router.py::get_wallet",
+        "live": "backend/routers/live_router.py::live_account",
+        "real": "backend/routers/real_router.py::real_account"
+      }
+    },
+    {
+      "name": "route positions",
+      "members": {
+        "live": "backend/routers/live_router.py::live_positions",
+        "real": "backend/routers/real_router.py::real_positions"
+      },
+      "missing": "demo positions ride on get_wallet (route account)"
+    },
+    {
+      "name": "route orders",
+      "members": {
+        "live": "backend/routers/live_router.py::live_orders",
+        "real": "backend/routers/real_router.py::real_orders"
+      },
+      "missing": "demo has no broker orders"
+    },
+    {
+      "name": "route equity",
+      "members": {
+        "demo": "backend/routers/signals_router.py::wallet_equity",
+        "live": "backend/routers/live_router.py::live_equity",
+        "real": "backend/routers/real_router.py::real_equity"
+      }
+    },
+    {
+      "name": "route stats",
+      "members": {
+        "demo": "backend/routers/signals_router.py::get_demo_stats",
+        "live": "backend/routers/live_router.py::live_stats"
+      },
+      "missing": "no real trades yet"
+    },
+    {
+      "name": "route pnl calendar",
+      "members": {
+        "demo": "backend/routers/signals_router.py::get_demo_pnl_calendar",
+        "live": "backend/routers/live_router.py::live_pnl_calendar"
+      },
+      "missing": "no real trades yet"
+    },
+    {
+      "name": "route trades",
+      "members": {
+        "demo": "backend/routers/signals_router.py::get_demo_trades",
+        "live": "backend/routers/live_router.py::live_trades"
+      },
+      "missing": "no real trades yet"
+    },
+    {
+      "name": "route settings",
+      "members": {
+        "demo": "backend/routers/signals_router.py::update_demo_settings",
+        "live": "backend/routers/signals_router.py::update_live_settings"
+      },
+      "missing": "real has no config yet"
+    },
+    {
+      "name": "route config state",
+      "members": {
+        "demo": "backend/routers/signals_router.py::get_demo_config_state",
+        "live": "backend/routers/signals_router.py::get_live_config_state"
+      },
+      "missing": "real has no config yet"
+    }
+  ]
+}
