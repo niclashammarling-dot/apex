@@ -118,3 +118,32 @@ def test_a_read_without_every_run_is_refused(tmp_path):
     _rows().to_parquet(tmp_path / "rows_IS.parquet")
     with pytest.raises(FileNotFoundError, match="rows_OLD1"):
         wh.load(tmp_path)
+
+
+def _peaks(tmp_path, gain):
+    n = 1200
+    days = [f"{y}-{m:02d}-15" for y in range(2001, 2026) for m in (1, 4, 7, 10)] * 12
+    base = np.where(np.arange(n) % 3 == 0, -0.08, 0.03)
+    row = {"date": days, "ticker": "A", "sector": "S", "entry": True, "entry_regime": np.arange(n) % 2 == 0}
+    for m in wh.PEAKS:
+        row.update({f"base|{m}": base, f"base|{m}|reason": "TSL", f"no lock|{m}": base + gain[m], f"no lock|{m}|reason": "TP"})
+    df = pd.DataFrame(row)
+    for w in wh.RUNS:
+        df.iloc[0:0 if w != "IS" else None].to_parquet(tmp_path / f"peaks_{w}.parquet", index=False)
+
+
+def test_the_lock_is_read_under_each_peak_model_by_itself(tmp_path):
+    _peaks(tmp_path, {"close": 0.001, "polled": 0.002, "high": -0.003})
+    r = wh.read_peaks(tmp_path)
+    assert [round(r[f"entry|{m}"]["mean"], 6) for m in wh.PEAKS] == [0.001, 0.002, -0.003]
+    assert r["entry_regime|close"]["n"] == 600 and len(r["entry|close"]["windows"]) == 7
+
+
+def test_the_whole_book_is_compared_start_by_start(tmp_path):
+    import json
+    rows = [{"arm": a, "start": s, "calmar": c + s / 10, "cagr": .1, "max_drawdown": .15, "trades": 5, "win_rate": .6}
+            for a, c in (("no lock", 1.0), ("base", 0.95)) for s in range(3)]
+    for w in ("IS", "OOS"):
+        (tmp_path / f"book_{w}.json").write_text(json.dumps(rows))
+    c = wh.read_book(tmp_path)["IS"]["calmar"]
+    assert c["higher_in"] == 3 and c["no_lock"] - c["base"] == pytest.approx(0.05)

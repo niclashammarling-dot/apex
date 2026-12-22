@@ -41,6 +41,7 @@ NOT_API = {
     "reject": "Promise.reject in fetch chains (12-18: the gate's first run; seven cards)",
     "resolve": "Promise.resolve in the vitest fetch stub (frontend/src/__tests__)",
     "fn": "vi.fn in the vitest tests (frontend/src/__tests__)",
+    "click": "fireEvent.click in the vitest tests (frontend/src/__tests__)",
 }
 
 

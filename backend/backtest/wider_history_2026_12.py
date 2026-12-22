@@ -2,6 +2,8 @@
 testfönster här med för att se hur vi ska modifiera regimen", "Vilka fler sektorer eller sub-grupper har potential?").
 
     venv/bin/python -u -m backend.backtest.wider_history_2026_12 OUTDIR --rows [--windows OLD1,...] [--workers 3]
+    venv/bin/python -u -m backend.backtest.wider_history_2026_12 OUTDIR --peaks             # the lock under three peak models
+    venv/bin/python -u -m backend.backtest.wider_history_2026_12 OUTDIR --book              # its whole book, for the drawdown
     venv/bin/python -u -m backend.backtest.wider_history_2026_12 OUTDIR --groups GICS_DIR [--workers 3]
     venv/bin/python -m backend.backtest.wider_history_2026_12 OUTDIR --read
     venv/bin/python -m backend.backtest.wider_history_2026_12 OUTDIR --control      # synthetic arms, before the seal
@@ -62,6 +64,7 @@ MIN_N = 30                                 # trades in a window for a sector or 
 GROUP_MIN_NAMES = 8                        # names in today's S&P 500 and 400 for a sub-industry to be a group
 CHUNK_NAMES = 90
 PERMS = 2000
+PEAKS = ("close", "polled", "high")        # ladder_2026_10.PEAK_MODELS: when in a day's bar the peak is seen
 
 _SHARED: dict = {}
 
@@ -212,6 +215,105 @@ def run_rows(w: str, outdir: Path, workers: int, log) -> None:
     log(f"{w}: {len(cells)} entries under {len(ARMS)} other exits")
     df.drop(columns=["i", "j"]).to_parquet(outdir / f"rows_{w}.parquet", index=False)
     log(f"{w}: rows saved")
+
+
+def run_peaks(w: str, outdir: Path, workers: int, log) -> None:
+    """The base and the arm without a lock on the stored entries under the simulator's three peak models. Added after the
+    read of 2026-12-22 (the note's amendment): on daily bars the lock's outcome rests on when in the day the peak came, and
+    the profit-lock card of 2026-11-05 counts a verdict only when all three models agree."""
+    global _SHARED
+    from backend.backtest import coverage
+    from backend.backtest import ladder_2026_10 as ld
+    from backend.backtest.engine_fast import precompute
+    coverage.CENSUS_DIR = outdir / "coverage"
+    with caches_in(outdir / "cache" if w in OLD else None), only_open(all_open=True):
+        pre = precompute(*RUNS[w])
+        P = ld.panels(pre)
+    _SHARED = {"pre": pre, "P": P}
+    df = pd.read_parquet(outdir / f"rows_{w}.parquet", columns=["date", "ticker", "sector", "entry", "entry_regime", "pnl_base", "reason_base"])
+    df = df[df["entry"] | df["entry_regime"]].reset_index(drop=True)
+    di, dj = {d: i for i, d in enumerate(P["days"])}, {t: j for j, t in enumerate(P["tickers"])}
+    cells = [(di[d], dj[t]) for d, t in zip(df["date"], df["ticker"])]
+    for model in PEAKS:
+        for arm in ("base", "no lock"):
+            jobs = [(arm, model, cells[k:k + 2000]) for k in range(0, len(cells), 2000)]
+            got = {(i, j): (pnl, reason) for part in _map(_peak_job, jobs, workers) for i, j, pnl, reason in part}
+            df[f"{arm}|{model}"] = [got[c][0] for c in cells]
+            df[f"{arm}|{model}|reason"] = [got[c][1] for c in cells]
+    same = float((df["base|polled"] - df["pnl_base"]).abs().max())
+    if same > 1e-9:
+        raise ValueError(f"{w}: the polled model does not reproduce the stored base (largest difference {same})")
+    df.to_parquet(outdir / f"peaks_{w}.parquet", index=False)
+    log(f"{w}: {len(df)} entries under {len(PEAKS)} peak models; polled reproduces the stored base")
+
+
+def _peak_job(job: tuple[str, str, list[tuple[int, int]]]) -> list[tuple[int, int, float, str]]:
+    from backend.backtest import ladder_2026_10 as ld
+    arm, model, cells = job
+    old, ld.PEAK = ld.PEAK, ld.PEAK_MODELS[model]
+    try:
+        return [(i, j, float(r["pnl"]), r["reason"]) for i, j in cells
+                for r in [ld._simulate(_SHARED["P"], _SHARED["pre"], i, j, exits(ARMS.get(arm, {})))]]
+    finally:
+        ld.PEAK = old
+
+
+def _book_job(job: tuple[str, int]) -> dict:
+    from backend.backtest import profit_metrics as pm
+    from backend.backtest.config_keys_2026_12 import demo_kwargs, size_cap
+    from backend.backtest.engine_fast import run
+    arm, start = job
+    pre, cfg = _SHARED["pre"], _SHARED["cfg"]
+    kw = {**demo_kwargs(cfg), **({"profit_lock_trigger_pct": None, "profit_lock_trail_pct": None} if arm == "no lock" else {})}
+    days = pre["trading_days"][start:]
+    with size_cap(cfg["max_position_size"]):
+        res = run(days[0].isoformat(), days[-1].isoformat(), initial_balance=10_000.0, precomputed=pre, **kw)
+    r = pm.daily_returns(res["equity_curve"])
+    closed = [t for t in res["trade_log"] if t.get("pnl") is not None]
+    return {"arm": arm, "start": start, "calmar": pm.calmar(r), "cagr": pm.cagr(r), "max_drawdown": pm.max_drawdown(r), "trades": len(closed),
+            "win_rate": float(np.mean([t["pnl"] > 0 for t in closed]))}
+
+
+def run_book(w: str, outdir: Path, workers: int, log) -> None:
+    """Safety only: demo's whole book as its file stands, with and without the lock, 20 starting days. It answers whether the
+    drawdown grows, not whether the lock pays (part 1: a book sees 3 to 5 % a year)."""
+    global _SHARED
+    from backend.backtest import coverage
+    from backend.backtest.battery_2026_10 import N_STARTS
+    from backend.backtest.config_keys_2026_12 import DEMO_CONFIG
+    from backend.backtest.engine_fast import precompute
+    coverage.CENSUS_DIR = outdir / "coverage"
+    with only_open(all_open=True):
+        pre = precompute(*RUNS[w])
+    pre["regime_timeline"] = pickle.loads((outdir / f"timeline_{w}.pkl").read_bytes())
+    _SHARED = {"pre": pre, "cfg": json.loads(DEMO_CONFIG.read_text())}
+    rows = list(_map(_book_job, [(a, s) for a in ("base", "no lock") for s in range(N_STARTS)], workers))
+    (outdir / f"book_{w}.json").write_text(json.dumps(rows, indent=1))
+    log(f"{w}: whole book, {len(rows)} runs")
+
+
+def read_book(outdir: Path) -> dict:
+    out = {}
+    for w in ("IS", "OOS"):
+        d = pd.DataFrame(json.loads((outdir / f"book_{w}.json").read_text()))
+        a, b = (d[d["arm"] == x].set_index("start").sort_index() for x in ("no lock", "base"))
+        out[w] = {k: {"no_lock": float(a[k].mean()), "base": float(b[k].mean()), "higher_in": int((a[k] > b[k]).sum())}
+                  for k in ("calmar", "cagr", "max_drawdown", "trades", "win_rate")}
+    return out
+
+
+def read_peaks(outdir: Path) -> dict:
+    df = pd.concat([pd.read_parquet(outdir / f"peaks_{w}.parquet") for w in RUNS], ignore_index=True)
+    out = {}
+    for mask in ("entry", "entry_regime"):
+        for model in PEAKS:
+            e = df[df[mask] & (df[f"base|{model}|reason"] != "END") & (df[f"no lock|{model}|reason"] != "END")]
+            d = e[f"no lock|{model}"] - e[f"base|{model}"]
+            r = mean_ci(d.to_numpy(float), e["date"].str[:7].to_numpy())
+            r["windows"] = {w: float(d[in_window(e, w).index].mean()) for w in READ if len(in_window(e, w))}
+            r["base_win_rate"], r["no_lock_win_rate"] = float((e[f"base|{model}"] > 0).mean()), float((e[f"no lock|{model}"] > 0).mean())
+            out[f"{mask}|{model}"] = r
+    return out
 
 
 # ── groups of today's index members ───────────────────────────────────────────
@@ -453,6 +555,10 @@ def read(outdir: Path) -> dict:
                  "A_exits": read_exits(df, "entry"), "A_exits_in_regime": read_exits(df, "entry_regime"),
                  "B_filters": read_filters(df), "B_filters_excess": read_filters(df, excess=True),
                  "C_sectors": read_baskets(df[df["entry"]]), "C_sectors_in_regime": read_baskets(df[df["entry_regime"]])}
+    if all((outdir / f"peaks_{w}.parquet").exists() for w in RUNS):
+        out["A_lock_by_peak_model"] = read_peaks(outdir)
+    if (outdir / "book_OOS.json").exists():
+        out["A_lock_whole_book"] = read_book(outdir)
     gs = sorted(outdir.glob("groups_*.parquet"))
     if gs:
         out["D_groups"] = read_baskets(pd.concat([pd.read_parquet(g) for g in gs], ignore_index=True))
@@ -491,6 +597,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--windows", default=",".join(RUNS))
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--rows", action="store_true")
+    ap.add_argument("--peaks", action="store_true")
+    ap.add_argument("--book", action="store_true")
     ap.add_argument("--groups", type=Path)
     ap.add_argument("--read", action="store_true")
     ap.add_argument("--control", action="store_true")
@@ -510,6 +618,13 @@ def main(argv: list[str] | None = None) -> int:
                 log(f"{w}: rows kept")
                 continue
             run_rows(w, a.outdir, a.workers, log)
+    if a.peaks:
+        for w in ws:
+            run_peaks(w, a.outdir, a.workers, log)
+    if a.book:
+        for w in ("IS", "OOS"):                          # the windows with a stored regime timeline of the battery's own
+            if not (a.outdir / f"book_{w}.json").exists():
+                run_book(w, a.outdir, a.workers, log)
     if a.groups:
         parts = chunks(gics_groups(a.groups))
         log(f"{sum(len(c) for c in parts)} groups in {len(parts)} parts")

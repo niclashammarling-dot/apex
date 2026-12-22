@@ -6,8 +6,9 @@ import pytest
 
 from backend import cockpit, db
 from backend.gate.lock_codes import RULES
+from tests.book_cfg import demo_cfg, live_cfg
 
-CFG = {"take_profit_pct": 0.06, "stop_loss_pct": 0.08, "profit_lock_trigger_pct": 0.04, "profit_lock_trail_pct": 0.01, "max_hold_days": 25}
+CFG = demo_cfg(take_profit_pct=0.06, stop_loss_pct=0.08, profit_lock_trigger_pct=0.04, profit_lock_trail_pct=0.01, max_hold_days=25)
 NOW = datetime(2026, 12, 22, 16, 0, tzinfo=UTC)          # 11:00 in New York, an open session
 
 
@@ -53,7 +54,7 @@ def test_the_endpoint_gives_each_book_its_own_open_trades_and_its_room_before_th
     from backend.gate import l0_portfolio
     from backend.routers.signals_router import get_cockpit
     monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: CFG)
-    monkeypatch.setattr(live_config, "get_live_config", lambda: {**CFG, "stop_loss_pct": 0.06})
+    monkeypatch.setattr(live_config, "get_live_config", lambda: live_cfg(max_hold_days=25))
     monkeypatch.setattr(l0_portfolio, "rule1_now", lambda book: {"max": 0.06, "failed": book == "live",
                         "drawdown": {"equity": 950.0, "peak": 1000.0, "drawdown": 0.05}})
     monkeypatch.setattr(db, "stop_ratchet_summary", lambda: (None, {7: 212.5}))
