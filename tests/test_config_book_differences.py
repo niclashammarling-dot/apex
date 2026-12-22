@@ -11,25 +11,11 @@ Vault: raw/notes/2026-11/2026-11-28-apex-get-config-readers-money-path-scope.md 
 import json
 from pathlib import Path
 
+from audit.checks_config import config_mismatches as mismatches   # CHECK 113 reads the same definition nightly
+
 ROOT = Path(__file__).resolve().parents[1]
 LIVE, DEMO = ROOT / "data" / "live_config.json", ROOT / "data" / "demo_config.json"
 LIST = ROOT / "data" / "config_book_differences.json"
-ABSENT = "<absent>"
-
-
-def mismatches(live: dict, demo: dict, listed: dict) -> list[str]:
-    """Each way the two files' differences disagree with the list, as one line each; [] when they agree."""
-    actual = {k: {"live": live.get(k, ABSENT), "demo": demo.get(k, ABSENT)}
-              for k in sorted(set(live) | set(demo)) if live.get(k, ABSENT) != demo.get(k, ABSENT)}
-    out = []
-    for k, v in actual.items():
-        if k not in listed:
-            out.append(f"{k}: live {v['live']!r}, demo {v['demo']!r} differ and are not listed")
-        elif {"live": listed[k]["live"], "demo": listed[k]["demo"]} != v:
-            out.append(f"{k}: listed live {listed[k]['live']!r} / demo {listed[k]['demo']!r}, "
-                       f"files now live {v['live']!r} / demo {v['demo']!r}")
-    out += [f"{k}: listed as a difference, but the files agree" for k in listed if k not in actual]
-    return out
 
 
 def test_the_files_differ_exactly_as_listed():

@@ -1739,6 +1739,13 @@
       "tier": "ops",
       "source": "Saturday 12-19 Inkommet 8 (the Monday 12-21 order's row 8): scripts/first_cycle_unusual_calls_probe.py on the production copy 2026-12-21 found every demo unusual_calls 'no volume today' fail (13 rows, 2026-11-16..12-14) at 6-26 minutes after the 09:30 ET open with 0 contracts; the gate cycles every 20 minutes, so 30 covers the first cycle and the second's start, and a fail later than that still counts.",
       "date": "2026-12-21"
+    },
+    "audit/checks_config.py::_C113_DAYS": {
+      "value": 7,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "CHECK 113's row comparison window: seven days always hold at least two sessions (the longest NYSE closure is four days), so 'no signal held by both books' means a fault, not a holiday; 650 shared signals in the window ending 2026-12-22.",
+      "date": "2026-12-22"
     }
   }
 }

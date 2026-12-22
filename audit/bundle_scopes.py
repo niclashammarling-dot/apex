@@ -123,6 +123,12 @@ BY_CHECK: dict[int, str] = {
     110: ("A module past 2500 lines. Scope: a named proposal → build its next step (the finding names it; db.py: "
           "phase 1, init_db and migrations to backend/db_schema.py, S, with the dir() re-export test); no proposal → "
           "write one (module boundary, size, importers moved) as a vault note and add it to _C110_PROPOSALS. ~1 h."),
+    113: ("What the three books share came apart (audit/shared_canon.json). Scope: a copy that differs → correct the "
+          "copy, never the roster or config to match it; a book not reading a shared name from its source → restore the "
+          "import, or move the item to `differs` with its reason if Niclas rules it is meant to differ; a signal with "
+          "two scores or sectors → read both rows by ticker and signal_ts, then the cycles that wrote them, before any "
+          "fix; a config difference not listed → add it to data/config_book_differences.json with its reason, or "
+          "restore the file; a real module with no reader named → name it in the canon. ~20 min."),
     13: ("A config file changed in its last commit and no later commit acknowledges it. Scope: find the commit "
          "(the finding quotes it) and the ruling behind it (vault INDEX/notes); ruled → acknowledge with an empty "
          "commit whose message holds 'config:' and the key; not ruled → revert, or put it to Niclas. Precedent: "

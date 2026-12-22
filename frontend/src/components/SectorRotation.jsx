@@ -18,6 +18,8 @@ const SECTOR_COLORS = {
   Industrials:     "#cc44ee",
   Defense:         "#ee44cc",
   RealEstate:      "#ff44aa",
+  Homebuilders:    "#bb8844",
+  Transportation:  "#88aacc",
 };
 
 const SECTOR_DASH = {

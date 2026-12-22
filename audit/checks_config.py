@@ -1,16 +1,18 @@
 """
-Config-domain mechanical checks — CHECKs 4, 9, 11, 13, 21, 37, 40.
+Config-domain mechanical checks — CHECKs 4, 9, 11, 13, 21, 37, 40, 113.
 
 Covers: demo/live key parity, threshold value bounds, NaN/null pipeline,
 undisclosed config changes, overflow increment range, promote exclusion
-integrity, and config key wiring coverage.
+integrity, config key wiring coverage, and what the three books share (audit/shared_canon.json).
 """
+import ast
 import json
 import re
-from datetime import date, timedelta
+import sqlite3
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from audit._audit_core import run_tool, REPO, flag, require_source
+from audit._audit_core import run_tool, REPO, flag, require_data_file, require_source
 from backend.gate.lock_codes import upgrade_keys
 
 
@@ -357,6 +359,266 @@ def check40():
                      f'(R150 b, R162 a); give it a value in the file')
 
 
+# ── CHECK 113 — Shared canon of the three books ──────────────────────────────
+_C113_DAYS = 7
+_C113_NAME = "Shared canon of the three books"
+_C113_CANON = "audit/shared_canon.json"
+_C113_REAL_READONLY = {"backend/brokers/alpaca_real.py", "backend/routers/real_router.py"}
+# A module of the real book; tests/test_real_divergence_register.py's gate reads the same pattern.
+REAL_MODULE = re.compile(r"^backend/(?:.+/)?(?:real_[a-z0-9_]+|[a-z0-9_]+_real)\.py$")
+_ABSENT = "<absent>"
+
+
+def config_mismatches(live: dict, demo: dict, listed: dict) -> list[str]:
+    """Each way the two config files' differences disagree with data/config_book_differences.json, one line each; [] when
+    they agree. The CI test (tests/test_config_book_differences.py) and CHECK 113 read this one definition."""
+    actual = {k: {"live": live.get(k, _ABSENT), "demo": demo.get(k, _ABSENT)}
+              for k in sorted(set(live) | set(demo)) if live.get(k, _ABSENT) != demo.get(k, _ABSENT)}
+    out = []
+    for k, v in actual.items():
+        if k not in listed:
+            out.append(f"{k}: live {v['live']!r}, demo {v['demo']!r} differ and are not listed")
+        elif {"live": listed[k]["live"], "demo": listed[k]["demo"]} != v:
+            out.append(f"{k}: listed live {listed[k]['live']!r} / demo {listed[k]['demo']!r}, "
+                       f"files now live {v['live']!r} / demo {v['demo']!r}")
+    out += [f"{k}: listed as a difference, but the files agree" for k in listed if k not in actual]
+    return out
+
+
+class _C113Source:
+    """The backend's modules as one run reads them: each file parsed once, each name resolved once."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self._defs: dict[str, tuple[set[str], dict[str, tuple[str, str]]] | None] = {}
+        self._readers: dict[str, tuple[set, set, set]] = {}
+
+    def _module(self, module: str) -> tuple[set[str], dict[str, tuple[str, str]]] | None:
+        """(functions and classes defined at top level, {name: (module, name) it is imported from}); None if no file."""
+        if module not in self._defs:
+            path = self.root / (module.replace(".", "/") + ".py")
+            body = ast.parse(path.read_text(encoding="utf-8")).body if path.exists() else None
+            self._defs[module] = None if body is None else (
+                {n.name for n in body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))},
+                {a.asname or a.name: (n.module, a.name) for n in body if isinstance(n, ast.ImportFrom) and n.module
+                 for a in n.names})
+        return self._defs[module]
+
+    def origin(self, module: str, name: str) -> tuple[str, str]:
+        """Where `from module import name` ends: re-exports followed to the module that defines the name."""
+        seen = set()
+        while (module, name) not in seen and (m := self._module(module)) and name not in m[0] and name in m[1]:
+            seen.add((module, name))
+            module, name = m[1][name]
+        return module, name
+
+    def reader(self, rel: str) -> tuple[set, set, set]:
+        """(names bound by import, by origin; names it defines, at any depth; its string constants)."""
+        if rel not in self._readers:
+            nodes = list(ast.walk(ast.parse((self.root / rel).read_text(encoding="utf-8"))))
+            self._readers[rel] = (
+                {self.origin(n.module, a.name) for n in nodes if isinstance(n, ast.ImportFrom) and n.module
+                 for a in n.names},
+                {n.name for n in nodes if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+                | {t.id for n in nodes if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)},
+                {n.value for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str)})
+        return self._readers[rel]
+
+    def faults(self, rel: str, via: str, names: list[str], source: str) -> list[str]:
+        """How one book's module departs from the shared source: a name not bound from it, a name it defines itself, or
+        the source data file opened past the shared reader."""
+        bound, own, strings = self.reader(rel)
+        out = [f"defines its own {n}" for n in names if n in own]
+        out += [f"does not read {n} from {via}" for n in names if n not in own and (via, n) not in bound]
+        data = Path(source).name
+        if data.endswith(".json") and any(v.endswith(data) for v in strings):
+            out.append(f"opens {data} itself, past {via}")
+        return out
+
+
+def _c113_copy(text: str, js: bool, symbol: str) -> dict[str, dict] | None:
+    """{sector: {etf, excluded}} held by a literal copy (`A+B` joins two symbols); None when a symbol is not found."""
+    out: dict[str, dict] = {}
+    for sym in symbol.split("+"):
+        if js:
+            m = re.search(rf"\bconst {re.escape(sym)}\s*=[^\[{{]*([\[{{])", text)
+            if not m:
+                return None
+            end, depth = m.start(1), 0
+            for end in range(m.start(1), len(text)):          # to the bracket that closes the literal
+                depth += (text[end] in "[{") - (text[end] in "]}")
+                if not depth:
+                    break
+            block = text[m.start(1): end]
+            if m[1] == "[":
+                out.update({s: {} for s in re.findall(r"""["'](\w+)["']""", block)})
+                continue
+            for line in block.splitlines():
+                k = re.match(r"""\s*["']?([A-Z]\w+)["']?\s*:(.*)""", line)
+                if k:
+                    etf, exc = re.search(r'etf:\s*"(\w+)"', k[2]), re.search(r"excluded:\s*(true|false)", k[2])
+                    out[k[1]] = {"etf": etf and etf[1], "excluded": exc and exc[1] == "true"}
+            continue
+        node = next((n for n in ast.walk(ast.parse(text)) if
+                     (isinstance(n, ast.FunctionDef) and n.name == sym)
+                     or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == sym for t in n.targets))
+                     or (isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.target.id == sym)), None)
+        lit = node and next((n for n in ast.walk(node) if isinstance(n, (ast.Dict, ast.Set, ast.List, ast.Tuple))
+                             and (n.keys if isinstance(n, ast.Dict) else n.elts)
+                             and all(isinstance(e, ast.Constant) for e in (n.keys if isinstance(n, ast.Dict) else n.elts))),
+                            None)
+        if lit is None:
+            return None
+        if isinstance(lit, ast.Dict):
+            out.update({k.value: {"etf": getattr(v, "value", None)} for k, v in zip(lit.keys, lit.values)})
+        else:
+            out.update({e.value: {} for e in lit.elts})
+    return out
+
+
+def _c113_copy_faults(root: Path, spec: dict, roster: dict, excluded: set[str]) -> tuple[str, list[str]]:
+    """(severity, faults) of one literal copy against the roster and config.EXCLUDED_SECTORS."""
+    path = root / spec["file"]
+    held = _c113_copy(path.read_text(encoding="utf-8"), path.suffix in (".jsx", ".js"), spec["symbol"]) \
+        if path.exists() else None
+    if held is None:
+        return "WARNING", [f"{spec['symbol']} not found: the copy was moved or removed; update {_C113_CANON}"]
+    want = {"roster": set(roster), "excluded": excluded, "tradable": set(roster) - excluded}[spec["equals"]]
+    out = []
+    if want - set(held):
+        out.append(f"{spec['symbol']} lacks {', '.join(sorted(want - set(held)))}")
+    if set(held) - want:
+        out.append(f"{spec['symbol']} holds {', '.join(sorted(set(held) - want))}, not in the {spec['equals']} set")
+    for s in sorted(want & set(held)):
+        if spec.get("etf") and held[s].get("etf") != roster[s]["etf"]:
+            out.append(f"{spec['symbol']}.{s}: ETF {held[s].get('etf')}, the roster has {roster[s]['etf']}")
+        if spec.get("excluded_flag") and held[s].get("excluded") != (s in excluded):
+            out.append(f"{spec['symbol']}.{s}: excluded {held[s].get('excluded')}, config has {s in excluded}")
+    return "CRITICAL", out
+
+
+def _c113_rows(conn: sqlite3.Connection, cols: list[str], since: str, roster: dict,
+               roster_at: datetime) -> tuple[int, list[str]]:
+    """(signals both books hold since `since`, faults): the same ticker, signal_ts and bar_date must carry the same
+    value of each column in demo and live, and rows of cycles begun after the roster last changed carry its sector.
+    A NULL is a lock that did not run, not a difference."""
+    of = {t: s for s, cfg in roster.items() for t in cfg["tickers"]}
+    held: dict[tuple, dict[str, sqlite3.Row]] = {}
+    faults: dict[str, list[str]] = {}
+    for book in ("demo", "live"):
+        for r in conn.execute(f"SELECT ticker, signal_ts, bar_date, cycle_started_at, {', '.join(cols)} "
+                              f"FROM {book}_gate_history WHERE timestamp >= ? ORDER BY id", (since,)):
+            if "sector" in cols and r["cycle_started_at"]:
+                at = datetime.fromisoformat(r["cycle_started_at"])
+                at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+                if at > roster_at and r["sector"] and r["sector"] != of.get(r["ticker"]):
+                    faults.setdefault(f"{book} sector is not the roster's", []).append(
+                        f"{r['ticker']} {r['sector']} (roster {of.get(r['ticker'])})")
+            if r["signal_ts"]:
+                held.setdefault((r["ticker"], r["signal_ts"], r["bar_date"]), {}).setdefault(book, r)
+    both = [(k, v) for k, v in held.items() if len(v) == 2]
+    for (ticker, ts, _bar), v in both:
+        for c in cols:
+            d, lv = v["demo"][c], v["live"][c]
+            if d is not None and lv is not None and d != lv:
+                faults.setdefault(f"{c} differs between the books on the same signal", []).append(
+                    f"{ticker} {ts[:16]} demo {d} live {lv}")
+    return len(both), [f"{what}: {len(set(x))} ({'; '.join(sorted(set(x))[:3])})" for what, x in faults.items()]
+
+
+def check113(db_path: Path | None = None, today: date | None = None) -> None:
+    """
+    What the three books share is one thing (2026-12-22; Niclas 2026-12-18: "parity mellan alla gemensamma uppgifter
+    såsom namn, sektorer, moduler etc … kanske behövs en kanonisk lista på det som ska vara gemensamt för de 3?").
+    audit/shared_canon.json lists each shared item with its single source, and what is meant to differ with its reason.
+
+      CRITICAL  a book's module does not read a shared name from its source, or defines its own; a literal copy (sector
+                names, ETFs, excluded flags) differs from the roster; the same signal carries another sector or score in
+                demo than in live over the last _C113_DAYS days; a row's sector is not the roster's
+      WARNING   the canon, a source, a listed copy or the database could not be read (did not evaluate); no signal held
+                by both books in the window; a config difference the difference list does not hold as it is; a real
+                module beyond the read-only two while a shared item names no real reader
+      INFO      one line: the items held, the signals compared, and the listed differences
+
+    Rows are compared, not only code: 3,026 signals since 2026-11-23 held by both books, 0 differing (12-22). First run:
+    SectorRotation.jsx's colours lacked Homebuilders and Transportation, both drawn in the fallback grey.
+    """
+    canon_path = REPO / _C113_CANON
+    if not require_source(113, _C113_NAME, canon_path):
+        return
+    try:
+        canon = json.loads(canon_path.read_text(encoding="utf-8"))
+        roster = json.loads((REPO / "data/tickers.json").read_text(encoding="utf-8"))
+        excluded = set(_c113_copy((REPO / "backend/config.py").read_text(encoding="utf-8"), False, "EXCLUDED_SECTORS") or ())
+        if not excluded:
+            raise ValueError("backend/config.py holds no EXCLUDED_SECTORS literal")
+        shared, differs = canon["shared"], canon["differs"]
+    except (OSError, ValueError, KeyError) as e:
+        flag(113, _C113_NAME, "WARNING", _C113_CANON, f"did not evaluate: {type(e).__name__}: {e}")
+        return
+
+    src = _C113Source(REPO)
+    cols: list[str] = []
+    for item in shared:
+        cols += item.get("rows", [])
+        if not require_source(113, _C113_NAME, REPO / item["source"]):
+            continue
+        for book, reader in item.get("readers", {}).items():
+            if reader is None or not require_source(113, _C113_NAME, REPO / reader):
+                continue
+            for what in src.faults(reader, item["via"], item["names"], item["source"]):
+                flag(113, _C113_NAME, "CRITICAL", reader,
+                     f"{item['id']}: the {book} book {what} (source {item['source']})")
+        for spec in item.get("copies", []):
+            sev, faults = _c113_copy_faults(REPO, spec, roster, excluded)
+            for what in faults:
+                flag(113, _C113_NAME, sev, spec["file"], f"{item['id']}: {what}")
+
+    new_real = sorted(p for p in (str(f.relative_to(REPO)) for f in (REPO / "backend").rglob("*.py"))
+                      if REAL_MODULE.match(p) and p not in _C113_REAL_READONLY)
+    unnamed = [i["id"] for i in shared if "readers" in i and i["readers"].get("real") is None]
+    if new_real and unnamed:
+        flag(113, _C113_NAME, "WARNING", _C113_CANON,
+             f"the real book has {', '.join(new_real)}, but these shared items name no real reader: {', '.join(unnamed)}")
+
+    n_config = 0
+    try:
+        listed = json.loads((REPO / "data/config_book_differences.json").read_text(encoding="utf-8"))["differences"]
+        n_config = len(listed)
+        live, demo = (json.loads((REPO / f"data/{b}_config.json").read_text(encoding="utf-8")) for b in ("live", "demo"))
+        for what in config_mismatches(live, demo, listed):
+            flag(113, _C113_NAME, "WARNING", "data/config_book_differences.json", f"config: {what}")
+    except (OSError, ValueError, KeyError) as e:
+        flag(113, _C113_NAME, "WARNING", "data/config_book_differences.json", f"did not evaluate: {type(e).__name__}: {e}")
+
+    if db_path is None:
+        db_path = REPO / "data/apex.db"
+        if not require_data_file(113, _C113_NAME, db_path):
+            return
+    since = ((today or date.today()) - timedelta(days=_C113_DAYS)).isoformat()
+    try:
+        roster_at = datetime.fromtimestamp((REPO / "data/tickers.json").stat().st_mtime, tz=timezone.utc)
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        conn.row_factory = sqlite3.Row
+        try:
+            n, faults = _c113_rows(conn, cols, since, roster, roster_at)
+        finally:
+            conn.close()
+    except (sqlite3.Error, ValueError) as e:
+        flag(113, _C113_NAME, "WARNING", "data/apex.db", f"did not evaluate: {type(e).__name__}: {e}")
+        return
+    for what in faults:
+        flag(113, _C113_NAME, "CRITICAL", "data/apex.db:demo_gate_history,live_gate_history", what)
+    if not n:
+        flag(113, _C113_NAME, "WARNING", "data/apex.db:demo_gate_history,live_gate_history",
+             f"did not evaluate: no signal held by both books since {since}")
+        return
+    flag(113, _C113_NAME, "INFO", _C113_CANON,
+         f"{len(shared)} shared items read; {n} signals held by both books since {since} compared on {', '.join(cols)}: "
+         f"{len(faults)} fault(s). Meant to differ: "
+         + ", ".join(f"{d['id']} ({n_config} keys)" if d["id"] == "config" else d["id"] for d in differs))
+
+
 def run() -> None:
     check4()
     check9()
@@ -365,3 +627,4 @@ def run() -> None:
     check21()
     check37()
     check40()
+    check113()

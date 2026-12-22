@@ -5,13 +5,13 @@ const sthlm = iso => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockh
   month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 import HoverTooltip, { TipRow, TipHeader } from "./HoverTooltip";
 
-const EXCLUDED_SECTORS = new Set(["Financials", "ConsumerStaples", "Utilities"]);
+const EXCLUDED_SECTORS = new Set(["Financials", "ConsumerStaples", "Utilities", "Materials"]);
 
 // Active sectors not yet in the backend leaderboard get placeholder rows (posterior=0)
 // so newly added sectors appear immediately rather than waiting for first EOD run.
 const ACTIVE_SECTORS = [
   "Technology","Healthcare","Energy","Industrials","ConsumerDisc",
-  "Communication","Materials","RealEstate","Semiconductors","Defense",
+  "Communication","RealEstate","Semiconductors","Defense",
   "Homebuilders","Transportation",
 ];
 

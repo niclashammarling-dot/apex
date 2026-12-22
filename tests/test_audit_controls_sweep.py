@@ -405,6 +405,9 @@ def test_check28_fires_when_an_excluded_sector_is_dropped(run):
     assert run("checks_gate", 28, files) == []
     out = run("checks_gate", 28, files, {"backend/config.py": [('"Utilities"', '"Utilitie"')]})
     assert [s for s, _, _ in out] == ["CRITICAL"] and '"Utilities" missing' in out[0][2], out
+    # Materials joined the list on 2026-12-22: excluded in config since 2026-07-07, and the check could not see it dropped.
+    out = run("checks_gate", 28, files, {"backend/config.py": [('"Materials"', '"Material"')]})
+    assert [s for s, _, _ in out] == ["CRITICAL"] and '"Materials" missing' in out[0][2], out
 
 
 def test_check51_fires_on_a_bayesian_field_the_prompt_does_not_scope_out(run):

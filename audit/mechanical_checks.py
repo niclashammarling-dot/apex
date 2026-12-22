@@ -7,7 +7,7 @@ audit/nightly-report-YYYY-MM-DD.md. Checks 1, 2 and 8 run mechanically in checks
 (R010 ports; the CI-era LLM checks file was deleted the same day; 7 retired into M9).
 
 Domain modules:
-  checks_config  — CHECKs 4, 9, 11, 13, 21, 37, 40  (config parity, drift, coverage)
+  checks_config  — CHECKs 4, 9, 11, 13, 21, 37, 40, 113  (config parity, drift, coverage, the three books' shared canon)
   checks_gate    — CHECKs 24, 25, 26, 28, 29, 38      (wiring, strings, silence)
   checks_data    — CHECKs 14, 15, 17, 22, 33, 35, 39, 44, 46, 47, 55, 56  (DB state, freshness, peak price, regime weight validation, profit-lock ratchet, IPO sentiment)
   checks_sector  — CHECKs 5, 27, 36, 41, 42, 43, 57    (GICS, sub-check rates, expansion, addition completeness, SIC/SECTORS parity)

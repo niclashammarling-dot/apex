@@ -1,0 +1,306 @@
+{
+ "_doc": "What must be identical in the three books (demo, live, real), each item with its single source, and what is meant to differ, with its reason. Niclas 2026-12-18: 'parity mellan alla gemensamma uppgifter såsom namn, sektorer, moduler etc … kanske behövs en kanonisk lista på det som ska vara gemensamt för de 3?' Read nightly by CHECK 113 (audit/checks_config.py). Shared item: each reader binds every name in `names` from the module `via` (re-exports followed) and defines none of its own; each entry of `copies` equals the source; `rows` are columns the books must agree on for the same ticker, signal_ts and bar_date. A book with no reader is null, its reason under `missing`; the first real module beyond the two read-only ones makes a null real a WARNING. `held_by` names checks and tests that hold more of the item. A new shared item gets a row here, never a second list.",
+ "shared": [
+  {
+   "id": "sector_roster",
+   "what": "which sector each ticker belongs to, and which sectors trade",
+   "source": "data/tickers.json",
+   "via": "backend.ticker_config",
+   "names": [
+    "tradable_sectors"
+   ],
+   "readers": {
+    "demo": "backend/gate/gate_runner.py",
+    "live": "backend/gate/gate_runner_live.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real gate runner yet"
+   },
+   "rows": [
+    "sector"
+   ],
+   "held_by": [
+    "CHECK 27"
+   ]
+  },
+  {
+   "id": "sector_names",
+   "what": "the sector strings, their ETFs and the excluded set, wherever a file holds its own copy",
+   "source": "data/tickers.json",
+   "copies": [
+    {
+     "file": "frontend/src/App.jsx",
+     "symbol": "SECTOR_META",
+     "equals": "roster",
+     "etf": true,
+     "excluded_flag": true
+    },
+    {
+     "file": "frontend/src/components/SectorRotation.jsx",
+     "symbol": "SECTOR_COLORS",
+     "equals": "roster"
+    },
+    {
+     "file": "frontend/src/components/RegimeBayes.jsx",
+     "symbol": "ACTIVE_SECTORS",
+     "equals": "tradable"
+    },
+    {
+     "file": "frontend/src/components/RegimeBayes.jsx",
+     "symbol": "EXCLUDED_SECTORS",
+     "equals": "excluded"
+    },
+    {
+     "file": "backend/sector_regime.py",
+     "symbol": "CYCLICAL+DEFENSIVE",
+     "equals": "roster"
+    },
+    {
+     "file": "backend/gate/l5_positioning.py",
+     "symbol": "_build_sector_etf",
+     "equals": "roster",
+     "etf": true
+    }
+   ],
+   "held_by": [
+    "CHECK 43",
+    "CHECK 57"
+   ]
+  },
+  {
+   "id": "lock_codes",
+   "what": "lock numbers, layer names, rules and stored codes",
+   "source": "backend/gate/lock_codes.py",
+   "via": "backend.gate",
+   "names": [
+    "lock_codes"
+   ],
+   "readers": {
+    "demo": "backend/gate/gate_runner.py",
+    "live": "backend/gate/gate_runner_live.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real gate runner yet"
+   },
+   "held_by": [
+    "CHECK 54",
+    "CHECK 94",
+    "tests/test_book_parity.py"
+   ]
+  },
+  {
+   "id": "chain",
+   "what": "the lock modules in their order, and L6's context",
+   "source": "backend/gate/chain.py",
+   "via": "backend.gate.chain",
+   "names": [
+    "evaluate_chain",
+    "build_base_context"
+   ],
+   "readers": {
+    "demo": "backend/gate/gate_runner.py",
+    "live": "backend/gate/gate_runner_live.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real gate runner yet"
+   },
+   "held_by": [
+    "tests/test_book_parity.py"
+   ]
+  },
+  {
+   "id": "pre_chain_rules",
+   "what": "L1's rules before the chain",
+   "source": "backend/gate/l1_eligibility.py",
+   "via": "backend.gate.l1_eligibility",
+   "names": [
+    "pre_chain_states",
+    "affordability"
+   ],
+   "readers": {
+    "demo": "backend/gate/gate_runner.py",
+    "live": "backend/gate/gate_runner_live.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real gate runner yet"
+   }
+  },
+  {
+   "id": "portfolio_rules",
+   "what": "L0's stop rules (M4)",
+   "source": "backend/gate/l0_portfolio.py",
+   "via": "backend.gate",
+   "names": [
+    "l0_portfolio"
+   ],
+   "readers": {
+    "demo": "backend/gate/gate_runner.py",
+    "live": "backend/gate/gate_runner_live.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real gate runner yet"
+   }
+  },
+  {
+   "id": "signal_definitions",
+   "what": "the ticker score, the sector regime and the ticker signals",
+   "source": "backend/sector_regime.py",
+   "via": "backend.sector_regime",
+   "names": [
+    "compute_sector_regime",
+    "compute_ticker_signals"
+   ],
+   "readers": {
+    "demo": "backend/gate/gate_runner.py",
+    "live": "backend/gate/gate_runner_live.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real gate runner yet"
+   },
+   "rows": [
+    "signal_score"
+   ]
+  },
+  {
+   "id": "score_candidates",
+   "what": "the scored candidates and per-ticker thresholds both gates start from",
+   "source": "backend/db.py",
+   "via": "backend.db",
+   "names": [
+    "get_l3_score_candidates",
+    "get_ticker_thresholds"
+   ],
+   "readers": {
+    "demo": "backend/gate/gate_runner.py",
+    "live": "backend/gate/gate_runner_live.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real gate runner yet"
+   }
+  },
+  {
+   "id": "rotation_and_caps",
+   "what": "sector rotation and the dynamic sector caps",
+   "source": "backend/sector_transitions.py",
+   "via": "backend.sector_transitions",
+   "names": [
+    "compute_ticker_rotation_scores",
+    "get_rotation_forecast"
+   ],
+   "readers": {
+    "demo": "backend/gate/gate_runner.py",
+    "live": "backend/gate/gate_runner_live.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real gate runner yet"
+   }
+  },
+  {
+   "id": "dynamic_caps",
+   "what": "the dynamic sector cap formula",
+   "source": "backend/sector_caps.py",
+   "via": "backend.sector_caps",
+   "names": [
+    "compute_dynamic_caps"
+   ],
+   "readers": {
+    "demo": "backend/gate/gate_runner.py",
+    "live": "backend/gate/gate_runner_live.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real gate runner yet"
+   }
+  },
+  {
+   "id": "exit_clock",
+   "what": "the trading days a position has been held",
+   "source": "backend/market_calendar.py",
+   "via": "backend.market_calendar",
+   "names": [
+    "trading_days_since",
+    "sessions_since"
+   ],
+   "readers": {
+    "demo": "backend/wallet.py",
+    "live": "backend/live_trades_tracker.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real exits yet"
+   }
+  },
+  {
+   "id": "regime_exit_recovery",
+   "what": "the recovery days a regime exit waits",
+   "source": "backend/regime/regime_bayes.py",
+   "via": "backend.regime.regime_bayes",
+   "names": [
+    "TICKER_RECOVERY_DAYS"
+   ],
+   "readers": {
+    "demo": "backend/wallet.py",
+    "live": "backend/live_trades_tracker.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real exits yet"
+   }
+  },
+  {
+   "id": "broker_reads",
+   "what": "how account, positions, orders and history are read from Alpaca",
+   "source": "backend/brokers/alpaca.py",
+   "via": "backend.brokers",
+   "names": [
+    "alpaca"
+   ],
+   "readers": {
+    "demo": null,
+    "live": "backend/routers/live_router.py",
+    "real": "backend/brokers/alpaca_real.py"
+   },
+   "missing": {
+    "demo": "demo has no broker; its wallet fills in the database"
+   },
+   "held_by": [
+    "tests/test_real_account_readonly.py"
+   ]
+  }
+ ],
+ "differs": [
+  {
+   "id": "config",
+   "where": "data/config_book_differences.json",
+   "why": "each book's own parameters, listed there key by key with both values and the reason on record; demo and paper are meant to differ on chosen points when real starts (Niclas 2026-12-18, point 4)"
+  },
+  {
+   "id": "rules",
+   "where": "tests/test_book_parity.py",
+   "why": "rules only one book can write: the broker holds (demo has no broker) and demo's max_positions at execution; listed in DIFFERENCES"
+  },
+  {
+   "id": "keys",
+   "where": "backend/config.py",
+   "why": "each broker account has its own keys: ALPACA_* for live (paper), ALPACA_REAL_* for real; demo has none"
+  },
+  {
+   "id": "account_state",
+   "where": "backend/db.py",
+   "why": "per account: live_account_since (the paper reset 2026-07-07), M4's equity and expectancy reference, positions, trades, gate rows and the reset record"
+  },
+  {
+   "id": "real_behaviour",
+   "where": "audit/REAL_DIVERGENCE.md",
+   "why": "where a real account behaves differently from paper, one row per behaviour"
+  }
+ ]
+}

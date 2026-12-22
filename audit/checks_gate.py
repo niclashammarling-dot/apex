@@ -217,8 +217,8 @@ def check28():
     Verify EXCLUDED_SECTORS is defined in config.py and correctly wired at L1.
 
     Three structural assertions:
-      1. config.py defines EXCLUDED_SECTORS with the three sweep-validated sectors
-         (Financials, Utilities, ConsumerStaples).
+      1. config.py defines EXCLUDED_SECTORS with the four sweep-validated sectors
+         (Financials, Utilities, ConsumerStaples, Materials).
       2. l1_eligibility.py imports EXCLUDED_SECTORS and checks it before the
          regime call — excluded sectors must fail L1 before any market-state logic.
       3. l3_score.py imports SECTOR_THRESHOLD_FLOORS and applies it in
@@ -227,7 +227,7 @@ def check28():
     Prevented by: 2026-05-07 sector exclusion implementation. Excluded sectors
     destroy capital (PF 0.46–0.89 across 2021-2026).
     """
-    REQUIRED_EXCLUDED = {"Financials", "Utilities", "ConsumerStaples"}
+    REQUIRED_EXCLUDED = {"Financials", "Utilities", "ConsumerStaples", "Materials"}   # Materials 2026-12-22
 
     config_path = REPO / "backend/config.py"
     l1_path     = REPO / "backend/gate/l1_eligibility.py"

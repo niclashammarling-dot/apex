@@ -164,7 +164,7 @@ function pollOnce(url) {
   return fetchWithRetry(url).finally(() => _inFlight.delete(url));
 }
 
-// ── Sector meta — exact strings from config.py ────────────────────────────────
+// ── Sector meta — a copy of data/tickers.json (names, ETFs) and config.EXCLUDED_SECTORS, held equal by CHECK 113 ──
 
 const SECTOR_META = {
   Technology:      { code: "TECH",  etf: "XLK",  displayName: "Technology",    excluded: false },
@@ -176,7 +176,7 @@ const SECTOR_META = {
   ConsumerStaples: { code: "CSTP",  etf: "XLP",  displayName: "Cons. Staples",  excluded: true  },
   Communication:   { code: "COMM",  etf: "XLC",  displayName: "Communication",  excluded: false },
   Utilities:       { code: "UTIL",  etf: "XLU",  displayName: "Utilities",      excluded: true  },
-  Materials:       { code: "MATR",  etf: "XLB",  displayName: "Materials",      excluded: false },
+  Materials:       { code: "MATR",  etf: "XLB",  displayName: "Materials",      excluded: true  },
   RealEstate:      { code: "REIT",  etf: "XLRE", displayName: "Real Estate",    excluded: false },
   Semiconductors:  { code: "SEMI",  etf: "SOXX", displayName: "Semiconductors", excluded: false },
   Defense:         { code: "DEF",   etf: "ITA",  displayName: "Defense",        excluded: false },

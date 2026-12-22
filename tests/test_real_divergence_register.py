@@ -11,11 +11,11 @@ from pathlib import Path
 
 import pytest
 
+from audit.checks_config import REAL_MODULE as REAL_WRITER   # one pattern, read by CHECK 113 too
+
 ROOT = Path(__file__).resolve().parent.parent
 REGISTER = "audit/REAL_DIVERGENCE.md"
 START = "2026-12-22"
-REAL_WRITER = re.compile(r"^backend/(?:brokers/alpaca_real\.py|routers/real_router\.py|(?:.+/)?real_[a-z0-9_]+\.py|"
-                         r"(?:.+/)?[a-z0-9_]+_real\.py)$")
 TRAILER = re.compile(r"^Real-divergence: none reached\s+[—-]\s+\S", re.M)
 STATUS = {"suspected", "verified-same", "verified-differs", "unverifiable-yet"}
 ROW = re.compile(r"^\| (RD-\d+) \|")
