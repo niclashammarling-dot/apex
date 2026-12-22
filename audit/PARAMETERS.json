@@ -1746,6 +1746,86 @@
       "tier": "ops",
       "source": "CHECK 113's row comparison window: seven days always hold at least two sessions (the longest NYSE closure is four days), so 'no signal held by both books' means a fault, not a holiday; 650 shared signals in the window ending 2026-12-22.",
       "date": "2026-12-22"
+    },
+    "backend/backtest/excluded_sectors_2026_12.py::CONFIGS": {
+      "value": {
+        "demo": {
+          "thr": 0.6,
+          "tp": 0.06,
+          "sl": 0.07,
+          "pl": [
+            0.04,
+            0.01
+          ],
+          "tdays": 25
+        },
+        "live": {
+          "thr": 0.65,
+          "tp": 0.06,
+          "sl": 0.06,
+          "pl": [
+            0.04,
+            0.01
+          ],
+          "tdays": 25
+        }
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r219-materials-and-financials-cell-preregistration.md (pushed c4ca562c before the run): the two books' own thresholds and exits as their config files hold them on 2026-12-22; tests/test_excluded_sectors_2026_12.py holds the exits to the files. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/excluded_sectors_2026_12.py::WAIT_DAYS": {
+      "value": {
+        "loss": 1,
+        "win": 7
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r219-materials-and-financials-cell-preregistration.md (pushed c4ca562c before the run): both books' exit cooloff in days (24 h after a loss, 168 h after a win), held to the config files by the test. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/excluded_sectors_2026_12.py::VIX_MAX": {
+      "value": 30.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r219-materials-and-financials-cell-preregistration.md (pushed c4ca562c before the run): both books' l1_eligibility_vix_max. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/excluded_sectors_2026_12.py::SWEEP": {
+      "value": [
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r219-materials-and-financials-cell-preregistration.md (pushed c4ca562c before the run): the thresholds reported beside the decision: the span the 05-18 sector sweeps read (0.55-0.80). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/excluded_sectors_2026_12.py::NEUTRAL_PF": {
+      "value": 1.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r219-materials-and-financials-cell-preregistration.md (pushed c4ca562c before the run): Niclas's bar, 'över neutralt' (R219): profit factor 1.00, the mean trade earns zero. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/excluded_sectors_2026_12.py::MIN_ENTRIES": {
+      "value": 30,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r219-materials-and-financials-cell-preregistration.md (pushed c4ca562c before the run): under this many IS entries the read without the regime condition decides; about the size where one trade moves the profit factor by a few percent. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/excluded_sectors_2026_12.py::MEANINGFUL": {
+      "value": 0.01,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r219-materials-and-financials-cell-preregistration.md (pushed c4ca562c before the run): the width reading's upper mark, +1 % a trade: an interval spanning 0 and this cannot tell a dead sector from a good one. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
     }
   }
 }
