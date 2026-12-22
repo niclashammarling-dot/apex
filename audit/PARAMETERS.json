@@ -2287,6 +2287,107 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md, cell P: both books' profit_lock_trail_pct, the trail SOLD_BY_CLOSE and its two companions were measured on. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-22"
+    },
+    "backend/backtest/real_book_2026_12.py::LIVE_HELD": {
+      "value": 5.1,
+      "kind": "measured",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: live's open positions at the close, the mean over the 73 sessions 2026-07-07 to 10-16, read from live_trades. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22",
+      "engine": "none (data/apex.db live_trades, read only)",
+      "commit": "865d4b3",
+      "sample": "73 sessions 2026-07-07..10-16, live's canonical account"
+    },
+    "backend/backtest/real_book_2026_12.py::CHANCES": {
+      "value": [
+        0.03,
+        0.05,
+        0.07,
+        0.1,
+        0.14,
+        0.2,
+        0.3
+      ],
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: the chances tried in the calibration, on positions only. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/real_book_2026_12.py::CALIBRATION_DRAWS": {
+      "value": 20,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: draws per chance in the calibration. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/real_book_2026_12.py::DRAWS": {
+      "value": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: draws per arm and window. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/real_book_2026_12.py::FALLS": {
+      "value": [
+        0.16,
+        0.1
+      ],
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: the falls the book is read at: demo's limit from R225 (Niclas 2026-12-22) and the evening's first, 10 %. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/real_book_2026_12.py::CALM_VIX": {
+      "value": 16.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: cell G, the VIX at or under which a position is full-sized. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/real_book_2026_12.py::HALF": {
+      "value": 0.5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: cell G, the share of a full position bought under SPY's average. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/real_book_2026_12.py::LIVE_STOP_FROM_SATURDAY": {
+      "value": 0.08,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: live's stop loss from the apex Saturday 12-26 order, item 0 (Niclas 2026-12-22). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/real_book_2026_12.py::PERIODS": {
+      "value": {
+        "3 months": 63,
+        "6 months": 126,
+        "12 months": 252
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: the lengths demo and live are compared over. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/real_book_2026_12.py::STEP": {
+      "value": 21,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: sessions between the starts of those periods. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/real_book_2026_12.py::SECOND_SIZE": {
+      "value": 0.08,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: the second road's position as a share of the account, near live's mean of 0.09. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
     }
   }
 }

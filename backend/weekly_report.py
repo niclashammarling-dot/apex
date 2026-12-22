@@ -14,6 +14,7 @@ Covers the Mon–Fri window just ending:
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -792,6 +793,38 @@ def _row(*cells) -> str:
     return "<tr>" + "".join(cells) + "</tr>"
 
 
+# ── The commentary's n rule, enforced ─────────────────────────────────────────
+#
+# The prompt forbids calling a result high or low on fewer than COMMENTARY_MIN_N trades, and the model did it in seven of the
+# first nine stored weeks ("a perfect 100% win rate across its four closed trades", W43). Niclas 2026-10-24: "Checken är
+# bra". Chosen over no commentary at all below the floor, because the rest of the paragraph is kept.
+
+_JUDGES = re.compile(r"\bwin rate\b|\bperfect\b|\b(?:out|under)perform|\bmedian\b|\breference\b|\bstandout\b|\bstrong(?:er|est|ly)?\b|\bchallenging\b"
+                     r"|\bsignificant(?:ly)? (?:above|below|decline|deviation|drop|gain|loss|improvement)|\bexceed(?:s|ed|ing)?\b", re.IGNORECASE)
+_NOT_A_RESULT = re.compile(r"\bcandidates?\b|\bfilter|\bfunnel\b|\bpass rates?\b|\bcalibrat|\bthresholds?\b|\bopen positions?\b", re.IGNORECASE)
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
+
+
+def _commentary_guard(text: str, demo: dict, live: dict, sector_pnl: dict, ref: dict | None) -> tuple[str, list[str]]:
+    """(the text to send, the sentences taken out): a sentence that judges a result (a rate, or high and low) goes when a book
+    or sector it speaks of closed fewer than COMMENTARY_MIN_N trades this week, or in the reference it is held against.
+    A sentence that names no book speaks of both. The text says how many were taken out and why."""
+    week = {"demo": demo["closed_total"], "live": live["closed_total"]}
+    past = {b: _ref_book(ref, b)["n"] for b in BOOKS} if ref and ref["weeks"] else dict.fromkeys(BOOKS, 0)
+    sectors = {b: {r["sector"].lower(): r["n"] for r in sector_pnl[b]} for b in BOOKS}
+    kept, dropped = [], []
+    for sentence in _SENTENCE_END.split(text.strip()):
+        low = sentence.lower()
+        books = [b for b in BOOKS if re.search(rf"\b{b}\b", low)] or list(BOOKS)
+        named = {s for b in books for s in sectors[b] if re.search(rf"\b{re.escape(s)}\b", low.replace(" ", "")) or s in low}
+        n = min([week[b] for b in books] + [past[b] for b in books] + [sum(sectors[b].get(s, 0) for b in books) for s in named])
+        (dropped if n < COMMENTARY_MIN_N and _JUDGES.search(sentence) and not _NOT_A_RESULT.search(sentence) else kept).append(sentence)
+    if not dropped:
+        return text, []
+    note = f"[{len(dropped)} sentence{'s' if len(dropped) > 1 else ''} taken out: a rate or a comparison on fewer than {COMMENTARY_MIN_N} trades.]"
+    return " ".join([*kept, note]), dropped
+
+
 # ── GPT-4o commentary ─────────────────────────────────────────────────────────
 
 def _gpt4o_commentary(
@@ -1069,6 +1102,7 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
     ref["rule_changes"] = _rule_changes(dfunnel, lfunnel, rdemo, rlive, ref["weeks"][-1]["since"], until) \
         if ref["weeks"] else []
     top_sector = _top_sector(since, until)
+    commentary_dropped: list[str] = []
     if snapshot is not None:
         thresh_status = snapshot["thresholds"]
         sweep_state, sweep_detail, sweep_top = (snapshot["sweep"][k] for k in ("state", "detail", "top"))
@@ -1087,6 +1121,10 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
             demo, live, dfunnel, lfunnel,
             sector_pnl, thresh_status, sweep_top, recal_changes, partials, ref,
         )
+        if commentary:
+            commentary, commentary_dropped = _commentary_guard(commentary, demo, live, sector_pnl, ref)
+            if commentary_dropped:
+                logger.info(f"Weekly commentary: {len(commentary_dropped)} sentence(s) taken out by the n rule")
     if capture is not None:
         # Order (b) of the 10-03 read, second half: derive what the DB holds, store
         # only what it cannot give back. optimizer_results.json and sweep_results.json
@@ -1101,6 +1139,7 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
             "thresholds": thresh_status,
             "recal_changes": recal_changes,
             "commentary": commentary,
+            "commentary_dropped": commentary_dropped,      # what the guard took out, so that it can be read against the rule
             "commentary_min_n": COMMENTARY_MIN_N, "reference_weeks": REFERENCE_WEEKS,
         })
 

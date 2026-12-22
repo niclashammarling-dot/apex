@@ -16,6 +16,7 @@ KEEP = {
     "backend/backtest/SIGNAL_REGISTER.md": "S-rows are edited on master; renamed there after the 11-07 merge",
     "tests/test_audit_check54.py": "CHECK 54's positive control: a frontend label written with a lock number",
     "tests/test_weekly_render_stored.py": "a stored week's commentary, rendered as it was written",
+    "tests/test_weekly_commentary_guard.py": "stored weeks' commentary, the model's own words, read by the n rule",
     "tests/test_l6_review_prompt.py": "asserts the L6 prompt's text, which waits for the 11-07 review (P3-E)",
     "tests/test_lock_text.py": "this test",
 }
