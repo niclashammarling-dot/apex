@@ -1,5 +1,5 @@
 {
- "_doc": "What must be identical in the three books (demo, live, real), each item with its single source, and what is meant to differ, with its reason. Niclas 2026-12-18: 'parity mellan alla gemensamma uppgifter såsom namn, sektorer, moduler etc … kanske behövs en kanonisk lista på det som ska vara gemensamt för de 3?' Read nightly by CHECK 113 (audit/checks_config.py). Shared item: each reader binds every name in `names` from the module `via` (re-exports followed) and defines none of its own; each entry of `copies` equals the source; `rows` are columns the books must agree on for the same ticker, signal_ts and bar_date. A book with no reader is null, its reason under `missing`; the first real module beyond the two read-only ones makes a null real a WARNING. `held_by` names checks and tests that hold more of the item. A new shared item gets a row here, never a second list.",
+ "_doc": "What must be identical in the three books (demo, live, real), each item with its single source, and what is meant to differ, with its reason. Niclas 2026-12-18: 'parity mellan alla gemensamma uppgifter såsom namn, sektorer, moduler etc … kanske behövs en kanonisk lista på det som ska vara gemensamt för de 3?' Read nightly by CHECK 113 (audit/checks_config.py). Shared item: each reader binds every name in `names` from the module `via` (re-exports followed) and defines none of its own; each entry of `copies` equals the source; `gate_columns` places every column of the two gate tables: `same` must agree between the books for the same ticker, signal_ts and bar_date (a NULL is a lock that did not run); `may_differ` names why it can differ. A column in neither list fails the test, so a new one is a choice, never a default. A book with no reader is null, its reason under `missing`; the first real module beyond the two read-only ones makes a null real a WARNING. `held_by` names checks and tests that hold more of the item. A new shared item gets a row here, never a second list.",
  "shared": [
   {
    "id": "sector_roster",
@@ -17,9 +17,6 @@
    "missing": {
     "real": "phase 1 is read-only: no real gate runner yet"
    },
-   "rows": [
-    "sector"
-   ],
    "held_by": [
     "CHECK 27"
    ]
@@ -162,10 +159,7 @@
    },
    "missing": {
     "real": "phase 1 is read-only: no real gate runner yet"
-   },
-   "rows": [
-    "signal_score"
-   ]
+   }
   },
   {
    "id": "score_candidates",
@@ -276,6 +270,47 @@
    ]
   }
  ],
+ "gate_columns": {
+  "same": {
+   "sector": "the roster's sector",
+   "signal_score": "the shared `signals` row",
+   "ticker_signal": "compute_ticker_signals on the same bars",
+   "pre_rotation": "the rotation forecast, one source",
+   "earnings_near": "one earnings calendar and one window (founding parity defect 2026-11: 1 day against 2)",
+   "days_to_earnings": "as earnings_near",
+   "l1_eligibility_reason": "the regime and allocation verdict on the sector, one source"
+  },
+  "may_differ": {
+   "id": "row key",
+   "timestamp": "the books run about 7 minutes apart",
+   "cycle_started_at": "the books run about 7 minutes apart",
+   "ticker": "join key",
+   "signal_ts": "join key",
+   "bar_date": "join key",
+   "gate_decision": "the book's own positions, trades, exits and account size decide it; so do the config differences",
+   "decision_reason": "as gate_decision",
+   "stop_code": "as gate_decision",
+   "outcome_reason": "as gate_decision",
+   "rule_states": "as gate_decision; it also records rules only one book runs",
+   "l3_score_pass": "config: l3_score_threshold_min",
+   "l4_sentiment_pass": "config: l4_sentiment_grok_min, and a separate model call per book",
+   "l4_sentiment_score": "a separate model call per book",
+   "l4_sentiment_conviction": "a separate model call per book",
+   "l4_sentiment_summary": "a separate model call per book",
+   "l5_positioning_pass": "config: l5_positioning_leading_mode; prices and options read about 7 minutes apart",
+   "l5_positioning_checks": "as l5_positioning_pass",
+   "l6_review_pass": "a separate model call per book on the book's own portfolio",
+   "l6_review_size_pct": "as l6_review_pass; config: max_position_size",
+   "overflow_slot": "the book's own positions, trades, exits and account size decide it",
+   "exec_rank": "the book's own positions, trades, exits and account size decide it",
+   "l2_risk_open_count": "the book's own positions, trades, exits and account size decide it",
+   "l2_risk_max_positions_count": "config: l2_risk_max_positions_count",
+   "l2_risk_overflow_threshold": "config: l3_score_threshold_min and the overflow step; the book's own positions, trades, exits and account size decide it",
+   "alpaca_order_id": "live only: demo has no broker",
+   "cap_check": "live only: read before the order",
+   "broker_reread": "live only: demo has no broker"
+  }
+ },
  "differs": [
   {
    "id": "config",

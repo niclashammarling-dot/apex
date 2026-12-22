@@ -35,7 +35,9 @@ def repo(tmp_path, monkeypatch):
     conn = sqlite3.connect(tmp_path / "data/apex.db")
     for b in ("demo", "live"):
         conn.execute(f"CREATE TABLE {b}_gate_history (id INTEGER PRIMARY KEY, timestamp TEXT, ticker TEXT, sector TEXT, "
-                     "signal_score REAL, signal_ts TEXT, bar_date TEXT, cycle_started_at TEXT)")
+                     "signal_score REAL, ticker_signal TEXT, pre_rotation INTEGER, earnings_near INTEGER, "
+                     "days_to_earnings INTEGER, l1_eligibility_reason TEXT, signal_ts TEXT, bar_date TEXT, "
+                     "cycle_started_at TEXT)")
     conn.commit()
     conn.close()
     monkeypatch.setattr(cc, "REPO", tmp_path)
@@ -48,10 +50,11 @@ def repo(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _row(repo, book, ticker="AAPL", sector="Technology", score=0.71, ts="2026-12-21T15:00:00+00:00"):
+def _row(repo, book, ticker="AAPL", sector="Technology", score=0.71, ts="2026-12-21T15:00:00+00:00", earnings=0):
     conn = sqlite3.connect(repo / "data/apex.db")
-    conn.execute(f"INSERT INTO {book}_gate_history (timestamp, ticker, sector, signal_score, signal_ts, bar_date, "
-                 "cycle_started_at) VALUES (?, ?, ?, ?, ?, '2026-12-21', ?)", (ts, ticker, sector, score, ts, ts))
+    conn.execute(f"INSERT INTO {book}_gate_history (timestamp, ticker, sector, signal_score, earnings_near, signal_ts, "
+                 "bar_date, cycle_started_at) VALUES (?, ?, ?, ?, ?, ?, '2026-12-21', ?)",
+                 (ts, ticker, sector, score, earnings, ts, ts))
     conn.commit()
     conn.close()
 
@@ -142,6 +145,25 @@ def test_rows_that_differ_between_the_books_are_critical_and_a_null_is_not(repo)
     _row(repo, "live", "NVDA", score=0.8, ts=ts)
     assert [f[2] for f in _bad()] == ["signal_score differs between the books on the same signal: 1 "
                                       "(MSFT 2026-12-21T16:00 demo 0.7 live 0.66)"]
+
+
+def test_founding_an_earnings_window_that_differs_between_the_books_is_critical(repo):
+    """The parity defect of November 2026: demo's earnings window was 1 day, live's 2."""
+    _row(repo, "demo", "MSFT", ts="2026-12-21T16:00:00+00:00", earnings=0)
+    _row(repo, "live", "MSFT", ts="2026-12-21T16:00:00+00:00", earnings=1)
+    assert [f[2] for f in _bad()] == ["earnings_near differs between the books on the same signal: 1 "
+                                      "(MSFT 2026-12-21T16:00 demo 0 live 1)"]
+
+
+def test_every_gate_column_is_placed_as_same_or_may_differ_with_its_reason():
+    """Niclas 2026-12-22: "vilka som borde vara samma och vilka som kan skilja. Alltså medvetna val"."""
+    from backend.db import get_db
+    with get_db() as conn:
+        have = {r[1] for b in ("demo", "live") for r in conn.execute(f"PRAGMA table_info({b}_gate_history)")}
+    g = CANON["gate_columns"]
+    assert not set(g["same"]) & set(g["may_differ"])
+    assert have == set(g["same"]) | set(g["may_differ"]), "place the column in audit/shared_canon.json gate_columns"
+    assert all(why for part in g.values() for why in part.values())
 
 
 def test_a_row_off_the_roster_counts_only_after_the_roster_last_changed(repo):

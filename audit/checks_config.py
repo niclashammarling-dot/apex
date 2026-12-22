@@ -533,14 +533,17 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
     audit/shared_canon.json lists each shared item with its single source, and what is meant to differ with its reason.
 
       CRITICAL  a book's module does not read a shared name from its source, or defines its own; a literal copy (sector
-                names, ETFs, excluded flags) differs from the roster; the same signal carries another sector or score in
-                demo than in live over the last _C113_DAYS days; a row's sector is not the roster's
+                names, ETFs, excluded flags) differs from the roster; the same signal carries another value of a `same`
+                column (sector, score, regime verdict, earnings flag …) in demo than in live over the last _C113_DAYS
+                days; a row's sector is not the roster's
       WARNING   the canon, a source, a listed copy or the database could not be read (did not evaluate); no signal held
                 by both books in the window; a config difference the difference list does not hold as it is; a real
                 module beyond the read-only two while a shared item names no real reader
       INFO      one line: the items held, the signals compared, and the listed differences
 
-    Rows are compared, not only code: 3,026 signals since 2026-11-23 held by both books, 0 differing (12-22). First run:
+    Rows are compared, not only code. Which columns must agree and which may differ, and why, is a choice written in the
+    canon's `gate_columns` (Niclas 2026-12-22: "Frågan är då vilka som borde vara samma och vilka som kan skilja. Alltså
+    medvetna val"); tests/test_shared_canon.py fails a column placed in neither. First run:
     SectorRotation.jsx's colours lacked Homebuilders and Transportation, both drawn in the fallback grey.
     """
     canon_path = REPO / _C113_CANON
@@ -552,15 +555,13 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
         excluded = set(_c113_copy((REPO / "backend/config.py").read_text(encoding="utf-8"), False, "EXCLUDED_SECTORS") or ())
         if not excluded:
             raise ValueError("backend/config.py holds no EXCLUDED_SECTORS literal")
-        shared, differs = canon["shared"], canon["differs"]
+        shared, differs, cols = canon["shared"], canon["differs"], list(canon["gate_columns"]["same"])
     except (OSError, ValueError, KeyError) as e:
         flag(113, _C113_NAME, "WARNING", _C113_CANON, f"did not evaluate: {type(e).__name__}: {e}")
         return
 
     src = _C113Source(REPO)
-    cols: list[str] = []
     for item in shared:
-        cols += item.get("rows", [])
         if not require_source(113, _C113_NAME, REPO / item["source"]):
             continue
         for book, reader in item.get("readers", {}).items():
