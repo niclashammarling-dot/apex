@@ -86,6 +86,41 @@ def test_shrinking_pulls_noise_together_and_leaves_a_real_spread():
     assert spread > 0.02 and np.allclose(est, real, atol=0.002)
 
 
+def _baskets(level: dict, common=0.0, own=0.01, months=120, a_month=6, seed=3):
+    """Baskets of trades over ten years: a level each, a shock every month that all share, and noise of their own."""
+    rng = np.random.default_rng(seed)
+    m = pd.date_range("2010-01-05", periods=months, freq="MS").strftime("%Y-%m-15")
+    shock = rng.normal(0, common, months)
+    return pd.concat([pd.DataFrame({"date": np.repeat(m, a_month), "ticker": f"{s}1", "sector": s, "reason_base": "TP", "spy_base": 0.0,
+                                    "pnl_base": v + np.repeat(shock, a_month) + rng.normal(0, own, months * a_month)})
+                      for s, v in level.items()], ignore_index=True)
+
+
+def test_the_joint_spread_is_not_hidden_by_months_all_baskets_share():
+    names = [f"S{k:02d}" for k in range(20)]
+    apart = _baskets({s: 0.002 * (-1) ** k for k, s in enumerate(names)}, common=0.05)
+    r = wh.joint_spread(apart, draws=500)
+    assert r["true_spread"] == pytest.approx(0.002, abs=0.0005) and r["p_no_spread"] < 0.01
+    assert wh.read_baskets(apart)["true_spread"] == 0.0             # the fault it repairs: the shared months read as noise between them
+    alike = wh.joint_spread(_baskets(dict.fromkeys(names, 0.002), common=0.05), draws=500)
+    assert alike["true_spread"] < 0.0005 and alike["p_no_spread"] > 0.05
+    assert min(v["p_holm"] for v in alike["off_mean"].values()) > 0.05
+
+
+def test_what_a_candidate_adds_is_read_against_the_open_sectors_alone():
+    s = _baskets({"Open1": 0.0, "Open2": 0.0, "Twin": 0.0}, common=0.02, own=0.001)
+    alone = _baskets({"Alone": 0.01}, common=0.02, own=0.001, seed=9)
+    g = _baskets({"Group": 0.0}, common=0.02, own=0.001, seed=11)
+    r = wh.beside_open(pd.concat([s, alone], ignore_index=True), g, ["Alone", "Twin"])
+    c = r["candidates"]
+    assert set(c) == {"Alone", "Twin", "Group"}
+    assert c["Twin"]["corr_with_open"] > 0.95 and abs(c["Alone"]["corr_with_open"]) < 0.3
+    assert c["Twin"]["trades_a_year"] == 72 and c["Alone"]["excess"] == pytest.approx(0.01, abs=0.005)
+    b = r["books"]
+    assert b["open + Alone"]["sd"] < b["open"]["sd"] and b["open + Twin"]["sd"] == pytest.approx(b["open"]["sd"], rel=0.05)
+    assert "open + Alone + Twin" in b and b["open"]["months"] == 120
+
+
 def test_persistence_sees_an_order_that_holds_and_none_in_noise():
     rng = np.random.default_rng(2)
     cols = list(wh.READ)

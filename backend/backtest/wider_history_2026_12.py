@@ -541,6 +541,60 @@ def read_baskets(e: pd.DataFrame) -> dict:
     return {"baskets": dict(sorted(rows.items(), key=lambda kv: -kv[1]["shrunk"])), "true_spread": spread, "persistence": persistence(t)}
 
 
+def _by_month(e: pd.DataFrame, value: str, how: str) -> pd.DataFrame:
+    return e.pivot_table(index=e["date"].str[:7], columns="sector", values=value, aggfunc=how)
+
+
+def _closed_trades(e: pd.DataFrame) -> pd.DataFrame:
+    e = e[(e["reason_base"] != "END") & e["pnl_base"].notna()].copy()
+    e["x"] = e["pnl_base"] - e["spy_base"]
+    return e
+
+
+def joint_spread(e: pd.DataFrame, draws: int = DRAWS) -> dict:
+    """The spread between the baskets with the months drawn for all of them at once (added after D's read, 2026-12-22).
+    `shrink` takes each basket's own error, in which a month that moves every basket counts as a difference between them:
+    it takes away too much and can read 0.00 over a real spread. Here such a month moves the common mean and nothing else."""
+    e = _closed_trades(e)
+    S, N = (_by_month(e, "x", how).fillna(0) for how in ("sum", "count"))
+    s, n, months = S.to_numpy(float), N.to_numpy(float), len(S)
+
+    def off_mean(w: np.ndarray) -> np.ndarray:
+        m = (w @ s) / np.maximum(w @ n, 1)
+        return m - m.mean(axis=-1, keepdims=True)
+    seen = off_mean(np.ones((1, months)))[0]
+    drawn = off_mean(np.random.default_rng(SEED).multinomial(months, np.full(months, 1 / months), size=draws).astype(float))
+    between = float((seen ** 2).sum() / (len(seen) - 1))
+    noise = ((drawn - seen) ** 2).sum(axis=1) / (len(seen) - 1)
+    p = (1 + (np.abs(drawn - seen) >= np.abs(seen)).sum(axis=0)) / (1 + draws)
+    names = list(S.columns)
+    adj = holm(dict(zip(names, p.astype(float))))
+    return {"true_spread": float(np.sqrt(max(0.0, between - noise.mean()))), "p_no_spread": float((1 + (noise >= between).sum()) / (1 + draws)),
+            "off_mean": {k: {"mean": float(v), "p_holm": float(adj[k])} for k, v in zip(names, seen)}}
+
+
+def beside_open(sectors: pd.DataFrame, groups: pd.DataFrame, closed: list[str]) -> dict:
+    """What a candidate adds to the open sectors beside its own result (descriptive, added after D's read for R220): the
+    correlation of its months with theirs, its trades a year, and the months of a book split evenly over the baskets."""
+    C, D = _closed_trades(sectors), _closed_trades(groups)
+    A, G = _by_month(C, "pnl_base", "mean"), _by_month(D, "pnl_base", "mean")
+    opened = [s for s in A.columns if s not in closed]
+    base, years = A[opened].mean(axis=1), len(A) / 12
+
+    def row(series: pd.Series, e: pd.DataFrame) -> dict:
+        return {"corr_with_open": float(series.corr(base)), "trades_a_year": len(e) / years, "names": int(e["ticker"].nunique()),
+                "excess": float(e["x"].mean())}
+
+    def months(frame: pd.DataFrame) -> dict:
+        m = frame.mean(axis=1).reindex(base.index).dropna()
+        return {"sd": float(m.std()), "worst_twentieth": float(m.quantile(ALPHA)), "months": len(m)}
+    out = {"candidates": {**{s: row(A[s], C[C["sector"] == s]) for s in closed}, **{g: row(G[g], D[D["sector"] == g]) for g in G.columns}},
+           "books": {"open": months(A[opened]), **{f"open + {s}": months(A[[*opened, s]]) for s in closed},
+                     "open + all closed": months(A[[*opened, *closed]]), "open + all closed + groups": months(pd.concat([A[[*opened, *closed]], G], axis=1))}}
+    out["books"].update({f"open + {a} + {b}": months(A[[*opened, a, b]]) for i, a in enumerate(closed) for b in closed[i + 1:]})
+    return out
+
+
 def load(outdir: Path) -> pd.DataFrame:
     fs = [outdir / f"rows_{w}.parquet" for w in RUNS]
     missing = [f.name for f in fs if not f.exists()]
@@ -550,6 +604,7 @@ def load(outdir: Path) -> pd.DataFrame:
 
 
 def read(outdir: Path) -> dict:
+    from backend.config import EXCLUDED_SECTORS
     df = load(outdir)
     out: dict = {"prereg": PREREG, "base": BASE, "rows": len(df),
                  "A_exits": read_exits(df, "entry"), "A_exits_in_regime": read_exits(df, "entry_regime"),
@@ -561,7 +616,10 @@ def read(outdir: Path) -> dict:
         out["A_lock_whole_book"] = read_book(outdir)
     gs = sorted(outdir.glob("groups_*.parquet"))
     if gs:
-        out["D_groups"] = read_baskets(pd.concat([pd.read_parquet(g) for g in gs], ignore_index=True))
+        groups = pd.concat([pd.read_parquet(g) for g in gs], ignore_index=True)
+        out["D_groups"] = read_baskets(groups)
+        out["D_joint_spread"], out["C_joint_spread"] = joint_spread(groups), joint_spread(df[df["entry"]])
+        out["D_beside_open"] = beside_open(df[df["entry"]], groups, sorted(EXCLUDED_SECTORS))
         out["D_files"] = [g.name for g in gs]
     return out
 
