@@ -1,0 +1,120 @@
+"""The wider-history cells (vault 2026-12-22-apex-test-power-and-wider-history-preregistration.md): the parts a wrong answer
+would come from, each against a case with a known answer. No engine run and no download."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from backend.backtest import wider_history_2026_12 as wh
+
+
+def _rows(n=6, **kw):
+    d = pd.date_range("2024-01-02", periods=n, freq="B").strftime("%Y-%m-%d")
+    return pd.DataFrame({"date": d, "ticker": "A", "sector": "S", "pnl_base": 0.01, "exit_base": d, "reason_base": "TP", **kw})
+
+
+def test_the_read_windows_cover_the_runs_without_overlap():
+    years = [y for a, b in wh.READ.values() for y in range(int(a), int(b) + 1)]
+    assert years == list(range(2000, 2027))
+    ends = [v for w in ("OLD1", "OLD2", "OLD3", "OLD4", "OOS", "IS") for v in wh.RUNS[w]]
+    assert ends == sorted(ends)                                     # the runs follow each other: no session read twice
+
+
+def test_each_arm_changes_the_base_and_only_what_it_names():
+    for arm, over in wh.ARMS.items():
+        got = wh.exits(over)
+        assert {k for k in got if got[k] != wh.BASE[k]} == set(over), arm
+    assert set(wh.FAVOURED) < set(wh.ARMS)
+
+
+def test_the_base_is_demos_file():
+    import json
+    cfg = json.loads((wh.Path(__file__).resolve().parents[1] / "data/demo_config.json").read_text())
+    assert (cfg["take_profit_pct"], cfg["max_hold_days"]) == (wh.BASE["tp"], wh.BASE["tdays"])
+    assert [cfg["profit_lock_trigger_pct"], cfg["profit_lock_trail_pct"]] == wh.BASE["pl"]
+
+
+def test_one_position_a_name_and_the_waits():
+    d = pd.date_range("2024-01-01", periods=30).strftime("%Y-%m-%d")
+    ex = (pd.date_range("2024-01-01", periods=30) + pd.Timedelta(days=3)).strftime("%Y-%m-%d")
+    df = pd.DataFrame({"date": d, "ticker": "A", "pnl_base": 0.05, "exit_base": ex}, index=range(100, 130))
+    assert list(df["date"][wh.one_at_a_time(df)]) == ["2024-01-01", "2024-01-11", "2024-01-21"]       # 3 held, 7 waited
+    df["pnl_base"] = -0.05
+    assert list(df["date"][wh.one_at_a_time(df)])[:3] == ["2024-01-01", "2024-01-05", "2024-01-09"]    # 3 held, 1 waited
+
+
+def test_a_planted_effect_is_found_and_nothing_is_called_without_one():
+    found = wh.read_exits(wh.synthetic(0.002, 3), "entry")
+    assert found["stop 5 %"]["verdict"] == "better" and found["stop 5 %"]["mean"] == pytest.approx(0.002, abs=0.0006)
+    worse = wh.read_exits(wh.synthetic(-0.002, 3), "entry")
+    assert worse["stop 5 %"]["verdict"] == "worse"
+    assert {r["verdict"] for r in wh.read_exits(wh.synthetic(0.0, 4), "entry").values()} == {"undecided"}
+
+
+def test_an_arm_the_roster_favours_is_a_direction_only(monkeypatch):
+    monkeypatch.setattr(wh, "FAVOURED", ("stop 5 %",))
+    assert "direction" in wh.read_exits(wh.synthetic(0.002, 3), "entry")["stop 5 %"]["verdict"]
+
+
+def test_a_verdict_needs_the_sign_in_five_windows():
+    assert wh.verdict(0.001, 1.0, [1, 1, 1, 1, 1, -1, -1]) == "better"
+    assert wh.verdict(0.001, 1.0, [1, 1, 1, 1, -1, -1, -1]) == "undecided"
+    assert wh.verdict(1.0, 0.001, [-1] * 5 + [1, 1]) == "worse"
+
+
+def test_holm_is_the_stepwise_form():
+    assert wh.holm({"a": 0.01, "b": 0.04, "c": 0.03}) == pytest.approx({"a": 0.03, "c": 0.06, "b": 0.06})
+
+
+def test_split_reads_kept_less_stopped():
+    rng = np.random.default_rng(0)
+    months = np.repeat([f"{y}-{m:02d}" for y in range(2010, 2020) for m in range(1, 13)], 40)
+    kept = rng.random(len(months)) < 0.5
+    x = 0.05 * rng.standard_normal(len(months)) + np.where(kept, 0.01, 0.0)
+    r = wh.split_ci(x, kept, months)
+    assert r["mean"] == pytest.approx(0.01, abs=0.004) and r["ci95"][0] > 0
+    assert r["kept"]["n"] + r["stopped"]["n"] == len(x)
+    assert abs(wh.split_ci(0.05 * rng.standard_normal(len(months)), kept, months)["mean"]) < 0.004
+
+
+def test_shrinking_pulls_noise_together_and_leaves_a_real_spread():
+    rng = np.random.default_rng(1)
+    noise = 0.01 * rng.standard_normal(40)
+    est, spread = wh.shrink(noise, np.full(40, 0.01))
+    assert spread < 0.005 and est.std() < 0.5 * noise.std()
+    real = np.linspace(-0.05, 0.05, 40)
+    est, spread = wh.shrink(real, np.full(40, 0.002))
+    assert spread > 0.02 and np.allclose(est, real, atol=0.002)
+
+
+def test_persistence_sees_an_order_that_holds_and_none_in_noise():
+    rng = np.random.default_rng(2)
+    cols = list(wh.READ)
+    base = np.linspace(-1, 1, 15)
+    held = pd.DataFrame({c: base + 0.2 * rng.standard_normal(15) for c in cols})
+    r = wh.persistence(held)
+    assert r["mean_rank_corr"] > 0.8 and r["p"] < 0.01
+    noise = wh.persistence(pd.DataFrame({c: rng.standard_normal(15) for c in cols}))
+    assert noise["p"] > 0.05
+
+
+def test_groups_come_from_the_stored_tables_whole_and_in_parts():
+    groups = {f"g{i}": {"tickers": [f"T{i}_{k}" for k in range(20)], "etf": "XLK"} for i in range(10)}
+    parts = wh.chunks(groups)
+    assert [g for p in parts for g in p] == list(groups)
+    assert max(sum(len(c["tickers"]) for c in p.values()) for p in parts) <= wh.CHUNK_NAMES
+
+
+def test_the_roster_and_the_caches_are_put_back():
+    from backend import ticker_config as tc
+    from backend.backtest import engine_fast as ef
+    before, where = tc.get_sectors, ef._SIGNAL_CACHE_DIR
+    with pytest.raises(RuntimeError), wh.roster({"g": {"tickers": [], "etf": "XLK"}}), wh.caches_in(wh.Path("/tmp")):
+        assert tc.get_sectors() == {"g": {"tickers": [], "etf": "XLK"}} and str(ef._SIGNAL_CACHE_DIR) == "/tmp"
+        raise RuntimeError
+    assert tc.get_sectors is before and ef._SIGNAL_CACHE_DIR == where
+
+
+def test_a_read_without_every_run_is_refused(tmp_path):
+    _rows().to_parquet(tmp_path / "rows_IS.parquet")
+    with pytest.raises(FileNotFoundError, match="rows_OLD1"):
+        wh.load(tmp_path)

@@ -1873,6 +1873,126 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md (pushed 330531de before the runs): one-sided 95 %, R211 a's level. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-22"
+    },
+    "backend/backtest/power_2026_12.py::BLOCK_DAYS": {
+      "value": 21,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: a trading month per block, the month draws' counterpart on daily returns. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/power_2026_12.py::DRAWS": {
+      "value": 2000,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: bootstrap draws, the battery's own number. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/power_2026_12.py::MDE_Z": {
+      "value": 2.487,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: normal quantiles for a one-sided 5 % test with 80 % power. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/power_2026_12.py::SEED": {
+      "value": 20261222,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: the draw's seed, the day's date. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/power_2026_12.py::YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: sessions in a year. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/wider_history_2026_12.py::ALPHA": {
+      "value": 0.05,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: one-sided level after Holm over a cell's arms. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/wider_history_2026_12.py::BASE": {
+      "value": {
+        "tp": 0.06,
+        "sl": 0.08,
+        "pl": [
+          0.04,
+          0.01
+        ],
+        "tdays": 25
+      },
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: demo's exits from data/demo_config.json as written 2026-12-22 16:26. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/wider_history_2026_12.py::CHUNK_NAMES": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: names per process, set by memory. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/wider_history_2026_12.py::ETF_FLOOR": {
+      "value": -1.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: both books' l2_risk_etf_floor. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/wider_history_2026_12.py::GROUP_MIN_NAMES": {
+      "value": 8,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: names a sub-industry needs in today's S&P 500 and 400 to be a group. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/wider_history_2026_12.py::MIN_N": {
+      "value": 30,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: trades a sector or group needs in a window to be ranked there. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/wider_history_2026_12.py::NONE": {
+      "value": 10.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: a leg at 1,000 % that never fires (ladder_2026_10.NONE). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/wider_history_2026_12.py::PERMS": {
+      "value": 2000,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: permutations for the persistence test. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/wider_history_2026_12.py::SIGN_WINDOWS": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: of seven windows, the least that must share a verdict's sign. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/wider_history_2026_12.py::THR": {
+      "value": 0.6,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: demo's l3_score_threshold_min. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/wider_history_2026_12.py::VIX_MAX": {
+      "value": 30.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: both books' l1_eligibility_vix_max. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
     }
   }
 }
