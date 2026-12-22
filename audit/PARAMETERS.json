@@ -1826,6 +1826,53 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-22-apex-r219-materials-and-financials-cell-preregistration.md (pushed c4ca562c before the run): the width reading's upper mark, +1 % a trade: an interval spanning 0 and this cannot tell a dead sector from a good one. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-22"
+    },
+    "backend/backtest/config_keys_2026_12.py::ARMS": {
+      "value": {
+        "stop_loss_pct": [
+          0.06,
+          0.05,
+          0.08,
+          0.1
+        ],
+        "max_position_size": [
+          0.15,
+          0.1,
+          0.25
+        ],
+        "l2_risk_max_positions_count": [
+          9,
+          6,
+          14
+        ],
+        "l2_risk_etf_penalty": [
+          0.15,
+          0.3
+        ],
+        "l2_risk_sector_cap_max": [
+          0.3,
+          0.25,
+          0.5
+        ]
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md (pushed 330531de before the runs): cell A's values beside demo's own, live's first, in the order of what each key has decided for demo. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/config_keys_2026_12.py::DRAWDOWN_MARGIN": {
+      "value": 0.02,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md (pushed 330531de before the runs): a value more than 2 points deeper in mean IS drawdown than demo's is out. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/config_keys_2026_12.py::ALPHA": {
+      "value": 0.05,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md (pushed 330531de before the runs): one-sided 95 %, R211 a's level. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
     }
   }
 }

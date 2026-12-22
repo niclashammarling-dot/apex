@@ -304,8 +304,8 @@ def read_book(rows: list[dict]) -> dict:
 
 # ── run ───────────────────────────────────────────────────────────────────────
 
-def _prepare(w: str, outdir: Path, workers: int, log) -> tuple[dict, list[str]]:
-    """The window's precompute with every sector open, and the regime timeline per cell."""
+def _prepare(w: str, outdir: Path, workers: int, log, cells) -> tuple[dict, list[str]]:
+    """The window's precompute with every sector open, and the regime timeline per cell (None: today's list)."""
     global _SHARED
     from backend.backtest import coverage
     from backend.backtest.engine_fast import precompute
@@ -316,14 +316,14 @@ def _prepare(w: str, outdir: Path, workers: int, log) -> tuple[dict, list[str]]:
         pre = precompute(*WINDOWS[w])
     log(f"{w}: precompute, {len(pre['trading_days'])} sessions, {len(pre['signal_cache'])} signals")
     _SHARED = {"pre": pre}
-    _SHARED["timelines"] = dict(_map(_timeline_job, [None, *CELLS], workers))
+    _SHARED["timelines"] = dict(_map(_timeline_job, list(cells), workers))
     log(f"{w}: {len(_SHARED['timelines'])} regime timelines")
     return pre, excluded
 
 
 def run_window(w: str, outdir: Path, workers: int, log) -> None:
     from backend.backtest import ladder_2026_10 as ld
-    pre, excluded = _prepare(w, outdir, workers, log)
+    pre, excluded = _prepare(w, outdir, workers, log, [None, *CELLS])
     with only_open(all_open=True):
         P = _SHARED["P"] = ld.panels(pre)
     jobs = [(i, j) for j, t in enumerate(P["tickers"]) for i, ds in enumerate(P["days"][:-1])
@@ -341,7 +341,7 @@ def run_window(w: str, outdir: Path, workers: int, log) -> None:
 
 def run_book(w: str, outdir: Path, workers: int, log) -> None:
     from backend.backtest.profit_read_2026_10 import incumbent_from_live
-    _prepare(w, outdir, workers, log)
+    _prepare(w, outdir, workers, log, BOOK_CELLS)
     _SHARED["incumbent"] = incumbent_from_live()
     jobs = [(c, s, k) for k in range(N_STARTS) for s in ("live", "demo") for c in BOOK_CELLS]
     rows: list[dict] = []

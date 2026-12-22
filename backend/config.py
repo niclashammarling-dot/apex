@@ -35,10 +35,10 @@ DEMO_L6_REVIEW_CLAUDE_MIN   = 0.60
 # viable threshold levels; structurally incompatible with momentum-based signals.
 # L1 ELIGIBILITY blocks these before any further evaluation. Materials is the exception: excluded, never tested.
 EXCLUDED_SECTORS: dict[str, str] = {
-    "Financials":      "Rate-driven sector; momentum signal has no structural validity; PF 0.46 at baseline, no crossover at any threshold",
-    "Utilities":       "Rate-driven sector; PF never crosses 1.0 across 0.55–0.80 sweep; incompatible with momentum model. Anti-correlation confirmed: post≥0.50 PF 0.690 (2026-05-18 conditioned sweep) — same defensive rotation mechanism as ConsumerStaples.",
-    "ConsumerStaples": "Anti-correlated with regime posterior: post≥0.60 PF 0.554 (2026-05-17 conditioned sweep). High posterior = defensive rotation = momentum entry conditions worst. Exclusion revalidated. KO exception: PF 2.025 at post≥0.50 (4 trades), manual-only.",
-    "Materials":       "UNTESTED. The 2026-05-18 sweep (best PF 0.81) was of the candidate basket Metals (XME: AA, VALE, MP, NUE, STLD), which never entered the roster; its key was renamed to Materials (XLB: LIN, APD, NEM, FCX, SHW) on 2026-07-07 (57bf2ca), read as a misspelling. Found 2026-12-22; excluded until vault R219 is ruled.",
+    "Financials":      "Rate-driven sector; momentum signal has no structural validity; PF 0.46 at baseline, no crossover at any threshold. Re-read 2026-12-22 on today's score, exits and engine (vault R219): PF 0.91 on 2019-2026, 0.69 on 2015-2018.",
+    "Utilities":       "Rate-driven sector; PF never crosses 1.0 across 0.55–0.80 sweep; incompatible with momentum model. Anti-correlation confirmed: post≥0.50 PF 0.690 (2026-05-18 conditioned sweep) — same defensive rotation mechanism as ConsumerStaples. Re-read 2026-12-22 on today's score, exits and engine (vault R219): PF 1.51 on 2019-2026, 0.89 on 2015-2018, so the May figures no longer describe it; open as vault R220.",
+    "ConsumerStaples": "Anti-correlated with regime posterior: post≥0.60 PF 0.554 (2026-05-17 conditioned sweep). High posterior = defensive rotation = momentum entry conditions worst. Exclusion revalidated. KO exception: PF 2.025 at post≥0.50 (4 trades), manual-only. Re-read 2026-12-22 on today's score, exits and engine (vault R219): PF 1.38 on 2019-2026, 1.52 on 2015-2018, so the May figures no longer describe it; open as vault R220.",
+    "Materials":       "Tested 2026-12-22 on its own entries with demo's exits and the regime layer open (vault R219, backend/backtest/excluded_sectors_2026_12.py): PF 1.11 on 2019-2026 (154 trades), 0.47 on 2015-2018 (62 trades, whole 95 % interval under 1). NEM and FCX are not the cause: 0.92 and 0.76 without them. Excluded since 2026-07-07, first by mistake on the sweep of another basket, Metals (XME).",
 }
 
 # Minimum L3 SCORE floors per sector, applied above the calibrated
