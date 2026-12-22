@@ -39,6 +39,7 @@ import LiveTradeLog  from "./LiveTradeLog.jsx";
 import LiveOrderLog  from "./LiveOrderLog.jsx";
 import HoverTooltip, { TipRow, TipHeader } from "./HoverTooltip.jsx";
 import { COMPANY_NAMES } from "../companyNames.js";
+import { niceTicks } from "../niceTicks.js";
 
 const fmt$ = (n, d = 2) => "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const fmtPct = (n, d = 2) => (n >= 0 ? "+" : "−") + Math.abs(n * 100).toFixed(d) + "%";
@@ -59,8 +60,8 @@ function EquityHero({ D, mode }) {
   const w = 760, h = 200;
   const vals = eq.map(p => p.value);
   const min = Math.min(...vals), max = Math.max(...vals);
-  const pad = (max - min) * 0.08 || 10;
-  const yMin = min - pad, yMax = max + pad;
+  const axis = niceTicks(min, max);        // round values, evenly spaced (Niclas 2026-12-22)
+  const yMin = axis.lo, yMax = axis.hi;
   const x = i => (i / (eq.length - 1)) * w;
   const y = v => h - ((v - yMin) / (yMax - yMin)) * h;
   const start = eq[0].value, end = eq[eq.length - 1].value;
@@ -69,14 +70,16 @@ function EquityHero({ D, mode }) {
   const fillPath = path + ` L${w} ${h} L0 ${h} Z`;
   const peakIdx = eq.reduce((m, p, i) => p.value > eq[m].value ? i : m, 0);
   const peak = eq[peakIdx].value;
-  // Axis ticks: y at the gridlines and the floor; x at up to 5 evenly spaced points that carry a date.
-  const yTicks = [0.25, 0.5, 0.75, 1].map(g => ({ g, v: yMax - g * (yMax - yMin) }));
+  // Axis ticks: y at each round step, top to floor; x at up to 5 evenly spaced points that carry a date.
+  const yTicks = axis.ticks.map(v => ({ g: (yMax - v) / (yMax - yMin), v }));
   const nX = Math.min(5, eq.length);
+  const oneYear = new Set(eq.map(p => /^\d{4}-/.exec(p.ts ?? "")?.[0]).filter(Boolean)).size <= 1;
   const xTicks = [...new Set(Array.from({ length: nX }, (_, k) => Math.round(k * (eq.length - 1) / (nX - 1))))]
     .map(i => {
       const dated = eq[i].ts && /^\d{4}-\d{2}-\d{2}/.test(eq[i].ts);
       // undated ends: the starting balance and the mark-to-market point (adaptEquity's mtm)
-      const label = dated ? eq[i].ts.slice(0, 10) : i === 0 ? "START" : eq[i].mtm ? "NOW" : null;
+      // the year only when the curve spans more than one: five full dates overlap in the narrow card
+      const label = dated ? (oneYear ? eq[i].ts.slice(5, 10) : eq[i].ts.slice(2, 10)) : i === 0 ? "START" : eq[i].mtm ? "NOW" : null;
       return { i, f: i / (eq.length - 1), label };
     })
     .filter(t => t.label);
@@ -117,14 +120,14 @@ function EquityHero({ D, mode }) {
         </div>
         {/* Axes as an HTML overlay (INDEX "APEX dashboard: equity curve gets axis lines and numbers", option b,
             2026-12-18): the SVG scales non-uniformly (preserveAspectRatio="none"), which would stretch SVG text, so the
-            numbers sit in HTML positioned in % of the same box. y: $ at the gridlines (25/50/75 %) and the floor;
+            numbers sit in HTML positioned in % of the same box. y: $ at each gridline, round and evenly spaced (niceTicks);
             x: dates of 5 evenly spaced points (the curve is spaced by point, not by time). */}
         <div style={{ position: "relative", paddingLeft: 64 }}>
         <div style={{ position: "absolute", left: 0, top: 0, width: 58, height: h }}>
           {yTicks.map(t => (
             <div key={t.g} className="t-meta" style={{ position: "absolute", right: 0, top: `${t.g * 100}%`,
-              transform: t.g === 1 ? "translateY(-100%)" : "translateY(-50%)", fontFamily: "var(--mono)", fontSize: 10 }}>
-              {fmt$(t.v, 0)}
+              transform: "translateY(-50%)", fontFamily: "var(--mono)", fontSize: 10 }}>
+              {fmt$(t.v, axis.step < 1 ? 2 : 0)}
             </div>
           ))}
         </div>
@@ -135,12 +138,11 @@ function EquityHero({ D, mode }) {
               <stop offset="100%" stopColor="var(--t-accent)" stopOpacity="0" />
             </linearGradient>
           </defs>
-          {[0.25, 0.5, 0.75].map(g => (
-            <line key={g} x1="0" x2={w} y1={h*g} y2={h*g} stroke="var(--t-grid)" strokeDasharray="2 4" />
+          {yTicks.filter(t => t.g < 1).map(t => (
+            <line key={t.v} x1="0" x2={w} y1={h * t.g} y2={h * t.g} stroke="var(--t-text-3)" strokeOpacity="0.4" vectorEffect="non-scaling-stroke" />
           ))}
-          <line x1="0" x2={w} y1={h - 0.5} y2={h - 0.5} stroke="var(--t-grid)" vectorEffect="non-scaling-stroke" />
-          <line x1="0.5" x2="0.5" y1="0" y2={h} stroke="var(--t-grid)" vectorEffect="non-scaling-stroke" />
-          <line x1="0" x2={w} y1={y(peak * 0.985)} y2={y(peak * 0.985)} stroke="var(--t-accent)" strokeOpacity="0.35" strokeDasharray="3 4" />
+          <line x1="0" x2={w} y1={h - 0.5} y2={h - 0.5} stroke="var(--t-text-3)" vectorEffect="non-scaling-stroke" />
+          <line x1="0.5" x2="0.5" y1="0" y2={h} stroke="var(--t-text-3)" vectorEffect="non-scaling-stroke" />
           <path d={fillPath} fill="url(#t-eq-fill)" />
           <path d={path} fill="none" stroke="var(--t-accent)" strokeWidth="1.5" />
           <circle cx={x(eq.length - 1)} cy={y(end)} r="3" fill="var(--t-accent)" />
@@ -149,8 +151,13 @@ function EquityHero({ D, mode }) {
             <animate attributeName="stroke-opacity" from="0.55" to="0" dur="1.6s" repeatCount="indefinite" />
           </circle>
           <circle cx={x(peakIdx)} cy={y(peak)} r="2" fill="var(--t-text-2)" />
-          <text x={x(peakIdx) + 5} y={y(peak) - 5} fill="var(--t-text-3)" fontFamily="var(--mono)" fontSize="10">PEAK</text>
         </svg>
+        {/* PEAK beside its point, in the plot's box (left 64 to the right edge); on its left past the middle */}
+        <div style={{ position: "absolute", left: 64, right: 0, top: 0, height: h, pointerEvents: "none" }}>
+          <div className="t-meta" style={{ position: "absolute", left: `${x(peakIdx) / w * 100}%`, top: y(peak),
+            transform: `translate(${peakIdx > eq.length / 2 ? "calc(-100% - 6px)" : "6px"}, -50%)`,
+            fontFamily: "var(--mono)", fontSize: 10 }}>PEAK</div>
+        </div>
         <div style={{ position: "relative", height: 16, marginTop: 4 }}>
           {xTicks.map((t, k) => (
             <div key={t.i} className="t-meta" style={{ position: "absolute", top: 0, left: `${t.f * 100}%`,

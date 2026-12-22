@@ -73,3 +73,10 @@ describe("the wallet shows the same in-session rows in every book, each from its
     expect([w.avgWin, w.avgLoss]).toEqual([41, 17]);
   });
 });
+
+describe("the equity axis carries round, even values (2026-12-22)", () => {
+  it("live's 20,000-22,222.22 steps by 500 and labels every step", () => {
+    const text = textIn("live", REAL_ON);
+    for (const v of ["$20,000", "$20,500", "$21,000", "$21,500", "$22,000", "$22,500"]) expect(text).toContain(v);
+  });
+});
