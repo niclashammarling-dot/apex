@@ -88,6 +88,14 @@ The two orderings bracket the truth rather than one being correct:
 test-then-ratchet is the floor, ratchet-then-test the ceiling. Implement the
 floor; keep the ceiling available behind a flag so the spread is measurable.
 
+**Measured 2026-12-22 on real prices** (vault `raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md`, cell P; `lock_path_2026_12.py`, 7,776 entries from 2016 on five-minute bars). The
+floor is not live: 54 % of the lock's sales fall on the day it arms, which this rule can never book. Its two errors
+nearly cancel per trade (a day that turned and closed low is sold a day late, 1.04 points too cheap; a day that dipped
+and came back is not sold at all), so the mean is off by 0.04 points and the single trade by 0.57. In a whole book they
+do not cancel, because the day of the sale decides when the money buys again. The ceiling (`ratchet_from_high`) and the
+form that books only the sales the bar proves are both too kind to the lock. `sells_the_same_day` holds the measured form;
+the engines' default is unchanged (PRODUCTION_GAP row 42).
+
 ## R5 — Fixed SL is unreachable once the ratchet is active, and live disagrees
 
 In both engines the exit chain is an `elif` ladder:

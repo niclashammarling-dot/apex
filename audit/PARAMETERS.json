@@ -2075,6 +2075,218 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md, cell E: the day's date. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::LOOSER": {
+      "value": 0.25,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell R, the lower floor beside today's 0.37. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::TIGHTER": {
+      "value": 0.5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell R, the higher floor beside today's 0.37. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::TOP": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell R, sectors in the highest and the lowest group. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::RISING": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell R, sessions back for a rising posterior. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::OWN_AVERAGE": {
+      "value": 50,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell R, the market lock's average read on the sector's own fund. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::LONG_LOOK": {
+      "value": 126,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell R, half a year of the fund's return. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::FIFTH": {
+      "value": 0.2,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell F, the share of names in the top and the bottom group. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::DAY_NAMES": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell F, names a day needs for its fifths to be read. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::STARTS": {
+      "value": [
+        0,
+        4,
+        8,
+        12,
+        16
+      ],
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell B, sessions into the window each run starts. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::FALL": {
+      "value": 0.1,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell B, the deepest fall accepted now (Niclas 2026-12-22: \"kan tänka mig runt 10% just nu\"). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::BRAKE_WINDOWS": {
+      "value": 4,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell B, windows of six an arm must be ahead in. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/lock_path_2026_12.py::LOCKS": {
+      "value": {
+        "lock 4/1": [
+          0.04,
+          0.01
+        ],
+        "lock 4/2": [
+          0.04,
+          0.02
+        ]
+      },
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell P, both books' lock and R222's looser one. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/lock_path_2026_12.py::PART": {
+      "value": 200,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: trades a saved part of the download holds. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/lock_path_2026_12.py::CALLS_A_MINUTE": {
+      "value": 185,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: under Alpaca's limit of 200 calls a minute (read from its reply's X-Ratelimit-Limit, 2026-12-22). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::OWN_YEAR": {
+      "value": 252,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell F after its repair, sessions a name's part is placed among. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::STOPS": {
+      "value": [
+        0.06,
+        0.1
+      ],
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell D, the drawdown stops compared. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::SIZES": {
+      "value": [
+        0.15,
+        0.1
+      ],
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell D, the position sizes compared. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/conditions_2026_12.py::RESET": {
+      "value": 21,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md: cell D, sessions before the stand-in reset. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
+    },
+    "backend/backtest/lock_path_2026_12.py::SOLD_BY_CLOSE": {
+      "value": [
+        [
+          0.0,
+          0.88
+        ],
+        [
+          0.25,
+          0.91
+        ],
+        [
+          0.5,
+          0.58
+        ],
+        [
+          0.75,
+          0.42
+        ],
+        [
+          1.0,
+          0.23
+        ],
+        [
+          99.0,
+          0.13
+        ]
+      ],
+      "kind": "measured",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "engine": "none (Alpaca five-minute bars against the engine's daily bars, lock_path_2026_12.replay)",
+      "commit": "588c190",
+      "sample": "7,776 entries 2016-2026 that reached +4 %",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md, cell P: the share the lock had sold by the close of the day it armed, by how far over its stop the day closed. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/lock_path_2026_12.py::SOLD_BEFORE_TARGET": {
+      "value": {
+        "opened over": 0.06,
+        "opened under": 0.23
+      },
+      "kind": "measured",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "engine": "none (Alpaca five-minute bars against the engine's daily bars, lock_path_2026_12.replay)",
+      "commit": "588c190",
+      "sample": "7,776 entries 2016-2026 that reached +4 %",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md, cell P: the share sold on the way to a target reached the day the lock armed. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/lock_path_2026_12.py::SOLD_ON_THE_WAY": {
+      "value": 0.0094,
+      "kind": "measured",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "engine": "none (Alpaca five-minute bars against the engine's daily bars, lock_path_2026_12.replay)",
+      "commit": "588c190",
+      "sample": "7,776 entries 2016-2026 that reached +4 %",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md, cell P: their mean sale over the least the lock can sell for (3 % of entry): 3.94 %. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/lock_path_2026_12.py::MEASURED_TRAIL": {
+      "value": 0.01,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md, cell P: both books' profit_lock_trail_pct, the trail SOLD_BY_CLOSE and its two companions were measured on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-22"
     }
   }
 }

@@ -338,8 +338,8 @@ def test_signal_register_rows_reach_the_bundle(tmp_path, monkeypatch):
     # Control: the real register in this repo parses to its open S-rows.
     real = bundle.signal_items()
     assert real and all(i["section"] == "signals" and i["scope"] for i in real)
-    assert any(i["key"] == "signals:S1" for i in real)
-    assert not any(i["key"] == "signals:S11" for i in real)                  # S11 discarded 2026-10-20
+    assert any(i["key"] == "signals:S29" for i in real)
+    assert not any(i["key"] in ("signals:S11", "signals:S1") for i in real)  # discarded 2026-10-20 and 2026-12-22
     gap = tmp_path / "backend" / "backtest"
     gap.mkdir(parents=True)
     (gap / "SIGNAL_REGISTER.md").write_text(
