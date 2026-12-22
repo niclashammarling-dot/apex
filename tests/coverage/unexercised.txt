@@ -5,7 +5,6 @@ audit/bundle.py::_state_history_last	money
 audit/bundle.py::config_snapshot	money
 audit/bundle.py::findings_items	money
 audit/checks_code.py::_check76_trade_key	money
-audit/checks_config.py::run	money
 audit/checks_gate.py::check49	money
 audit/fill_reconcile.py::write	money
 audit/mechanical_checks.py::_git_stdout_or_raise	money

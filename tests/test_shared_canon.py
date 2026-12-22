@@ -174,3 +174,14 @@ def test_nothing_compared_is_never_clean(repo):
     assert [f[0] for f in _out()] == ["WARNING"]
     (repo / "audit/shared_canon.json").write_text("{")
     assert [(f[0], f[2][:16]) for f in _out()] == [("WARNING", "did not evaluate")]
+
+
+def test_the_nightly_run_reaches_the_check(repo, monkeypatch):
+    called = []
+    for n in (4, 9, 11, 13, 21, 37, 40):
+        monkeypatch.setattr(cc, f"check{n}", lambda n=n: called.append(n))
+    real = cc.check113
+    monkeypatch.setattr(cc, "check113", lambda: (called.append(113), real(today=TODAY)))
+    cc.run()
+    assert called == [4, 9, 11, 13, 21, 37, 40, 113]
+    assert [f[2] for f in core.findings] == ["INFO"]
