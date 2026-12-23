@@ -3658,6 +3658,27 @@
       "tier": "ops",
       "source": "Names asked of Yahoo at a time. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/short_order_2026_12.py::MIDDLE": {
+      "value": 0.5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: a name whose share sold short is not known that day stands in the middle. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/short_order_2026_12.py::MOST": {
+      "value": 0.8,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: the fifth most sold short. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/short_order_2026_12.py::DRAWS": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: ten draws on each list. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
