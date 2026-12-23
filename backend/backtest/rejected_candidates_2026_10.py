@@ -37,7 +37,7 @@ UNTIL       = "2026-10-10"          # exclusive: ≥ 5 sessions of prices before
 WINDOW_START = "2019-01-02"         # a dated window (--end) starts where the battery's IS window does
 MIN_FORWARD = 5                     # sessions of prices a decision day needs after it
 SEED        = 20261020
-N_B5        = 50                    # vol-matched draws per ticker-day (10 for eligibility, report-only)
+N_B5        = 50                    # vol-matched draws per ticker-day (10 for eligibility and the allocation, report-only)
 SD_ASSUMED  = 0.045                 # the card's pre-run power assumption
 EXIT        = {**ld.LIVE_EXIT, "pl": list(ld.LIVE_EXIT["pl"])}
 
@@ -49,6 +49,7 @@ EXIT        = {**ld.LIVE_EXIT, "pl": list(ld.LIVE_EXIT["pl"])}
 # were. Every registered stop_code is in STOP_LAYERS or DROPPED_STOPS (test).
 STAGES = {
     "FILTERED_ELIGIBILITY":    (1, "eligibility"),
+    "ALLOCATION":              (1, "allocation"),      # the regime layer's own rejections, apart from L1's other reasons (R216 (1), 2026-12-23)
     "FILTERED_L1":             (2, "quant"),
     "FILTERED_L2":             (3, "sentiment"),
     "FILTERED_LEADING":        (4, "leading"),
@@ -58,7 +59,7 @@ STAGES = {
     "TRADE_EXECUTED":          (9, "entered"),
 }
 _LAYER_OF_RULE = {
-    (1, "regime"): "FILTERED_ELIGIBILITY", (1, "vix"): "FILTERED_ELIGIBILITY",
+    (1, "regime"): "ALLOCATION", (1, "vix"): "FILTERED_ELIGIBILITY",
     (1, "market_trend"): "FILTERED_ELIGIBILITY",   # 2026-12-16: market state, the same stage as VIX
     (1, "macro_event"): "FILTERED_ELIGIBILITY", (2, "earnings"): "FILTERED_ELIGIBILITY",
     (1, "macro_pre_event"): "FILTERED_L1", (2, "earnings_near"): "FILTERED_L1", (3, "threshold"): "FILTERED_L1",
@@ -84,20 +85,23 @@ def _stop_layers() -> dict[str, tuple[int, str]]:
 
 STOP_LAYERS = _stop_layers()
 TESTED   = ("l5", "sentiment", "leading")       # Holm family
-REPORTED = ("eligibility", "quant", "capacity")
+REPORTED = ("allocation", "eligibility", "quant", "capacity")
+ALLOCATED = "FILTERED_L1_ELIGIBILITY_REGIME"    # a row migrated to this code tells the allocation's rejection from the old group's others
 
 
 def gate_rows(con, since: str, until: str) -> list[tuple[str, str, str]]:
     """(ticker, timestamp, code) for live_gate_history in [since, until): the code stored before phase 2 (from the
     migration record where the row was migrated, else the stored gate_decision on a database not yet migrated),
-    or the stop_code of a row written after it."""
+    or the stop_code of a row written after it. A row of the old eligibility group that the migration could name as the
+    allocation's comes under that name, so the group is split back to 2026-07-07 as well."""
     tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     cols = {r[1] for r in con.execute("PRAGMA table_info(live_gate_history)")}
     code = "g.gate_decision"
     join = ""
     if "gate_code_migration" in tables:
         join = "LEFT JOIN gate_code_migration m ON m.tbl = 'live_gate_history' AND m.row_id = g.id"
-        code = "COALESCE(m.old_code, g.stop_code, g.gate_decision)" if "stop_code" in cols else "COALESCE(m.old_code, g.gate_decision)"
+        code = (f"CASE WHEN g.stop_code = '{ALLOCATED}' THEN g.stop_code ELSE COALESCE(m.old_code, g.stop_code, g.gate_decision) END" if "stop_code" in cols
+                else "COALESCE(m.old_code, g.gate_decision)")
     elif "stop_code" in cols:
         code = "COALESCE(g.stop_code, g.gate_decision)"
     return con.execute(f"SELECT g.ticker, g.timestamp, {code} FROM live_gate_history g {join} "
@@ -205,7 +209,7 @@ def measure(P: dict, pre: dict, td: pd.DataFrame, rng: np.random.Generator, tday
                 cand = np.flatnonzero(m[i] & (q[i] == q[i, j])) if m[i, j] else np.flatnonzero(m[i])
                 cand = cand[cand != j]
                 if len(cand):
-                    n = 10 if r.layer == "eligibility" else N_B5
+                    n = 10 if r.layer in ("eligibility", "allocation") else N_B5
                     rec["b5"] = float(np.mean([ld._simulate(P, pre, i, int(k), exit_i)["pnl"]
                                                for k in rng.choice(cand, n)]))
                 rec["b3"] = float(np.nanmean(close[min(i + 5, last), m[i]] / close[i, m[i]] - 1))

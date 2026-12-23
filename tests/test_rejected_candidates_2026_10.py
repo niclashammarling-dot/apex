@@ -23,6 +23,24 @@ def test_codes_map_to_the_funnel_layers_not_their_numbers():
     assert rc.STAGES["FILTERED_L1"][1] == "quant"
 
 
+def test_the_allocations_rejections_stand_apart_back_to_july():
+    """R216 (1), 2026-12-23: a row the migration could name as the allocation's leaves the old group; the others stay in it, and a row from
+    before the names keeps its old code."""
+    import sqlite3
+    c = sqlite3.connect(":memory:")
+    c.execute("CREATE TABLE live_gate_history (id INTEGER PRIMARY KEY, ticker, timestamp, gate_decision, stop_code)")
+    c.execute("CREATE TABLE gate_code_migration (tbl, row_id, old_code)")
+    rows = [("AAA", "FILTERED_L1_ELIGIBILITY_REGIME", "FILTERED_ELIGIBILITY"), ("BBB", "FILTERED_L1_ELIGIBILITY_MACRO_EVENT", "FILTERED_ELIGIBILITY"),
+            ("CCC", "FILTERED_L1_ELIGIBILITY_REGIME", None), ("DDD", "FILTERED_L4_SENTIMENT_GROK", "FILTERED_L2"), ("EEE", "FILTERED_L1_ELIGIBILITY_VIX", None)]
+    for k, (t, stop, old) in enumerate(rows, 1):
+        c.execute("INSERT INTO live_gate_history VALUES (?, ?, '2026-08-03T14:00:00+00:00', 'X', ?)", (k, t, stop))
+        if old:
+            c.execute("INSERT INTO gate_code_migration VALUES ('live_gate_history', ?, ?)", (k, old))
+    got = rc.gate_rows(c, "2026-07-07", "2026-10-10")
+    assert {r.ticker: r.layer for r in rc.label_ticker_days(got).itertuples()} == {"AAA": "allocation", "BBB": "eligibility", "CCC": "allocation", "DDD": "sentiment", "EEE": "eligibility"}
+    assert rc.REPORTED[0] == "allocation" and "allocation" not in rc.TESTED                    # reported beside the card's family, never in it
+
+
 def _days(rng, shift):
     rows = []
     for k in range(40):
