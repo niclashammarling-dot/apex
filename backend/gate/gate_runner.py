@@ -181,13 +181,14 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
 
     stale: list[dict] = []
     from backend import l3_shadow
+    from backend.ticker_config import open_sectors
     shadow: list[dict] = []
     refused: list[dict] = []                 # L3 SCORE's threshold stops (4b M6): counted on the cycle's row
     candidates = get_l3_score_candidates(threshold=cfg["l3_score_threshold_min"],
                                       sector_thresholds=sector_thresholds,
                                       stale_out=stale,
                                       shadow_thresholds=l3_shadow.for_cycle("Gate runner"), shadow_out=shadow,
-                                      refused_out=refused)
+                                      refused_out=refused, sectors=open_sectors(cfg))
     record_refused(cycle, refused)
     l3_shadow.record(cycle.started_at, "demo", shadow, "Gate runner")
     record_stale(cycle, stale, "Gate runner")
@@ -234,8 +235,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
         _persist_multiplier_stats({}, None, [])
         return []
 
-    from backend.ticker_config import tradable_sectors
-    tradable = tradable_sectors()            # the one definition's sectors (2026-11-28); the query checks the ticker
+    tradable = open_sectors(cfg)             # what this book may buy (R220 b); the query checks the ticker
     candidates = [c for c in candidates if c.get("sector", "") in tradable]
     if not candidates:
         logger.info("Gate runner: all candidates in excluded sectors")
@@ -256,9 +256,12 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
         compute_ticker_rotation_scores,
         get_rotation_forecast,
     )
-    regime_bayes_result = _get_regime_bayes().last_result()
+    # A book without the regime layer (R225 a, l1_eligibility_regime_on) reads none of what it says: no allocation, a flat
+    # sector cap, no size by the score within the sector, no lower bar for its watchlist. That is the book the test read.
+    layer = cfg["l1_eligibility_regime_on"]
+    regime_bayes_result = _get_regime_bayes().last_result() if layer else None
     dynamic_caps    = compute_dynamic_caps(cfg["l2_risk_sector_cap_max"],
-                                           regime_result=regime_bayes_result)
+                                           regime_result=regime_bayes_result) if layer else {}
     wallet_ctx = {**wallet_ctx, "dynamic_caps": dynamic_caps}   # L6 REVIEW judges the enforced cap (2026-10-17)
     sector_regime   = compute_sector_regime()
     rotation_scores = compute_ticker_rotation_scores()
@@ -267,7 +270,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     # Pre-rotation promotion — pull tickers from "watching" sectors at a discounted
     # L1 threshold so early-stage setups enter the pipeline before they clear the
     # standard score filter.
-    forecast         = get_rotation_forecast()
+    forecast         = get_rotation_forecast() if layer else {}
     watching_sectors = {w["sector"] for w in forecast.get("watching", [])}
     if watching_sectors:
         pr_candidates = get_l3_score_candidates(
@@ -275,6 +278,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
             sector_thresholds={s: (sector_thresholds or {}).get(s, cfg["l3_score_threshold_min"]) for s in watching_sectors},
             stale_out=stale,
             on_watchlist=True,               # the bar 15 % lower (l3_score.WATCHLIST_DISCOUNT), the chain's own discount
+            sectors=open_sectors(cfg),
         )
         record_stale(cycle, stale, "Gate runner", start=n_stale_main)
         existing = {c["ticker"] for c in candidates}
@@ -413,6 +417,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
                     f"Gate [{ticker}]: Bayesian size scale={_scale:.3f} "
                     f"({_raw:.4f} → {result['l6_review']['position_size_pct']:.4f})"
                 )
+            _size_in_a_weak_market(ticker, result)
 
         if result["outcome"] == "TRADE_QUEUED":
             if open_count >= l2_risk_max_positions_count:
@@ -489,6 +494,17 @@ def _evaluate(signal: dict, wallet_ctx: dict, cfg: dict,
         result["_l5_lock_results"] = chain.lock_results
         result["_l5_context"]      = context
     return result
+
+
+def _size_in_a_weak_market(ticker: str, result: dict) -> None:
+    """The share of a position the book buys while SPY is under its 50-day average, last of all sizes (R226 a, both runners).
+    L1 gives the share only when SPY is under and the book's key is above 0; a book whose key is 0 was stopped there."""
+    share = result.get("market_trend_size")
+    if share is None:
+        return
+    raw = result["l6_review"]["position_size_pct"]
+    result["l6_review"]["position_size_pct"] = round(raw * share, 4)
+    logger.info(f"Gate [{ticker}]: SPY under its average, {share:.0%} of the position ({raw:.4f} → {raw * share:.4f})")
 
 
 def _overflow_state(result: dict, refused: bool) -> None:
@@ -595,6 +611,7 @@ def _chain_to_gate_result(signal: dict, chain: ChainResult) -> dict:
         "timestamp":    datetime.now(timezone.utc).isoformat(),
         "outcome":      outcome,
         "rule_states":  dict(chain.rule_states),   # lock_codes.rule_key → verdict; L6 added by _run_l6_review_for_result
+        "market_trend_size": l1.data.get("market_trend_size") if l1 else None,   # _size_in_a_weak_market
         # Named lock dicts (used by _log_summary and wallet.execute_trade)
         "l3_score":       l3_score_compat,
         "l4_sentiment":   l4.to_dict() if l4 else None,

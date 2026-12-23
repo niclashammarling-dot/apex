@@ -184,6 +184,22 @@ function Compare({ label, both }) {
   );
 }
 
+// What demo has bought and holds beside live since its series began, with the mark its purchases are read against. The money
+// says it slowly; the count says within a month whether the changes took.
+export function SeriesLine({ series }) {
+  if (!series) return null;
+  if (series.error) return <Unread what="Demo's series" why={series.error} />;
+  const { demo, live } = series.books, more = demo.bought - live.bought, due = series.sessions >= series.after;
+  const bad = due && series.mark != null && more < series.mark;
+  return (
+    <div style={{ ...mono, lineHeight: 1.6, marginBottom: 12, color: bad ? "var(--t-amber)" : "var(--t-text-2)" }}>
+      <div className="t-meta">SINCE {series.since}, SESSION {series.sessions}</div>
+      <div>Bought {demo.bought} against live&apos;s {live.bought}. Holds {demo.holds} against {live.holds}.</div>
+      {series.mark != null && <div>{bad ? "▲ " : ""}{more} more than live; the test says at least {series.mark} after {series.after} sessions{due ? "" : `, ${series.after - series.sessions} to go`}.</div>}
+    </div>
+  );
+}
+
 export function ChallengerCard({ cockpit }) {
   const [open, setOpen] = useState(null);
   const c = cockpit?.challenger;
@@ -193,6 +209,7 @@ export function ChallengerCard({ cockpit }) {
   const day = c.since_change?.since?.slice(0, 10);
   return (
     <Card title="DEMO AGAINST LIVE" meta={`${keys.length} KEYS DIFFER`}>
+      <SeriesLine series={cockpit.series} />
       <table className="t-tbl">
         <thead><tr><th>BOOK</th>{["CLOSED", "WIN", "PF", "PER TRADE"].map(h => <th key={h} style={{ textAlign: "right" }}>{h}</th>)}</tr></thead>
         <tbody>

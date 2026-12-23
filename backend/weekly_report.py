@@ -483,8 +483,10 @@ def _threshold_status(since: str, until: str) -> dict:
     from backend.demo_config import DemoConfigUnavailable, get_demo_config
     from backend.ticker_config import get_sectors
 
+    demo_opens: set[str] = set()
     try:
-        flat = get_demo_config()["l3_score_threshold_min"]
+        demo = get_demo_config()
+        flat, demo_opens = demo["l3_score_threshold_min"], set(demo["sectors_opened"])
     except DemoConfigUnavailable:
         flat = None                    # R162 a: reported as unknown, never as a default (the gate halts and mails)
     calibrated = get_ticker_thresholds()
@@ -546,7 +548,8 @@ def _threshold_status(since: str, until: str) -> dict:
             "window_rows": window_rows.get(sector, 0),
             "flag":        flag,
             "fallback":    thresh is None,
-            "excluded":    sector in EXCLUDED_SECTORS,
+            "excluded":    sector in EXCLUDED_SECTORS and sector not in demo_opens,
+            "demo_only":   sector in demo_opens,                       # closed in live, open in demo (R220 b)
         })
 
     return {
@@ -1304,6 +1307,9 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
         return str(s["threshold"])
 
     def _week_text(s: dict) -> str:
+        return _own_week(s) + (" — open in demo only" if s.get("demo_only") else "")
+
+    def _own_week(s: dict) -> str:
         if s["excluded"]:
             return "excluded at L1 ELIGIBILITY"
         if s["fallback"]:

@@ -8,7 +8,8 @@ go-criterion line; apex audit/QUESTIONS.md G7/M4). The three rules are portfolio
 answer is the same for every ticker, so they stop the cycle instead of filtering candidates.
 
   1. Drawdown: realised equity (starting balance + closed P&L of the canonical live sample) has
-     fallen L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX or more from its peak  → "halt_m4_drawdown".
+     fallen the book's limit or more from its peak (Book.drawdown_max: LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX, demo's own
+     DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX since R225 a)  → "halt_m4_drawdown".
   2. Daily loss cap as a share of current equity (L0_PORTFOLIO_LOSS_CAP_MAX × broker equity); replaces
      the fixed-dollar cap  → "loss_cap" (the reason the dashboard and CHECKs already read).
   3. Expectancy: once L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT in-session trades have closed after the
@@ -38,9 +39,10 @@ import math
 from dataclasses import dataclass
 
 from backend.config import (
+    DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX,
     DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF,
     L0_PORTFOLIO_LOSS_CAP_MAX,
-    L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX,
+    LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX,
     L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT,
     LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF,
 )
@@ -56,10 +58,12 @@ class Book:
     name: str
     expectancy_ref: dict          # the frozen reference rule 3 compares against
     in_session_only: bool         # rule 3 counts only signal_class == "in_session" rows
+    drawdown_max: float           # rule 1's limit
 
 
-LIVE = Book("live", LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF, True)
-DEMO = Book("demo", DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF, False)
+LIVE = Book("live", LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF, True, LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX)
+DEMO = Book("demo", DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF, False, DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX)
+BOOKS = {b.name: b for b in (LIVE, DEMO)}
 
 
 def _closed(rows: list[dict]) -> list[dict]:
@@ -110,7 +114,7 @@ def evaluate(acct: dict, rows: list[dict], starting_balance: float, book: Book =
     day_loss = abs(min(float(acct["day_pnl"]), 0.0))
     exp = expectancy(rows, book)
     reason = None
-    if dd["drawdown"] >= L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX:
+    if dd["drawdown"] >= book.drawdown_max:
         reason = HALT_DRAWDOWN
     elif day_loss >= cap:
         reason = HALT_LOSS_CAP
@@ -146,7 +150,7 @@ def rule_verdicts(v: dict) -> dict[str, str]:
     from backend.gate.lock_codes import FAIL, NO_DATA, PASS
     exp = v["expectancy"]
     return {
-        HALT_DRAWDOWN:   FAIL if v["drawdown"]["drawdown"] >= L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX else PASS,
+        HALT_DRAWDOWN:   FAIL if v["drawdown"]["drawdown"] >= BOOKS[v["book"]].drawdown_max else PASS,
         HALT_LOSS_CAP:   FAIL if v["day_loss"] >= v["l0_portfolio_loss_cap_max"] else PASS,
         HALT_EXPECTANCY: FAIL if exp["breached"] else NO_DATA if exp["n"] < exp["needed"] else PASS,
     }
@@ -174,7 +178,8 @@ def rule1_now(book: str) -> dict:
     dd = realised_drawdown(rows, start, reset)
     guard_max = float(cfg["l0_portfolio_drawdown_guard_max"])
     guard_dd = (base - dd["equity"]) / base if base > 0 else 0.0
-    return {"book": book, "rule": HALT_DRAWDOWN, "drawdown": dd, "max": L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX,
-            "failed": dd["drawdown"] >= L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX, "reset": reset,
+    limit = BOOKS[book].drawdown_max
+    return {"book": book, "rule": HALT_DRAWDOWN, "drawdown": dd, "max": limit,
+            "failed": dd["drawdown"] >= limit, "reset": reset,
             "guard": {"max": guard_max, "drawdown": round(guard_dd, 4), "room": round(guard_max - guard_dd, 4),
                       "basis": "realised equity against the starting balance (the gate reads the wallet balance)"}}

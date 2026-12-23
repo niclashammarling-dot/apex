@@ -7,7 +7,7 @@
    "source": "data/tickers.json",
    "via": "backend.ticker_config",
    "names": [
-    "tradable_sectors"
+    "open_sectors"
    ],
    "readers": {
     "demo": "backend/gate/gate_runner.py",
@@ -279,6 +279,10 @@
    "earnings_near": "one earnings calendar and one window (founding parity defect 2026-11: 1 day against 2)",
    "days_to_earnings": "as earnings_near",
    "l1_eligibility_reason": "the regime and allocation verdict on the sector, one source"
+  },
+  "same_while": {
+   "pre_rotation": ["l1_eligibility_regime_on"],
+   "l1_eligibility_reason": ["l1_eligibility_regime_on", "l1_eligibility_market_trend_size"]
   },
   "may_differ": {
    "id": "row key",

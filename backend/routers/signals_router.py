@@ -20,8 +20,8 @@ from backend.ticker_config import add_ticker, remove_ticker
 
 
 def _active_sectors() -> dict:
-    from backend.ticker_config import tradable_sectors
-    return tradable_sectors()                                   # the one definition (2026-11-28)
+    from backend.ticker_config import polled_sectors
+    return polled_sectors()                                     # what is scored: open in at least one book (R220 b)
 
 # ── Backfill job tracking ──────────────────────────────────────────────────────
 # Simple in-memory store — only one backfill should run at a time.

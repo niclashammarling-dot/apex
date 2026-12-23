@@ -138,6 +138,30 @@ def tradable_tickers() -> set[str]:
     """Every ticker of tradable_sectors()."""
     return {t for cfg in tradable_sectors().values() for t in cfg["tickers"]}
 
+
+# Three questions, three answers (R220 b, 2026-12-23; vault raw/notes/2026-12/2026-12-23-apex-r220-demo-opens-utilities-and-
+# consumerstaples-scope.md item 2): what is shared and decides for live is tradable_sectors(), live's sectors, whatever demo
+# tries; what a book may buy is open_sectors(its file); what is fetched and scored, once for both books, is polled_sectors().
+
+def open_sectors(cfg: dict) -> dict:
+    """The sectors a book may buy: tradable_sectors() and the closed ones its own file opens (`sectors_opened`)."""
+    tradable, opened = tradable_sectors(), set(cfg["sectors_opened"])
+    return {s: c for s, c in get_sectors().items() if s in tradable or s in opened}
+
+
+def polled_sectors() -> dict:
+    """The sectors open in at least one book. A book whose file gives no config enters nothing and has raised its own alarm,
+    so it opens nothing here."""
+    from backend.demo_config import DemoConfigUnavailable, get_demo_exit_config
+    from backend.live_config import LiveConfigUnavailable, get_live_config
+    opened: set[str] = set()
+    for read in (get_live_config, get_demo_exit_config):
+        try:
+            opened |= set(read()["sectors_opened"])
+        except (LiveConfigUnavailable, DemoConfigUnavailable):
+            continue
+    return open_sectors({"sectors_opened": opened})
+
 def set_sector_tickers(sector: str, tickers: list[str]) -> dict:
     """
     Replace the ticker list for a sector. ETF is preserved.

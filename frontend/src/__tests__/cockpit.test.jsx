@@ -4,11 +4,11 @@
 import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { ChallengerCard, RiskCard, StatusLine, TodayCard, statusItems } from "../components/Cockpit.jsx";
+import { ChallengerCard, RiskCard, SeriesLine, StatusLine, TodayCard, statusItems } from "../components/Cockpit.jsx";
 import { allStopsHit, withLevels } from "../risk.js";
-import { configValue } from "../configLabels.js";
+import { CONFIG_LABELS, NOT_PROMOTED, configValue } from "../configLabels.js";
 import ApexTerminal from "../components/ApexTerminal.jsx";
-import { buildTerminalData } from "../App.jsx";
+import { SettingsChoice, buildTerminalData } from "../App.jsx";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -43,6 +43,12 @@ describe("the arithmetic", () => {
     expect([configValue("stop_loss_pct", 0.08), configValue("max_position_size", 0.15), configValue("l2_risk_max_positions_count", 14),
             configValue("l5_positioning_leading_mode", "pooled_scalar"), configValue("l4_sentiment_grok_min", 0.2), configValue("x", null)])
       .toEqual(["8%", "15%", "14", "pooled scalar", "0.2", "—"]);
+    expect([configValue("l1_eligibility_regime_on", false), configValue("l1_eligibility_market_trend_size", 0.5), configValue("sectors_opened", ["Utilities"]),
+            configValue("sectors_opened", [])]).toEqual(["off", "50%", "Utilities", "none"]);
+  });
+  it("names demo's experiments and never offers them to live", () => {
+    expect([...NOT_PROMOTED].every(k => CONFIG_LABELS[k])).toBe(true);
+    expect([...NOT_PROMOTED].sort()).toEqual(["l1_eligibility_market_trend_size", "l1_eligibility_regime_on", "sectors_opened"]);
   });
 });
 
@@ -130,4 +136,40 @@ it("the page answers in the ruled order: works, money and risk, positions, chall
   const s = ["WALLET", "RISK", "DEMO AGAINST LIVE"].map(x => side.indexOf(x));
   expect(s.every(i => i >= 0) && s[0] < s[1] && s[1] < s[2]).toBe(true);
   expect(t).not.toContain("SECTOR REGIME · BAYES");
+});
+
+describe("demo's series since its three changes", () => {
+  const series = (o = {}) => ({ since: "2026-12-28", after: 21, sessions: 4, spy_at_start: "under", mark: 13,
+    books: { demo: { bought: 6, holds: 5 }, live: { bought: 1, holds: 1 } }, ...o });
+  const text = s => render(<SeriesLine series={s} />).container.textContent;
+  it("counts purchases beside live's and says how long is left", () => {
+    expect(text(series())).toBe("SINCE 2026-12-28, SESSION 4Bought 6 against live's 1. Holds 5 against 1.5 more than live; the test says at least 13 after 21 sessions, 17 to go.");
+  });
+  it("marks a build that did not take, and only when its month has passed", () => {
+    expect(text(series({ sessions: 21 }))).toContain("▲ 5 more than live");
+    expect(text(series({ sessions: 21, books: { demo: { bought: 15, holds: 9 }, live: { bought: 1, holds: 1 } } }))).not.toContain("▲");
+  });
+  it("shows nothing before the first session, no mark before it is known, and the cause when it cannot be read", () => {
+    expect(text(null)).toBe("");
+    expect(text(series({ mark: null, spy_at_start: null }))).not.toContain("the test says");
+    expect(text({ error: "disk" })).toContain("disk");
+  });
+});
+
+describe("the two settings that are not numbers", () => {
+  it("turns a rule off", () => {
+    const got = vi.fn();
+    render(<SettingsChoice field={{ kind: "switch", label: "Regime Layer" }} value={true} onChange={got} />);
+    fireEvent.change(screen.getByLabelText("Regime Layer"), { target: { value: "off" } });
+    expect(got).toHaveBeenCalledWith(false);
+  });
+  it("opens and closes a closed sector, and offers only those", () => {
+    const got = vi.fn();
+    render(<SettingsChoice field={{ kind: "sectors", label: "Closed Sectors Opened" }} value={["Utilities"]} onChange={got} />);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+    fireEvent.click(screen.getByLabelText("Cons. Staples"));
+    expect(got).toHaveBeenLastCalledWith(["ConsumerStaples", "Utilities"]);
+    fireEvent.click(screen.getByLabelText("Utilities"));
+    expect(got).toHaveBeenLastCalledWith([]);
+  });
 });

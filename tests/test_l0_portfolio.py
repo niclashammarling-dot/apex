@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from backend.config import (
     L0_PORTFOLIO_LOSS_CAP_MAX,
-    L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX,
+    LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX,
     L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT,
     LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF,
 )
@@ -34,8 +34,8 @@ def test_open_trades_do_not_count():
 
 
 def test_drawdown_rule_fires_at_its_threshold_and_not_below():
-    below = [_t(-(L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000) + 1)]
-    at = [_t(-(L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000))]
+    below = [_t(-(LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000) + 1)]
+    at = [_t(-(LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000))]
     assert l0.evaluate(ACCT, below, 10_000)["reason"] is None
     assert l0.evaluate(ACCT, at, 10_000)["reason"] == l0.HALT_DRAWDOWN
 
@@ -64,7 +64,7 @@ def test_expectancy_waits_for_n_trades_after_the_freeze_then_compares_to_the_bou
 
 
 def test_drawdown_takes_precedence_over_the_daily_cap():
-    rows = [_t(-(L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000))]
+    rows = [_t(-(LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000))]
     v = l0.evaluate({"equity": 9_000, "day_pnl": -10_000}, rows, 10_000)
     assert v["reason"] == l0.HALT_DRAWDOWN
 
@@ -82,7 +82,7 @@ def test_live_runner_stops_before_l1_on_an_l0_halt():
         s.enter_context(patch("backend.live_config.get_live_config",
                               return_value=live_cfg({"l0_portfolio_loss_cap_max": 500.0, "starting_balance": 10_000.0})))
         s.enter_context(patch("backend.db.get_ticker_thresholds", return_value={}))
-        s.enter_context(patch("backend.db.live_sample_rows", return_value=[_t(-(L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000))]))
+        s.enter_context(patch("backend.db.live_sample_rows", return_value=[_t(-(LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000))]))
         s.enter_context(patch("backend.gate.gate_runner_live.set_alert_latch", return_value=True))
         blocked = s.enter_context(patch("backend.alerts.alert_gate_blocked"))
         cands = s.enter_context(patch("backend.gate.gate_runner_live.get_l3_score_candidates"))

@@ -26,7 +26,9 @@ def _prompt_lines() -> set[int]:
     lines = (ROOT / "backend/gate/l6_review.py").read_text().split("\n")
     start = next(i for i, l in enumerate(lines) if l.startswith("SYSTEM_PROMPT = "))
     end = next(i for i in range(start + 1, len(lines)) if '"""' in lines[i])
-    return set(range(start + 1, end + 2))
+    a = next(i for i, l in enumerate(lines) if l.startswith("_WITHOUT_THE_LAYER = "))     # its words again, to be replaced (R225 a)
+    b = next(i for i in range(a + 1, len(lines)) if lines[i] == ")")
+    return set(range(start + 1, end + 2)) | set(range(a + 1, b + 2))
 
 
 def test_no_lock_number_outside_history_and_the_prompt():

@@ -46,8 +46,8 @@ def check_sector_names() -> list[str]:
     tickers with no error — just a silent 'no ETF mapped' log line.
     """
     from backend.gate.l5_positioning import SECTOR_ETF
-    from backend.ticker_config import tradable_sectors
-    config_sectors = set(tradable_sectors())
+    from backend.ticker_config import get_sectors
+    config_sectors = set(get_sectors())
     etf_sectors    = set(SECTOR_ETF.keys())
     issues = []
     missing = config_sectors - etf_sectors

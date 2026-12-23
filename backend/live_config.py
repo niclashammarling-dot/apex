@@ -56,6 +56,9 @@ _KEYS = [
     "l2_risk_earnings_near_days",
     "l2_risk_earnings_near_penalty",
     "l1_eligibility_macro_pre_event_penalty",
+    "l1_eligibility_regime_on",
+    "l1_eligibility_market_trend_size",
+    "sectors_opened",
     "live_account_since",
 ]
 
@@ -165,7 +168,9 @@ def _write_atomic(cfg: dict, source: str = "unknown") -> None:
 # starting_balance: demo=$2k, live=$100k — completely different denominator
 # (l0_portfolio_loss_cap_max left both config files on 2026-11-21, R111 a: the cap is L0's share of equity in both
 #  books, so no dollar cap is configured to leak.)
-_PROMOTE_EXCLUDE = {"starting_balance"}
+# The three below are demo's experiments: each reaches live by its own ruling, when twenty closed demo trades have behaved
+# (R223 a), never with a button that copies everything.
+_PROMOTE_EXCLUDE = {"starting_balance", "l1_eligibility_regime_on", "l1_eligibility_market_trend_size", "sectors_opened"}
 
 
 def demo_thresholds() -> dict:

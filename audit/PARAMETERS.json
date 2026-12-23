@@ -840,14 +840,6 @@
       "source": "Vault raw/notes/2026-10/2026-10-24-apex-atr-leg-ablation-card.md (ATR leg ablation card, vault 368b3b64, written before the code): reproducibility: RNG seed for the live entries' draws. Ablation probe only (2026-10-24): no live gate, size or exit reads it.",
       "date": "2026-10-24"
     },
-    "backend/config.py::L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX": {
-      "value": 0.06,
-      "kind": "chosen",
-      "tier": "money",
-      "source": "M4 stop rule, ruled by Niclas 2026-10-24 (vault INDEX go-criterion line; apex audit/QUESTIONS.md G7/M4); run in live's L0 Portfolio from 2026-10-24 (Niclas: \"m4: då sätter vi de tre reglerna i L0 som hindrar L1 att ens starta. Kör på live redan nu\"). Drawdown on realised equity from its peak: \"6 %\" (\"i överkant men det är värdefullt att veta\"), \"m4: realiserat\". The engine at live sizing reaches 11.6-14.9 % (F15), live 2.69 % since 07-07 (measured 2026-10-24).",
-      "date": "2026-10-24",
-      "review": "INDEX \"APEX money parameter reviews (R132)\""
-    },
     "backend/config.py::L0_PORTFOLIO_LOSS_CAP_MAX": {
       "value": 0.05,
       "kind": "chosen",
@@ -2598,6 +2590,42 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md: trades a worker takes at a time. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/config.py::LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX": {
+      "value": 0.06,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "M4 stop rule, ruled by Niclas 2026-10-24 (vault INDEX go-criterion line; apex audit/QUESTIONS.md G7/M4); run in live's L0 Portfolio from 2026-10-24 (Niclas: \"m4: då sätter vi de tre reglerna i L0 som hindrar L1 att ens starta. Kör på live redan nu\"). Drawdown on realised equity from its peak: \"6 %\" (\"i överkant men det är värdefullt att veta\"), \"m4: realiserat\". The engine at live sizing reaches 11.6-14.9 % (F15), live 2.69 % since 07-07 (measured 2026-10-24).",
+      "date": "2026-10-24",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/config.py::DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX": {
+      "value": 0.06,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Demo's own M4 drawdown limit since 2026-12-23 (R225 a); live's value until demo's first session without the regime layer, 2026-12-28, when it goes to 0.16 (Niclas 2026-12-22: \"så sätter vi gränsen på 16%\"). Before that: M4 stop rule, ruled by Niclas 2026-10-24 (vault INDEX go-criterion line; apex audit/QUESTIONS.md G7/M4); run in live's L0 Portfolio from 2026-10-24 (Niclas: \"m4: då sätter vi de tre reglerna i L0 som hindrar L1 att ens starta. Kör på live redan nu\"). Drawdown on realised equity from its peak: \"6 %\" (\"i överkant men det är värdefullt att veta\"), \"m4: realiserat\". The engine at live sizing reaches 11.6-14.9 % (F15), live 2.69 % since 07-07 (measured 2026-10-24).",
+      "date": "2026-10-24",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "data/demo_config.json:l1_eligibility_market_trend_size": {
+      "value": 0,
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-23",
+      "commit": "34091fa",
+      "sample": "six windows 2000-2026, five draws of a book calibrated to live's positions",
+      "engine": "engine_fast through real_book_2026_12",
+      "source": "R226 a (Niclas 2026-12-23): the share of a full position bought while SPY is under its 50-day average. 0, the stop, until demo's first session without the regime layer on 2026-12-28, then 0.5. Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md, cell G: half size 8.7 % a year against 7.3 for the stop, ahead in six windows of six, the fall 13.4 against 13.7."
+    },
+    "data/live_config.json:l1_eligibility_market_trend_size": {
+      "value": 0,
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-23",
+      "commit": "34091fa",
+      "sample": "six windows 2000-2026, five draws of a book calibrated to live's positions",
+      "engine": "engine_fast through real_book_2026_12",
+      "source": "R226 a (Niclas 2026-12-23): the share of a full position bought while SPY is under its 50-day average. 0: under the average live buys nothing, as since 2026-12-16; it follows demo by R223 a. Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md, cell G: half size 8.7 % a year against 7.3 for the stop, ahead in six windows of six, the fall 13.4 against 13.7."
     }
   }
 }

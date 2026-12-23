@@ -8,12 +8,12 @@ from unittest.mock import patch
 
 import pytest
 
-from backend.config import L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX, L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT
+from backend.config import LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX, L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT
 from backend.gate import l0_portfolio as l0
 from tests.book_cfg import demo_cfg, live_cfg
 
 ACCT = {"equity": 10_000.0, "day_pnl": 0.0}
-LOSS = -(L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000)           # exactly the threshold: rule 1 fails
+LOSS = -(LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000)           # exactly the threshold: rule 1 fails
 AFTER = "2026-11-01T15:00:00+00:00"                             # after live's frozen expectancy reference
 
 
@@ -58,7 +58,7 @@ def test_a_drawdown_halt_is_reset_once_and_the_next_cycle_passes_rule_1(client):
         assert r.status_code == 200, r.text
         rec = r.json()
         assert (rec["book"], rec["rule"], rec["equity"], rec["peak"]) == ("live", l0.HALT_DRAWDOWN, 9_400.0, 10_000.0)
-        assert abs(rec["drawdown"] - L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX) < 1e-12
+        assert abs(rec["drawdown"] - LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX) < 1e-12
         assert rec["host_commit"] == app.state.code_identity["commit"] and rec["reason"] == "drawdown reviewed 12-07"
         after = l0.evaluate_live(ACCT, 10_000.0)
         assert after["reason"] is None and after["drawdown"]["drawdown"] == 0.0

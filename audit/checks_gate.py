@@ -229,8 +229,9 @@ def check28():
       3. l3_score.py imports SECTOR_THRESHOLD_FLOORS and applies it in
          _sector_threshold — sweep-validated floors survive recalibration.
 
-    Prevented by: 2026-05-07 sector exclusion implementation. Excluded sectors
-    destroy capital (PF 0.46–0.89 across 2021-2026).
+    Prevented by: 2026-05-07 sector exclusion implementation (PF 0.46–0.89 across 2021-2026, May's read). The reads of
+    2026-12-22 over 26 years found no sector that earns less than the others, so a book may open one by its own file
+    (sectors_opened: demo's two, R220 b); the list stays the shared set, and live opens none.
     """
     REQUIRED_EXCLUDED = {"Financials", "Utilities", "ConsumerStaples"}   # not Materials: excluded, never tested (R219)
 
@@ -2067,7 +2068,8 @@ _C90_CHANGES = (
     # R177 a: the count left the prompt and the context. 4 of live's 5 rejections since 10-19 rested on it, so the approval
     # share rises by about that much by construction; a rise beyond it, or larger sizes, is the model and not the rule.
     ("2026-12-23", "2027-01-06", "the position count out of the prompt and the context (R177 a); the share rises by the "
-     "rejections that rested on it, 4 of 5 since 10-19", "Niclas 2026-12-03, two weeks after its first session"),
+     "rejections that rested on it, 4 of 5 since 10-19. In demo also, from its first session without the regime layer, the "
+     "sentences on the allocation, which does not act there (R225 a)", "Niclas 2026-12-03, two weeks after its first session"),
 )
 _C90_PRIOR_DAYS = 28         # at most four weeks before the change
 # (book, its gate table, its trades, the column an entry's size stands in)

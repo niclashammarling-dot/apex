@@ -1422,7 +1422,7 @@ def risk_and_capital(cell: Cell, store: Store) -> dict:
     backend/config.py) would have stopped the path: the engine counts, it does not halt. RND units are left out (their
     paths copy another unit's entry counts). A unit that has not run is counted, not skipped."""
     from backend.backtest import profit_metrics as pm
-    from backend.config import L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX as m4
+    from backend.config import LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX as m4
     arms: dict = {}
     for u in cell.units:
         if u.rnd_ref is not None:

@@ -837,7 +837,8 @@ def get_l3_score_candidates(threshold: float | None = None,
                          shadow_thresholds: dict | None = None,
                          shadow_out: list | None = None,
                          on_watchlist: bool = False,
-                         refused_out: list | None = None) -> list[dict]:
+                         refused_out: list | None = None,
+                         sectors: dict | None = None) -> list[dict]:
     """
     Latest signal per ticker filtered by threshold, then bounded to this session.
     If sector_thresholds provided, each ticker is filtered against its sector's
@@ -850,9 +851,9 @@ def get_l3_score_candidates(threshold: float | None = None,
 
     Session bound (Finding 1, 2026-10-10; backend/gate/freshness.py): a ticker
     whose latest signal was written before today's open is refused (bar_date
-    is observed, enforced only under ENFORCE_BAR_DATE), and so is a ticker outside the current
-    universe (data/tickers.json via get_sectors()), which freshness alone would
-    not catch. A refusal is never silent: each is appended to stale_out as
+    is observed, enforced only under ENFORCE_BAR_DATE), and so is a ticker outside the asking
+    book's universe (`sectors`: ticker_config.open_sectors of its file; None: tradable_sectors()),
+    which freshness alone would not catch. A refusal is never silent: each is appended to stale_out as
     {ticker, sector, signal_score, timestamp, bar_date, reason} when the caller
     passes a list, and the runner records the count on its gate_cycles row.
     Refusals are counted only among tickers that clear the threshold, so the
@@ -867,7 +868,7 @@ def get_l3_score_candidates(threshold: float | None = None,
     from backend.config import DEMO_L3_SCORE_THRESHOLD_MIN
     from backend.gate.freshness import NO_SESSION, NOT_IN_UNIVERSE, session_for, stale_reason
     from backend.gate.l3_score import bar
-    from backend.ticker_config import tradable_tickers
+    from backend.ticker_config import tradable_sectors
     fallback = threshold if threshold is not None else DEMO_L3_SCORE_THRESHOLD_MIN
     conn = get_db()
     try:
@@ -911,7 +912,8 @@ def get_l3_score_candidates(threshold: float | None = None,
             refuse(c, NO_SESSION)
         return []
     session_date, open_utc = session
-    universe = tradable_tickers()            # excluded sectors are not candidates at all (2026-11-28, Niclas 11-20)
+    # Closed sectors are not candidates at all (2026-11-28, Niclas 11-20); `sectors` is what the asking book may buy (R220 b).
+    universe = {t for c in (tradable_sectors() if sectors is None else sectors).values() for t in c["tickers"]}
 
     fresh = []
     for c in candidates:

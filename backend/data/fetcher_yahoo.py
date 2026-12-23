@@ -19,7 +19,7 @@ from backend.signals import (
     trend,
     volume,
 )
-from backend.ticker_config import tradable_sectors
+from backend.ticker_config import polled_sectors
 
 # --------------------------------------------------------------------------- #
 #  Consecutive data-gap tracker (process-lifetime; resets on success)          #
@@ -206,7 +206,7 @@ def fetch_all_sectors() -> list[dict]:
     regime_state     = load_regime_state()
 
     all_signals = []
-    for sector_name, cfg in tradable_sectors().items():          # the one definition (2026-11-28)
+    for sector_name, cfg in polled_sectors().items():            # open in at least one book (R220 b); one score for both
         etf_mult = _etf_regime(cfg["etf"])
         for symbol in cfg["tickers"]:
             row = _score_ticker(

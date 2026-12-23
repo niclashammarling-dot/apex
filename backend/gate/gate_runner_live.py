@@ -36,6 +36,7 @@ from backend.gate.cycle import GateCycle, evaluated_reason, record_refused, reco
 from backend.gate import lock_codes
 from backend.gate.gate_runner import (
     _chain_to_gate_result,
+    _size_in_a_weak_market,
     STOPPED,
     _affordability,
     _alert_unknown,
@@ -461,13 +462,14 @@ def _run(cycle: GateCycle) -> list[dict]:
 
     stale: list[dict] = []
     from backend import l3_shadow
+    from backend.ticker_config import open_sectors
     shadow: list[dict] = []
     refused: list[dict] = []                 # L3 SCORE's threshold stops (4b M6): counted on the cycle's row
     candidates = get_l3_score_candidates(threshold=cfg["l3_score_threshold_min"],
                                       sector_thresholds=sector_thresholds,
                                       stale_out=stale,
                                       shadow_thresholds=l3_shadow.for_cycle("Live gate runner"), shadow_out=shadow,
-                                      refused_out=refused)
+                                      refused_out=refused, sectors=open_sectors(cfg))
     record_refused(cycle, refused)
     l3_shadow.record(cycle.started_at, "live", shadow, "Live gate runner")
     record_stale(cycle, stale, "Live gate runner")
@@ -518,8 +520,7 @@ def _run(cycle: GateCycle) -> list[dict]:
         _persist_multiplier_stats({}, None, [], runner="live")
         return []
 
-    from backend.ticker_config import tradable_sectors
-    tradable = tradable_sectors()            # the one definition's sectors (2026-11-28); the query checks the ticker
+    tradable = open_sectors(cfg)             # what this book may buy (R220 b); the query checks the ticker
     candidates = [c for c in candidates if c.get("sector", "") in tradable]
     if not candidates:
         logger.info("Live gate runner: all candidates in excluded sectors")
@@ -560,16 +561,17 @@ def _run(cycle: GateCycle) -> list[dict]:
     sector_regime       = compute_sector_regime()
     rotation_scores     = compute_ticker_rotation_scores()
     ticker_signals      = compute_ticker_signals()
-    regime_bayes_result = _get_regime_bayes().last_result()
+    layer = cfg["l1_eligibility_regime_on"]             # off: the book reads none of what the regime layer says (R225 a, gate_runner)
+    regime_bayes_result = _get_regime_bayes().last_result() if layer else None
 
     sector_exposure_live: dict[str, float] = dict(_sector_exposure)
     dynamic_caps_live    = compute_dynamic_caps(cfg["l2_risk_sector_cap_max"],
-                                                regime_result=regime_bayes_result)
+                                                regime_result=regime_bayes_result) if layer else {}
     # L6 REVIEW judges the cap execution enforces, not the flat base (2026-10-17).
     wallet_ctx["dynamic_caps"] = dynamic_caps_live
 
     # Pre-rotation promotion — same logic as demo gate
-    forecast         = get_rotation_forecast()
+    forecast         = get_rotation_forecast() if layer else {}
     watching_sectors = {w["sector"] for w in forecast.get("watching", [])}
     if watching_sectors:
         pr_candidates = get_l3_score_candidates(
@@ -577,6 +579,7 @@ def _run(cycle: GateCycle) -> list[dict]:
             sector_thresholds={s: (sector_thresholds or {}).get(s, cfg["l3_score_threshold_min"]) for s in watching_sectors},
             stale_out=stale,
             on_watchlist=True,               # the bar 15 % lower (l3_score.WATCHLIST_DISCOUNT), the chain's own discount
+            sectors=open_sectors(cfg),
         )
         record_stale(cycle, stale, "Live gate runner", start=n_stale_main)
         existing = {c["ticker"] for c in candidates}
@@ -716,6 +719,7 @@ def _run(cycle: GateCycle) -> list[dict]:
                     f"Live gate [{ticker}]: Bayesian size scale={_scale:.3f} "
                     f"({_raw:.4f} → {result['l6_review']['position_size_pct']:.4f})"
                 )
+            _size_in_a_weak_market(ticker, result)
 
         if result["outcome"] == "TRADE_QUEUED":
             _put(result, "position_open", ticker in open_tickers)

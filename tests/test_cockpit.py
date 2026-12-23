@@ -155,3 +155,29 @@ def test_the_endpoint_is_registered_and_the_page_reads_it():
     from backend.routers import signals_router
     assert "/ops/cockpit" in {r.path.replace("/api", "") for r in signals_router.router.routes}
     assert '"/api/ops/cockpit"' in (cockpit.REPO / "frontend/src/components/Cockpit.jsx").read_text()
+
+
+def test_demos_series_counts_purchases_beside_lives_from_its_first_session(base, monkeypatch):
+    """R225.3: whether the three changes took is read from the count. Live keeps the stop under SPY's average, so its own rows on
+    the first session say which mark applies."""
+    since = cockpit.SERIES["since"]
+    assert cockpit.series(datetime(2026, 12, 27, 16, 0, tzinfo=UTC)) is None
+    day = datetime(2026, 12, 28, 21, 0, tzinfo=UTC)
+    assert cockpit.series(day) | {"books": 0} == {**cockpit.SERIES, "sessions": 1, "books": 0, "spy_at_start": None, "mark": None}
+    for t, at, out in (("OLD", "2026-12-14", None), ("A", since, None), ("B", since, f"{since}T20:00:00+00:00")):
+        _row("trades", timestamp=f"{at}T15:40:00+00:00", ticker=t, sector="Energy", action="BUY", price=1.0, shares=1.0, amount=1.0, outcome="OPEN", exited_at=out)
+    _row("live_gate_history", ticker="X", sector="Energy", signal_score=0.7, timestamp=f"{since}T15:36:00+00:00", gate_decision="FILTERED_L1_ELIGIBILITY",
+         stop_code="FILTERED_L1_ELIGIBILITY_MARKET_TREND")
+    s = cockpit.series(datetime(2027, 1, 5, 21, 0, tzinfo=UTC))
+    assert (s["sessions"], s["books"], s["spy_at_start"], s["mark"]) == (6, {"demo": {"bought": 2, "holds": 2}, "live": {"bought": 0, "holds": 0}}, "under", 13)
+    conn = db.get_db()
+    conn.execute("UPDATE live_gate_history SET stop_code = 'FILTERED_L1_ELIGIBILITY_REGIME'")
+    conn.commit()
+    conn.close()
+    assert cockpit.series(day)["mark"] == 7
+
+
+def test_the_marks_are_the_registered_reads():
+    """demo_start_2026_12's count after a month, read 2026-12-23 at e92d5cd: nine right builds of ten reach them."""
+    from backend.backtest import demo_start_2026_12 as ds
+    assert cockpit.SERIES["after"] == ds.AFTER and cockpit.SERIES["more_than_live"] == {"under": 13, "over": 7}

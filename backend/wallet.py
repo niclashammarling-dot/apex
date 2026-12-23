@@ -279,8 +279,14 @@ def check_regime_exits() -> list[dict]:
       - Regime result must be ≤ 1 NYSE session old (a calendar-day guard fails over
         weekends, a weekday count over holidays). Stale result = no action.
       - Only fires during market hours (caller's responsibility).
+      - Not run while the book has the regime layer off (R225 a): a layer that lets nobody in sells nobody.
     """
     from datetime import date
+    try:
+        if not get_demo_exit_config()["l1_eligibility_regime_on"]:
+            return []
+    except DemoConfigUnavailable:
+        return []                       # demo exits are halted, and check_exits has said so in the same pass
     from backend.regime.regime_bayes import TICKER_RECOVERY_DAYS
     from backend.scheduler import _get_regime_bayes
 

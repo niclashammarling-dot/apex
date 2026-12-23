@@ -143,11 +143,13 @@ RULES: tuple[Rule, ...] = (
          "2026-10-31: \"egen regel låter mer konsekvent\"; history before it is under exit_cooloff); the verdict from l1_eligibility.pre_chain_states since phase 4a M4 (i), 2026-11-28",
          since="2026-11-09", split_from="exit_cooloff"),
     Rule(1, "regime", ("regime", "excluded_sector", "regime_unavailable", "below_leaderboard_cutoff", "regime_floor"),
-         source="l1_eligibility fail_type: the regime module's verdict on the sector"),
+         ("l1_eligibility_regime_on",),
+         "l1_eligibility fail_type: the regime module's verdict on the sector; passes in a book whose key is off (R225 a)"),
     Rule(1, "vix", ("vix",), ("l1_eligibility_vix_max",), "l1_eligibility fail_type"),
-    # since: Niclas 2026-12-16 ("A på alla, bara spy"), first session at the backend's restart that day. No config key:
-    # one value for both books, MARKET_TREND_SMA_DAYS in l1_eligibility (PARAMETERS.json); fails closed when unread.
-    Rule(1, "market_trend", ("market_trend",), since="2026-12-16",
+    # since: Niclas 2026-12-16 ("A på alla, bara spy"), first session at the backend's restart that day. The average's length is
+    # one value for both books, MARKET_TREND_SMA_DAYS in l1_eligibility (PARAMETERS.json); fails closed when unread. What a
+    # book does under it is its key's: 0 stops the entry, a share buys that much of a full position (R226 a).
+    Rule(1, "market_trend", ("market_trend",), ("l1_eligibility_market_trend_size",), since="2026-12-16",
          source="l1_eligibility fail_type: SPY's last completed close under its 50-day average, or SPY unreadable"),
     Rule(1, "macro_event", ("macro_event",), ("l1_eligibility_macro_event_days",), "l1_eligibility fail_type"),
     Rule(1, "macro_pre_event", ("macro_pre_event",), ("l1_eligibility_macro_pre_event_penalty",),
@@ -444,7 +446,8 @@ def decorate_rows(rows: list[dict], book: str) -> list[dict]:
 # (a config file not yet rewritten, an archived result, a call with the old keyword) are read through upgrade_keys;
 # a hash that identified something before the rename (a battery unit, a live shape) is taken over legacy_keys, so
 # every archived key stays reachable.
-KEY_KINDS = ("min", "max", "days", "hours", "penalty", "floor", "step", "mode", "count", "ref")
+# on: whether the book runs the rule at all; size: the share of a full position a rule leaves instead of stopping (R225 a, R226 a).
+KEY_KINDS = ("min", "max", "days", "hours", "penalty", "floor", "step", "mode", "count", "ref", "on", "size")
 LEGACY_KEYS: dict[str, str] = {
     "max_drawdown_pct": "l0_portfolio_drawdown_guard_max",
     "gate_cooloff_hours": "l1_eligibility_cooloff_hours",

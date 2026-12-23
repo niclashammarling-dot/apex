@@ -538,6 +538,9 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
                 module beyond the read-only two while a shared item names no real reader
       INFO      one line: the items held, the signals compared, and the listed differences
 
+    `gate_columns.same_while` (2026-12-23, R225 a): a column that must agree only while the two books' files agree on the keys
+    it names. Demo without the regime layer says other things about a sector, by its key and not by drift.
+
     Rows are compared, not only code. Which columns must agree and which may differ, and why, is a choice written in the
     canon's `gate_columns` (Niclas 2026-12-22: "Frågan är då vilka som borde vara samma och vilka som kan skilja. Alltså
     medvetna val"); tests/test_shared_canon.py fails a column placed in neither. First run:
@@ -580,6 +583,7 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
              f"the real book has {', '.join(new_real)}, but these shared items name no real reader: {', '.join(unnamed)}")
 
     n_config = 0
+    live = demo = {}
     try:
         listed = json.loads((REPO / "data/config_book_differences.json").read_text(encoding="utf-8"))["differences"]
         n_config = len(listed)
@@ -589,6 +593,8 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
     except (OSError, ValueError, KeyError) as e:
         flag(113, _C113_NAME, "WARNING", "data/config_book_differences.json", f"did not evaluate: {type(e).__name__}: {e}")
 
+    apart = {c for c, keys in canon["gate_columns"].get("same_while", {}).items() if any(live.get(k) != demo.get(k) for k in keys)}
+    cols = [c for c in cols if c not in apart]
     if db_path is None:
         db_path = REPO / "data/apex.db"
         if not require_data_file(113, _C113_NAME, db_path):
@@ -613,7 +619,7 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
         return
     flag(113, _C113_NAME, "INFO", _C113_CANON,
          f"{len(shared)} shared items read; {n} signals held by both books since {since} compared on {', '.join(cols)}: "
-         f"{len(faults)} fault(s). Meant to differ: "
+         f"{len(faults)} fault(s). " + (f"Apart by config: {', '.join(sorted(apart))}. " if apart else "") + "Meant to differ: "
          + ", ".join(f"{d['id']} ({n_config} keys)" if d["id"] == "config" else d["id"] for d in differs))
 
 

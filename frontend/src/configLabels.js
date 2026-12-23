@@ -11,9 +11,15 @@ export const CONFIG_LABELS = {
   l2_risk_earnings_near_days: "Earnings Near-Term Window (days)", l2_risk_earnings_near_penalty: "Earnings Near-Term Penalty",
   l1_eligibility_cooloff_hours: "Gate Cooloff (hours)", l2_risk_sector_cap_max: "Max Sector Exposure",
   l5_positioning_leading_mode: "PCR Threshold Mode",
+  l1_eligibility_regime_on: "Regime Layer", l1_eligibility_market_trend_size: "Size Under SPY's Average",
+  sectors_opened: "Closed Sectors Opened",
 };
+
+// Demo's experiments: each reaches live by its own ruling (R223 a), never with Promote (live_config._PROMOTE_EXCLUDE).
+export const NOT_PROMOTED = new Set(["l1_eligibility_regime_on", "l1_eligibility_market_trend_size", "sectors_opened"]);
 
 // Shares of the account or of a price read as percent; counts, hours, scores and names as they are.
 const SHARES = new Set(["l0_portfolio_drawdown_guard_max", "take_profit_pct", "stop_loss_pct", "profit_lock_trigger_pct",
-  "profit_lock_trail_pct", "max_position_size", "l2_risk_sector_cap_max"]);
-export const configValue = (key, v) => v == null ? "—" : SHARES.has(key) ? `${+(v * 100).toFixed(1)}%` : String(v).replaceAll("_", " ");
+  "profit_lock_trail_pct", "max_position_size", "l2_risk_sector_cap_max", "l1_eligibility_market_trend_size"]);
+export const configValue = (key, v) => v == null ? "—" : typeof v === "boolean" ? (v ? "on" : "off") : Array.isArray(v) ? (v.join(", ") || "none")
+  : SHARES.has(key) ? `${+(v * 100).toFixed(1)}%` : String(v).replaceAll("_", " ");

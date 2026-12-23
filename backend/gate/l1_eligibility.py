@@ -7,6 +7,8 @@ The first and coarsest gate in the apex lock chain. Combines two checks:
      for portfolio allocation? Sector must have allocation > 0 in the
      latest regime result. regime_bayes uses hysteresis (enter ≥ 0.37 = ENTRY_COMPOSITE_MIN × clamp ceiling,
      exit < 0.33) so the allocation field is the authoritative signal.
+     A book whose l1_eligibility_regime_on is off runs without the layer (R225 a): the rule passes, and
+     every open sector may enter.
 
   B. Macro filter — are current conditions safe for new entries?
        1. VIX above threshold — market-wide fear, block all tickers
@@ -70,7 +72,8 @@ def evaluate(ticker: str, sector: str, cfg: dict) -> LockResult:
     Checks (in order):
       1. Regime: sector must be in leaderboard above allocation floor
       2. VIX: must be below threshold
-      3. Market trend: SPY's last completed close must not be under its 50-day average (2026-12-16)
+      3. Market trend: SPY's last completed close must not be under its 50-day average (2026-12-16); a book
+         with l1_eligibility_market_trend_size above 0 passes instead, and buys that share of a position (R226 a)
       4. Macro events: must not be within blackout window of FOMC/CPI/NFP
     The earnings rules follow as L2 RISK's own step (l2_risk.earnings_lock, phase 4a 2026-11-28).
 
@@ -78,7 +81,8 @@ def evaluate(ticker: str, sector: str, cfg: dict) -> LockResult:
         ticker: Stock ticker symbol
         sector: Apex sector name
         cfg:    Config dict (demo_config or live_config) — supplies
-                l1_eligibility_vix_max, l1_eligibility_macro_event_days
+                l1_eligibility_vix_max, l1_eligibility_macro_event_days, l1_eligibility_regime_on,
+                l1_eligibility_market_trend_size, sectors_opened
 
     Returns:
         LockResult with lock_id=1
@@ -93,7 +97,7 @@ def evaluate(ticker: str, sector: str, cfg: dict) -> LockResult:
 
 def _evaluate(ticker: str, sector: str, cfg: dict, states: dict[str, str]) -> LockResult:
     # ── 0. Structural exclusion — before any market-state check ──────────────
-    if sector in EXCLUDED_SECTORS:
+    if sector in EXCLUDED_SECTORS and sector not in cfg["sectors_opened"]:      # demo opens two of them (R220 b)
         return LockResult.fail(
             lock_id=LOCK_ID,
             reason=f"Sector '{sector}' excluded from entry: {EXCLUDED_SECTORS[sector]}",
@@ -106,6 +110,10 @@ def _evaluate(ticker: str, sector: str, cfg: dict, states: dict[str, str]) -> Lo
         )
 
     # ── A. Regime eligibility ─────────────────────────────────────────────────
+    if not cfg["l1_eligibility_regime_on"]:
+        states["regime"] = PASS
+        return _market(sector, cfg, states, {"regime_layer": "off"}, f"Sector '{sector}' is open; no regime layer in this book",
+                       {"regime_layer": "off", "sector": sector})
     regime_result = _get_regime_result()
 
     if regime_result is None:
@@ -160,7 +168,25 @@ def _evaluate(ticker: str, sector: str, cfg: dict, states: dict[str, str]) -> Lo
         )
 
     states["regime"] = PASS
+    return _market(
+        sector, cfg, states, {"regime_available": True, "adjusted_score": adjusted_score},
+        f"Sector '{sector}' qualifies — adjusted score {adjusted_score:.3f} (rank #{rank}, allocation {allocation:.1%})",
+        {
+            "regime_available": True,
+            "sector":           sector,
+            "adjusted_score":   adjusted_score,
+            "allocation":       allocation,
+            "rank":             rank,
+            "entry_threshold":  ALLOCATION_ENTRY_THRESHOLD,
+            "exit_threshold":   ALLOCATION_EXIT_THRESHOLD,
+            "regime_leader":    regime_result.leader,
+            "regime_date":      regime_result.date,
+        })
 
+
+def _market(sector: str, cfg: dict, states: dict[str, str], seen: dict, reason: str, passed: dict) -> LockResult:
+    """The market's own conditions, the same for every sector: VIX, SPY's trend, the macro calendar. `seen` goes with a stop,
+    `reason` and `passed` with a pass: what the sector's part above found, or that it did not run."""
     # ── B. Macro filter ───────────────────────────────────────────────────────
     l1_eligibility_vix_max     = cfg["l1_eligibility_vix_max"]                 # the book's file, no default (R150 b)
     l1_eligibility_macro_pre_event_penalty = cfg["l1_eligibility_macro_pre_event_penalty"]
@@ -172,8 +198,7 @@ def _evaluate(ticker: str, sector: str, cfg: dict, states: dict[str, str]) -> Lo
             lock_id=LOCK_ID,
             reason=f"VIX={vix:.1f} >= threshold {l1_eligibility_vix_max}",
             data={
-                "regime_available": True,
-                "adjusted_score":   adjusted_score,
+                **seen,
                 "fail_type":        "vix",
                 "vix":              vix,
             },
@@ -184,8 +209,12 @@ def _evaluate(ticker: str, sector: str, cfg: dict, states: dict[str, str]) -> Lo
     # Market trend (Niclas 2026-12-16, "A på alla, bara spy"): no new entry while the market falls. Every rule passed
     # on GD, LMT and HII 12-11 with SPY 6.2 % under its 50-day average; the locks judge the ticker, none the market.
     # Fail closed: an unreadable SPY stops the entry with its cause (a money-path input, R090 a), never a pass.
+    # A book with a size above 0 buys that share of a position instead (R226 a, Niclas 2026-12-23): the stop cost 1.4 % a
+    # year and lowered no fall (vault 2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md, cell G).
     trend = _get_market_trend()
-    if trend is None or trend["close"] < trend["sma"]:
+    under = trend is not None and trend["close"] < trend["sma"]
+    size = cfg["l1_eligibility_market_trend_size"]
+    if trend is None or (under and not size):
         reason = (f"Market trend unreadable: {MARKET_TREND_TICKER} daily closes not available — failing closed"
                   if trend is None else
                   f"Market falling: {MARKET_TREND_TICKER} {trend['close']:.2f} on {trend['date']} under its "
@@ -194,8 +223,7 @@ def _evaluate(ticker: str, sector: str, cfg: dict, states: dict[str, str]) -> Lo
             lock_id=LOCK_ID,
             reason=reason,
             data={
-                "regime_available": True,
-                "adjusted_score":   adjusted_score,
+                **seen,
                 "fail_type":        "market_trend",
                 "market_trend":     trend,
                 "vix":              vix,
@@ -210,8 +238,7 @@ def _evaluate(ticker: str, sector: str, cfg: dict, states: dict[str, str]) -> Lo
             lock_id=LOCK_ID,
             reason=f"Macro event blackout: {event_desc}",
             data={
-                "regime_available": True,
-                "adjusted_score":   adjusted_score,
+                **seen,
                 "fail_type":        "macro_event",
                 "event":            event_desc,
                 "vix":              vix,
@@ -227,33 +254,18 @@ def _evaluate(ticker: str, sector: str, cfg: dict, states: dict[str, str]) -> Lo
         }
 
     # ── Pass ──────────────────────────────────────────────────────────────────
-    logger.debug(
-        f"L1 ELIGIBILITY [{ticker}] PASS — sector={sector} "
-        f"adj={adjusted_score:.3f} alloc={allocation:.1%} rank={rank}"
-        + (f" VIX={vix:.1f}" if vix else "")
-    )
+    logger.debug(f"L1 ELIGIBILITY PASS — {reason}" + (f" VIX={vix:.1f}" if vix else ""))
 
     return LockResult.pass_(
         lock_id=LOCK_ID,
         score=1.0,
-        reason=(
-            f"Sector '{sector}' qualifies — "
-            f"adjusted score {adjusted_score:.3f} "
-            f"(rank #{rank}, allocation {allocation:.1%})"
-        ),
+        reason=reason,
         data={
-            "regime_available": True,
-            "sector":           sector,
-            "adjusted_score":   adjusted_score,
-            "allocation":       allocation,
-            "rank":             rank,
-            "entry_threshold":  ALLOCATION_ENTRY_THRESHOLD,
-            "exit_threshold":   ALLOCATION_EXIT_THRESHOLD,
+            **passed,
             **macro_penalty_data,
-            "regime_leader":    regime_result.leader,
-            "regime_date":      regime_result.date,
             "vix":              vix,
             "market_trend":     trend,
+            **({"market_trend_size": size} if under else {}),
         },
     )
 

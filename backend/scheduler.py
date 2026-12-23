@@ -227,14 +227,19 @@ def run_live_gate_candidates() -> None:
 
 
 def _snapshot_sectors(signals: list[dict]) -> None:
-    """Aggregate signals into per-sector snapshots and persist."""
+    """Aggregate signals into per-sector snapshots and persist: the shared sectors only. The snapshots are what the regime
+    layer, its transitions and live's sector state read, whole history and all, so a sector demo alone has opened leaves no
+    row here (R220 b). Its names' scores stand in signals and ticker_history."""
     from collections import defaultdict
     from datetime import datetime, timezone
 
+    from backend.ticker_config import tradable_sectors
+    shared = tradable_sectors()
     ts = datetime.now(timezone.utc).isoformat()
     buckets: dict[str, list] = defaultdict(list)
     for s in signals:
-        buckets[s["sector"]].append(s)
+        if s["sector"] in shared:
+            buckets[s["sector"]].append(s)
 
     snapshots = []
     for sector, rows in buckets.items():

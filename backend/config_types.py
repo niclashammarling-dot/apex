@@ -10,6 +10,9 @@ non-empty string; None is refused for every key. A null is "no value" to the rea
 saved null halts the book's entries with a CRITICAL: the settings form marked the profit-lock fields nullable and
 sent null when they were cleared. The exit code reads a falsy trigger or trail as profit lock off, so the form now
 sends 0 for a cleared nullable field.
+
+`sectors_opened` is a list, and what stands in it matters: a name the closed list does not hold would open nothing and say
+nothing, so it is refused (R220 b, 2026-12-23).
 """
 import math
 
@@ -38,5 +41,10 @@ def refuse_wrong_types(current: dict, updates: dict, keys) -> None:
             ok = type(new) is type(old)
         if not ok:
             bad.append(f"{k}={new!r} (stored {old!r})")
+    if "sectors_opened" in keys and isinstance(updates.get("sectors_opened"), list):
+        from backend.config import EXCLUDED_SECTORS
+        unknown = [s for s in updates["sectors_opened"] if s not in EXCLUDED_SECTORS]
+        if unknown:
+            bad.append(f"sectors_opened={unknown!r}: not among the closed sectors {sorted(EXCLUDED_SECTORS)}")
     if bad:
         raise ConfigTypeError("refused, wrong kind of value: " + "; ".join(bad))

@@ -80,6 +80,42 @@ Return ONLY valid JSON with exactly these keys:
   "reasoning": "one or two sentences"
 }"""
 
+# A book without the regime layer (R225 a): the four places above that speak of the layer say what is true there. An
+# instruction that names a rule which did not act makes Claude reason from nothing (vault 2026-12-22-apex-r225-demo-without-
+# the-regime-layer-scope.md, item 4).
+_WITHOUT_THE_LAYER = (
+    ("L1 eligibility (market and sector state,\nthe macro-event calendar)", "L1 eligibility (the state of the market,\nthe macro-event calendar)"),
+    ("the cap execution enforces for this sector today (dynamic: the flat base risk_limits.max_sector_exposure weighted by sector "
+     "score, trend duration and regime allocation; sector_cap_source says whether the dynamic value or the flat fallback applies).",
+     "the cap execution enforces, the same for every sector."),
+    ("Do NOT factor regime_bayes_allocation, regime_bayes_posterior, regime_bayes_adjusted_score, regime_bayes_qualified, "
+     "regime_bayes_rank, or any Bayesian allocation field into your size. The regime allocation has already acted upstream: Lock 1 "
+     "admits only sectors with allocation > 0, which is why this ticker reached you. After this gate the system rescales your size by "
+     "this ticker's signal score relative to the other trades queued in its sector this cycle, and weights the sector cap by the "
+     "allocation. Your sizing is pure portfolio risk management.",
+     "No sector is preferred in this book: every open sector may enter, and nothing about the sector's strength is given to you. After "
+     "this gate the system halves your size while SPY is under its 50-day average, and changes it for no other reason. Your sizing is "
+     "pure portfolio risk management."),
+    ("market_leader, the rotation fields and the regime_bayes fields all derive from the same sector scores, so agreement among them "
+     "is one piece of evidence, not three; independent confirmation comes only from sentiment and positioning.\n\n", ""),
+)
+
+
+def _replaced(text: str, pairs) -> str:
+    for old, new in pairs:
+        if text.count(old) != 1:
+            raise ValueError(f"the instruction changed under its variant: {old[:60]!r} stands {text.count(old)} times")
+        text = text.replace(old, new)
+    return text
+
+
+SYSTEM_PROMPT_NO_LAYER = _replaced(SYSTEM_PROMPT, _WITHOUT_THE_LAYER)
+
+
+def instruction(payload: dict) -> str:
+    """The instruction that is true for the book that asks (chain.build_base_context marks one without the regime layer)."""
+    return SYSTEM_PROMPT_NO_LAYER if payload.get("regime_layer") == "off" else SYSTEM_PROMPT
+
 
 def evaluate(
     ticker:         str,
@@ -230,7 +266,7 @@ def _call_anthropic(payload: dict, model: str) -> tuple[str, object, str | None]
     response = client.messages.create(
         model      = model,
         max_tokens = L6_REVIEW_MAX_TOKENS,
-        system     = SYSTEM_PROMPT,
+        system     = instruction(payload),
         messages   = [{"role": "user", "content": json.dumps(payload, indent=2, default=str)}],
     )
     return response.content[0].text.strip(), response.usage, getattr(response, "stop_reason", None)

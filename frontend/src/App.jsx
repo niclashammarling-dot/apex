@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, Component } from "react";
 import ApexTerminal      from "./components/ApexTerminal.jsx";
 import M4ResetTab        from "./components/M4ResetTab.jsx";
-import { CONFIG_LABELS } from "./configLabels.js";
+import { CONFIG_LABELS, NOT_PROMOTED } from "./configLabels.js";
 
 // ── Modal / overlay CSS only ──────────────────────────────────────────────────
 const CSS = `
@@ -230,10 +230,10 @@ function buildSECTORS(sectors) {
     trendBySector[meta.code]   = s.trend ?? "flat";
   });
   return Object.entries(SECTOR_META)
-    .filter(([, meta]) => !meta.excluded)
+    .filter(([, meta]) => !meta.excluded || tickersBySector[meta.code])      // a closed sector is scored only when demo opens it (R220 b)
     .map(([, meta]) => ({
       code:      meta.code,
-      name:      meta.displayName,
+      name:      meta.excluded ? `${meta.displayName}, demo only` : meta.displayName,
       etf:       meta.etf,
       tickers:   tickersBySector[meta.code] || [],
       avgSignal: scoresBySector[meta.code] ?? null,
@@ -470,7 +470,34 @@ const SETTINGS_FIELDS = [
     hint: "Prevents gate from re-evaluating same ticker within this many hours." },
   { key: "l2_risk_sector_cap_max",  label: "Max Sector Exposure",   step: 0.05, min: 0.05, max: 1,
     hint: "Maximum fraction of total account value in a single sector." },
+  { key: "l1_eligibility_regime_on", label: "Regime Layer", kind: "switch",
+    hint: "Off: every open sector may enter, the sector cap is flat, no size by the score within a sector, no lower bar for the watchlist, and no exit when a sector leaves the board (R225)." },
+  { key: "l1_eligibility_market_trend_size", label: "Size Under SPY's Average", step: 0.1, min: 0, max: 1,
+    hint: "The share of a position bought while SPY is under its 50-day average. 0 stops new entries (R226)." },
+  { key: "sectors_opened", label: "Closed Sectors Opened", kind: "sectors",
+    hint: "The closed sectors this book may buy all the same (R220)." },
 ];
+const CLOSED_SECTORS = Object.keys(SECTOR_META).filter(s => SECTOR_META[s].excluded);
+
+// The two fields that are not a number: a rule that is on or off, and the closed sectors a book opens.
+export function SettingsChoice({ field, value, onChange }) {
+  if (field.kind === "switch") return (
+    <select className="settings-input" aria-label={field.label} value={value ? "on" : "off"} onChange={e => onChange(e.target.value === "on")}>
+      <option value="on">on</option><option value="off">off</option>
+    </select>
+  );
+  const open = value || [];
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px" }}>
+      {CLOSED_SECTORS.map(s => (
+        <label key={s} style={{ fontSize: 11, color: "var(--text-2)" }}>
+          <input type="checkbox" checked={open.includes(s)}
+                 onChange={e => onChange(e.target.checked ? [...open, s].sort() : open.filter(x => x !== s))} /> {SECTOR_META[s].displayName}
+        </label>
+      ))}
+    </div>
+  );
+}
 
 function SectorThresholds({ fallback }) {
   const [open,       setOpen]       = React.useState(false);
@@ -554,7 +581,7 @@ function SettingsCol({ title, config, accentColor, onSave, locks }) {
               {lockLabel(locks, f.key, f.label)}
               {f.hint && <span style={{ marginLeft: 6, opacity: 0.5, fontSize: 9, fontStyle: "italic" }} title={f.hint}>?</span>}
             </div>
-            <input
+            {f.kind ? <SettingsChoice field={f} value={vals[f.key]} onChange={v => setVals(p => ({ ...p, [f.key]: v }))} /> : <input
               className="settings-input" type="number"
               step={f.step} min={f.min} max={f.max}
               value={val}
@@ -570,7 +597,7 @@ function SettingsCol({ title, config, accentColor, onSave, locks }) {
                 ...(isNullable && !isEnabled ? { opacity: 0.35 } : {}),
                 ...(borderColor ? { borderColor, boxShadow: `0 0 0 1px ${borderColor}` } : {}),
               }}
-            />
+            />}
             {(isCrit || isWarn) && f.warnMsg && (
               <div style={{ fontSize: 10, color: borderColor, marginTop: 3, fontWeight: 600 }}>⚠ {f.warnMsg(val)}</div>
             )}
@@ -683,7 +710,7 @@ function PromoteModal({ config, locks, onConfirm, onCancel }) {
         <table className="modal-table">
           <thead><tr><th>Setting</th><th>Demo (source)</th><th>Live (after promote)</th></tr></thead>
           <tbody>
-            {Object.keys(CONFIG_LABELS).map(key => {
+            {Object.keys(CONFIG_LABELS).filter(key => !NOT_PROMOTED.has(key)).map(key => {
               const liveVal = live?.[key], demoVal = demo?.[key];
               const changed = liveVal !== demoVal;
               return (

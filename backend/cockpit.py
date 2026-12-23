@@ -7,9 +7,11 @@ Every part that cannot be read is given as {"error": cause}, never as an empty o
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
+NY = ZoneInfo("America/New_York")
 REPO = Path(__file__).resolve().parent.parent
 NIGHT = REPO / "audit" / "state" / "latest.json"
 BOOK_NAMES = ("demo", "live")
@@ -165,6 +167,38 @@ def figures(rows: list[dict]) -> dict:
             "profit_factor": gain / loss if loss > 0 else None}
 
 
+# Demo's series since its three changes together (R225 a, R226 a, R220 b): the day of its first session, and the mark its
+# purchases are read against after `after` sessions, demo's less live's, by where SPY stood at the start. Positions carry no
+# mark: a build that did not take holds as many in one case of three. Vault 2026-12-23-apex-demo-from-monday-the-three-changes-
+# together-preregistration.md; no month is read in which VIX closed both books throughout.
+SERIES = {"since": "2026-12-28", "after": 21, "more_than_live": {"under": 13, "over": 7}}
+
+
+def series(now: datetime) -> dict | None:
+    """What each book has bought and holds since demo's series began, beside the mark; None before its first session."""
+    from backend.db import get_db
+    from backend.market_calendar import count_sessions
+    since, today_ = date.fromisoformat(SERIES["since"]), now.astimezone(NY).date()
+    if today_ < since:
+        return None
+    conn = get_db()
+    try:
+        def count(sql: str) -> int:
+            return conn.execute(sql, (SERIES["since"],)).fetchone()[0]
+        books = {b: {"bought": count(f"SELECT COUNT(*) FROM {t} WHERE timestamp >= ?"),
+                     "holds": conn.execute(f"SELECT COUNT(*) FROM {t} WHERE exited_at IS NULL").fetchone()[0]}
+                 for b, t in (("demo", "trades"), ("live", "live_trades"))}
+        # Live keeps the stop, so its first session's rows say on which side of the average SPY stood.
+        first = conn.execute("SELECT MIN(substr(timestamp, 1, 10)) FROM live_gate_history WHERE timestamp >= ?", (SERIES["since"],)).fetchone()[0]
+        under = first and conn.execute("SELECT COUNT(*) FROM live_gate_history WHERE substr(timestamp, 1, 10) = ? AND stop_code = "
+                                       "'FILTERED_L1_ELIGIBILITY_MARKET_TREND'", (first,)).fetchone()[0] > 0
+    finally:
+        conn.close()
+    side = None if first is None else "under" if under else "over"
+    return {**SERIES, "sessions": count_sessions(since - timedelta(days=1), today_), "books": books, "spy_at_start": side,
+            "mark": SERIES["more_than_live"].get(side)}
+
+
 def challenger() -> dict:
     """Demo against live over the same days: since live's sample began, and since demo's newest change; and every key the
     two differ on, with why and since when (data/config_book_differences.json, held to the files by its test)."""
@@ -224,4 +258,5 @@ def status(now: datetime) -> dict:
 def summary(now: datetime | None = None) -> dict:
     now = now or datetime.now(UTC)
     return {"as_of": now.isoformat(), "status": _part(status, now), "challenger": _part(challenger),
+            "series": _part(series, now),
             "books": {b: {"risk": _part(risk, b), "today": _part(today, b, now)} for b in BOOK_NAMES}}

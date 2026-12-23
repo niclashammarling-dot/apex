@@ -343,6 +343,7 @@ def build_base_context(
     # runner), falling back to the flat base as execution does (2026-10-17).
     _caps       = wallet_ctx.get("dynamic_caps") or {}
     _sector     = signal.get("sector", "")
+    _layer      = cfg["l1_eligibility_regime_on"]
     ctx: dict[str, Any] = {
         # Not the number of open positions, nor its limit (R177 a, Niclas 2026-12-04: "En modell som får se en siffra
         # kommer att resonera om den"): L2's overflow decides the count, and the runners read it from wallet_ctx.
@@ -353,7 +354,7 @@ def build_base_context(
         "risk_limits": {
             "starting_balance":    starting_balance,
             "sector_cap":          _caps.get(_sector, cfg["l2_risk_sector_cap_max"]),
-            "sector_cap_source":   "dynamic" if _sector in _caps else "flat_fallback",
+            "sector_cap_source":   "flat" if not _layer else "dynamic" if _sector in _caps else "flat_fallback",
             "max_sector_exposure": cfg["l2_risk_sector_cap_max"],
             "max_position_size":   cfg["max_position_size"],
             "daily_loss_cap":      cfg["l0_portfolio_loss_cap_max"],
@@ -362,6 +363,11 @@ def build_base_context(
     }
     if mode_label is not None:
         ctx["mode"] = mode_label
+    if not _layer:
+        # The book runs without the regime layer (R225 a): what the layer says about sectors is not told, since none of it
+        # acted, and the instruction Claude gets says so (l6_review.instruction).
+        ctx["regime_layer"] = "off"
+        sector_regime = rotation_scores = regime_bayes_result = None
 
     if sector_regime and sector_regime.get("available"):
         sector_detail = sector_regime.get("sectors", {}).get(signal["sector"], {})
@@ -378,7 +384,7 @@ def build_base_context(
 
     try:
         from backend.sector_transitions import get_rotation_forecast
-        forecast = get_rotation_forecast()
+        forecast = get_rotation_forecast() if _layer else {}
         if forecast.get("available"):
             next_prob = next(
                 (item["probability"] for item in forecast.get("likely_next", [])

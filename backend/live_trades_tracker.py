@@ -878,11 +878,20 @@ def check_live_regime_exits() -> list[dict]:
 
     Mirrors wallet.check_regime_exits() for live trades.
     Cancels the Alpaca bracket order and closes at market before recording the exit.
+    Not run while the book has the regime layer off (R225 a's switch; on in live). A file that cannot be read is no
+    ruling to stop selling, so the exit runs then as it did before the switch.
     """
     if not LIVE_ENABLED:
         return []
 
     from datetime import date
+
+    from backend.live_config import LiveConfigUnavailable, get_live_config
+    try:
+        if not get_live_config()["l1_eligibility_regime_on"]:
+            return []
+    except LiveConfigUnavailable:
+        pass
 
     from backend.regime.regime_bayes import TICKER_RECOVERY_DAYS
     from backend.scheduler import _get_regime_bayes
