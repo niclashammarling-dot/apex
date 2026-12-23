@@ -680,15 +680,19 @@ def _check_exits(
 
 # ── Data helpers ──────────────────────────────────────────────────────────────
 
-def _download_all(tickers: list[str], start: date, end: date) -> pd.DataFrame:
+def _download_all(tickers: list[str], start: date, end: date, repair: bool = False) -> pd.DataFrame:
     """
-    Download OHLCV data for all tickers over the requested date range.
+    Download OHLCV data for all tickers over the requested date range. A range that reaches into the quarter no test may read is
+    refused (backend/backtest/unread.py), but for `repair`: a missing snapshot rebuilt, which chooses nothing.
     Results are cached to disk (Parquet) keyed by tickers + date range so
     repeated backtest runs skip the network entirely. Cache lives in data/backtest_cache/.
     """
     import hashlib
     from pathlib import Path
 
+    from backend.backtest import unread
+    if not repair:
+        unread.refuse(end, "the backtest's period")
     cache_dir = Path(__file__).parent.parent.parent / "data" / "backtest_cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
 

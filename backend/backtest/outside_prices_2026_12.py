@@ -31,6 +31,7 @@ from backend.backtest import direction_2026_12 as dr
 from backend.backtest import odds_2026_12 as od
 from backend.backtest import package_2026_12 as pk
 from backend.backtest import real_book_2026_12 as rb
+from backend.backtest import unread
 from backend.backtest import wider_history_2026_12 as wh
 
 WHY = "raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md"
@@ -61,7 +62,7 @@ _SHARED: dict = {}
 def fetch(outdir: Path, get=None) -> pd.DataFrame:
     """The files as published, one column a series, on their own days."""
     def plain(name: str) -> bytes:
-        with urllib.request.urlopen(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={name}&cosd={FROM}", timeout=60) as r:
+        with urllib.request.urlopen(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={name}&cosd={FROM}&coed={unread.until()}", timeout=60) as r:
             return r.read()
     get = get or plain
     out = {}

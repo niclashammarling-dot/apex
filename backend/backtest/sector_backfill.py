@@ -50,7 +50,7 @@ def backfill_sector_snapshots(start_date: str, end_date: str) -> int:
 
     # 130-day lookback buffer mirrors backtest engine (needed for MA50 + MACD warmup)
     lookback_start = start - timedelta(days=130)
-    raw_data = _download_all(all_tickers, lookback_start, end)
+    raw_data = _download_all(all_tickers, lookback_start, end, repair=True)
     if raw_data.empty:
         raise RuntimeError("Failed to download historical data for backfill")
 

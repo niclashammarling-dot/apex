@@ -34,6 +34,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
+from backend.backtest import unread
 from backend.regime.regime_bayes import (
     ALLOCATION_ENTRY_THRESHOLD,
     ALLOCATION_EXIT_THRESHOLD,
@@ -85,7 +86,7 @@ def load_etf_prices(sectors_cfg: dict, force_refresh: bool = False) -> pd.DataFr
 
     print(f"Downloading ETF prices: {', '.join(etfs)} …")
     import yfinance as yf
-    raw = yf.download(etfs, start="2021-01-01", auto_adjust=True, progress=False)
+    raw = yf.download(etfs, start="2021-01-01", end=(date.fromisoformat(unread.until()) + timedelta(days=1)).isoformat(), auto_adjust=True, progress=False)
     if "Close" in raw.columns.get_level_values(0):
         df = raw["Close"].dropna(how="all")
     else:

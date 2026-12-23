@@ -33,6 +33,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
+from backend.backtest import unread
 from backend.backtest import wider_history_2026_12 as wh
 from backend.backtest.exit_rules import STOP_SLIP_GAP_PCT, STOP_SLIP_INTRADAY_PCT
 
@@ -235,6 +236,7 @@ def _keys() -> dict:
 
 def _page(symbol: str, start: str, end: str, token: str | None, headers: dict, pace: Pace) -> dict:
     """One page of five-minute bars; a full minute's rest and a new try on a refusal for pace or a broken line."""
+    unread.refuse(end, f"{symbol}'s five-minute bars")
     q = {"timeframe": "5Min", "start": start, "end": end, "limit": 10000, "adjustment": "all", "feed": "sip"}
     if token:
         q["page_token"] = token

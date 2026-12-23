@@ -279,8 +279,10 @@ NOISE_FLOOR = {
     "kept_sigma": 2.9,
     "discarded": [0] * 20,
     "roster": {"n_tickers": 103, "hash": "6fa09571"},   # scripts/noise_floor_runs.py roster(); not in the key
-    "objective_hash": "7e07714e",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14, 2026-12-15 x2, 2026-12-20, 2026-12-23 (below)
+    "objective_hash": "d8aaa67f",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14, 2026-12-15 x2, 2026-12-20, 2026-12-23 x2 (below)
 }
+# Re-keyed 2026-12-23 a second time without a re-measurement (7e07714e -> d8aaa67f): engine_fast._download_all asks unread.refuse()
+# first (R231 a: no test reads prices from 2026-12-28 on before 2027-03-29). It raises or does nothing, and no run it lets through differs.
 # Re-keyed 2026-12-23 without a re-measurement (544c137f -> 7e07714e): engine_fast gained S23's add_to_held, None by default
 # (PRODUCTION_GAP row 44), and counts its places in names instead of trades, which are the same number while no name is held
 # twice. The optimizer never sets it. Measured: 35 synthetic runs (five price draws; defaults, the golden's arguments, two and

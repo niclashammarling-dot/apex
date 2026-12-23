@@ -33,6 +33,8 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
+from backend.backtest import unread
+
 REPO = Path(__file__).resolve().parents[2]
 
 # GICS sub-industry → APEX sector, read before the GICS sector (the Transportation industry group's sub-industries,
@@ -298,7 +300,8 @@ def main(argv: list[str] | None = None, client=None, sectors: dict | None = None
     cons = [r for k, f in SOURCES.items() for r in parse_constituents((outdir / "raw" / f).read_text(), k)]
     symbols = sorted({c["symbol"] for c in cons} | set(universe_map(sectors)) | {v["etf"] for v in sectors.values()})
     now = datetime.now(timezone.utc)
-    bars, failed = fetch_bars(client, symbols, now - timedelta(days=3 * 366 + 60), now - timedelta(minutes=16))
+    last = min(now - timedelta(minutes=16), datetime.fromisoformat(f"{unread.until()}T23:59:00+00:00"))      # which names to add is a choice too
+    bars, failed = fetch_bars(client, symbols, now - timedelta(days=3 * 366 + 60), last)
     if a.as_of:
         as_of = date.fromisoformat(a.as_of)
     else:

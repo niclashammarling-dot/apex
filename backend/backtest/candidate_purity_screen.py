@@ -20,9 +20,13 @@ Usage:
 """
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import pandas as pd
 import yfinance as yf
 from loguru import logger
+
+from backend.backtest import unread
 
 # (ticker, target_sector, benchmark_etf) — benchmark is the sector's own ETF,
 # not SPY. Cybersecurity uses CIBR as an interim proxy even though the sector
@@ -66,6 +70,7 @@ def run() -> list[dict]:
     raw = yf.download(
         tickers,
         start=LOOKBACK_START,
+        end=(date.fromisoformat(unread.until()) + timedelta(days=1)).isoformat(),
         auto_adjust=True,
         progress=False,
         threads=True,

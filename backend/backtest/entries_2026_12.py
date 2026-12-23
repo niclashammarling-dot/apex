@@ -40,6 +40,7 @@ from backend.backtest import lock_path_2026_12 as lp
 from backend.backtest import odds_2026_12 as od
 from backend.backtest import package_2026_12 as pk
 from backend.backtest import real_book_2026_12 as rb
+from backend.backtest import unread
 from backend.backtest import wider_history_2026_12 as wh
 from backend.backtest.exit_rules import STOP_SLIP_INTRADAY_PCT
 
@@ -145,7 +146,7 @@ def run_trades(outdir: Path, s30: Path, workers: int, log) -> None:
 def page(symbol: str, token: str | None, headers: dict, pace: lp.Pace) -> dict:
     """One page of a name's half-hour bars since 2016 (Alpaca, read only). A page holds the minutes of about nineteen sessions whatever
     the bar's length or the number of names (measured 2026-12-23), which is why family E reads every EVERY-th name."""
-    q = {"timeframe": "30Min", "start": lp.FIRST, "limit": 10000, "adjustment": "all", "feed": "sip"}
+    q = {"timeframe": "30Min", "start": lp.FIRST, "end": unread.until(), "limit": 10000, "adjustment": "all", "feed": "sip"}
     if token:
         q["page_token"] = token
     url = f"https://data.alpaca.markets/v2/stocks/{urllib.parse.quote(symbol)}/bars?{urllib.parse.urlencode(q)}"

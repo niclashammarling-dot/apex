@@ -33,6 +33,7 @@ from backend.backtest import lock_path_2026_12 as lp
 from backend.backtest import odds_2026_12 as od
 from backend.backtest import package_2026_12 as pk
 from backend.backtest import real_book_2026_12 as rb
+from backend.backtest import unread
 from backend.backtest import wider_history_2026_12 as wh
 
 WHY = "raw/notes/2026-12/2026-12-23-apex-s29-the-rules-read-once-on-the-index-as-it-was-preregistration.md"
@@ -87,7 +88,7 @@ def outside(rows: list[tuple[str, frozenset[str]]], roster: set[str]) -> list[st
 def _bars(symbol: str, headers: dict, pace: lp.Pace) -> list[dict]:
     out, token = [], None
     while True:
-        q = {"timeframe": "1Day", "start": lp.FIRST, "limit": 10000, "adjustment": "all", "feed": "sip", **({"page_token": token} if token else {})}
+        q = {"timeframe": "1Day", "start": lp.FIRST, "end": unread.until(), "limit": 10000, "adjustment": "all", "feed": "sip", **({"page_token": token} if token else {})}
         url = f"https://data.alpaca.markets/v2/stocks/{urllib.parse.quote(symbol)}/bars?{urllib.parse.urlencode(q)}"
         for attempt in range(5):
             pace.wait()
