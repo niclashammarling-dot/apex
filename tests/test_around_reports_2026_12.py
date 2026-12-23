@@ -123,6 +123,15 @@ def test_selling_before_is_read_trade_by_trade_with_both_tails():
     assert r["sold before"]["worst twentieth"] > r["as they went"]["worst twentieth"] and r["of all trades"] == pytest.approx(0.2, abs=0.02) and abs(r["gain a trade"]) < 0.003
 
 
+def test_the_two_rules_in_shadow_are_read_against_the_names_in_neither():
+    d = _table(0.0)
+    d["k"], d["next"] = 0, d["real in"].clip(lower=1)                                            # sessions and days one and the same here
+    d["pnl"] -= np.where(d["next"] <= 2, 0.02, 0.0)
+    r = a.the_rules(d)
+    assert r["bought in the last two sessions before"]["gain a trade"] == pytest.approx(-0.02, abs=0.005) and r["bought in the last two sessions before"]["odds of 100"] == 0
+    assert abs(r["bought 3 to 14 days before"]["gain a trade"]) < 0.004 and r["the others"]["n"] < r["names and days"]
+
+
 def test_the_fetch_and_the_read_are_two_commands(tmp_path, monkeypatch, capsys):
     (tmp_path / "ix").mkdir()
     (tmp_path / "ix" / "current.csv").write_text("Symbol,CIK\nN00,7\nZZZ,9\n")
@@ -141,4 +150,6 @@ def test_the_fetch_and_the_read_are_two_commands(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(a, "with_reactions", lambda d, close, spy, days: d)
     monkeypatch.setattr(a.archive, "producer", lambda *x, **k: {"commit": "x"})
     assert a.main(common) == 0 and set(json.loads((tmp_path / "around_reports.json").read_text())) == {"producer", "the index outside our list", "our own list"}
+    monkeypatch.setattr(a, "the_rules", lambda d: {"n": len(d)})
+    assert a.main([*common, "--rules"]) == 0 and json.loads((tmp_path / "earnings_rules.json").read_text())["our own list"] == {"n": len(t)}
     assert a.closes_of(pd.DataFrame({"A": [0.1, np.nan, 0.1]}))["A"].tolist()[0] == pytest.approx(1.1)

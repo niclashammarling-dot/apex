@@ -2,6 +2,7 @@
 
     venv/bin/python -u -m backend.backtest.around_reports_2026_12 OUTDIR --ours S30DIR --index INDEXDIR --reports REPORTS.json --fetch
     venv/bin/python -m backend.backtest.around_reports_2026_12 OUTDIR --ours S30DIR --index INDEXDIR --reports REPORTS.json    # around_reports.json
+    venv/bin/python -m backend.backtest.around_reports_2026_12 OUTDIR --ours S30DIR --index INDEXDIR --reports REPORTS.json --rules    # earnings_rules.json
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-23-apex-s3-the-days-around-a-report-as-trades-preregistration.md.
 A report is an 8-K with item 2.02 by the minute the SEC received it (data.sec.gov, one question a company and one more where its list is
@@ -201,6 +202,16 @@ def of_list(d: pd.DataFrame) -> dict:
             "beside: before, price's looks taken out": without_price(d, soon), "how far off the expected day is, in days": {"the middle": float(off.median()), "nine of ten within": float(off.quantile(0.9))}}
 
 
+def the_rules(d: pd.DataFrame) -> dict:
+    """Asked after the read (2026-12-23): the two rules both books record and stop nothing by. The blackout, nothing bought in the last two
+    sessions before the reaction; the penalty, three to fourteen days before the report. Against the names that stand in neither."""
+    ahead = d["next"] - d["k"]
+    last, soon = ahead.between(1, 2), near(d, "real in")
+    free = ~last & ~soon
+    return {"names and days": len(d), "bought in the last two sessions before": against(d, last, free, 2), "bought 3 to 14 days before": against(d, soon & ~last, free, 2),
+            "the others": {"a trade": float(d.loc[free, "pnl"].mean()), **od.tail(d.loc[free, "pnl"].to_numpy(float))}}
+
+
 def closes_of(moves: pd.DataFrame) -> pd.DataFrame:
     return (1 + moves.fillna(0)).cumprod().where(moves.notna())
 
@@ -212,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--index", type=Path, required=True, help="the index's folder, with them")
     ap.add_argument("--reports", type=Path, required=True, help="the earnings cell's reports of our own list")
     ap.add_argument("--fetch", action="store_true", help="ask the SEC for the companies that are not stored")
+    ap.add_argument("--rules", action="store_true", help="the blackout and the penalty both books keep in shadow")
     a = ap.parse_args(argv)
     days, index = sessions(), ia.table(a.index, a.ours)[0]
     if a.fetch:
@@ -224,9 +236,9 @@ def main(argv: list[str] | None = None) -> int:
     bars = pd.read_parquet(a.index / "bars.parquet", columns=["ticker", "date", "Close"]).pivot(index="date", columns="ticker", values="Close")
     moves = dr.one_series([pd.read_parquet(a.ours / f"moves_{w}.parquet") for w in wh.RUNS])
     lists = {"the index outside our list": (index, events_of(a.outdir / "filings", days), bars), "our own list": (dr.table(a.ours)[0], ours_of(a.reports, days), closes_of(moves))}
-    out = {k: of_list(with_reactions(around(t, e, days), c, spy, days)) for k, (t, e, c) in lists.items()}
-    archive.write(a.outdir / "around_reports.json", out, why=WHY)
-    print("around_reports.json written")
+    name, one = ("earnings_rules.json", the_rules) if a.rules else ("around_reports.json", of_list)
+    archive.write(a.outdir / name, {k: one(with_reactions(around(t, e, days), c, spy, days)) for k, (t, e, c) in lists.items()}, why=WHY)
+    print(f"{name} written")
     return 0
 
 
