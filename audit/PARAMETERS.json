@@ -3697,6 +3697,65 @@
       "tier": "ops",
       "source": "Asked after the read of 2026-12-23: what the book asks a day (1.15 purchases, one name in four let through), and three and nine times that. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/depth_2026_12.py::ARMS": {
+      "value": {
+        "one in eight": 0.129,
+        "as on Saturday": 0.258,
+        "one in two": 0.5,
+        "every name": 1.0
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: the chance that the locks after the order let a name through; 0.258 is the other reads' (wide_2026_12.OTHER_LOCKS). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/depth_2026_12.py::PLACES": {
+      "value": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          6,
+          10
+        ],
+        [
+          11,
+          20
+        ],
+        [
+          21,
+          40
+        ],
+        [
+          41,
+          80
+        ]
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: the places the look made by hand had. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/depth_2026_12.py::TOP": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: the names that carry the order's worth. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
