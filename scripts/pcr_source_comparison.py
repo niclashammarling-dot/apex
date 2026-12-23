@@ -106,6 +106,22 @@ def timing(yf: pd.DataFrame, al: pd.DataFrame, seen: pd.DataFrame, sessions: lis
             "without Mondays": float((late[day != "Monday"] == 1).mean())}
 
 
+def same_contracts(yf: pd.DataFrame, al: pd.DataFrame, sessions: list[str]) -> dict:
+    """Not registered, read after the verdict (2026-12-23): which session's open interest is yfinance's? Its figure of a day beside Alpaca's
+    dated one, two and three sessions before that day, on the same two expiries: how often the calls and the puts are the very same number."""
+    at = {d: k for k, d in enumerate(sessions)}
+    y, keys = yf[yf["date"].between(FIRST, LAST)], ["ticker", "expiry_1", "expiry_2"]
+    a = al.sort_values("date").drop_duplicates([*keys, "oi_date"])[[*keys, "oi_date", "pcr", "call_oi", "put_oi"]]
+    out = {}
+    for n in (1, 2, 3):
+        m = y.assign(oi_date=y["date"].map(lambda d, n=n: sessions[at[d] - n])).merge(a, on=[*keys, "oi_date"], suffixes=("", " alpaca"))
+        ok = m[~m["pcr"].isin(NO_RATIO) & ~m["pcr alpaca"].isin(NO_RATIO)]
+        apart = (ok["pcr alpaca"] / ok["pcr"] - 1).abs()
+        out[f"{n} before"] = {"ticker-days": len(m), "the very same numbers": float(((m["call_oi"] == m["call_oi alpaca"]) & (m["put_oi"] == m["put_oi alpaca"])).mean()) if len(m) else None,
+                              "median difference of the ratio": float(apart.median()) if len(ok) else None, "within one per cent": float((apart <= 0.01).mean()) if len(ok) else None}
+    return out
+
+
 def compare(yf: pd.DataFrame, al: pd.DataFrame, seen: pd.DataFrame, sessions: list[str]) -> dict:
     from backend.gate.l5_positioning import PCR_THRESHOLD
     table, pooled = lines(yf[yf["is_dislocation"] == 0])
@@ -126,6 +142,7 @@ def compare(yf: pd.DataFrame, al: pd.DataFrame, seen: pd.DataFrame, sessions: li
     apart = {b: abs(r["decided alike"] - pairs[p1]["books"][b]["decided alike"]) for b, r in rows.items()}
     return {"sessions": [FIRST, LAST, SESSIONS], "timing": when, "the pairings that count": counts, "pairings": pairs,
             "yfinance's own change, the median ticker": float(own.median()), "L5's own rows": rows, "L5's rows against the collector's": apart,
+            "exploratory, whose session is yfinance's": same_contracts(yf, al, sessions),
             "says little near the line": [b for b in BOOKS if pairs[p1]["books"][b]["near the line"] < HALF_OF[b]],
             "switch": all(pairs[k]["holds"] for k in counts) and max(apart.values(), default=0.0) <= APART}
 

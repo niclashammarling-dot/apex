@@ -23,11 +23,11 @@ def _rows(late=1, apart=0.0, seed=1):
     for k, d in enumerate(DAYS[2:], 2):
         for t in NAMES:
             c, q = calls[t, DAYS[k - 1]], puts[t, DAYS[k - 1]]
-            yf.append((t, d, q / c, c, q, 0))
+            yf.append((t, d, q / c, c, q, 0, "2027-01-15", "2027-02-19"))
             c, q = calls[t, DAYS[k - late]], puts[t, DAYS[k - late]]
-            al.append((t, d, DAYS[k - late], q / c * (1 + apart), c, q, 0))
-    return (pd.DataFrame(yf, columns=["ticker", "date", "pcr", "call_oi", "put_oi", "is_dislocation"]),
-            pd.DataFrame(al, columns=["ticker", "date", "oi_date", "pcr", "call_oi", "put_oi", "is_dislocation"]))
+            al.append((t, d, DAYS[k - late], q / c * (1 + apart), c, q, 0, "2027-01-15", "2027-02-19"))
+    return (pd.DataFrame(yf, columns=["ticker", "date", "pcr", "call_oi", "put_oi", "is_dislocation", "expiry_1", "expiry_2"]),
+            pd.DataFrame(al, columns=["ticker", "date", "oi_date", "pcr", "call_oi", "put_oi", "is_dislocation", "expiry_1", "expiry_2"]))
 
 
 def _seen(yf, book="live", wrong=0):
@@ -53,6 +53,13 @@ def test_a_late_source_must_hold_on_both_pairings_and_its_age_is_told():
     # two sessions late, the open interest two sessions before the run is the figure read in that very run
     assert len(a) == len(b) == 240 and (a["alpaca"] == b["alpaca"]).all() and (b["read"] == b["date"]).all()
     assert list(r["timing"]["the same a weekday"]) == ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] and r["timing"]["the same a weekday"]["Thursday"]["sessions"] == 3
+
+
+def test_whose_session_a_figure_is_shows_where_the_numbers_are_the_same():
+    yf, al = _rows(late=2)
+    r = p.same_contracts(yf, al, DAYS)
+    assert r["1 before"]["the very same numbers"] == 1.0 and r["1 before"]["ticker-days"] == 19 * 12          # the last day's own is not read yet
+    assert r["2 before"]["the very same numbers"] == 0.0 and r["2 before"]["median difference of the ratio"] > 0 and r["3 before"]["ticker-days"] == 19 * 12
 
 
 def test_ratios_further_apart_than_the_sources_own_change_do_not_switch():
