@@ -85,24 +85,24 @@ def test_the_hour_is_read_against_the_day_s_mean_and_a_day_with_a_hole_is_left_o
     assert len(r) == 1 and r[0]["date"] == "2024-01-03" and r[0]["10:00"] > 0.009 and r[0]["11:00"] < 0 and r[0]["the close"] < 0
 
 
-def test_the_fetch_reads_every_page_and_saves_each_year(tmp_path, monkeypatch):
+def test_the_fetch_reads_every_page_of_a_name_and_nothing_twice(tmp_path, monkeypatch):
     import json
-    (tmp_path / "runs_IS.json").write_text(json.dumps({"ticker_sector": {"BRK-B": "Financials"}}))
+    (tmp_path / "runs_IS.json").write_text(json.dumps({"ticker_sector": {"BRK-B": "Financials", "NEW": "Technology"}}))
     monkeypatch.setattr(en.archive, "producer", lambda why: {"commit": "x"})
     monkeypatch.setattr(en.lp, "_keys", dict)
     half, asked = [f"{h:02d}:{m:02d}" for h in range(9, 16) for m in (0, 30)][1:], []
 
-    def get(symbols, start, end, token, headers, pace):
-        asked.append((symbols, start[:7], token))
-        day = f"{start[:8]}03"
+    def get(symbol, token, headers, pace):
+        asked.append((symbol, token))
+        if symbol == "NEW":
+            return {"bars": None, "next_page_token": None}
         part = half[:6] if token is None else half[6:]
-        return {"bars": {"BRK.B": [_bar(day, t, 100.0, 100.0) for t in part]}, "next_page_token": "2" if token is None else None}
-    en.run_fetch(tmp_path, tmp_path, lambda m: None, get)
-    h = pd.read_parquet(tmp_path / "hours_2016.parquet")
-    assert asked[:2] == [(["BRK.B"], "2016-01", None), (["BRK.B"], "2016-01", "2")] and list(h["ticker"]) == ["BRK-B", "BRK-B"]
-    n = len(asked)
-    en.run_fetch(tmp_path, tmp_path, lambda m: None, get)
-    assert len(asked) == n                                                                               # nothing is fetched twice
+        return {"bars": [_bar("2016-01-05", t, 100.0, 100.0) for t in part], "next_page_token": "2" if token is None else None}
+    en.run_fetch(tmp_path, tmp_path, 1, lambda m: None, get)
+    assert asked == [("BRK.B", None), ("BRK.B", "2"), ("NEW", None)]
+    assert list(pd.read_parquet(tmp_path / "hours_BRK-B.parquet")["ticker"]) == ["BRK-B"] and len(pd.read_parquet(tmp_path / "hours_NEW.parquet")) == 0
+    en.run_fetch(tmp_path, tmp_path, 1, lambda m: None, get)
+    assert len(asked) == 3
 
 
 def test_the_fallen_winners_come_first_and_each_half_keeps_its_order():

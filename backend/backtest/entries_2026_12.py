@@ -24,6 +24,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from itertools import pairwise
 from pathlib import Path
@@ -140,12 +141,13 @@ def run_trades(outdir: Path, s30: Path, workers: int, log) -> None:
 
 # ── family E: the hour ────────────────────────────────────────────────────────
 
-def page(symbols: list[str], start: str, end: str, token: str | None, headers: dict, pace: lp.Pace) -> dict:
-    """One page of half-hour bars for many names (Alpaca, read only)."""
-    q = {"symbols": ",".join(symbols), "timeframe": "30Min", "start": start, "end": end, "limit": 10000, "adjustment": "all", "feed": "sip"}
+def page(symbol: str, token: str | None, headers: dict, pace: lp.Pace) -> dict:
+    """One page of a name's half-hour bars since 2016 (Alpaca, read only). One name a call: a call for many names gives a tenth of the
+    bars (measured 2026-12-23: 983 calls for one year of the roster)."""
+    q = {"timeframe": "30Min", "start": lp.FIRST, "limit": 10000, "adjustment": "all", "feed": "sip"}
     if token:
         q["page_token"] = token
-    url = f"https://data.alpaca.markets/v2/stocks/bars?{urllib.parse.urlencode(q)}"
+    url = f"https://data.alpaca.markets/v2/stocks/{urllib.parse.quote(symbol)}/bars?{urllib.parse.urlencode(q)}"
     for attempt in range(5):
         pace.wait()
         try:
@@ -176,30 +178,29 @@ def hours_of(bars: list[dict]) -> list[dict]:
     return out
 
 
-def run_fetch(outdir: Path, s30: Path, log, get=page) -> None:
+def run_fetch(outdir: Path, s30: Path, threads: int, log, get=page) -> None:
     raw = json.loads((s30 / "runs_IS.json").read_text())
-    names = sorted(raw["ticker_sector"])
     headers, pace = lp._keys(), lp.Pace(lp.CALLS_A_MINUTE)
-    started = archive.producer(WHY)
-    for year in range(int(lp.FIRST[:4]), int(max(wh.RUNS["IS"])[:4]) + 1):
-        path = outdir / f"hours_{year}.parquet"
+    (outdir / "hours.json").write_text(json.dumps(archive.producer(WHY)))
+
+    def one(name: str) -> tuple[str, int]:
+        path = outdir / f"hours_{name}.parquet"
         if path.exists():
-            continue
-        rows, calls = [], 0
-        for half in ((f"{year}-01-01", f"{year}-07-01"), (f"{year}-07-01", f"{year + 1}-01-01")):
-            token, held = None, {}
-            while True:
-                d = get([n.replace("-", ".") for n in names], f"{half[0]}T00:00:00Z", f"{half[1]}T00:00:00Z", token, headers, pace)
-                calls += 1
-                for s, bars in (d.get("bars") or {}).items():
-                    held.setdefault(s, []).extend(bars)
-                token = d.get("next_page_token")
-                if token is None:
-                    break
-            rows += [{"ticker": s.replace(".", "-"), **r} for s, bars in held.items() for r in hours_of(bars)]
-        pd.DataFrame(rows).to_parquet(path, index=False)
-        path.with_suffix(".json").write_text(json.dumps(started))
-        log(f"{year}: {len(rows)} names and days in {calls} calls")
+            return name, 0
+        bars, token = [], None
+        while True:
+            d = get(name.replace("-", "."), token, headers, pace)
+            bars += d.get("bars") or []
+            token = d.get("next_page_token")
+            if token is None:
+                break
+        rows = [{"ticker": name, **r} for r in hours_of(bars)]
+        pd.DataFrame(rows, columns=["ticker", "date", *HOURS, CLOSE]).to_parquet(path, index=False)
+        return name, len(rows)
+    with ThreadPoolExecutor(threads) as pool:
+        for n, (name, days) in enumerate(pool.map(one, sorted(raw["ticker_sector"])), 1):
+            if n % 20 == 0 or not days:
+                log(f"{n} names; {name}: {days} days")
 
 
 # ── A and C in the whole book ─────────────────────────────────────────────────
@@ -415,7 +416,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.trades:
         run_trades(a.outdir, a.s30, a.workers, log)
     if a.fetch:
-        run_fetch(a.outdir, a.s30, log)
+        run_fetch(a.outdir, a.s30, a.workers, log)
     if a.books:
         run_books(a.outdir, a.s30, a.workers, log)
     if a.read:
