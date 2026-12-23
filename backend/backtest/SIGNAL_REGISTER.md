@@ -23,14 +23,17 @@ cases behind each are in vault `raw/notes/2026-12/2026-12-23-apex-how-a-question
    and what is expected. The note is pushed, then the code, then the run on a clean tree, and it is read once.
 2. **The material:** trades by demo's own exits on our own list since 2001 (`direction_2026_12.py`); the index as it was since 2017, the
    names that left it included (`index_as_it_was_2026_12.py`); real minutes where a day's bar cannot tell what came first
-   (`lock_path_2026_12.py`, `entries_2026_12.py`).
+   (`lock_path_2026_12.py`, `entries_2026_12.py`). Neither table holds a day with VIX at 30 or over, when neither book buys: a question about
+   those days needs them made (`old_rules_2026_12.py --high`).
 3. **The whole book, as full as the real one:** a candidate gets past with one chance, set so that the book holds as many positions as live
    did on the same days, in five draws or more (`real_book_2026_12.py`). The reference is the book the change goes into, every lock counted.
 4. **Odds and risk** (`odds_2026_12.py`): of a hundred, alone and after the looks taken together; at an equal swing, so that a book that
    only bets more is not called better; the gain a year, the one draw in twenty at the lower end, the worst fall, the windows ahead.
 5. **What our own list says of level is not a forecast** (0.65 % a trade on it, 0.36 on the index the same years): differences are quoted,
    and a find on it is read once on the index.
-6. **A choice is never judged on what it was chosen from:** it stands beside chance choices of the same kind (S37's eight sets of three).
+6. **A choice is never judged on what it was chosen from:** it stands beside chance choices of the same kind (S37's eight sets of three). And a
+   find is asked on data it was not found on before it goes into a book, where there is any: checks on its own data cannot tell (S4 held through
+   all of them at 98 of 100; S38 asked it on other names and other months, 36).
 7. **The quarter that begins after Christmas is read by no test before 2027-03-29,** and then once (`unread.py` refuses its prices; R231 a; vault INDEX "APEX the promotion of demo's new form to live").
 8. **An answer changes something** (R223 a): sure or probable with the brake through goes into demo at once, from
    `data/config_book_differences.json` by `scripts/demo_apply.py`; a refuted or silent one is written down here all the same. A result's
