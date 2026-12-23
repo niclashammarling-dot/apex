@@ -140,7 +140,7 @@
       "in": "2026-12-26",
       "key": "l3_score_threshold_on",
       "demo": false,
-      "why": "S29, R230 a (Niclas 2026-12-23: \"230: a därför att vi gjort grundläggande tester som visar riktning\"): no score is too low; the book asks down an order of its own, the score chosen on earlier years, until its places are taken. Goes in with L5's price checks silent or not at all",
+      "why": "S29, R230 a (Niclas 2026-12-23: \"230: a därför att vi gjort grundläggande tester som visar riktning\"): no score is too low; the book asks down an order of its own, the score chosen on earlier years, until its places are taken. Goes in with L5's price checks silent or not at all. With no bar the sector fund's penalty has nothing to bite on, and that is right: what it saw turns with the list (read 2026-12-23, S2)",
       "test": "raw/notes/2026-12/2026-12-23-apex-s29-the-entries-with-l5s-price-group-standing-preregistration.md § Result",
       "commit": "b241c3e",
       "answer": "probable",
