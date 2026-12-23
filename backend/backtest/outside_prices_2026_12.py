@@ -37,14 +37,14 @@ WHY = "raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what
 FROM = "1995-01-01"
 RATE, CURVE, SPREAD, DOLLAR, OIL = "rate", "curve", "spread", "dollar", "oil"
 SERIES = {RATE: ["DGS10"], CURVE: ["T10Y2Y"], SPREAD: ["BAA10Y"], DOLLAR: ["DTWEXM", "DTWEXBGS"], OIL: ["DCOILWTICO"]}
-LATE = {RATE: 2, CURVE: 2, SPREAD: 2, DOLLAR: 7, OIL: 7}                  # sessions after its day a figure is used
+LATE = {"rate": 2, "curve": 2, "spread": 2, "dollar": 7, "oil": 7}                # sessions after its day a figure is used
 OVER, OWN_SPREAD, YEAR = 63, 756, 252
 SPLICE = "2006-01-02"                                                     # the broad dollar's first day; the major currencies' index before
 #                       rate curve spread dollar oil
-SIGNS = {"Energy": (1, 1, -1, -1, 1), "Materials": (1, 1, -1, -1, 1), "Industrials": (1, 1, -1, -1, 0), "Financials": (1, 1, -1, 0, 0),
-         "Technology": (-1, 0, -1, -1, 0), "Semiconductors": (-1, 0, -1, -1, 0), "Communication": (-1, 0, -1, -1, 0),
-         "ConsumerDisc": (0, 1, -1, 1, -1), "ConsumerStaples": (-1, -1, 1, -1, -1), "Utilities": (-1, -1, 1, 0, 0), "RealEstate": (-1, 0, -1, 0, 0),
-         "Healthcare": (0, -1, 1, 0, 0), "Transportation": (1, 1, -1, 0, -1), "Homebuilders": (-1, 0, -1, 0, 0), "Defense": (0, 0, 1, 0, 0)}
+SIGNS = {"Energy": [1, 1, -1, -1, 1], "Materials": [1, 1, -1, -1, 1], "Industrials": [1, 1, -1, -1, 0], "Financials": [1, 1, -1, 0, 0],
+         "Technology": [-1, 0, -1, -1, 0], "Semiconductors": [-1, 0, -1, -1, 0], "Communication": [-1, 0, -1, -1, 0],
+         "ConsumerDisc": [0, 1, -1, 1, -1], "ConsumerStaples": [-1, -1, 1, -1, -1], "Utilities": [-1, -1, 1, 0, 0], "RealEstate": [-1, 0, -1, 0, 0],
+         "Healthcare": [0, -1, 1, 0, 0], "Transportation": [1, 1, -1, 0, -1], "Homebuilders": [-1, 0, -1, 0, 0], "Defense": [0, 0, 1, 0, 0]}
 RIDGE = 0.1                                                               # of the days fitted
 THIRD = 1 / 3
 FEWEST = 3                                                                # names a sector needs on a day

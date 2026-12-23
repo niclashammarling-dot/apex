@@ -2714,27 +2714,6 @@
       "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md § What it may see: sessions after its day a figure is used. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
     },
-    "backend/backtest/outside_prices_2026_12.py::OVER": {
-      "value": 63,
-      "kind": "structural",
-      "tier": "ops",
-      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md: sessions a change is taken over. Research script, no live gate, size or exit reads it.",
-      "date": "2026-12-23"
-    },
-    "backend/backtest/outside_prices_2026_12.py::OWN_SPREAD": {
-      "value": 756,
-      "kind": "structural",
-      "tier": "ops",
-      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md: sessions of its own spread a change is divided by. Research script, no live gate, size or exit reads it.",
-      "date": "2026-12-23"
-    },
-    "backend/backtest/outside_prices_2026_12.py::YEAR": {
-      "value": 252,
-      "kind": "structural",
-      "tier": "ops",
-      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md: the credit spread's own mean. Research script, no live gate, size or exit reads it.",
-      "date": "2026-12-23"
-    },
     "backend/backtest/outside_prices_2026_12.py::SIGNS": {
       "value": {
         "Energy": [
