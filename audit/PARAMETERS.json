@@ -4205,6 +4205,75 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: days ahead of a report. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/quality_2026_12.py::A_YEAR": {
+      "value": [
+        350,
+        380
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s6-quality-does-a-sound-company-make-a-better-trade-preregistration.md: days a year's figure spans. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quality_2026_12.py::SO_FAR": {
+      "value": [
+        80,
+        290
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s6-quality-does-a-sound-company-make-a-better-trade-preregistration.md: days the year so far spans. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quality_2026_12.py::NEAR": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s6-quality-does-a-sound-company-make-a-better-trade-preregistration.md: days two dates may differ and be the same quarter's. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quality_2026_12.py::LATE": {
+      "value": 120,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s6-quality-does-a-sound-company-make-a-better-trade-preregistration.md: days after its end a period is first told of. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quality_2026_12.py::OLD": {
+      "value": 200,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s6-quality-does-a-sound-company-make-a-better-trade-preregistration.md: days after its end a figure is no longer known. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quality_2026_12.py::AT_LEAST": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s6-quality-does-a-sound-company-make-a-better-trade-preregistration.md: of the three measures. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quality_2026_12.py::LOOKS": {
+      "value": 4,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s6-quality-does-a-sound-company-make-a-better-trade-preregistration.md: the looks that decide. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quality_2026_12.py::SECTOR_NAMES": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s6-quality-does-a-sound-company-make-a-better-trade-preregistration.md: names a sector needs on a day. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quality_2026_12.py::PAUSE": {
+      "value": 0.3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s6-quality-does-a-sound-company-make-a-better-trade-preregistration.md: seconds between two questions to the SEC. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
