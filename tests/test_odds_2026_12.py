@@ -55,3 +55,13 @@ def test_the_odds_of_a_trade_fall_with_the_looks_taken():
 def test_the_losing_side():
     r = od.tail(np.r_[np.full(60, 0.05), np.full(35, -0.04), np.full(5, -0.10)])
     assert r == {"n": 100, "losers of 100": 40, "a loser": pytest.approx((35 * -0.04 + 5 * -0.10) / 40), "worst twentieth": pytest.approx(-0.10)}
+
+
+def test_a_book_against_itself_is_never_ahead_whatever_it_is_scaled_by():
+    """At an equal swing a book that only bets more is the same book; the rounding left 30 to 100 of 100 "ahead" (S36, 2026-12-23)."""
+    y = np.random.default_rng(7).normal(0.0015, 0.008, 600)
+    days = [str(np.datetime64("2001-01-01") + k) for k in range(600)]
+    runs = {"w": [{"arm": a, "draw": 1, "days": days, "returns": (k * y).tolist()} for a, k in (("base", 1.0), ("more", 1.5), ("same", 1.0))]}
+    assert od.of_books(runs, "more", "base")["the same at an equal swing"] == 0 and od.of_books(runs, "more", "base")["odds of 100 a year is better"] > 80
+    r = od.of_books(runs, "same", "base")
+    assert (r["odds of 100 a year is better"], r["the same at an equal swing"]) == (0, 0)

@@ -20,6 +20,7 @@ from backend.backtest import wider_history_2026_12 as wh
 YEAR = 252
 AHEAD_AFTER = {"6 months": 6, "12 months": 12, "36 months": 36}
 LOWER = 5                       # the lower end is the draw that one in twenty falls under
+SAME = 1e-9                     # a lead a year no larger than this is one book against itself, rounded: it is never "ahead"
 
 
 def of_trades(cell: dict, looked_at: int = 1) -> dict:
@@ -65,7 +66,7 @@ def of_books(runs: dict[str, list[dict]], arm: str, base: str) -> dict:
     falls = {w: [float(np.mean([pm.max_drawdown(pd.Series(r["returns"])) for r in rows if r["arm"] == side])) for side in (arm, base)] for w, rows in runs.items()}
     worst = max(falls, key=lambda w: falls[w][0] - falls[w][1])
     by_month = pd.Series(lead).groupby(months).sum()
-    return {"odds of 100 a year is better": round(100 * float((drawn > 0).mean())), "the same at an equal swing": round(100 * float((level > 0).mean())),
+    return {"odds of 100 a year is better": round(100 * float((drawn > SAME).mean())), "the same at an equal swing": round(100 * float((level > SAME).mean())),
             "gain a year": float(lead.mean() * YEAR), "gain a year at an equal swing": float(even.mean() * YEAR), "lower end a year": float(np.percentile(drawn, LOWER)),
             "windows ahead": int(sum(g["lead"].mean() > 0 for _, g in d.groupby("window"))), "windows": len(runs),
             "leads after": {k: round(100 * float((_drawn(lead, months, n) > 0).mean())) for k, n in AHEAD_AFTER.items()},
