@@ -2902,6 +2902,98 @@
       "tier": "ops",
       "source": "The runner's workers, gate_runner._MAX_WORKERS: one round of questions in a book without a bar. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Sessions a year; the looks of S30 (direction_2026_12). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::MONTH": {
+      "value": 21,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Sessions a month; the last month left out of a year's rise, as in S30's looks. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::SEASON": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S30's own stretch for the swing (VOL_DAYS). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::OWN_FALL": {
+      "value": -0.05,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S34 A2, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::DROP": {
+      "value": -0.05,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S34 A3, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::LIST": {
+      "value": 100,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S34 B, pre-registered 2026-12-23: about as many names as the roster holds. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::OWN_TRADES": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S34 B5: a quarter's name-days before a name's own record says anything; a judgment. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::CHOSEN": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S34 A, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::CAPS": {
+      "value": [
+        0.1,
+        0.12,
+        0.2,
+        0.25
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S34 D, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::SMALL_YEAR": {
+      "value": 40,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Two months of sessions before a year counts as ahead or behind; a judgment. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::LOST": {
+      "value": [
+        0.2,
+        0.3
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S34 D, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/names_2026_12.py::THIRD": {
+      "value": 0.3333333333333333,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S34 A4, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
