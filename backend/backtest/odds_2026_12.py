@@ -77,5 +77,5 @@ def of_books(runs: dict[str, list[dict]], arm: str, base: str) -> dict:
 def tail(pnl: np.ndarray, share: float = 0.05) -> dict:
     """What the losing side looks like: how many trades lose, what a loser costs, and the mean of the worst twentieth."""
     x = np.sort(np.asarray(pnl, float))
-    k = max(1, int(round(len(x) * share)))
+    k = max(1, round(len(x) * share))
     return {"n": len(x), "losers of 100": round(100 * float((x < 0).mean())), "a loser": float(x[x < 0].mean()) if (x < 0).any() else 0.0, "worst twentieth": float(x[:k].mean())}

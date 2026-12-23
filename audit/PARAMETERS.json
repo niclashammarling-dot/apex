@@ -2662,6 +2662,44 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-22-apex-s29-earning-without-choosing-the-day-scope.md § The package test: the exits the evening of 2026-12-22 chose for each window from the six others (apex-battery/evening-2026-12-22/package_chosen.json, conditions_2026_12.choose). Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/entries_2026_12.py::CHUNK": {
+      "value": 1500,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md: signals a worker takes at a time. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/entries_2026_12.py::FEWEST": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md: names each side of a day needs before the day is read. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/entries_2026_12.py::RESTS": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md family D: sessions an order under the price stands. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/entries_2026_12.py::THIRD": {
+      "value": 0.3333333333333333,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md family A: the day's names in thirds. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/entries_2026_12.py::UNDER": {
+      "value": {
+        "1 % under": 0.01,
+        "2 % under": 0.02
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md family D: how far under the signal's close the order rests. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
