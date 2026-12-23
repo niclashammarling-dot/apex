@@ -22,6 +22,7 @@ import yfinance as yf
 from loguru import logger
 
 from backend.config import EXIT_CHECK_INTERVAL
+from backend.data.daily_bars import whole
 from backend.market_calendar import NY
 from backend.db import (
     close_trade,
@@ -490,7 +491,7 @@ def _daily_realized_loss() -> float:
 def _ticker_consecutive_down_days(ticker: str, n: int) -> bool:
     """Return True if ticker has closed down for n consecutive trading days."""
     try:
-        hist = yf.Ticker(ticker).history(period=f"{n + 5}d")
+        hist = whole(yf.Ticker(ticker).history(period=f"{n + 5}d"), ticker).bars
         if hist.empty or len(hist) < n + 1:
             return False
         returns = hist["Close"].pct_change().dropna().values

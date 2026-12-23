@@ -360,6 +360,9 @@ def _get_market_trend() -> dict | None:
         data = yf.download(MARKET_TREND_TICKER, period="6mo", interval="1d", progress=False, auto_adjust=True,
                            threads=False)
         closes = data["Close"].squeeze() if not data.empty else None
+        if closes is not None:                       # yesterday left out at Yahoo would judge the market by the day before (2026-12-23)
+            from backend.data.daily_bars import whole
+            closes = whole(closes.to_frame("Close"), MARKET_TREND_TICKER).bars["Close"]
         value = market_trend_from_closes(closes, _market_today()) if closes is not None else None
     except Exception as e:
         logger.warning(f"L1 ELIGIBILITY: market trend fetch failed — {e}")

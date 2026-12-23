@@ -405,6 +405,13 @@ def _eod_inputs(target: date, live: bool):
     if raw_data is None or raw_data.empty:
         logger.error(f"EOD regime: raw data download returned nothing for {target} — aborting")
         return None
+    # A session Yahoo leaves out is laid in from Alpaca (2026-12-23); the update reads the last row, so without the target's own
+    # bar it would count the session before twice. More than a tenth still lacking is no input.
+    from backend.data.daily_bars import whole_download
+    raw_data, left = whole_download(raw_data, through=target)
+    if len(left) > len(all_symbols) // 10:
+        logger.error(f"EOD regime: a finished session lacks its close for {len(left)} of {len(all_symbols)} names to {target} — aborting")
+        return None
 
     sector_snapshots = get_latest_sector_scores(
         as_of=None if live else _eod_cutoff_utc(target)

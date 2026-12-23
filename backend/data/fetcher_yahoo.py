@@ -9,6 +9,7 @@ import yfinance as yf
 from loguru import logger
 
 from backend.config import SPY_TICKER
+from backend.data.daily_bars import whole
 from backend.db import get_rolling_win_rate
 from backend.regime.regime_bayes import load_regime_state
 from backend.signals import (
@@ -40,7 +41,7 @@ def _spy_data() -> dict:
       return_20d    — 20-day price return (for relative-strength scoring)
     """
     try:
-        df = yf.Ticker(SPY_TICKER).history(period="70d", auto_adjust=True)
+        df = whole(yf.Ticker(SPY_TICKER).history(period="70d", auto_adjust=True), SPY_TICKER).bars
         if df.empty or len(df) < 50:
             return {"regime": 0.0, "return_20d": 0.0}
         close  = df["Close"].dropna()
@@ -64,11 +65,12 @@ def _etf_regime(etf_ticker: str) -> float:
     1.0 = ETF in uptrend (no penalty), 0.85 = ETF in downtrend (15% score penalty).
     """
     try:
-        df = yf.Ticker(etf_ticker).history(period="30d", auto_adjust=True)
-        if df.empty or len(df) < 20:
+        df = whole(yf.Ticker(etf_ticker).history(period="30d", auto_adjust=True), etf_ticker).bars
+        close = df["Close"].dropna() if not df.empty else df       # an empty last close read as under the average for every sector (2026-12-23, 14:15)
+        if len(close) < 20:
             return 1.0
-        price = float(df["Close"].iloc[-1])
-        ma20  = float(df["Close"].rolling(20).mean().iloc[-1])
+        price = float(close.iloc[-1])
+        ma20  = float(close.rolling(20).mean().iloc[-1])
         mult  = 1.0 if price >= ma20 else 0.85
         logger.debug(f"{etf_ticker} ETF regime: {'up' if mult == 1.0 else 'down'} (price={price:.2f}, MA20={ma20:.2f})")
         return mult
@@ -92,7 +94,8 @@ def _score_ticker(
     regime_state: str = "neutral",
 ) -> dict | None:
     try:
-        df = yf.Ticker(symbol).history(period="90d", auto_adjust=True)
+        series = whole(yf.Ticker(symbol).history(period="90d", auto_adjust=True), symbol)
+        df = series.bars
         # Need 55 bars: MA50(50) + a few extra to avoid edge NaNs
         if df.empty or len(df) < 55:
             rows = len(df)
@@ -161,6 +164,8 @@ def _score_ticker(
         return {
             "timestamp":         poll_ts or datetime.now(timezone.utc).isoformat(),
             "bar_date":          last_bar.date().isoformat(),
+            "bars_put_back":     series.put_back,         # finished sessions Yahoo had no close for, laid in from Alpaca (2026-12-23)
+            "bars_lacking":      series.lacking,          # and those neither gave: the score is reckoned without them
             "ticker":            symbol,
             "sector":            sector,
             # momentum
@@ -218,4 +223,8 @@ def fetch_all_sectors() -> list[dict]:
             )
             if row:
                 all_signals.append(row)
+    lacked = [r for r in all_signals if r.get("bars_put_back") or r.get("bars_lacking")]
+    if lacked:
+        logger.warning(f"poll: {len(lacked)} of {len(all_signals)} series lacked a finished session at Yahoo; "
+                       f"{sum(not r.get('bars_lacking') for r in lacked)} made whole from Alpaca")
     return all_signals

@@ -1542,6 +1542,59 @@ def check99(now: datetime | None = None, since: str | None = None) -> None:
          f"distinct ticker-reports, {len(cand_days)} candidate-days")
 
 
+C114_MAX_LACKING = 0.10     # share of a poll's names that may lack a session (one halted name is no hole in the source)
+
+
+def check114(day: date | None = None) -> None:
+    """
+    CHECK 114 — every score of the day was reckoned on a series with every finished session in it.
+
+    Found 2026-12-23: Yahoo had no close for 2026-12-22 on any of 107 names and funds, yfinance dropped the row without a word, and both
+    books' scores were reckoned from Monday straight to Wednesday. It had happened on 7 of 156 days since April (49 of 2,264 polls,
+    scripts/price_sources.py missing). Since then backend/data/daily_bars.py lays the session in from Alpaca, and each stored score
+    carries how many were laid in and how many still lack (signals.bars_put_back, bars_lacking). Reads the latest session's polls:
+
+      WARNING  a poll where more than C114_MAX_LACKING of the names still lack a session (Yahoo left it out and Alpaca did not give it):
+               the scores and demo's order stand on a series with a hole
+      WARNING  the session's scores carry no count: the writer stopped recording it (absence is not a whole series)
+      INFO     polls read, and where a session was laid in, on how many
+    SKIPPED without apex.db; idle without a session's poll.
+    """
+    from zoneinfo import ZoneInfo
+    name, where = "every finished session is in the day's series", "backend/data/daily_bars.py:whole"
+    db = REPO / "data/apex.db"
+    if not require_data_file(114, name, db):
+        return
+    try:
+        conn = _ro(db)
+        try:
+            newest = conn.execute("SELECT MAX(timestamp) FROM signals").fetchone()[0]
+            day = day or (datetime.fromisoformat(newest).astimezone(ZoneInfo("America/New_York")).date() if newest else None)
+            start = datetime(day.year, day.month, day.day, 9, 30, tzinfo=ZoneInfo("America/New_York")).astimezone(timezone.utc) if day else None
+            rows = conn.execute("SELECT timestamp, COUNT(*), COUNT(bars_lacking), SUM(bars_lacking > 0), SUM(bars_put_back > 0) FROM signals "
+                                "WHERE timestamp >= ? AND timestamp < ? GROUP BY timestamp ORDER BY timestamp",
+                                (start.isoformat(), (start + timedelta(hours=7)).isoformat())).fetchall() if day else []
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        flag(114, name, "WARNING", "data/apex.db:signals", f"CHECK 114 did not evaluate: {e}")
+        return
+    if not rows:
+        nothing_to_judge(114, name, "data/apex.db:signals", f"no poll in a session on {day}")
+        return
+    if not sum(r[2] for r in rows):
+        flag(114, name, "WARNING", "backend/db.py:insert_signal", f"{day}: none of {sum(r[1] for r in rows)} scores says whether its series lacked a session")
+        return
+    holes = [r for r in rows if (r[3] or 0) / r[1] > C114_MAX_LACKING]
+    if holes:
+        worst = max(holes, key=lambda r: r[3])
+        flag(114, name, "WARNING", where, f"{day}: {len(holes)} of {len(rows)} polls scored names on a series without a finished session, at most "
+             f"{worst[3]} of {worst[1]} names: Yahoo left it out and Alpaca did not give it (the cause is in backend.log, 'daily bars')")
+    laid = [r for r in rows if r[4]]
+    flag(114, name, "INFO", where, f"{day}: {len(rows)} polls; " + (f"a session Yahoo left out was laid in from Alpaca in {len(laid)} of them, on at most "
+         f"{max(r[4] for r in laid)} names" if laid else "Yahoo's series held every finished session"))
+
+
 def run() -> None:
     check14()
     check15()
@@ -1561,3 +1614,4 @@ def run() -> None:
     check89()
     check95()
     check99()
+    check114()

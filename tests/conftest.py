@@ -408,6 +408,21 @@ def _never_reach_yahoo(request):
 
 
 @pytest.fixture(autouse=True)
+def _no_bars_from_alpaca(monkeypatch):
+    """Every reader of a daily series asks Alpaca for a session the series lacks (backend/data/daily_bars.py, 2026-12-23), and a test's
+    made-up series lacks many. Without a client the question fails as it does when Alpaca is down: the series stays as the test made it.
+    tests/test_daily_bars.py hands in its own answers."""
+    from backend.data import daily_bars
+
+    def _none():
+        raise RuntimeError("no Alpaca in tests")
+    monkeypatch.setattr(daily_bars, "_client", _none)
+    daily_bars.forget()
+    yield
+    daily_bars.forget()
+
+
+@pytest.fixture(autouse=True)
 def _demo_data_preflight_offline(monkeypatch):
     """The demo gate's data pre-flight (gate_runner._data_reachable, 2026-11-14) opens a stdlib socket to Yahoo, below
     the curl_cffi guard above. Yahoo hosts answer as reachable without a connection, so the real function runs in

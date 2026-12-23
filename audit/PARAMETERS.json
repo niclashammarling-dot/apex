@@ -3134,6 +3134,20 @@
       "tier": "ops",
       "source": "S37 C, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "audit/checks_data.py::C114_MAX_LACKING": {
+      "value": 0.1,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Set 2026-12-23: one halted name in a poll is no hole in the source, and the fault it guards took 107 of 107 names; the same share as the order's download and the regime's evening run refuse at.",
+      "date": "2026-12-23"
+    },
+    "backend/data/daily_bars.py::RETRY_S": {
+      "value": 600,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Set 2026-12-23: under the 15 minutes between two polls, so each poll asks once; long enough that the hundred series of one poll do not each wait for a source that is down.",
+      "date": "2026-12-23"
     }
   }
 }

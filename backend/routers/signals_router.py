@@ -1204,6 +1204,9 @@ def get_signal_freshness(days: int = 10):
     bypassed). Observed half, not enforced (review 2026-10-17): in-session rows
     whose newest bar is not the session's, per book and per sector, with how many
     were entered. Rows from before 2026-10-10 carry no signal_ts (unrecorded).
+    series: polls that said whether a series lacked a finished session at Yahoo
+    (since 2026-12-23, CHECK 114), how many had one laid in from Alpaca, and how
+    many still lacked one; null where no poll of the day says.
     as_of is when this was computed; the panel shows it.
     """
     from collections import defaultdict
@@ -1241,8 +1244,18 @@ def get_signal_freshness(days: int = 10):
                                    f"FROM {table} "
                                    "WHERE cycle_started_at >= ?", (since,)).fetchall()
                 for book, table in (("live", "live_gate_history"), ("demo", "demo_gate_history"))}
+        # The newest poll of each day: how many of its series lacked a finished session at Yahoo (CHECK 114, 2026-12-23)
+        polls = conn.execute("SELECT timestamp, COUNT(*) AS n, COUNT(bars_lacking) AS told, COALESCE(SUM(bars_put_back > 0), 0) AS laid, "
+                             "COALESCE(SUM(bars_lacking > 0), 0) AS lacking FROM signals WHERE timestamp >= ? GROUP BY timestamp ORDER BY timestamp", (since,)).fetchall()
     finally:
         conn.close()
+    series: dict[str, dict] = {}
+    for r in polls:
+        d = series.setdefault(day(r["timestamp"]), {"polls": 0, "laid": 0, "lacking": 0})
+        if r["told"]:
+            d["polls"] += 1
+            d["laid"] += r["laid"] > 0
+            d["lacking"] += r["lacking"] > 0
     opens: dict[str, datetime | None] = {}
     for book, rs in rows.items():
         for r in rs:
@@ -1268,7 +1281,7 @@ def get_signal_freshness(days: int = 10):
                 sec["rows"] += 1
                 sec["entered"] += entered
     return {"as_of": now.isoformat(),
-            "sessions": [{"date": d, **v} for d, v in sorted(out.items(), reverse=True)]}
+            "sessions": [{"date": d, **v, "series": series.get(d)} for d, v in sorted(out.items(), reverse=True)]}
 
 
 @router.get("/ops/bundle")

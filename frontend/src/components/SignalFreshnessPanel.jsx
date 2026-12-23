@@ -9,6 +9,13 @@ import React, { useEffect, useState } from "react";
 // last good response stays on screen, marked stale.
 const sthlm = ts => new Date(ts).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 
+// What the day's polls say of sessions Yahoo left out (2026-12-23, CHECK 114); a day whose polls do not say is told so, never as whole.
+export function leftOut(v) {
+  if (!v || !v.polls) return "not recorded";
+  if (v.lacking) return `${v.lacking} of ${v.polls} polls lacked one`;
+  return v.laid ? `laid in, ${v.laid} of ${v.polls} polls` : "—";
+}
+
 export default function SignalFreshnessPanel() {
   const [data, setData]   = useState(null);
   const [error, setError] = useState(null);
@@ -42,7 +49,7 @@ export default function SignalFreshnessPanel() {
       </div>
       {data.sessions.length === 0 ? <div className="t-meta">no gate cycles in 10 days</div> : (
         <table className="t-tbl">
-          <thead><tr><th>Session</th><th>Cycles</th><th>Stale refusals</th><th>No fresh</th><th>Live rows</th><th>Demo rows</th><th>Non-session bar</th></tr></thead>
+          <thead><tr><th>Session</th><th>Cycles</th><th>Stale refusals</th><th>No fresh</th><th>Live rows</th><th>Demo rows</th><th>Non-session bar</th><th title="Polls where Yahoo had no close for a finished session: laid in from Alpaca, or still lacking">Session left out</th></tr></thead>
           <tbody>
             {data.sessions.map(s => (
               <tr key={s.date}>
@@ -60,6 +67,7 @@ export default function SignalFreshnessPanel() {
                   ? <span key={b} style={{ marginRight: 8 }}>{b} {s[b].bar_mismatch} ({s[b].bar_mismatch_entered} entered: {
                       Object.entries(s[b].by_sector).map(([k, v]) => `${k} ${v.rows}`).join(", ")})</span>
                   : null)}{!s.live.bar_mismatch && !s.demo.bar_mismatch ? "—" : null}</td>
+                <td style={{ color: s.series?.lacking ? "var(--t-red)" : undefined }}>{leftOut(s.series)}</td>
               </tr>
             ))}
           </tbody>

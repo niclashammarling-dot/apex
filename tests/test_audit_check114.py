@@ -1,0 +1,60 @@
+"""CHECK 114: every score of the day was reckoned on a series with every finished session in it (2026-12-23: Yahoo left out 12-22 on 107 of 107
+names; backend/data/daily_bars.py)."""
+import sqlite3
+
+import pytest
+
+from audit import _audit_core as core
+from audit import checks_data as cd
+
+
+def _run(tmp_path, monkeypatch, polls, columns="bars_put_back INTEGER, bars_lacking INTEGER"):
+    (tmp_path / "data").mkdir(exist_ok=True)
+    c = sqlite3.connect(tmp_path / "data" / "apex.db")
+    c.execute(f"CREATE TABLE signals (timestamp TEXT, ticker TEXT, {columns})")
+    for ts, laid, lacking, n in polls:
+        for k in range(n):
+            row = (ts, f"N{k}", None if laid is None else int(k < laid), None if lacking is None else int(k < lacking))
+            c.execute("INSERT INTO signals VALUES (?,?,?,?)", row)
+    c.commit()
+    c.close()
+    monkeypatch.setattr(core, "findings", [])
+    monkeypatch.setattr(core, "triggered", set())
+    for m in (core, cd):
+        monkeypatch.setattr(m, "REPO", tmp_path)
+    monkeypatch.setattr(cd, "flag", core.flag)
+    cd.check114()
+    return [(f[2], f[4]) for f in core.findings if f[0] == 114]
+
+
+IN, LATER, BEFORE = "2026-12-23T14:45:00+00:00", "2026-12-23T15:00:00+00:00", "2026-12-23T13:15:00+00:00"
+
+
+def test_a_day_whose_series_were_whole_is_one_line(tmp_path, monkeypatch):
+    out = _run(tmp_path, monkeypatch, [(IN, 0, 0, 20), (LATER, 0, 0, 20)])
+    assert out == [("INFO", "2026-12-23: 2 polls; Yahoo's series held every finished session")]
+
+
+def test_a_session_laid_in_is_told_and_is_no_warning(tmp_path, monkeypatch):
+    out = _run(tmp_path, monkeypatch, [(IN, 20, 0, 20), (LATER, 0, 0, 20)])
+    assert [s for s, _ in out] == ["INFO"] and "laid in from Alpaca in 1 of them, on at most 20 names" in out[0][1]
+
+
+def test_a_hole_alpaca_did_not_fill_is_a_warning_that_counts_the_polls(tmp_path, monkeypatch):
+    out = _run(tmp_path, monkeypatch, [(IN, 0, 20, 20), (LATER, 18, 1, 20)])               # one halted name of twenty is no hole in the source
+    assert [s for s, _ in out] == ["WARNING", "INFO"] and "1 of 2 polls" in out[0][1] and "20 of 20 names" in out[0][1]
+
+
+def test_scores_that_stopped_saying_are_a_warning_and_the_poll_before_the_open_is_not_read(tmp_path, monkeypatch):
+    out = _run(tmp_path, monkeypatch, [(BEFORE, 0, 20, 20), (IN, None, None, 20)])
+    assert len(out) == 1 and out[0][0] == "WARNING" and "none of 20 scores says" in out[0][1]
+
+
+@pytest.mark.parametrize("polls", [[], [(BEFORE, 0, 20, 20)]])
+def test_without_a_poll_in_a_session_there_is_nothing_to_judge(tmp_path, monkeypatch, polls):
+    assert [s for s, _ in _run(tmp_path, monkeypatch, polls)] in ([], ["INFO"])
+
+
+def test_a_table_without_the_columns_did_not_evaluate(tmp_path, monkeypatch):
+    out = _run(tmp_path, monkeypatch, [(IN, 0, 0, 3)], columns="a INTEGER, b INTEGER")
+    assert len(out) == 1 and out[0][0] == "WARNING" and "did not evaluate" in out[0][1]

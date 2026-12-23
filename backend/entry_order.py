@@ -6,7 +6,8 @@ Eleven figures a name, each as its place among the day's names, times a fixed we
 today's score from the newest poll. The weights are data/entry_order_weights.json, written by
 `python -m backend.backtest.direction_2026_12 S30DIR --weights`. tests/test_entry_order.py holds the figures to the test's own.
 
-The closes are one download for every name and fund, at most once an hour, kept in data/entry_order_closes.parquet. When it fails the
+The closes are one download for every name and fund, at most once an hour, kept in data/entry_order_closes.parquet; a session Yahoo leaves
+out is laid in from Alpaca (daily_bars), and one that more than a tenth of the names still lack makes the download a failed one. When it fails the
 stored closes serve while they reach the last session but one; after that OrderUnavailable, and the runner buys nothing and says why.
 """
 from __future__ import annotations
@@ -86,7 +87,10 @@ def _download(symbols: list[str], start: str) -> pd.DataFrame:
         raise ValueError(f"{type(e).__name__}: {e}") from e
     if got is None or got.empty:
         raise ValueError("the download gave no rows")
-    out = got["Close"].dropna(how="all")
+    from backend.data.daily_bars import whole_closes
+    out, left = whole_closes(got["Close"].dropna(how="all"))
+    if len(left) > len(symbols) // 10:
+        raise ValueError(f"a finished session lacks its close for {len(left)} of {len(symbols)}: {left[:5]}")
     out.index = pd.DatetimeIndex(out.index).strftime("%Y-%m-%d")
     return out
 

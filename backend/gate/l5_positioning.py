@@ -696,9 +696,11 @@ def _check_volume_accumulation(ticker: str) -> dict:
                 logger.warning(f"L5 POSITIONING [{ticker}] VA unexpected columns {got}, retrying")
                 continue
             return {"pass": False, "error": True, "reason": f"unexpected column format: {got}"}
+    from backend.data.daily_bars import whole
     idx   = close.index.intersection(vol.index)
-    close = close[idx].dropna()
-    vol   = vol[idx].dropna()
+    both  = whole(pd.DataFrame({"Close": close[idx], "Volume": vol[idx]}), ticker).bars
+    close = both["Close"].dropna()
+    vol   = both["Volume"].dropna()
 
     if len(close) < VOL_ACCUM_WINDOW:
         return {"pass": False, "reason": f"only {len(close)} trading days available (need {VOL_ACCUM_WINDOW})"}

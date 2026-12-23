@@ -598,6 +598,10 @@ def init_db(allow_production: bool = False) -> None:
         # read signal age at gate time. gate_cycles counts candidates refused as stale.
         # NULL on rows written before these columns.
         _add_column_if_missing(conn, "signals", "bar_date", "TEXT")
+        # Finished sessions the score's own series had no close for at Yahoo (2026-12-23): laid in from Alpaca, and still lacking.
+        # CHECK 114 reads both. NULL on rows written before these columns.
+        _add_column_if_missing(conn, "signals", "bars_put_back", "INTEGER")
+        _add_column_if_missing(conn, "signals", "bars_lacking", "INTEGER")
         for _t in ("live_gate_history", "demo_gate_history"):
             _add_column_if_missing(conn, _t, "signal_ts", "TEXT")
             _add_column_if_missing(conn, _t, "bar_date",  "TEXT")
@@ -742,13 +746,13 @@ def insert_signal(row: dict) -> int:
               (timestamp, ticker, sector, price, ma20, rsi, volume,
                volume_ratio, signal_score, momentum_score, volume_score, ev, kelly_size,
                atr_pct,
-               trend_score, ma50, rs_score, bar_date)
+               trend_score, ma50, rs_score, bar_date, bars_put_back, bars_lacking)
             VALUES
               (:timestamp, :ticker, :sector, :price, :ma20, :rsi, :volume,
                :volume_ratio, :signal_score, :momentum_score, :volume_score, :ev, :kelly_size,
                :atr_pct,
-               :trend_score, :ma50, :rs_score, :bar_date)
-        """, {**row, "bar_date": row.get("bar_date")})
+               :trend_score, :ma50, :rs_score, :bar_date, :bars_put_back, :bars_lacking)
+        """, {**row, **{k: row.get(k) for k in ("bar_date", "bars_put_back", "bars_lacking")}})
         conn.commit()
         return cur.lastrowid
     finally:
