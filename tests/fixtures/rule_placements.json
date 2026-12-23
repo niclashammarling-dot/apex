@@ -142,6 +142,13 @@
     "since": "",
     "split_from": "",
     "initial": true
+   },
+   {
+    "owner": 1,
+    "source": "l1_eligibility fail_type: the regime module's verdict on the sector; passes in a book whose key is off (R225 a)",
+    "since": "",
+    "split_from": "",
+    "no_stop_change": "R225 a's switch (2026-12-23): the key l1_eligibility_regime_on stands on in both books, so the stops are the same; the day a book turns it off its stops leave by the key, which config_changes dates"
    }
   ],
   "vix": [
