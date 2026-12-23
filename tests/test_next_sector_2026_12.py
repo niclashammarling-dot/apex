@@ -41,6 +41,31 @@ def test_the_drawn_sets_are_eight_and_never_the_chosen_one():
     assert len(got) == len(set(got)) == 8 and got == ns.drawn_sets(sectors[::-1]) and all(len(set(s)) == 3 and set(s) != set(ns.wd.FIRST) for s in got)
 
 
+def test_each_wider_list_holds_the_one_before_it_and_is_drawn_anew_each_quarter(monkeypatch):
+    monkeypatch.setattr(ns, "WIDTHS", [3, 6, 9])
+    d = pd.DataFrame([(x, f"N{k:02d}") for x in ("2020-01-02", "2020-02-03", "2020-04-01") for k in range(20)], columns=["date", "ticker"])
+    one, two = ns.nested(d, 1), ns.nested(d, 2)
+    assert sorted(one[3]) == ["2020-01-02", "2020-04-01"] and one == ns.nested(d, 1) and one != two
+    for q in one[3]:
+        assert one[3][q] < one[6][q] < one[9][q] and [len(one[n][q]) for n in (3, 6, 9)] == [3, 6, 9]
+    assert one[3]["2020-01-02"] != one[3]["2020-04-01"]
+
+
+def test_the_widths_are_read_step_by_step_and_against_the_narrowest(tmp_path):
+    days = [str(np.datetime64("2018-01-01") + k) for k in range(600)]
+
+    def book(arm, draw, lead):
+        y = np.random.default_rng(draw).normal(0.0004, 0.008, 600)
+        return {"arm": arm, "draw": draw, "days": days, "returns": (y + lead / 252).tolist(), "trade": [[0.01, 5]]}
+    for w in ns.wd.WINDOWS:
+        (tmp_path / f"width_{w}.json").write_text(json.dumps({"producer": {"commit": "a"}, "books": [book(f"{n} names", k, 0.0001 * n) for n in ns.WIDTHS for k in (1, 2)]}))
+        (tmp_path / f"step_{w}.json").write_text(json.dumps({"producer": {"commit": "b"}, "books": [book(ns.wd.WHOLE, k, 0.04) for k in (1, 2)]}))
+    r = ns.read_width(tmp_path, tmp_path)
+    assert list(r["against"]) == ["200 names over 100 names", "300 names over 200 names", f"{ns.wd.WHOLE} over 300 names", "300 names over 100 names", f"{ns.wd.WHOLE} over 100 names"]
+    assert r["against"]["200 names over 100 names"]["gain a year"] == pytest.approx(0.01, abs=0.001) and r["against"][f"{ns.wd.WHOLE} over 100 names"]["gain a year"] == pytest.approx(0.03, abs=0.002)
+    assert r["arms"]["100 names"]["a trade"] == 0.01 and set(r["arms"]["100 names"]["fall"]) == set(ns.wd.WINDOWS)
+
+
 def test_a_set_that_was_chosen_well_stands_over_the_drawn_ones(tmp_path):
     days = [str(np.datetime64("2018-01-01") + k) for k in range(600)]
 

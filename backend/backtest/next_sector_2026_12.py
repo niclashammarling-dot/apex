@@ -4,6 +4,7 @@ startbalans. Vad är då det rimliga?").
 
     venv/bin/python -u -m backend.backtest.next_sector_2026_12 OUTDIR --s30 S30DIR --index INDEXDIR --run [--workers 3]     # eight sets and twenty names, two windows
     venv/bin/python -m backend.backtest.next_sector_2026_12 OUTDIR --s30 S30DIR --index INDEXDIR --step STEPDIR --read      # next_sector.json
+    … --width [--read]                                                       # C: 100, 200 and 300 names across every sector (width.json)
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-23-apex-s37-which-sector-next-and-twenty-names-on-the-
 index-preregistration.md. STEPDIR holds the first step's books (wide_2026_12 --step), whose hundred names each set is laid beside.
@@ -15,6 +16,7 @@ import json
 import sys
 import time
 from datetime import timedelta
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +38,7 @@ WHY = "raw/notes/2026-12/2026-12-23-apex-s37-which-sector-next-and-twenty-names-
 SETS = 8                                                     # sets of three drawn beside the chosen one
 FROM_YEAR = "2019"                                           # the first year with two years of leads behind it
 TWENTY = "20 names of 10 %"
+WIDTHS = [100, 200, 300]                                     # C: names on the list, each list holding the one before it
 
 
 # ── A1: does the past tell ────────────────────────────────────────────────────
@@ -107,6 +110,55 @@ def run_all(outdir: Path, s30: Path, index: Path, workers: int, log) -> None:
         sp.confirm(outdir, s30, index, {sp.LARGE: [TWENTY]}, workers, log)
 
 
+# ── C: how wide ───────────────────────────────────────────────────────────────
+
+def nested(d: pd.DataFrame, draw: int) -> dict[int, dict[str, set[str]]]:
+    """Width -> quarter's first session -> that many names, the first of one order drawn anew each quarter."""
+    out: dict[int, dict[str, set[str]]] = {n: {} for n in WIDTHS}
+    rng = np.random.default_rng([wh.SEED, draw, len(WIDTHS)])
+    for _, g in d.groupby(d["date"].str[:4] + ((d["date"].str[5:7].astype(int) - 1) // 3).astype(str)):
+        first = g["date"].min()
+        order = rng.permutation(np.sort(g.loc[g["date"] == first, "ticker"].to_numpy(str)))
+        for n in WIDTHS:
+            out[n][first] = set(order[:n].tolist())
+    return out
+
+
+def run_width(outdir: Path, s30: Path, index: Path, workers: int, log) -> None:
+    from backend.backtest.excluded_sectors_2026_12 import _map
+    demo, _ = rb.files()
+    started = archive.producer(WHY)
+    d, _ = wd.everybody(s30, index)
+    weights = {w: b for w, b in json.loads((s30 / "direction.json").read_text())["B, the score chosen beforehand"]["weights"].items() if w >= "2015"}
+    bars, of = pd.read_parquet(index / "bars.parquet"), ia.sectors(index / "current.csv")
+    lists = {draw: nested(d, draw) for draw in rb.DRAWS}
+    for w in wd.WINDOWS:
+        path = outdir / f"width_{w}.json"
+        if path.exists():
+            continue
+        pre = wd.with_the_others(rb._prepare(w, outdir), bars, of)
+        start = max(d["date"].min(), pre["trading_days"][0].isoformat())
+        here = (d["date"] >= start) & (d["date"] <= pre["trading_days"][-1].isoformat())
+        rows = []
+        for n in WIDTHS:
+            ask = {(f"{n} names", draw): wd.the_days_order(d[here & nm.on_the_list(d, lists[draw][n]).fillna(False).astype(bool)], weights) for draw in rb.DRAWS}
+            wd._SHARED = {"pre": pre, "closed": co.closed_market_days(pre), "demo": demo, "asked": ask, "start": start, "roster": set(d.loc[d["ours"], "ticker"])}
+            rows += list(_map(wd._book_job, list(ask), workers))
+            log(f"{w}: {n} names")
+        path.write_text(json.dumps({"producer": started, "books": rows}))
+
+
+def read_width(outdir: Path, step: Path) -> dict:
+    own, commit = sp._stored(outdir, "width", wd.WINDOWS)
+    first, _ = sp._stored(step, "step", wd.WINDOWS)
+    runs = {w: [*own[w], *(r for r in first[w] if r["arm"] == wd.WHOLE)] for w in wd.WINDOWS}
+    arms = [*(f"{n} names" for n in WIDTHS), wd.WHOLE]
+    pairs = [(b, a) for a, b in pairwise(arms)] + [(a, arms[0]) for a in arms[2:]]
+    return {"run at commit": commit, "arms": {a: {"a year, both windows": wd.growth(runs, a), "fall": {w: float(np.mean([rb.figures(r, rb.FALLS)["fall"] for r in rows if r["arm"] == a])) for w, rows in runs.items()},
+                                                  "a trade": float(np.mean([t[0] for rows in runs.values() for r in rows if r["arm"] == a for t in r["trade"]]))} for a in arms},
+            "against": {f"{a} over {b}": od.of_books(runs, a, b) for a, b in pairs}}
+
+
 # ── the read ──────────────────────────────────────────────────────────────────
 
 def beside(outdir: Path, step: Path) -> dict:
@@ -144,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--run", action="store_true", help="run the sets and the twenty names")
     ap.add_argument("--read", action="store_true", help="read what is stored")
+    ap.add_argument("--width", action="store_true", help="C in place of A and B")
     a = ap.parse_args(argv)
     a.outdir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
@@ -151,6 +204,13 @@ def main(argv: list[str] | None = None) -> int:
     def log(msg: str) -> None:
         print(f"[{timedelta(seconds=int(time.time() - t0))}] {msg}", flush=True)
 
+    if a.width:
+        if not a.read:
+            run_width(a.outdir, a.s30, a.index, a.workers, log)
+            return 0
+        archive.write(a.outdir / "width.json", read_width(a.outdir, a.step), why=WHY)
+        log("width.json written")
+        return 0
     if a.run:
         run_all(a.outdir, a.s30, a.index, a.workers, log)
     if a.read:

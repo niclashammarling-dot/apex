@@ -3123,6 +3123,17 @@
       "tier": "ops",
       "source": "Derived: 1.645 and 0.842, the normal's points for one false alarm in twenty and eighty of a hundred seen. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/next_sector_2026_12.py::WIDTHS": {
+      "value": [
+        100,
+        200,
+        300
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S37 C, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
