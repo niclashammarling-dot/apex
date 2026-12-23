@@ -104,6 +104,60 @@ def test_demos_line_is_the_baselines_own(monkeypatch):
     assert table == {t: v["threshold"] for t, v in built["by_ticker"].items()} and pooled == built["pooled"] and len(table) == 12
 
 
+PAGE = """Series Search Results for RTX\r
+\r
+\t\tSeries/contract\t\tStrike\t\t\tOpen Interest\t\t\t\r
+ProductSymbol\tyear\tMonth\tDay\tInteger\tDec\tC/P\tCall\tPut\tPosition Limit\t\r
+RTX   \t\t2026\t12\t24\t110\t000\tC P \t100\t234\t25000000\t\r
+RTX   \t\t2026\t12\t31\t112\t500\tC P \t300\t66\t25000000\t\r
+RTX   \t\t2027\t01\t15\t115\t000\tC P \t9000\t1\t25000000\t\r
+2RTX  \t\t2026\t12\t24\t110\t000\tC P \t7\t7\t25000000\t\r
+"""
+
+
+def test_the_clearing_houses_page_is_read_by_the_contracts_own_names():
+    h = p.house_rows(PAGE, "RTX")
+    assert h["contract"].tolist()[:4] == ["RTX261224C00110000", "RTX261224P00110000", "RTX261231C00112500", "RTX261231P00112500"] and h["oi"].tolist()[:4] == [100, 234, 300, 66] and len(h) == 6
+    assert p.ratio(h[h["expiry"] < "2027"]) == pytest.approx(0.75) and p.ratio(h[h["side"] == "C"]) is None
+
+
+def test_each_source_is_set_beside_the_house_and_a_name_that_fails_is_told(monkeypatch):
+    house = p.house_rows(PAGE, "RTX")
+    late = house.assign(oi=house["oi"] + [0, 6, 0, 0, 0, 0])
+    monkeypatch.setattr(p, "from_yfinance", lambda t: house[house["expiry"] < "2027"] if t == "RTX" else (_ for _ in ()).throw(ValueError("no chain")))
+    monkeypatch.setattr(p, "from_alpaca", lambda t: (late, "2026-12-21"))
+    r = p.at_the_house(["RTX", "XYZ"], lambda t: PAGE, pause=0)
+    n = r["names"]["RTX"]
+    assert n["expiries"] == ["2026-12-24", "2026-12-31"] and n["yfinance"]["apart"] == 0.0 and n["yfinance"]["the very same number"] == 1.0
+    assert n["Alpaca"]["apart"] == pytest.approx(0.02) and n["Alpaca"]["the very same number"] == 0.75 and r["right"] == ["yfinance"] and r["failed"] == {"XYZ": "ValueError: no chain"}
+
+
+def test_the_house_is_asked_with_a_limit_and_a_refusal_is_an_error(monkeypatch):
+    import requests
+    asked = []
+
+    class Page:
+        text = PAGE
+
+        def raise_for_status(self):
+            if len(asked) > 1:
+                raise requests.HTTPError("403")
+    monkeypatch.setattr(requests, "get", lambda url, timeout: asked.append((url, timeout)) or Page())
+    assert p.the_page("RTX") == PAGE and asked == [(p.HOUSE + "RTX", (5, 20))]
+    with pytest.raises(requests.HTTPError):
+        p.the_page("RTX")
+
+
+def test_both_sources_are_read_in_the_same_form(monkeypatch):
+    from backend.data import options_alpaca as oa
+    from backend.gate import l5_positioning as l5
+    calls, puts = (pd.DataFrame({"contractSymbol": [f"RTX261224{s}00110000"], "openInterest": [n]}) for s, n in (("C", 100.0), ("P", None)))
+    monkeypatch.setattr(l5, "_fetch_options_chains", lambda t: [(calls, puts, "2026-12-24")])
+    monkeypatch.setattr(oa, "contracts", lambda t, d: [{"symbol": "RTX261224C00110000", "expiry": "2026-12-24", "type": "call", "oi": 90, "oi_date": "2026-12-21"}, {"symbol": "RTX261224P00110000", "expiry": "2026-12-24", "type": "put", "oi": None, "oi_date": None}])
+    y, (a, dated) = p.from_yfinance("RTX"), p.from_alpaca("RTX")
+    assert y.values.tolist() == [["RTX261224C00110000", "2026-12-24", "C", 100], ["RTX261224P00110000", "2026-12-24", "P", 0]] and a["oi"].tolist() == [90, 0] and dated == "2026-12-21" and list(a) == list(y)
+
+
 def _db(path, yf, al):
     c = sqlite3.connect(path)
     yf.to_sql("lock4_pcr_history", c, index=False)
@@ -127,5 +181,8 @@ def test_the_rows_are_read_from_the_books_and_the_answer_is_written(tmp_path, mo
     assert p.main([str(tmp_path / "out.json"), "--db", str(tmp_path / "a.db")]) == 0
     r = json.loads((tmp_path / "out.json").read_text())
     assert r["switch"] is True and r["producer"] == {"commit": "x"} and r["sessions"] == ["2026-11-23", "2026-12-21", 20]
+    asked = []
+    monkeypatch.setattr(p, "at_the_house", lambda tickers, get: asked.extend(tickers) or {"right": []})
+    assert p.main([str(tmp_path / "house.json"), "--db", str(tmp_path / "a.db"), "--house"]) == 0 and asked == ["N00", "N08"]
     _db(tmp_path / "b.db", yf[yf["date"] != "2026-12-04"], al)
     assert p.main([str(tmp_path / "none.json"), "--db", str(tmp_path / "b.db")]) == 2 and not (tmp_path / "none.json").exists()

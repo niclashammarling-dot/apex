@@ -1,11 +1,13 @@
 """R126: Alpaca's open interest beside yfinance's over twenty sessions: does the put/call check decide the same?
 
     venv/bin/python scripts/pcr_source_comparison.py OUT.json [--db PATH]
+    venv/bin/python scripts/pcr_source_comparison.py OUT.json --house [--db PATH]      # the clearing house's own figures beside both, 13 names
 
 Read only. The criteria, the two pairings and the rule that chooses between them were sealed before the first collection: vault
 raw/notes/2026-11/2026-11-22-apex-r126-pcr-source-comparison-preregistration.md (R129, R130, and its amendments). The verdict: the check
 passes or fails the same way on 95 % of the ticker-days in each book by that book's own line, and the ratios lie no further apart than
-yfinance's own change from day to day (3.7 %). exit 0 whatever the verdict; 2 when the twenty sessions are not all there.
+yfinance's own change from day to day (3.7 %). `--house` is the card that followed: the same two expiries from the Options Clearing
+Corporation, which keeps the count, asked once a name. exit 0 whatever the verdict; 2 when the twenty sessions are not all there.
 """
 from __future__ import annotations
 
@@ -13,8 +15,10 @@ import argparse
 import json
 import sqlite3
 import sys
-from datetime import date
+import time
+from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -35,6 +39,9 @@ APART = 0.05                                 # the rows of L5 against the collec
 NO_RATIO = (0.0, 99.0)
 BOOKS = ("live", "demo")
 YF, ALPACA = "yf", "alpaca"
+HOUSE = "https://marketdata.theocc.com/series-search?symbolType=U&symbol="
+EVERY = 8                                    # every eighth name of the collector's, from the first
+RIGHT = 0.01                                 # the median name's ratio this near the clearing house's is right
 
 
 def lines(rows: pd.DataFrame) -> tuple[dict[str, float], float]:
@@ -165,15 +172,84 @@ def rows_of(db: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     return yf, al, pd.DataFrame(out, columns=["book", "ticker", "timestamp", "date", "call_oi", "put_oi", YF, ALPACA])
 
 
+# ── the clearing house ────────────────────────────────────────────────────────
+
+def house_rows(text: str, ticker: str) -> pd.DataFrame:
+    """The clearing house's answer for a name: one row a contract, named as both sources name it. Adjusted contracts (another symbol) are left out."""
+    out = []
+    for line in text.splitlines():
+        x = line.split("\t")
+        if len(x) > 9 and x[0].strip() == ticker:
+            day, strike = f"{x[2]}-{x[3]}-{x[4]}", int(x[5]) * 1000 + int(x[6])
+            out += [(f"{ticker}{x[2][2:]}{x[3]}{x[4]}{side}{strike:08d}", day, side, int(n)) for side, n in (("C", x[8]), ("P", x[9]))]
+    return pd.DataFrame(out, columns=["contract", "expiry", "side", "oi"])
+
+
+def from_yfinance(ticker: str) -> pd.DataFrame:
+    from backend.gate.l5_positioning import _fetch_options_chains
+    parts = [f.assign(expiry=exp, side=side)[["contractSymbol", "expiry", "side", "openInterest"]] for calls, puts, exp in _fetch_options_chains(ticker) for f, side in ((calls, "C"), (puts, "P"))]
+    d = pd.concat(parts, ignore_index=True).set_axis(["contract", "expiry", "side", "oi"], axis=1)
+    return d.assign(oi=d["oi"].fillna(0).astype(int))
+
+
+def from_alpaca(ticker: str) -> tuple[pd.DataFrame, str | None]:
+    from backend.data import options_alpaca as oa
+    rows = oa.contracts(ticker, datetime.now(ZoneInfo("America/New_York")).date())
+    d = pd.DataFrame([(r["symbol"], r["expiry"], "C" if r["type"] == "call" else "P", r["oi"] or 0) for r in rows], columns=["contract", "expiry", "side", "oi"])
+    return d, oa.oi_date(rows, oa.nearest_expiries(rows))
+
+
+def ratio(d: pd.DataFrame) -> float | None:
+    calls, puts = (int(d.loc[d["side"] == s, "oi"].sum()) for s in ("C", "P"))
+    return puts / calls if calls and puts else None
+
+
+def beside(house: pd.DataFrame, other: pd.DataFrame, expiries: list[str]) -> dict:
+    """One source beside the clearing house on the same expiries: the ratio's distance, and the contracts that hold the very same number."""
+    h, o = (d[d["expiry"].isin(expiries)] for d in (house, other))
+    m = h.merge(o, on="contract", how="outer", suffixes=("", " other"))[["oi", "oi other"]].fillna(0)
+    m = m[(m["oi"] > 0) | (m["oi other"] > 0)]
+    a, b = ratio(h), ratio(o)
+    return {"the house": a, "the source": b, "apart": abs(b / a - 1) if a and b else None, "contracts": len(m), "the very same number": float((m["oi"] == m["oi other"]).mean()) if len(m) else None,
+            "contracts in all": [int(h["oi"].sum()), int(o["oi"].sum())]}
+
+
+def at_the_house(tickers: list[str], get, pause: float = 1.0) -> dict:
+    """Both sources beside the clearing house, name by name; `get` gives its page for a name."""
+    names, failed = {}, {}
+    for t in tickers:
+        try:
+            y, (a, dated) = from_yfinance(t), from_alpaca(t)
+            house, two = house_rows(get(t), t), sorted(y["expiry"].unique())[:2]
+            names[t] = {"expiries": two, "Alpaca dated": dated, "yfinance": beside(house, y, two), "Alpaca": beside(house, a, two)}
+        except Exception as e:  # noqa: BLE001 — three sources; what failed is told by name in the answer
+            failed[t] = f"{type(e).__name__}: {str(e)[:120]}"
+        time.sleep(pause)
+    middle = {s: {k: float(np.median([n[s][k] for n in names.values() if n[s][k] is not None])) for k in ("apart", "the very same number")} for s in ("yfinance", "Alpaca")} if names else {}
+    return {"names": names, "failed": failed, "the median name": middle, "right": [s for s, m in middle.items() if m["apart"] <= RIGHT]}
+
+
+def the_page(ticker: str) -> str:
+    import requests
+    r = requests.get(HOUSE + ticker, timeout=(5, 20))
+    r.raise_for_status()
+    return r.text
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", type=Path)
     ap.add_argument("--db", type=Path, default=ROOT / "data" / "apex.db")
+    ap.add_argument("--house", action="store_true", help="the card: both sources beside the clearing house, asked now")
     a = ap.parse_args(argv)
     from backend.backtest import archive
     from backend.market_calendar import _nyse_year
     sessions = sorted(d.isoformat() for y in (2026,) for d in _nyse_year(y) if d <= date.fromisoformat(LAST))
     yf, al, seen = rows_of(a.db)
+    if a.house:
+        archive.write(a.out, at_the_house(sorted(yf.loc[yf["date"].between(FIRST, LAST), "ticker"].unique())[::EVERY], the_page), why=WHY)
+        print(f"{a.out} written")
+        return 0
     asked = [d for d in sessions if d >= FIRST]
     if len(asked) != SESSIONS or any(d not in set(x["date"]) for d in asked for x in (yf, al)):
         print("the twenty sessions are not all there")
