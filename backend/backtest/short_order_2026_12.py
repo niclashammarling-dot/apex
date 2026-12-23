@@ -124,7 +124,7 @@ def years(books: list[dict], arm: str) -> dict[str, float]:
     base = {b["draw"]: b for b in books if b["arm"] == TODAY}
     for b in books:
         if b["arm"] == arm:
-            a, z = (pd.Series(x["returns"], index=x["days"]) for x in (b, base[b["draw"]]))
+            a, z = (pd.Series(x["returns"], index=x["days"][-len(x["returns"]):]) for x in (b, base[b["draw"]]))          # the first day has none
             for y in sorted(set(a.index.str[:4])):
                 here = a.index.str[:4] == y
                 got.setdefault(y, []).append(float(np.prod(1 + a[here]) - np.prod(1 + z[here])))

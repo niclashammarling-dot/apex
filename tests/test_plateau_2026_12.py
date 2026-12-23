@@ -153,7 +153,7 @@ def _book(draw=1, seed=1):
     for t in trades:
         by[t[1]] += t[4]
     equity = 10_000 + by.cumsum()
-    return {"arm": p.TODAY, "draw": draw, "days": DAYS, "returns": (equity / equity.shift(1).fillna(10_000) - 1).tolist(), "trades made": trades, "trades": 201, "invested": 0.7}
+    return {"arm": p.TODAY, "draw": draw, "days": DAYS, "returns": (equity / equity.shift(1).fillna(10_000) - 1).tolist()[1:], "trades made": trades, "trades": 201, "invested": 0.7}
 
 
 def test_a_book_that_leans_on_one_trade_is_told():

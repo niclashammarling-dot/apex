@@ -31,6 +31,7 @@ from backend.backtest import short_sellers_2026_12 as s5
 WHY = "raw/notes/2026-12/2026-12-23-apex-s39-the-short-sellers-in-years-not-asked-and-in-the-days-order-preregistration.md"
 PART = "https://cdn.finra.org/equity/regsho/daily/{}shvol{}.txt"
 PARTS = ("FNSQ", "FNYX", "FNRA")             # Nasdaq's facility, NYSE's, FINRA's own
+HEADS = {5: "Date|Symbol|ShortVolume|TotalVolume|Market", 6: "Date|Symbol|ShortVolume|ShortExemptVolume|TotalVolume|Market"}
 OWN_UNTIL = "2014-01-01"                     # FINRA's own files end in 2013
 FROM = "2009-08-03"
 TO = "2018-07-31"
@@ -48,11 +49,23 @@ def sessions() -> list[str]:
     return days[:days.index(TO) + 1 + BOTH]
 
 
+def with_head(text: str) -> str:
+    """A file that begins with its first row (Nasdaq's of 2010-11-22) gets the line the others have, by its number of columns. Its own count
+    is one short, the line having been counted as if it were there; any other count is left for the reader to refuse."""
+    lines = text.strip().splitlines()
+    first = lines[0].split("|") if lines else [""]
+    if first[0] == "Date" or len(first) not in HEADS:
+        return text
+    if lines[-1].strip() == str(len(lines) - 2):
+        lines[-1] = str(len(lines) - 1)
+    return "\n".join([HEADS[len(first)], *lines])
+
+
 def summed(texts: dict[str, str | None], day: str) -> pd.DataFrame | None:
     """The facilities added together; None without Nasdaq's, which holds the most. A file that tells of no rows adds none."""
     if texts.get("FNSQ") is None:
         return None
-    parts = [s5.sales(t, day) for t in texts.values() if t is not None and t.strip().splitlines()[1:] not in ([], ["0"])]
+    parts = [s5.sales(with_head(t), day) for t in texts.values() if t is not None and t.strip().splitlines()[1:] not in ([], ["0"])]
     return pd.concat(parts).groupby(level=0).sum()
 
 

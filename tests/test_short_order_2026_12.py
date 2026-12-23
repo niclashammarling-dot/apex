@@ -91,7 +91,7 @@ def _books(gain, seed=1):
     rows = []
     for n in range(1, 5):
         base = np.random.default_rng([seed, n]).normal(0.0004, 0.01, 504)
-        rows += [{"arm": a, "draw": n, "days": DAYS, "returns": (base + (gain if a == o.BOTH else 0.0)).tolist(), "trades": 5} for a in o.ARMS]
+        rows += [{"arm": a, "draw": n, "days": DAYS, "returns": (base + (gain if a == o.BOTH else 0.0)).tolist()[1:], "trades": 5} for a in o.ARMS]
     return rows
 
 

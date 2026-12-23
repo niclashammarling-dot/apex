@@ -26,6 +26,16 @@ def test_the_facilities_are_added_and_nothing_stands_without_nasdaqs():
     assert y.summed({"FNSQ": None, "FNYX": _file(day, [("A", 5, 10)])}, day) is None
 
 
+def test_a_file_without_its_first_line_is_read_by_its_columns():
+    old = "20101122|A|10|40|Q\r\n20101122|B|1|2|Q\r\n1\r\n"                                       # its count is one short, as the real one's
+    d = y.summed({"FNSQ": old, "FNYX": _file("2010-11-22", [("A", 5, 10)])}, "2010-11-22")
+    assert d.loc["A"].tolist() == [15.0, 50.0] and d.loc["B"].tolist() == [1.0, 2.0] and y.with_head(HEAD) == HEAD and y.with_head("<html>") == "<html>"
+    with pytest.raises(ValueError, match="another day"):
+        y.summed({"FNSQ": old}, "2010-11-23")
+    with pytest.raises(ValueError, match="2 rows where the file tells of 7"):
+        y.summed({"FNSQ": old.replace("\n1\r", "\n7\r")}, "2010-11-22")
+
+
 def test_finras_own_facility_is_asked_only_while_it_had_files(tmp_path):
     asked = []
 

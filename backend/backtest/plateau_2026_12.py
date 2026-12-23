@@ -229,7 +229,7 @@ def judged(ours: dict, index: dict) -> dict[str, str]:
 def shares(b: dict) -> pd.DataFrame:
     """Each trade of a book as a share of the account the day it was bought."""
     t = pd.DataFrame(b["trades made"], columns=["bought", "sold", "ticker", "sector", "pnl"])
-    equity = pd.Series(ht.ACCOUNT * np.cumprod(1 + np.array(b["returns"])), index=b["days"]).shift(1).fillna(ht.ACCOUNT)
+    equity = pd.Series(ht.ACCOUNT * np.cumprod(1 + np.array(b["returns"])), index=b["days"][-len(b["returns"]):]).reindex(b["days"]).shift(1).fillna(ht.ACCOUNT)
     return t.assign(share=t["pnl"] / t["bought"].map(equity).to_numpy(float), year=t["sold"].fillna(b["days"][-1]).str[:4])
 
 
@@ -265,7 +265,7 @@ def by_year(runs: dict[str, list[dict]]) -> dict[str, float]:
     for books in runs.values():
         for b in books:
             if b["arm"] == TODAY:
-                r = pd.Series(b["returns"], index=b["days"])
+                r = pd.Series(b["returns"], index=b["days"][-len(b["returns"]):])                                     # the first day has none
                 for y, x in r.groupby(r.index.str[:4]):
                     if len(x) >= 126:
                         got.setdefault(y, []).append(float(np.prod(1 + x) - 1))
