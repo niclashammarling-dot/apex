@@ -142,9 +142,17 @@ def _prepared(w: str, outdir: Path) -> dict:
     return {"pre": pre, "closed": {n: under_average(pre, n) for n in STEPS["the average's length"]}, "demo": rb.files()[0]}
 
 
+def earlier_order(s30: Path) -> dict[tuple[str, str], float]:
+    """package_2026_12.order_scores as it was until this read: fitted on the unfinished table less its unfinished trades."""
+    d, _ = dr.table(s30, unfinished=True)
+    new, _ = dr.chosen_scores(d[d["reason"] != "END"], d)
+    d = d.assign(new=new).dropna(subset=["new"])
+    return dict(zip(zip(d["ticker"], d["date"]), d.groupby("date")["new"].rank(pct=True).astype(float)))
+
+
 def our_orders(high: Path, s30: Path) -> dict[int | str | None, dict[tuple[str, str], float]]:
     """(name, day) -> its place: by the weights as S30 fitted them, which are production's (data/entry_order_weights.json holds the last of
-    them), by each shake, and by those package_2026_12.order_scores gave the evening's other books. The last were fitted with 29 days at the
+    them), by each shake, and by those the evening's other books had. The last were fitted with 29 days at the
     windows' ends whose finished trades were a handful (found 2026-12-23 by this function's own control), so they are an arm here."""
     d, _ = dr.table(high / "s30", unfinished=True)
     weights = json.loads((s30 / "direction.json").read_text())["B, the score chosen beforehand"]["weights"]
@@ -156,7 +164,7 @@ def our_orders(high: Path, s30: Path) -> dict[int | str | None, dict[tuple[str, 
     for seed in (None, *SHAKES):
         e = d.assign(new=ia.order_place(d, shaken(weights, seed))).dropna(subset=["new"])
         out[seed] = dict(zip(zip(e["ticker"], e["date"]), e.groupby("date")["new"].rank(pct=True).astype(float)))
-    was = pk.order_scores(s30)
+    was = earlier_order(s30)
     out["earlier"] = {**{k: v for k, v in out[None].items() if k not in was}, **was}
     return out
 

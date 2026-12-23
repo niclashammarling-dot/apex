@@ -47,9 +47,12 @@ _SHARED: dict = {}
 # ── the parts ─────────────────────────────────────────────────────────────────
 
 def order_scores(s30: Path) -> dict[tuple[str, str], float]:
-    """(name, day) -> the chosen score's place among the day's names, from 0 to 1, from the first window that has earlier years."""
+    """(name, day) -> the chosen score's place among the day's names, from 0 to 1, from the first window that has earlier years. The weights
+    are S30's own, which production buys by. Until 2026-12-23 22:29 they were fitted on the unfinished table less its unfinished trades, so
+    29 days at the windows' ends with a handful of finished trades went into the fit; the books of S29 to S36, M4 and the old rules on our own
+    list have that order, and plateau_2026_12 reads what it was worth."""
     d, _ = dr.table(s30, unfinished=True)
-    new, _ = dr.chosen_scores(d[d["reason"] != "END"], d)
+    new, _ = dr.chosen_scores(dr.table(s30)[0], d)
     d = d.assign(new=new).dropna(subset=["new"])
     return dict(zip(zip(d["ticker"], d["date"]), d.groupby("date")["new"].rank(pct=True).astype(float)))
 

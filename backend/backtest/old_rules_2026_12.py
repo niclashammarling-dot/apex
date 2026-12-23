@@ -177,7 +177,8 @@ def our_trades(w: str, outdir: Path, demo: dict, workers: int) -> pd.DataFrame:
 def places(s30: Path, high: set[str]) -> dict[tuple[str, str], float]:
     """package_2026_12.order_scores with the weights fitted as they were, without the days of a high VIX."""
     d, _ = dr.table(s30, unfinished=True)
-    new, _ = dr.chosen_scores(d[(d["reason"] != "END") & ~d["date"].isin(high)], d)
+    done, _ = dr.table(s30)
+    new, _ = dr.chosen_scores(done[~done["date"].isin(high)], d)
     d = d.assign(new=new).dropna(subset=["new"])
     return dict(zip(zip(d["ticker"], d["date"]), d.groupby("date")["new"].rank(pct=True).astype(float)))
 

@@ -90,12 +90,21 @@ def test_the_weights_must_be_made_again_and_the_earlier_books_order_is_an_arm(mo
     monkeypatch.setattr(p.dr, "table", lambda folder, unfinished=False: (d, {}))
     monkeypatch.setattr(p.dr, "chosen_scores", lambda done, t: (None, {"IS": {"last 5": 0.5}}))
     monkeypatch.setattr(p.ia, "order_place", lambda t, w: pd.Series([0.1, 0.2]))
-    monkeypatch.setattr(p.pk, "order_scores", lambda s30: {("A", "2020-03-02"): 0.7})
+    monkeypatch.setattr(p, "earlier_order", lambda s30: {("A", "2020-03-02"): 0.7})
     o = p.our_orders(tmp_path, tmp_path)
     assert set(o) == {None, 1, 2, "earlier"} and o[None] == {("A", "2020-03-02"): 0.5, ("B", "2020-03-02"): 1.0} and o["earlier"] == {("A", "2020-03-02"): 0.7, ("B", "2020-03-02"): 1.0}
     monkeypatch.setattr(p.dr, "chosen_scores", lambda done, t: (None, {"IS": {"last 5": 0.6}}))
     with pytest.raises(RuntimeError, match="cannot be made again"):
         p.our_orders(tmp_path, tmp_path)
+
+
+def test_the_earlier_books_were_fitted_on_the_days_a_window_cut_too(monkeypatch):
+    whole = pd.DataFrame({"date": ["2020-03-02"] * 2 + ["2020-12-31"] * 2, "ticker": ["A", "B"] * 2, "reason": ["TP", "SL", "TP", "END"]})
+    fitted = []
+    monkeypatch.setattr(p.dr, "table", lambda s30, unfinished=False: (whole if unfinished else whole.iloc[:2], {}))
+    monkeypatch.setattr(p.dr, "chosen_scores", lambda done, d: (fitted.append(len(done)) or pd.Series([1.0, 2.0, 4.0, 3.0]), {}))
+    assert p.earlier_order(None) == p.pk.order_scores(None) == {("A", "2020-03-02"): 0.5, ("B", "2020-03-02"): 1.0, ("A", "2020-12-31"): 1.0, ("B", "2020-12-31"): 0.5}
+    assert fitted == [3, 2]                                                                       # the last day's one finished trade no longer weighs
 
 
 def test_every_window_is_run_once_on_each_list(monkeypatch, tmp_path):

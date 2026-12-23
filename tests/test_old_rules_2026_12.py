@@ -148,7 +148,7 @@ def test_another_order_on_any_other_day_stops_the_run():
 def test_the_weights_are_fitted_without_the_added_days(monkeypatch):
     d = pd.DataFrame({"date": ["2020-03-02", "2020-03-02", "2020-03-09", "2020-03-09"], "ticker": ["A", "B", "A", "B"], "reason": ["TP", "END", "SL", "TP"]})
     fitted = []
-    monkeypatch.setattr(o.dr, "table", lambda s30, unfinished: (d, {}))
+    monkeypatch.setattr(o.dr, "table", lambda s30, unfinished=False: (d if unfinished else d[d["reason"] != "END"], {}))
     monkeypatch.setattr(o.dr, "chosen_scores", lambda done, all_: (fitted.append(done) or pd.Series([1.0, 2.0, 4.0, 3.0]), {}))
     assert o.places(None, {"2020-03-09"}) == {("A", "2020-03-02"): 0.5, ("B", "2020-03-02"): 1.0, ("A", "2020-03-09"): 1.0, ("B", "2020-03-09"): 0.5}
     assert fitted[0][["date", "ticker"]].values.tolist() == [["2020-03-02", "A"]]
