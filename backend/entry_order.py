@@ -95,8 +95,9 @@ def _download(symbols: list[str], start: str) -> pd.DataFrame:
     return out
 
 
-def closes(symbols: list[str], now: datetime | None = None) -> pd.DataFrame:
-    """Daily closes of every symbol, today's forming bar included, fetched at most once an hour."""
+def closes(symbols: list[str], now: datetime | None = None, fetch: bool = True) -> pd.DataFrame:
+    """Daily closes of every symbol, today's forming bar included, fetched at most once an hour. fetch=False: the stored ones as they
+    stand, for a reader that shows the order and buys nothing by it."""
     now = now or datetime.now(UTC)
     stored = None
     if CLOSES_PATH.exists():
@@ -104,6 +105,10 @@ def closes(symbols: list[str], now: datetime | None = None) -> pd.DataFrame:
         stored = pd.read_parquet(CLOSES_PATH)
         if now - at < HOUR and set(symbols) <= set(stored):
             return stored[symbols]
+    if not fetch:
+        if stored is None:
+            raise OrderUnavailable("no stored closes: no cycle has fetched them yet")
+        return stored.reindex(columns=symbols)
     try:
         got = _download(symbols, (now - timedelta(days=CALENDAR_DAYS)).strftime("%Y-%m-%d"))
         lacking = [s for s in symbols if s not in got or got[s].dropna().empty]
@@ -126,13 +131,14 @@ def closes(symbols: list[str], now: datetime | None = None) -> pd.DataFrame:
     return stored[symbols]
 
 
-def order(signals: list[dict], ticker_sector: dict[str, str], sector_etf: dict[str, str], now: datetime | None = None) -> dict[str, float]:
+def order(signals: list[dict], ticker_sector: dict[str, str], sector_etf: dict[str, str], now: datetime | None = None,
+          fetch: bool = True) -> dict[str, float]:
     """Ticker -> its place in the order, 1 first, for the newest signals given. A name without a year of closes or without one of its
     parts is not in it; the caller puts it last."""
     w = weights()
     names = sorted({s["ticker"] for s in signals if s["ticker"] in ticker_sector})
     funds = sorted({sector_etf[ticker_sector[t]] for t in names if sector_etf.get(ticker_sector[t])})
-    looks = figures(closes([*names, *funds], now), {t: ticker_sector[t] for t in names}, sector_etf)
+    looks = figures(closes([*names, *funds], now, fetch), {t: ticker_sector[t] for t in names}, sector_etf)
     newest = {s["ticker"]: {k: s.get(c) for k, c in PARTS.items()} for s in signals}
     parts = pd.DataFrame.from_dict({t: newest[t] for t in looks.index}, orient="index", columns=list(PARTS)).astype(float)
     return places(looks.join(parts), w)

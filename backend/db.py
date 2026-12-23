@@ -760,7 +760,7 @@ def insert_signal(row: dict) -> int:
 
 
 def latest_signals(limit: int = 100) -> list[dict]:
-    """Most recent signal per ticker."""
+    """Most recent signal per ticker, the highest scores first; limit -1 for every one (a list of names must not lose its tail, 2026-12-23)."""
     conn = get_db()
     try:
         rows = conn.execute("""

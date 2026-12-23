@@ -48,7 +48,7 @@ def sectors_summary():
     Returns sector-level summary: avg signal score, top ticker, last updated.
     Aggregates from the most recent signal per ticker.
     """
-    signals = latest_signals(limit=200)
+    signals = latest_signals(limit=-1)
     prev_avgs = get_yesterday_sector_avg_scores()
     prev_ticker = get_yesterday_ticker_scores()
     prev_prices = get_prev_ticker_prices()
@@ -1046,6 +1046,20 @@ def get_cockpit():
     challenger win, why was nothing bought. Stored rows only: no broker call, no price fetch (backend/cockpit.py)."""
     from backend.cockpit import summary
     return summary()
+
+
+@router.get("/ops/names")
+def get_names(book: str = "demo"):
+    """Every name `book` may buy, sector by sector in the order it asks (demo without a bar) or by how far each score stands over its
+    sector's bar, and what happened to each today (Niclas 2026-12-23: the page with four hundred names). Stored rows only
+    (backend/name_list.py)."""
+    from backend.name_list import BOOKS, names
+    if book not in BOOKS:
+        raise HTTPException(status_code=404, detail=f"no list of names for {book!r}")
+    try:
+        return names(book)
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"names: {type(e).__name__}: {e}") from e
 
 
 @router.get("/ops/critical-ledger")

@@ -218,6 +218,12 @@ function adaptTickers(sectors) {
   return out;
 }
 
+// A name the summary of the sectors does not hold (one demo's list was widened with), drawn as the others from what /api/ops/names says.
+function tileOf(n) {
+  return { sym: n.t, score: n.score, momentum: n.momentum ?? null, volume: n.volume ?? null, rsi: n.rsi ?? null, chg: n.chg ?? 0,
+           price: n.price ?? 0, signal: "weak", streak_days: 0, trendDir: "flat", watchlist: false };
+}
+
 function buildSECTORS(sectors) {
   const tickersBySector = {};
   const scoresBySector  = {};
@@ -337,6 +343,8 @@ export function buildTerminalData(s) {
     SECTORS:       buildSECTORS(s.sectors),
     EXCLUDED:      EXCLUDED_CODES,
     tickers:       adaptTickers(s.sectors),
+    sectorMeta:    name => SECTOR_META[name] ?? { code: name, displayName: name },
+    tickerOf:      n => adaptTickers(s.sectors).find(t => t.sym === n.t) ?? tileOf(n),
     gateLocks:     s.gateHist?.locks || s.liveGateHist?.locks || null,
     settings:      s.settings,
     auditReports:  s.auditReports,

@@ -143,6 +143,30 @@
 .t-sec-score { font-family: var(--mono); font-size: 14px; font-weight: 600; margin-left: auto; }
 .t-sec-etf { font-family: var(--mono); font-size: 10px; color: var(--t-text-2); margin-left: 8px; }
 .t-sec-excluded .t-sec-code { color: var(--t-text-3); }
+/* One field a name: the shade is how near its turn it stands, the form what happened to it today (2026-12-23) */
+.t-sectors-names { gap: 14px 26px; margin-top: 14px; }
+.t-sec-line { display: flex; align-items: baseline; gap: 8px; width: 100%; margin-bottom: 6px; padding: 0 0 5px; background: none; border: 0; border-bottom: 1px dashed var(--t-border); cursor: pointer; text-align: left; }
+.t-sec-line:hover .t-sec-name { text-decoration: underline; }
+.t-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 3px; }
+.t-name {
+  display: inline-block; min-width: 0; padding: 3px 0; border: 1px solid transparent; border-radius: 2px; cursor: pointer;
+  font-family: var(--mono); font-size: 11px; font-style: normal; line-height: 1.2; text-align: center; color: var(--t-text-1);
+  background: color-mix(in oklab, var(--t-accent) var(--near), var(--t-bg));
+}
+.t-name[data-step="0"] { --near: 46%; } .t-name[data-step="1"] { --near: 32%; } .t-name[data-step="2"] { --near: 20%; }
+.t-name[data-step="3"] { --near: 9%; color: var(--t-text-2); } .t-name[data-step="4"] { --near: 0%; color: var(--t-text-2); }
+.t-name[data-state="held"], .t-name[data-state="stopped"], .t-name[data-state="resting"] { background: var(--t-bg); }        /* green is for those still waiting */
+.t-name[data-state="held"] { border-color: var(--t-text-1); color: var(--t-text-1); font-weight: 700; }
+.t-name[data-state="bought"] { background: var(--t-accent); border-color: var(--t-text-1); color: var(--t-bg); font-weight: 700; }
+.t-name[data-state="stopped"] { color: var(--t-amber); text-decoration: line-through; }
+.t-name[data-state="resting"] { border: 1px dashed var(--t-rule); color: var(--t-text-2); font-weight: 400; }
+.t-name[data-dim] { opacity: 0.22; }
+.t-name-key { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px; font-family: var(--mono); font-size: 11px; color: var(--t-text-2); }
+.t-name-key .t-name { width: 26px; margin-right: 3px; cursor: default; font-size: 10px; }
+.t-name-line { margin-top: 12px; padding: 8px 10px; background: var(--t-bg-3); border: 1px solid var(--t-border); border-radius: 3px; font-family: var(--mono); font-size: 12px; line-height: 1.5; }
+.t-find { width: 170px; padding: 4px 8px; background: var(--t-bg); border: 1px solid var(--t-rule); border-radius: 3px; color: var(--t-text-1); font-family: var(--mono); font-size: 11px; }
+.t-find::placeholder { color: var(--t-text-3); }
+.t-name:focus-visible, .t-sec-line:focus-visible, .t-find:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 1px; }
 .t-sec-excluded .t-tile { opacity: 0.55; }
 .t-sec-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .t-tile {

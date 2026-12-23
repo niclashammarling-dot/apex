@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import "../apex-dashboard.css";
 import BacktestPanel from "./BacktestPanel.jsx";
+import Names from "./NameMap.jsx";
 import OverviewPyramid from "./OverviewPyramid.jsx";
 import TradeLog      from "./TradeLog.jsx";
 import NightLog      from "./NightLog.jsx";
@@ -844,8 +845,10 @@ export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromo
               <EquityHero D={D} mode={mode} />
               <Positions D={D} mode={mode} cockpit={cockpit} />
               <TodayCard cockpit={cockpit} mode={mode} funnel={<Funnel funnel={bookOf(D, mode).funnel} />} />
+              {mode === "real" ? <SectorGrid D={D} />
+                : <Names book={mode} meta={D.sectorMeta} fallback={<SectorGrid D={D} />}
+                         tiles={(s, names) => <div className="t-sec-tiles">{names.map(n => <Tile key={n.t} t={D.tickerOf(n)} />)}</div>} />}
               <SectorRotation />
-              <SectorGrid D={D} />
               <GateFeed D={D} mode={mode} />
               <Watchlist />
               {(() => {

@@ -34,17 +34,19 @@ def names(directory: Path, roster: dict) -> dict:
     company: dict[str, list[str]] = defaultdict(list)
     for r in rows:
         company[r["CIK"]].append(r["Symbol"])
+    called, words = {r["Symbol"]: r["Security"] for r in rows}, {}
     out: dict[str, list[str]] = defaultdict(list)
     for symbols in company.values():
         if any(s.replace(".", "-") in ours for s in symbols):
             continue
         one = min(symbols, key=lambda s: (not s.endswith("A"), s))          # the class more is traded in is the A share in both pairs (FOXA, NWSA)
         out[of[one]].append(one.replace(".", "-"))
+        words[one.replace(".", "-")] = called[one]
     unknown = sorted(set(out) - set(roster))
     if unknown:
         raise ValueError(f"sectors the roster does not have: {unknown}")
     return {"_doc": DOC, "members at": members(directory / "members.csv")[-1][0], "source": f"fja05680/sp500 (MIT) at {(directory / 'source_commit.txt').read_text().strip()}",
-            "names": {s: sorted(out[s]) for s in roster}}
+            "names": {s: sorted(out[s]) for s in roster}, "companies": dict(sorted(words.items()))}
 
 
 def main(argv: list[str] | None = None) -> int:

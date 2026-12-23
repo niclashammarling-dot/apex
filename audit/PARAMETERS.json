@@ -3148,6 +3148,13 @@
       "tier": "ops",
       "source": "Set 2026-12-23: under the 15 minutes between two polls, so each poll asks once; long enough that the hundred series of one poll do not each wait for a source that is down.",
       "date": "2026-12-23"
+    },
+    "backend/name_list.py::NEXT": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Set 2026-12-23: as many as fit one line of the card.",
+      "date": "2026-12-23"
     }
   }
 }

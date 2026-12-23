@@ -204,7 +204,7 @@ describe("the two settings that are not numbers", () => {
     const got = vi.fn();
     const every = render(<SettingsChoice field={{ kind: "sectors", every: true, label: "Sectors Widened" }} value={["Defense"]} onChange={got} />);
     expect(every.container.querySelectorAll("input").length).toBe(15);                    // any sector may be widened, a closed one is only opened
-    every.unmount();
+    cleanup();
     render(<SettingsChoice field={{ kind: "sectors", label: "Closed Sectors Opened" }} value={["Utilities"]} onChange={got} />);
     expect(screen.getAllByRole("checkbox")).toHaveLength(4);
     fireEvent.click(screen.getByLabelText("Cons. Staples"));
