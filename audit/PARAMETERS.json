@@ -4002,6 +4002,209 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: the levels live is counted at. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/fund_turns_2026_12.py::FELL": {
+      "value": -0.01,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-the-sectors-fund-falls-stay-away-or-wait-until-it-turns-preregistration.md: the fund's day, as the penalty counted it. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/fund_turns_2026_12.py::TWICE": {
+      "value": -0.02,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-the-sectors-fund-falls-stay-away-or-wait-until-it-turns-preregistration.md: beside it. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/fund_turns_2026_12.py::QUIET": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-the-sectors-fund-falls-stay-away-or-wait-until-it-turns-preregistration.md: sessions before a first fall. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/fund_turns_2026_12.py::UP_WITHIN": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-the-sectors-fund-falls-stay-away-or-wait-until-it-turns-preregistration.md: sessions a wait for an up day lasts. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/fund_turns_2026_12.py::BACK_WITHIN": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-the-sectors-fund-falls-stay-away-or-wait-until-it-turns-preregistration.md: sessions a wait for the old close lasts. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/fund_turns_2026_12.py::LOOKS": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-the-sectors-fund-falls-stay-away-or-wait-until-it-turns-preregistration.md: the looks that decide. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/option_forms_2026_12.py::WEEK": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s43-puts-and-calls-other-windows-and-other-measures-preregistration.md: sessions the contracts are summed over. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/option_forms_2026_12.py::MONTH": {
+      "value": 21,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s43-puts-and-calls-other-windows-and-other-measures-preregistration.md: the level's sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/option_forms_2026_12.py::SHORT": {
+      "value": 20,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s43-puts-and-calls-other-windows-and-other-measures-preregistration.md: the short memory. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/option_forms_2026_12.py::LONG": {
+      "value": 120,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s43-puts-and-calls-other-windows-and-other-measures-preregistration.md: the long memory. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/option_forms_2026_12.py::USUAL": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s43-puts-and-calls-other-windows-and-other-measures-preregistration.md: the usual level of volumes. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/option_forms_2026_12.py::A_CONTRACT": {
+      "value": 100,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s43-puts-and-calls-other-windows-and-other-measures-preregistration.md: shares in a contract. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/option_forms_2026_12.py::TAKEN": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s43-puts-and-calls-other-windows-and-other-measures-preregistration.md: measures asked on the second year. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/option_forms_2026_12.py::YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s43-puts-and-calls-other-windows-and-other-measures-preregistration.md: the market's own last year. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/option_forms_2026_12.py::FIFTH": {
+      "value": 0.2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s43-puts-and-calls-other-windows-and-other-measures-preregistration.md: the highest and the lowest fifth. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/option_forms_2026_12.py::SPANS": {
+      "value": [
+        1,
+        5,
+        21
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s43-puts-and-calls-other-windows-and-other-measures-preregistration.md: the market's three looks. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/short_uses_2026_12.py::WEEK": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md: S5's own sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/short_uses_2026_12.py::FIRST": {
+      "value": 15,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md: names at the top of the order. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/short_uses_2026_12.py::SEASON": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md: sessions a list is chosen on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/short_uses_2026_12.py::THIRD": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md: the third least and most. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/short_uses_2026_12.py::SECTOR_NAMES": {
+      "value": 6,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md: names a sector needs. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/short_uses_2026_12.py::AHEAD": {
+      "value": [
+        5,
+        10,
+        25,
+        63
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md: sessions followed. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/short_uses_2026_12.py::LOOKS": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md: the looks that decide. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/after_reports_2026_12.py::SOLD_AFTER": {
+      "value": [
+        0,
+        1,
+        3,
+        5,
+        10
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: sessions after the market's answer. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/after_reports_2026_12.py::ON": {
+      "value": [
+        21,
+        63
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: sessions the answer is followed. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/after_reports_2026_12.py::INSIDE": {
+      "value": [
+        1,
+        25
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: days ahead of a report. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
