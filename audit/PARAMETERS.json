@@ -3467,6 +3467,75 @@
       "tier": "ops",
       "source": "One question a file with a pause between: courtesy to FINRA's public files. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/around_reports_2026_12.py::YEAR_DAYS": {
+      "value": 364,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: 52 weeks, the same weekday a year on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/around_reports_2026_12.py::BEFORE": {
+      "value": [
+        3,
+        14
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: days ahead of the report, the earnings cell's NEAR class. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/around_reports_2026_12.py::COVERED": {
+      "value": 400,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "A year and a month: a name that has not reported within it has no report day to be compared by. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/around_reports_2026_12.py::AFTER": {
+      "value": [
+        1,
+        10
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: sessions behind the reaction day. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/around_reports_2026_12.py::MOVED": {
+      "value": 0.03,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: past SPY's move that day, either way. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/around_reports_2026_12.py::APART": {
+      "value": 7,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "A second filing of results within a week belongs to the first. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/around_reports_2026_12.py::LOOKS": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: before, after a rise, after a fall. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/around_reports_2026_12.py::PAUSE": {
+      "value": 0.25,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Four questions a second at the most; the SEC asks for no more than ten. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/around_reports_2026_12.py::CLOSES": {
+      "value": 960,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "NYSE's close, 16:00 in New York, as minutes: a report received later is answered the next session. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
