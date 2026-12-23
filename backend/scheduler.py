@@ -227,9 +227,9 @@ def run_live_gate_candidates() -> None:
 
 
 def _snapshot_sectors(signals: list[dict]) -> None:
-    """Aggregate signals into per-sector snapshots and persist: the shared sectors only. The snapshots are what the regime
-    layer, its transitions and live's sector state read, whole history and all, so a sector demo alone has opened leaves no
-    row here (R220 b). Its names' scores stand in signals and ticker_history."""
+    """Aggregate signals into per-sector snapshots and persist: the shared sectors and the roster's names only. The snapshots are what
+    the regime layer, its transitions and live's sector state read, whole history and all, so a sector demo alone has opened leaves no
+    row here (R220 b) and a name demo alone may buy moves no average (S35). Their scores stand in signals."""
     from collections import defaultdict
     from datetime import datetime, timezone
 
@@ -238,7 +238,7 @@ def _snapshot_sectors(signals: list[dict]) -> None:
     ts = datetime.now(timezone.utc).isoformat()
     buckets: dict[str, list] = defaultdict(list)
     for s in signals:
-        if s["sector"] in shared:
+        if s["sector"] in shared and s["ticker"] in shared[s["sector"]]["tickers"]:
             buckets[s["sector"]].append(s)
 
     snapshots = []
@@ -259,9 +259,13 @@ def _snapshot_sectors(signals: list[dict]) -> None:
 
 
 def _record_ticker_history(signals: list[dict]) -> None:
-    """Write today's per-ticker scores to ticker_history (never pruned)."""
+    """Write today's per-ticker scores to ticker_history (never pruned): the roster's names only, since both books' bars are calibrated
+    from every row a sector has there, and live cannot buy the names demo is widened with (S35)."""
     from datetime import date
+
+    from backend.ticker_config import get_sectors
     today = date.today().isoformat()
+    ours = {t for c in get_sectors().values() for t in c["tickers"]}
     rows = [
         {
             "ticker":       s["ticker"],
@@ -269,7 +273,7 @@ def _record_ticker_history(signals: list[dict]) -> None:
             "day":          today,
             "signal_score": s["signal_score"],
         }
-        for s in signals if s.get("signal_score") is not None
+        for s in signals if s.get("signal_score") is not None and s["ticker"] in ours
     ]
     insert_ticker_history(rows)
 

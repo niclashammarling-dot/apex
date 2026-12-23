@@ -483,10 +483,12 @@ const SETTINGS_FIELDS = [
     hint: "Off, relative strength and volume are recorded and judge nothing; the options still do (S29). Demo only." },
   { key: "sectors_opened", label: "Closed Sectors Opened", kind: "sectors",
     hint: "The closed sectors this book may buy all the same (R220)." },
+  { key: "sectors_widened", label: "Sectors Widened", kind: "sectors", every: true,
+    hint: "In these sectors the book may buy every member of the S&P 500, not only our own names (S35). Demo only: live refuses it." },
 ];
 const CLOSED_SECTORS = Object.keys(SECTOR_META).filter(s => SECTOR_META[s].excluded);
 
-// The two fields that are not a number: a rule that is on or off, and the closed sectors a book opens.
+// The fields that are not a number: a rule that is on or off, and the sectors a book opens (of the closed ones) or is widened in (any).
 export function SettingsChoice({ field, value, onChange }) {
   if (field.kind === "switch") return (
     <select className="settings-input" aria-label={field.label} value={value ? "on" : "off"} onChange={e => onChange(e.target.value === "on")}>
@@ -496,7 +498,7 @@ export function SettingsChoice({ field, value, onChange }) {
   const open = value || [];
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px" }}>
-      {CLOSED_SECTORS.map(s => (
+      {(field.every ? Object.keys(SECTOR_META) : CLOSED_SECTORS).map(s => (
         <label key={s} style={{ fontSize: 11, color: "var(--text-2)" }}>
           <input type="checkbox" checked={open.includes(s)}
                  onChange={e => onChange(e.target.checked ? [...open, s].sort() : open.filter(x => x !== s))} /> {SECTOR_META[s].displayName}

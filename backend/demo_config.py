@@ -58,6 +58,7 @@ _KEYS = [
     "l1_eligibility_position_open_count",
     "l1_eligibility_market_trend_size",
     "sectors_opened",
+    "sectors_widened",
 ]
 
 

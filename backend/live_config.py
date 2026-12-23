@@ -62,6 +62,7 @@ _KEYS = [
     "l1_eligibility_position_open_count",
     "l1_eligibility_market_trend_size",
     "sectors_opened",
+    "sectors_widened",
     "live_account_since",
 ]
 
@@ -135,6 +136,8 @@ def set_live_config(updates: dict, source: str = "settings") -> dict:
         raise ConfigTypeError("l3_score_threshold_on: live has a bar (S29's entries are demo's; live's form is not built)")
     if not updates.get("l5_positioning_leading_price", True):
         raise ConfigTypeError("l5_positioning_leading_price: live's L5 judges the price until live gets a ruling of its own (S29's entries are demo's)")
+    if isinstance(updates.get("sectors_widened"), list) and updates["sectors_widened"]:
+        raise ConfigTypeError("sectors_widened: live buys the roster's names (S35's wide list is demo's; live's has no ruling)")
     for k in _KEYS:
         if k in updates:
             current[k] = updates[k]
@@ -179,10 +182,10 @@ def _write_atomic(cfg: dict, source: str = "unknown") -> None:
 # starting_balance: demo=$2k, live=$100k — completely different denominator
 # (l0_portfolio_loss_cap_max left both config files on 2026-11-21, R111 a: the cap is L0's share of equity in both
 #  books, so no dollar cap is configured to leak.)
-# The six below are demo's experiments: each reaches live by its own ruling, when twenty closed demo trades have behaved
+# The seven below are demo's experiments: each reaches live by its own ruling, when twenty closed demo trades have behaved
 # (R223 a), never with a button that copies everything.
 _PROMOTE_EXCLUDE = {"starting_balance", "l1_eligibility_regime_on", "l1_eligibility_market_trend_size", "sectors_opened",
-                    "l1_eligibility_position_open_count", "l3_score_threshold_on", "l5_positioning_leading_price"}
+                    "l1_eligibility_position_open_count", "l3_score_threshold_on", "l5_positioning_leading_price", "sectors_widened"}
 
 
 def demo_thresholds() -> dict:

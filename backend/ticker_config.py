@@ -25,6 +25,7 @@ from loguru import logger
 
 _CONFIG_PATH = Path(__file__).parent.parent / "data" / "tickers.json"
 _LAST_GOOD_PATH = Path(__file__).parent.parent / "data" / "tickers.last_good.json"
+_INDEX_PATH = Path(__file__).parent.parent / "data" / "index_names.json"     # the S&P 500's members outside the roster (scripts/index_names.py)
 _TOUCH_EVERY_S = 3600
 
 
@@ -142,11 +143,27 @@ def tradable_tickers() -> set[str]:
 # Three questions, three answers (R220 b, 2026-12-23; vault raw/notes/2026-12/2026-12-23-apex-r220-demo-opens-utilities-and-
 # consumerstaples-scope.md item 2): what is shared and decides for live is tradable_sectors(), live's sectors, whatever demo
 # tries; what a book may buy is open_sectors(its file); what is fetched and scored, once for both books, is polled_sectors().
+# A book widened in a sector (`sectors_widened`, S35, 2026-12-23) may buy every member of the index there, the roster's names and the
+# others: they are in the last two answers and never in the first, and in no roster (scheduler._snapshot_sectors, _record_ticker_history).
+
+def index_names() -> dict[str, list[str]]:
+    """The index's members outside the roster, by sector. An unreadable file widens nothing: the book buys the roster's names, and says so."""
+    try:
+        names = json.loads(_INDEX_PATH.read_text(encoding="utf-8"))["names"]
+        ours = {t for c in get_sectors().values() for t in c["tickers"]}
+        return {s: [t for t in names[s] if t not in ours] for s in names}
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        logger.error(f"ticker_config: {_INDEX_PATH.name} unreadable ({type(e).__name__}: {e}) — no sector is widened, the roster's names only")
+        return {}
+
 
 def open_sectors(cfg: dict) -> dict:
-    """The sectors a book may buy: tradable_sectors() and the closed ones its own file opens (`sectors_opened`)."""
-    tradable, opened = tradable_sectors(), set(cfg["sectors_opened"])
-    return {s: c for s, c in get_sectors().items() if s in tradable or s in opened}
+    """The sectors a book may buy and their names: tradable_sectors(), the closed ones its own file opens (`sectors_opened`), and in the
+    sectors it is widened in (`sectors_widened`) the index's other members too."""
+    tradable, opened, wide = tradable_sectors(), set(cfg["sectors_opened"]), set(cfg["sectors_widened"])
+    out = {s: c for s, c in get_sectors().items() if s in tradable or s in opened}
+    more = index_names() if wide & set(out) else {}
+    return {s: {**c, "tickers": [*c["tickers"], *more.get(s, [])]} if s in wide else c for s, c in out.items()}
 
 
 def polled_sectors() -> dict:
@@ -154,13 +171,16 @@ def polled_sectors() -> dict:
     so it opens nothing here."""
     from backend.demo_config import DemoConfigUnavailable, get_demo_exit_config
     from backend.live_config import LiveConfigUnavailable, get_live_config
-    opened: set[str] = set()
+    asked: dict[str, set[str]] = {"sectors_opened": set(), "sectors_widened": set()}
     for read in (get_live_config, get_demo_exit_config):
         try:
-            opened |= set(read()["sectors_opened"])
+            cfg = read()
         except (LiveConfigUnavailable, DemoConfigUnavailable):
             continue
-    return open_sectors({"sectors_opened": opened})
+        for key, sectors in asked.items():
+            sectors.update(cfg[key])
+    return open_sectors(asked)
+
 
 def set_sector_tickers(sector: str, tickers: list[str]) -> dict:
     """

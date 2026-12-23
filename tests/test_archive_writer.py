@@ -43,7 +43,8 @@ def scan(root: Path) -> dict[str, bool]:
 
 
 # Writes JSON that is no result: the book's own list, which the backend and the config guards read as it stands.
-NOT_A_RESULT = {"scripts/demo_apply.py": "data/config_book_differences.json, what demo differs on and is about to get"}
+NOT_A_RESULT = {"scripts/demo_apply.py": "data/config_book_differences.json, what demo differs on and is about to get",
+                "scripts/index_names.py": "data/index_names.json, the index's members outside the roster, which a widened book may buy"}
 
 
 def test_a_new_script_writes_its_result_through_the_writer():

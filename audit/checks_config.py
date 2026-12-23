@@ -495,14 +495,16 @@ def _c113_copy_faults(root: Path, spec: dict, roster: dict, excluded: set[str]) 
 
 
 def _c113_rows(conn: sqlite3.Connection, cols: list[str], since: str, roster: dict,
-               roster_at: datetime) -> tuple[int, list[str]]:
+               roster_at: datetime, wide: dict | None = None) -> tuple[int, list[str]]:
     """(signals both books hold since `since`, faults): the same ticker, signal_ts and bar_date must carry the same
     value of each column in demo and live, and rows of cycles begun after the roster last changed carry its sector.
-    A NULL is a lock that did not run, not a difference."""
-    of = {t: s for s, cfg in roster.items() for t in cfg["tickers"]}
+    A NULL is a lock that did not run, not a difference. `wide`: the index's names outside the roster by sector, which demo's rows may
+    carry since S35 (sectors_widened) and live's may not."""
+    ours = {t: s for s, cfg in roster.items() for t in cfg["tickers"]}
+    known = {"demo": {**{t: s for s, names in (wide or {}).items() for t in names}, **ours}, "live": ours}
     held: dict[tuple, dict[str, sqlite3.Row]] = {}
     faults: dict[str, list[str]] = {}
-    for book in ("demo", "live"):
+    for book, of in known.items():
         for r in conn.execute(f"SELECT ticker, signal_ts, bar_date, cycle_started_at, {', '.join(cols)} "
                               f"FROM {book}_gate_history WHERE timestamp >= ? ORDER BY id", (since,)):
             if "sector" in cols and r["cycle_started_at"]:
@@ -605,7 +607,9 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         try:
-            n, faults = _c113_rows(conn, cols, since, roster, roster_at)
+            path = REPO / "data/index_names.json"
+            wide = json.loads(path.read_text(encoding="utf-8"))["names"] if path.exists() else None
+            n, faults = _c113_rows(conn, cols, since, roster, roster_at, wide)
         finally:
             conn.close()
     except (sqlite3.Error, ValueError) as e:

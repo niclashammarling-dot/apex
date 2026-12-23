@@ -14,11 +14,12 @@ export const CONFIG_LABELS = {
   l1_eligibility_regime_on: "Regime Layer", l1_eligibility_market_trend_size: "Size Under SPY's Average",
   sectors_opened: "Closed Sectors Opened", l1_eligibility_position_open_count: "Trades a Name",
   l3_score_threshold_on: "Score Bar", l5_positioning_leading_price: "L5's Price Checks",
+  sectors_widened: "Sectors Widened",
 };
 
 // Demo's experiments: each reaches live by its own ruling (R223 a), never with Promote (live_config._PROMOTE_EXCLUDE).
 export const NOT_PROMOTED = new Set(["l1_eligibility_regime_on", "l1_eligibility_market_trend_size", "sectors_opened",
-  "l1_eligibility_position_open_count", "l3_score_threshold_on", "l5_positioning_leading_price"]);
+  "l1_eligibility_position_open_count", "l3_score_threshold_on", "l5_positioning_leading_price", "sectors_widened"]);
 
 // Shares of the account or of a price read as percent; counts, hours, scores and names as they are.
 const SHARES = new Set(["l0_portfolio_drawdown_guard_max", "take_profit_pct", "stop_loss_pct", "profit_lock_trigger_pct",

@@ -46,5 +46,11 @@ def refuse_wrong_types(current: dict, updates: dict, keys) -> None:
         unknown = [s for s in updates["sectors_opened"] if s not in EXCLUDED_SECTORS]
         if unknown:
             bad.append(f"sectors_opened={unknown!r}: not among the closed sectors {sorted(EXCLUDED_SECTORS)}")
+    if "sectors_widened" in keys and isinstance(updates.get("sectors_widened"), list) and updates["sectors_widened"]:
+        from backend.ticker_config import index_names
+        there = index_names()
+        unknown = [s for s in updates["sectors_widened"] if not there.get(s)]
+        if unknown:
+            bad.append(f"sectors_widened={unknown!r}: no names of the index stand there, only in {sorted(s for s, t in there.items() if t)}")
     if bad:
         raise ConfigTypeError("refused, wrong kind of value: " + "; ".join(bad))

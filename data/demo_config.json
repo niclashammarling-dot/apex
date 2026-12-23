@@ -30,5 +30,6 @@
   "l1_eligibility_regime_on": true,
   "l1_eligibility_position_open_count": 1,
   "l1_eligibility_market_trend_size": 0,
-  "sectors_opened": []
+  "sectors_opened": [],
+  "sectors_widened": []
 }
