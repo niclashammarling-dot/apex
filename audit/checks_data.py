@@ -1609,7 +1609,7 @@ def check114(day: date | None = None) -> None:
         nothing_to_judge(114, name, "data/apex.db:signals", f"no poll in a session on {day}")
         return
     if not sum(r[2] for r in rows):
-        flag(114, name, "WARNING", "backend/db.py:insert_signal", f"{day}: none of {sum(r[1] for r in rows)} scores says whether its series lacked a session")
+        flag(114, name, "WARNING", "backend/db.py:insert_signals", f"{day}: none of {sum(r[1] for r in rows)} scores says whether its series lacked a session")
         return
     holes = [r for r in rows if (r[3] or 0) / r[1] > C114_MAX_LACKING]
     if holes:

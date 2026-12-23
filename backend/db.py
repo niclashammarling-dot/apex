@@ -758,21 +758,28 @@ def get_rolling_win_rate() -> float | None:
         conn.close()
 
 
-def insert_signal(row: dict) -> int:
+_SIGNAL = ("timestamp", "ticker", "sector", "price", "ma20", "rsi", "volume", "volume_ratio", "signal_score", "momentum_score", "volume_score", "ev", "kelly_size",
+           "atr_pct", "trend_score", "ma50", "rs_score", "bar_date", "bars_put_back", "bars_lacking")
+_SIGNAL_LATER = ("bar_date", "bars_put_back", "bars_lacking")          # columns a row may lack; every other is asked for
+
+
+def insert_signals(rows: list[dict]) -> int:
+    """A poll's rows in one write: all of them, or none when one is wrong. Until 2026-12-23 each row was its own commit, about 0.35 s on this
+    disk: half a minute for 83 names, and two and a half for the 405 demo's list grows to."""
     conn = get_db()
     try:
-        cur = conn.execute("""
-            INSERT INTO signals
-              (timestamp, ticker, sector, price, ma20, rsi, volume,
-               volume_ratio, signal_score, momentum_score, volume_score, ev, kelly_size,
-               atr_pct,
-               trend_score, ma50, rs_score, bar_date, bars_put_back, bars_lacking)
-            VALUES
-              (:timestamp, :ticker, :sector, :price, :ma20, :rsi, :volume,
-               :volume_ratio, :signal_score, :momentum_score, :volume_score, :ev, :kelly_size,
-               :atr_pct,
-               :trend_score, :ma50, :rs_score, :bar_date, :bars_put_back, :bars_lacking)
-        """, {**row, **{k: row.get(k) for k in ("bar_date", "bars_put_back", "bars_lacking")}})
+        conn.executemany(f"INSERT INTO signals ({', '.join(_SIGNAL)}) VALUES ({', '.join(':' + k for k in _SIGNAL)})", [{**dict.fromkeys(_SIGNAL_LATER), **r} for r in rows])
+        conn.commit()
+        return len(rows)
+    finally:
+        conn.close()
+
+
+def insert_signal(row: dict) -> int:
+    """One row; its id."""
+    conn = get_db()
+    try:
+        cur = conn.execute(f"INSERT INTO signals ({', '.join(_SIGNAL)}) VALUES ({', '.join(':' + k for k in _SIGNAL)})", {**dict.fromkeys(_SIGNAL_LATER), **row})
         conn.commit()
         return cur.lastrowid
     finally:

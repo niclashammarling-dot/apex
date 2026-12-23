@@ -272,6 +272,25 @@ def test_the_stored_score_keeps_both_counts(tmp_path):
         c.close()
 
 
+def test_a_polls_rows_are_one_write_and_all_or_none(tmp_path, monkeypatch):
+    """Half a minute for 83 rows when each was its own commit (2026-12-23), and demo's list grows to 405."""
+    import sqlite3
+
+    from backend import db as store
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "s.db")
+    store.init_db()
+    row = dict.fromkeys(("price", "ma20", "rsi", "volume", "volume_ratio", "signal_score", "momentum_score", "volume_score", "ev", "kelly_size", "atr_pct", "trend_score", "ma50", "rs_score"), 0.5)
+    rows = [{**row, "timestamp": TODAY.isoformat(), "ticker": f"N{k}", "sector": "Technology", "bar_date": "2026-12-23", "excess_return": 0.1} for k in range(50)]
+    opened = []
+    real = store.get_db
+    monkeypatch.setattr(store, "get_db", lambda: opened.append(1) or real())
+    assert store.insert_signals(rows) == 50 and len(opened) == 1
+    assert [(r["ticker"], r["bar_date"], r["bars_put_back"]) for r in sorted(store.latest_signals(limit=-1), key=lambda r: int(r["ticker"][1:]))[:2]] == [("N0", "2026-12-23", None), ("N1", "2026-12-23", None)]
+    with pytest.raises(sqlite3.Error):
+        store.insert_signals([{**rows[0], "ticker": "GOOD"}, {**rows[0], "ticker": None}])
+    assert len(store.latest_signals(limit=-1)) == 50
+
+
 def test_the_market_rule_reads_yesterday_and_not_the_day_before(alpaca, monkeypatch):
     import yfinance as yf
 

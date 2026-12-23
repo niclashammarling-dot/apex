@@ -13,7 +13,7 @@ from backend.data.fetcher_yahoo import fetch_all_sectors
 from backend.data.l5_positioning_pcr_collector import collect_pcr_snapshot
 from backend.db import (
     insert_sector_snapshots,
-    insert_signal,
+    insert_signals,
     insert_ticker_history,
     prune_sector_snapshots,
     prune_signals,
@@ -137,8 +137,7 @@ def poll_all_sectors(force: bool = False) -> None:
         except Exception:
             pass
         return
-    for row in signals:
-        insert_signal(row)
+    insert_signals(signals)
     logger.info(f"Stored {len(signals)} signals")
 
     # Aggregate per-sector and snapshot for rotation tracking
