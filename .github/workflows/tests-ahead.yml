@@ -1,0 +1,42 @@
+name: APEX tests three weeks ahead
+
+# The whole suite with the machine's clock three weeks ahead: a test that will age fails here before it does so on a
+# push. Founding case 2026-12-23, run 562: a test held a day without a close beside the real clock and failed when the
+# bell rang, on every run from then on; CHECK 74, which reads the source for such tests, looks two functions deep and
+# that clock stood three deep. The whole machine's clock is set, since it is thrown away after the run: a plugin that
+# moved Python's names failed nineteen tests that do not age, and faketime three to six, the ones that read a file's
+# age (measured 2026-12-24, runs 1 and 2).
+# Reader: the mail GitHub sends about a failed scheduled run to the account that last changed the cron line.
+# A red run here blocks no push: pre-push reads the runs of pushes alone (event=push), and this one runs on a schedule.
+
+on:
+  schedule:
+    - cron: '20 7 * * 6'    # Saturday morning, 08:20 in Stockholm in winter
+  workflow_dispatch:
+  push:
+    branches: ['ci-verify/tests-ahead*']    # the forced run, to see it work
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0    # tests/test_battery_2026_10.py asks the history
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.lock
+      - name: The suite, three weeks ahead
+        env:
+          PYTHONPATH: .
+        run: |
+          sudo timedatectl set-ntp false
+          trap 'sudo date -s "21 days ago" > /dev/null; sudo timedatectl set-ntp true' EXIT
+          sudo date -s '21 days'
+          set +e
+          pytest -q -rsfE -p no:cacheprovider | tee pytest.out
+          status=${PIPESTATUS[0]}
+          grep -E '^(FAILED|ERROR) ' pytest.out | head -50 | sed 's/^/::error title=three weeks ahead::/'
+          exit $status
