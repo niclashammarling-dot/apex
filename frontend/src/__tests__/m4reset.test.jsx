@@ -1,0 +1,28 @@
+// @vitest-environment jsdom
+// Settings → M4 reset: what a halt has cost stands beside the button while a book is halted, and only then (2026-12-23).
+import React from "react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import M4ResetTab from "../components/M4ResetTab.jsx";
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+const book = (name, failed) => ({ book: name, rule: 1, failed, max: 0.16, drawdown: { drawdown: failed ? 0.17 : 0.02, peak: 10000, equity: failed ? 8300 : 9800 },
+                                  guard: { drawdown: 0.05, max: 0.2, room: 0.15, basis: "account" }, reset: null });
+const serve = (live, demo) => vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ books: { live: book("live", live), demo: book("demo", demo) }, records: [] }) })));
+
+describe("M4 reset", () => {
+  it("says what a halt has cost in the book that is halted", async () => {
+    serve(false, true);
+    render(<M4ResetTab />);
+    expect((await screen.findAllByTestId("halt-cost")).map(e => e.textContent)).toHaveLength(1);
+    expect(screen.getByTestId("halt-cost").textContent).toMatch(/0\.1 % a year; left halted, 0\.9 %/);
+    expect(screen.getByText("Reset rule 1…").disabled).toBe(true);
+  });
+  it("says nothing of it while neither book is halted", async () => {
+    serve(false, false);
+    render(<M4ResetTab />);
+    expect(await screen.findAllByText("passes")).toHaveLength(2);
+    expect(screen.queryByTestId("halt-cost")).toBeNull();
+  });
+});

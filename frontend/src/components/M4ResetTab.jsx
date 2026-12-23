@@ -9,6 +9,19 @@ const pct = v => `${(v * 100).toFixed(2)}%`;
 const usd = v => `$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const sthlm = ts => new Date(ts).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm" });
 
+// What the tests say of a halt and of the ways to start again, shown while a book stands halted: the button is pressed by
+// a person who has read why it was met (vault raw/notes/2026-12/2026-12-23-apex-m4-what-the-halt-does-to-demos-new-form-
+// and-how-much-is-out-preregistration.md § Result; apex 1f31df1).
+function WhatAHaltHasCost() {
+  return (
+    <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 8, maxWidth: 720 }} data-testid="halt-cost">
+      In the tests (demo's form, a halt at 16 %, 2001–2026) no rule for starting again beat a book that is never halted.
+      Started again after 25 sessions it cost 0.1 % a year; left halted, 0.9 %. A reset begins the count anew, so the worst
+      fall ended about two points deeper. Every halt came within a quarter of SPY's low.
+    </div>
+  );
+}
+
 function BookReset({ b, onDone }) {
   const [reason, setReason]   = useState("");
   const [confirm, setConfirm] = useState(false);
@@ -41,6 +54,7 @@ function BookReset({ b, onDone }) {
         20 % guard: {pct(b.guard.drawdown)} of {pct(b.guard.max)}, room {pct(b.guard.room)} ({b.guard.basis})
         {guardBinds && " — the guard binds: a reset here will not reopen entries"}
       </div>
+      {b.failed && <WhatAHaltHasCost />}
       {b.failed && !confirm && (
         <div style={{ marginTop: 8 }}>
           <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Reason (required)"
