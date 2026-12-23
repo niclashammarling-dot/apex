@@ -1,0 +1,27 @@
+{
+ "producer": {
+  "repo": "apex",
+  "commit": "694f5cb6a4bfe5a149edee1b11fbc7238b6788d7",
+  "script": "backend/backtest/direction_2026_12.py",
+  "run": "venv/bin/python -m backend.backtest.direction_2026_12 /home/promenix/apex-battery/s30-2026-12-23 --weights",
+  "why": "raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md",
+  "run_at": "2026-12-23T13:37:39+00:00"
+ },
+ "weights": {
+  "last 5": 0.00015203424595173037,
+  "last 5, less the sector": -0.0008285724718134757,
+  "last 21": -0.0024411840677363663,
+  "last 21, less the sector": 0.001078606964086285,
+  "2 to 6 months": 0.0003036248078046668,
+  "7 to 12 months": 0.002035279546760019,
+  "momentum": 0.0013547719998403052,
+  "volume": -0.0003689961050539682,
+  "trend": -0.0005194965829424341,
+  "relative strength": -0.000941928058075428,
+  "volatility": -0.0005387396724035307
+ },
+ "from": "2001-02-26",
+ "to": "2026-10-13",
+ "days": 5791,
+ "names and days": 555377
+}
