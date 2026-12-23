@@ -102,6 +102,26 @@ def test_the_tables_answer_needs_both_lists_and_a_fall_that_holds():
     assert o.answer({**good, o.BOTH: {**good[o.BOTH], "deeper by": 0.03}}, good) == "the order stays"
 
 
+def test_the_first_names_of_each_order_are_laid_beside_the_day_and_the_order_as_it_is(monkeypatch, tmp_path):
+    rng = np.random.default_rng(3)
+    e = pd.DataFrame([(d, f"N{k:02d}") for d in DAYS for k in range(60)], columns=["date", "ticker"])
+    e["worth"] = rng.uniform(0, 1, len(e))
+    trades = e.assign(pnl=rng.normal(0, 0.02, len(e)) + 0.02 * e["worth"], reason="TP")
+    found = {a: e[["date", "ticker"]].assign(sector="Energy", place=e["worth"] if a == o.BOTH else rng.uniform(0, 1, len(e))) for a in o.ARMS}
+    r = o.first_names(found, pd.concat([trades, trades]))["the first 15"]                          # a name in both tables counts once
+    assert r[o.BOTH]["over the order as it is"]["gain a trade"] == pytest.approx(0.0075, abs=0.002) and r[o.BOTH]["over all the day's names"]["odds of 100"] >= 99
+    assert abs(r[o.ALONE]["over the order as it is"]["gain a trade"]) < 0.002 and "over the order as it is" not in r[o.TODAY]
+    (tmp_path / "direction.json").write_text(json.dumps({"B, the score chosen beforehand": {"weights": {}}}))
+    monkeypatch.setattr(o.s5, "shares", lambda *a: None)
+    monkeypatch.setattr(o.dr, "table", lambda folder, unfinished=False: (trades, {}))
+    monkeypatch.setattr(o.ia, "table", lambda *a: (trades, []))
+    monkeypatch.setattr(o.wd, "everybody", lambda *a: (trades, {}))
+    monkeypatch.setattr(o, "orders", lambda d, w, s: found)
+    monkeypatch.setattr(o.archive, "producer", lambda *a, **k: {"commit": "x"})
+    assert o.main([str(tmp_path), "--first", "--sales", "s", "--high", str(tmp_path), "--s30", str(tmp_path), "--index", "i"]) == 0
+    assert set(json.loads((tmp_path / "first_names.json").read_text())) == {"producer", o.OURS, o.INDEX}
+
+
 def test_the_whole_is_read_beside_m2s_own_books(tmp_path, monkeypatch):
     for k in ("ours", "index"):
         (tmp_path / f"short_order_{k}.json").write_text(json.dumps({"producer": {"commit": "a"}, "books": _books(0.0006)}))

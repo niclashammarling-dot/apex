@@ -3686,6 +3686,17 @@
       "tier": "ops",
       "source": "Of 2,265 sessions: one in a hundred may have a faulty file before the reader is taken to be at fault. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/short_order_2026_12.py::FIRST": {
+      "value": [
+        5,
+        15,
+        45
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Asked after the read of 2026-12-23: what the book asks a day (1.15 purchases, one name in four let through), and three and nine times that. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }

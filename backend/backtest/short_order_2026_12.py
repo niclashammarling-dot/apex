@@ -2,6 +2,7 @@
 
     venv/bin/python -u -m backend.backtest.short_order_2026_12 OUTDIR --sales SALESDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR [--workers 3]
     venv/bin/python -m backend.backtest.short_order_2026_12 OUTDIR --read [--plateau PLATEAUDIR]                  # short_order.json
+    venv/bin/python -m backend.backtest.short_order_2026_12 OUTDIR --sales SALESDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR --first    # first_names.json
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-23-apex-s39-the-short-sellers-in-years-not-asked-and-in-the-
 days-order-preregistration.md § Part 2. Demo's form of Saturday on 10,000 dollars, 2019-01-02 to 2026-10-16. A name's share sold short is S5's:
@@ -25,6 +26,7 @@ from backend.backtest import conditions_2026_12 as co
 from backend.backtest import demo_forms_2026_12 as df
 from backend.backtest import demo_start_2026_12 as ds
 from backend.backtest import direction_2026_12 as dr
+from backend.backtest import entries_2026_12 as en
 from backend.backtest import halt_2026_12 as ht
 from backend.backtest import index_as_it_was_2026_12 as ia
 from backend.backtest import odds_2026_12 as od
@@ -42,6 +44,7 @@ WINDOW = "IS"
 MIDDLE = 0.5                                 # the place of a name whose share is not known that day
 MOST = 0.8                                   # from this place on among the day's names: the fifth most sold short
 DRAWS = 10
+FIRST = [5, 15, 45]                          # what the book asks a day (1.15 purchases, one name in four let through), and three and nine times that
 OURS, INDEX = "our own list", "the index as it was"
 
 _SHARED: dict = {}
@@ -162,6 +165,34 @@ def read(outdir: Path, plateau: Path | None) -> dict:
     return {"run at commit": raw["ours"]["producer"]["commit"], "the answer": answer(got[OURS], got[INDEX]), "draws whose reference is M2's own": same, **got}
 
 
+# ── asked after the read ──────────────────────────────────────────────────────
+
+def first_names(found: dict[str, pd.DataFrame], trades: pd.DataFrame) -> dict:
+    """Asked after the books (2026-12-23), registered nowhere: a book is one path of some 290 purchases a year, so it sees about one per cent
+    a year. What the first names of each order earned sees more: the mean trade of a day's first FIRST names, less that of the order as it is,
+    and less that of all the day's names."""
+    pnl = trades[trades["reason"] != "END"].drop_duplicates(["date", "ticker"])[["date", "ticker", "pnl"]]
+    out: dict = {}
+    for n in FIRST:
+        first, everyone = {}, None
+        for a, d in found.items():
+            e = d.dropna(subset=["place"]).merge(pnl, on=["date", "ticker"])
+            everyone = e.groupby("date")["pnl"].mean() if a == TODAY else everyone
+            first[a] = e.sort_values(["date", "place"], ascending=[True, False]).groupby("date").head(n).groupby("date")["pnl"].mean()
+        out[f"the first {n}"] = {a: {"a trade": float(x.mean()), "over all the day's names": en.cell((x - everyone).dropna(), 1), **({} if a == TODAY else {"over the order as it is": en.cell((x - first[TODAY]).dropna(), len(DECIDE))})}
+                                 for a, x in first.items()}
+    return out
+
+
+def run_first(sales: Path, high: Path, s30: Path) -> dict:
+    share = s5.shares(sales, s5.sessions())
+    weights = json.loads((s30 / "direction.json").read_text())["B, the score chosen beforehand"]["weights"]
+    ours, others = dr.table(high / "s30")[0], ia.table(high / "index", high / "s30")[0]
+    trades = pd.concat([ours, others], ignore_index=True)
+    tables = {OURS: dr.table(high / "s30", unfinished=True)[0], INDEX: wd.everybody(high / "s30", high / "index")[0]}
+    return {name: first_names(orders(d[d["date"] >= "2019-01-02"], weights, share), trades) for name, d in tables.items()}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("outdir", type=Path)
@@ -170,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--s30", type=Path)
     ap.add_argument("--index", type=Path)
     ap.add_argument("--read", action="store_true")
+    ap.add_argument("--first", action="store_true", help="what the first names of each order earned, trade by trade")
     ap.add_argument("--plateau", type=Path, help="M2's books, to hold the reference against")
     ap.add_argument("--workers", type=int, default=3)
     a = ap.parse_args(argv)
@@ -183,6 +215,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.read:
         archive.write(a.outdir / "short_order.json", read(a.outdir, a.plateau), why=WHY)
         log("short_order.json written")
+    elif a.first:
+        archive.write(a.outdir / "first_names.json", run_first(a.sales, a.high, a.s30), why=WHY)
+        log("first_names.json written")
     else:
         run_all(a.outdir, a.sales, a.high, a.s30, a.index, a.workers, log)
     return 0
