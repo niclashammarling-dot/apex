@@ -2512,6 +2512,20 @@
       "tier": "ops",
       "source": "The checks whose INFO line says what they read when nothing was wrong (the false-clear review, 2026-12-16); the nightly report lists them as read and does not count them as information (Niclas 2026-12-23). Report-only.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/add_to_held_2026_12.py::FULL": {
+      "value": 9,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-11/2026-11-10-apex-s23-add-to-held-card.md § Made exact 2026-12-23: live's places, equal to data/live_config.json l2_risk_max_positions_count (test). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/add_to_held_2026_12.py::CHUNK": {
+      "value": 1500,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-11/2026-11-10-apex-s23-add-to-held-card.md § Made exact 2026-12-23: trades a worker takes at a time. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }

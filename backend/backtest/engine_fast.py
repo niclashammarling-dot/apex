@@ -158,7 +158,15 @@ def run(
     # per-entry fraction drawn at random from a list ({"seed": int, "fractions": [...]}), its own RNG.
     size_usd:            float | None = None,
     size_draw:           dict  | None = None,
+    # S23 (vault 2026-11-10-apex-s23-add-to-held-card.md, amended 2026-12-23): a held name that is a candidate again on a
+    # later day is bought once more, as a trade of its own from that day. "up": only at a close above its first trade's
+    # entry price; "down": at or under it. It takes no place (places are names), and the two together stay under the
+    # position's cap of the account at cost. None = off, the engine as before.
+    add_to_held:         str   | None = None,
+    add_limit:           int          = 1,
 ) -> BacktestResult:
+    if add_to_held not in (None, "up", "down"):
+        raise ValueError(f"add_to_held {add_to_held!r}: 'up', 'down' or None")
     tp       = take_profit_pct    if take_profit_pct    is not None else DEMO_TAKE_PROFIT_PCT
     sl       = stop_loss_pct      if stop_loss_pct      is not None else DEMO_STOP_LOSS_PCT
     tsl      = trailing_stop_pct
@@ -466,13 +474,16 @@ def run(
             if rnd is not None:
                 if len(open_trades) >= max(max_pos, rnd_open_cap.get(today_str, max_pos)):
                     continue
-            elif not overflow_admits(sig.get("raw_score", sig["signal_score"]), len(open_trades), max_pos,
+            elif not overflow_admits(sig.get("raw_score", sig["signal_score"]), len(open_tickers), max_pos,   # names, not trades (S23's adds)
                                      max(l1, SECTOR_THRESHOLD_FLOORS.get(sig["sector"], 0.0)), overflow_inc):
                 continue
             if day_epd is not None and entries_today >= day_epd:
                 break
+            first = None
             if sig["ticker"] in open_tickers:
-                continue
+                first = trade_to_add_to(open_trades, sig["ticker"], today_str, price_cache.get((sig["ticker"], today_str)), add_to_held, add_limit)
+                if first is None:
+                    continue
             if sl_cooldown.get(sig["ticker"], date.min) > today:
                 continue
             if daily_loss_today >= loss_cap:
@@ -514,6 +525,8 @@ def run(
                 if _scale != 1.0:
                     alloc_pct = min(round(alloc_pct * _scale, 4), DEMO_MAX_POSITION_SIZE)
             amount    = balance * alloc_pct if size_usd is None else min(size_usd, balance)
+            if first is not None:
+                amount = min(amount, DEMO_MAX_POSITION_SIZE * (balance + sum(t["amount"] for t in open_trades)) - first["amount"])
             projected = sector_exposure.get(sector, 0.0) + (amount / exp_base)
             sector_cap = day_caps.get(sector, sector_max) if day_regime else sector_max
             if projected > sector_cap:
@@ -554,6 +567,8 @@ def run(
                 "sl":           trade_sl,
                 **trade_lock,
             }
+            if first is not None:
+                trade["add"], first["adds"] = True, first.get("adds", 0) + 1
             open_trades.append(trade)
             open_tickers.add(sig["ticker"])
             sector_exposure[sector] = sector_exposure.get(sector, 0.0) + (amount / exp_base)
@@ -1410,6 +1425,15 @@ def _trading_days(start: date, end: date, raw_data: pd.DataFrame) -> list[date]:
     if SPY_TICKER in raw_data.columns.get_level_values(0):
         idx = raw_data[SPY_TICKER]["Close"].dropna().index
     return [d.date() for d in idx if start <= d.date() <= end]
+
+
+def trade_to_add_to(open_trades: list[dict], ticker: str, today_str: str, price: float | None, side: str | None, limit: int) -> dict | None:
+    """The open trade of `ticker` that may be added to today: its first, entered on an earlier day, with fewer than `limit`
+    adds, today's close on `side` of its entry price. None otherwise, and always without a side."""
+    first = next((t for t in open_trades if t["ticker"] == ticker and not t.get("add")), None)
+    if side is None or not price or first is None or first["entry_date"] >= today_str or first.get("adds", 0) >= limit:
+        return None
+    return first if (price > first["entry_price"]) == (side == "up") else None
 
 
 def _sector_exposure(open_trades: list[dict], balance: float) -> dict[str, float]:
