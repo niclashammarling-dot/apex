@@ -2,13 +2,14 @@
 
     venv/bin/python -u -m backend.backtest.entries_2026_12 OUTDIR --s30 S30DIR --trades [--workers 3]    # family D: another price
     venv/bin/python -u -m backend.backtest.entries_2026_12 OUTDIR --s30 S30DIR --fetch                   # family E: Alpaca's half-hour bars
-    venv/bin/python -m backend.backtest.entries_2026_12 OUTDIR --s30 S30DIR --read                       # entries.json
+    venv/bin/python -u -m backend.backtest.entries_2026_12 OUTDIR --s30 S30DIR --books [--workers 3]     # A and C in the whole book
+    venv/bin/python -m backend.backtest.entries_2026_12 OUTDIR --s30 S30DIR --package PACKAGEDIR --read  # entries.json
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md.
 
   A  the long winner that has just fallen, and the one that has just risen
   B  a name whose score is rising under the bar, bought then or when it has crossed
-  C  the filter both books have: ahead of its sector's fund over five sessions
+  C  ahead of its sector's fund over five sessions: half of L5's price group, and a filter the engine has and leaves off
   D  the next open, or an order resting under the signal's close
   E  the hour of the day
 Every look within the same day, S30's names and days, demo's trade from 2026-12-28.
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 import urllib.error
@@ -31,9 +33,11 @@ import pandas as pd
 
 from backend.backtest import archive
 from backend.backtest import conditions_2026_12 as co
+from backend.backtest import demo_start_2026_12 as ds
 from backend.backtest import direction_2026_12 as dr
 from backend.backtest import lock_path_2026_12 as lp
 from backend.backtest import odds_2026_12 as od
+from backend.backtest import package_2026_12 as pk
 from backend.backtest import real_book_2026_12 as rb
 from backend.backtest import wider_history_2026_12 as wh
 from backend.backtest.exit_rules import STOP_SLIP_INTRADAY_PCT
@@ -49,6 +53,9 @@ OPEN = "the next open"
 HOURS = ["10:00", "11:00", "12:00", "13:30", "15:00"]
 CLOSE = "the close"
 CHUNK = 1500
+ENTRIES = (pk.BAR, pk.ORDER, pk.ADD)                         # S29's three entry parts, "all but exits" there
+FILTER, FALLEN, ON_TOP = "with the sector filter", "the fallen winner first", "the entries, the fallen winner first"
+BOOKS = {FILTER: ((), False), FALLEN: ((), True), ON_TOP: (ENTRIES, True)}   # arm -> (the package's parts, A1's names first)
 
 _SHARED: dict = {}
 
@@ -195,6 +202,78 @@ def run_fetch(outdir: Path, s30: Path, log, get=page) -> None:
         log(f"{year}: {len(rows)} names and days in {calls} calls")
 
 
+# ── A and C in the whole book ─────────────────────────────────────────────────
+
+def fallen_winners(d: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """(the highest third of the year and the lowest of the month, the highest third of both), within the day."""
+    year = (d["2 to 6 months"] + d["7 to 12 months"]).groupby(d["date"]).rank(pct=True)
+    month = d["last 21"].groupby(d["date"]).rank(pct=True)
+    return (year > 1 - THIRD) & (month <= THIRD), (year > 1 - THIRD) & (month > 1 - THIRD)
+
+
+def fallen_first(d: pd.DataFrame, then: dict[tuple[str, str], float]) -> dict[tuple[str, str], float]:
+    """(name, day) -> a place from 0 to 1: A1's names in the upper half, each half in the order of `then` and, where that says nothing,
+    of today's score."""
+    fell, _ = fallen_winners(d)
+    today = d.groupby("date")["score"].rank(pct=True)
+    keys = list(zip(d["ticker"], d["date"], strict=True))
+    return {k: (float(f) + then.get(k, float(s))) / 2 for k, f, s in zip(keys, fell, today)}
+
+
+def _book_job(job: tuple[str, int]) -> dict:
+    from contextlib import nullcontext
+
+    from backend.backtest.excluded_sectors_2026_12 import only_open
+    arm, draw = job
+    s, (parts, fallen) = _SHARED, BOOKS[arm]
+    _, regime, way, opened = ds.ARMS[ds.MONDAY]
+    cfg = pk.values(parts, s["window"], s["demo"])
+    place = s["place"][arm]
+    with only_open(*opened), pk.ordered_by(place, cfg) if fallen else nullcontext():
+        got = rb.one_run(s["pre"], s["closed"], cfg, (regime, True, way), ds.CHANCE, draw, begin=ds.DEMO_DOLLARS, add="down" if pk.ADD in parts else None,
+                         engine={"l2_risk_overflow_step": math.inf, "use_leading_rs": arm == FILTER})
+    b = got["book"]
+    return {"arm": arm, "draw": draw, **{k: got[k] for k in ("days", "returns", "trades", "closed_fall")}, "positions": float(b["positions"].mean()),
+            "invested": float(b["invested"].mean()),
+            "trade": [[round(float(p), 5), int(h)] for (*_, p, h), (*_, why) in zip(got["log"], got["exits"]) if why != "END_OF_BACKTEST"]}
+
+
+def run_books(outdir: Path, s30: Path, workers: int, log) -> None:
+    global _SHARED
+    from backend.backtest.excluded_sectors_2026_12 import _map
+    demo, _ = rb.files()
+    started = archive.producer(WHY)
+    d, _ = dr.table(s30, unfinished=True)
+    chosen = pk.order_scores(s30)
+    places = {FILTER: None, FALLEN: fallen_first(d, {}), ON_TOP: fallen_first(d, chosen)}
+    for w, (a, b) in wh.RUNS.items():
+        path = outdir / f"books_{w}.json"
+        if path.exists():
+            continue
+        pre = rb._prepare(w, outdir)
+        here = {k: {x: v for x, v in p.items() if a <= x[1] <= b} if p else None for k, p in places.items()}
+        _SHARED = {"pre": pre, "closed": co.closed_market_days(pre), "demo": demo, "window": w, "place": here}
+        rows = list(_map(_book_job, [(arm, n) for arm in BOOKS for n in rb.DRAWS], workers))
+        path.write_text(json.dumps({"producer": started, "books": rows}))
+        log(f"{w}: {len(rows)} books")
+
+
+def books(outdir: Path, package: Path) -> dict:
+    """The three arms against demo from Monday, and the last against S29's three entry parts, on S29's own draws."""
+    raw = {w: json.loads((outdir / f"books_{w}.json").read_text()) for w in wh.RUNS}
+    theirs = {w: json.loads((package / f"runs_{w}.json").read_text()) for w in wh.RUNS}
+    commits = {x["producer"]["commit"] for x in raw.values()}
+    if len(commits) != 1:
+        raise ValueError(f"the books were run on more than one commit: {sorted(commits)}")
+    own, three = next(iter(pk.ACCOUNTS)), f"all but {pk.EXITS}"
+    runs = {w: [*raw[w]["books"], *(r for r in theirs[w]["books"] if r["account"] == own and r["arm"] in (pk.REF, three))] for w in wh.RUNS}
+    out: dict = {"run at commit": commits.pop(), "S29's books at": theirs["IS"]["producer"]["commit"]}
+    for arm, bases in {FILTER: (pk.REF,), FALLEN: (pk.REF,), ON_TOP: (pk.REF, three)}.items():
+        out[arm] = {**pk.shape([r for rows in runs.values() for r in rows if r["arm"] == arm]),
+                    **{f"against {b}": {**od.of_books(runs, arm, b), "lead at an equal swing by window": pk.lead_at_even_swing(runs, arm, b)} for b in bases}}
+    return out
+
+
 # ── the reads ─────────────────────────────────────────────────────────────────
 
 def one_side(d: pd.DataFrame, chosen: pd.Series, other: pd.Series | None = None, value: str = "pnl") -> pd.Series:
@@ -216,9 +295,7 @@ def cell(diff: pd.Series, family: int, own: np.ndarray | None = None) -> dict:
 
 def long_and_short(d: pd.DataFrame) -> dict:
     """A: thirds of the day by the year but its last month, and by the last 21 sessions."""
-    year = (d["2 to 6 months"] + d["7 to 12 months"]).groupby(d["date"]).rank(pct=True)
-    month = d["last 21"].groupby(d["date"]).rank(pct=True)
-    fell, rose = (year > 1 - THIRD) & (month <= THIRD), (year > 1 - THIRD) & (month > 1 - THIRD)
+    fell, rose = fallen_winners(d)
     return {"the long winner that has just fallen": cell(one_side(d, fell), 2, d.loc[fell, "pnl"].to_numpy()),
             "the long winner that has just risen": cell(one_side(d, rose), 2, d.loc[rose, "pnl"].to_numpy())}
 
@@ -263,7 +340,7 @@ def early(d: pd.DataFrame, sessions: list[str]) -> dict:
     return out
 
 
-def todays_filter(d: pd.DataFrame) -> dict:
+def ahead_of_sector(d: pd.DataFrame) -> dict:
     """C: ahead of its sector's fund over five sessions, less behind it."""
     ahead = d["last 5, less the sector"] > 0
     return {**cell(one_side(d, ahead), 1, d.loc[ahead, "pnl"].to_numpy()), "stopped": {**od.tail(d.loc[~ahead, "pnl"].to_numpy()), "a trade": float(d.loc[~ahead, "pnl"].mean())}}
@@ -304,10 +381,10 @@ def hour(outdir: Path, d: pd.DataFrame, sessions: list[str]) -> dict:
     return out
 
 
-def read(outdir: Path, s30: Path) -> dict:
+def read(outdir: Path, s30: Path, package: Path | None = None) -> dict:
     d, raw = dr.table(s30)
     sessions = sorted({x for w in wh.RUNS for x in pd.read_parquet(s30 / f"moves_{w}.parquet").index})
-    out = {"names and days": len(d), "S30's commit": raw["IS"]["producer"]["commit"], "A": long_and_short(d), "B": early(d, sessions), "C": todays_filter(d)}
+    out = {"names and days": len(d), "S30's commit": raw["IS"]["producer"]["commit"], "A": long_and_short(d), "B": early(d, sessions), "C": ahead_of_sector(d)}
     if all((outdir / f"prices_{w}.parquet").exists() for w in wh.RUNS):
         commits = {json.loads((outdir / f"prices_{w}.json").read_text())["commit"] for w in wh.RUNS}
         if len(commits) != 1:
@@ -315,6 +392,8 @@ def read(outdir: Path, s30: Path) -> dict:
         out["D"] = {"run at commit": commits.pop(), **prices(outdir, d)}
     if list(outdir.glob("hours_*.parquet")):
         out["E"] = hour(outdir, d, sessions)
+    if package is not None and all((outdir / f"books_{w}.json").exists() for w in wh.RUNS):
+        out["the books"] = books(outdir, package)
     return out
 
 
@@ -323,7 +402,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("outdir", type=Path)
     ap.add_argument("--s30", type=Path, required=True, help="S30's stored names and moves")
     ap.add_argument("--workers", type=int, default=3)
-    for flag in ("trades", "fetch", "read"):
+    ap.add_argument("--package", type=Path, help="S29's stored books, to read A and C in the whole book against")
+    for flag in ("trades", "fetch", "books", "read"):
         ap.add_argument(f"--{flag}", action="store_true")
     a = ap.parse_args(argv)
     a.outdir.mkdir(parents=True, exist_ok=True)
@@ -336,8 +416,10 @@ def main(argv: list[str] | None = None) -> int:
         run_trades(a.outdir, a.s30, a.workers, log)
     if a.fetch:
         run_fetch(a.outdir, a.s30, log)
+    if a.books:
+        run_books(a.outdir, a.s30, a.workers, log)
     if a.read:
-        archive.write(a.outdir / "entries.json", read(a.outdir, a.s30), why=WHY)
+        archive.write(a.outdir / "entries.json", read(a.outdir, a.s30, a.package), why=WHY)
         log("entries.json written")
     return 0
 

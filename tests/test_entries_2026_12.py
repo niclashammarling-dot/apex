@@ -29,8 +29,8 @@ def test_a_planted_dip_in_a_long_winner_is_found_and_its_opposite_is_not():
     assert set(fell["windows"]) == set(en.wh.READ) and fell["the trades"]["n"] > 4_000
 
 
-def test_todays_filter_reads_its_own_side():
-    r = en.todays_filter(_names(lambda d: -0.01 * (d["last 5, less the sector"] > 0)))
+def test_the_sector_filter_reads_its_own_side():
+    r = en.ahead_of_sector(_names(lambda d: -0.01 * (d["last 5, less the sector"] > 0)))
     assert r["mean"] == pytest.approx(-0.01, abs=0.003) and r["odds of 100"] == 0 and r["stopped"]["a trade"] > r["the trades"]["a trade"]
 
 
@@ -103,3 +103,28 @@ def test_the_fetch_reads_every_page_and_saves_each_year(tmp_path, monkeypatch):
     n = len(asked)
     en.run_fetch(tmp_path, tmp_path, lambda m: None, get)
     assert len(asked) == n                                                                               # nothing is fetched twice
+
+
+def test_the_fallen_winners_come_first_and_each_half_keeps_its_order():
+    d = pd.DataFrame({"date": "2010-01-04", "ticker": list("ABCDEF"), "2 to 6 months": [0.5, 0.4, 0.3, 0.2, 0.1, 0.0], "7 to 12 months": 0.0,
+                      "last 21": [-0.1, 0.2, 0.1, 0.0, -0.2, 0.3], "score": [0.3, 0.9, 0.8, 0.7, 0.6, 0.5]})
+    place = en.fallen_first(d, {})                                                                       # A is a long winner in the month's lowest third; E fell but is no winner
+    order = sorted("ABCDEF", key=lambda t: place[t, "2010-01-04"], reverse=True)
+    assert order == ["A", "B", "C", "D", "E", "F"] and place["A", "2010-01-04"] > 0.5 >= place["B", "2010-01-04"]
+    chosen = {(t, "2010-01-04"): v for t, v in zip("ABCDEF", (0.2, 0.1, 0.3, 0.4, 0.5, 0.6))}
+    assert sorted("ABCDEF", key=lambda t: en.fallen_first(d, chosen)[t, "2010-01-04"], reverse=True) == ["A", "F", "E", "D", "C", "B"]
+
+
+def test_the_arms_are_the_corrected_three_and_only_one_has_the_filter(monkeypatch):
+    assert list(en.BOOKS) == ["with the sector filter", "the fallen winner first", "the entries, the fallen winner first"]
+    seen = []
+
+    def one_run(pre, closed, cfg, arm, chance, draw, begin, add, engine):
+        seen.append((cfg["l3_score_threshold_min"], add, engine["use_leading_rs"], draw))
+        return {"book": pd.DataFrame({"positions": [1.0], "invested": [0.1]}), "days": [], "returns": [], "trades": 0, "closed_fall": 0.0, "log": [], "exits": []}
+    monkeypatch.setattr(en.rb, "one_run", one_run)
+    demo = {"l3_score_threshold_min": 0.6, "l1_eligibility_macro_event_days": 1, "l1_eligibility_macro_pre_event_penalty": 0.05}
+    monkeypatch.setattr(en, "_SHARED", {"pre": {}, "closed": set(), "demo": demo, "window": "IS", "place": {key: {} for key in en.BOOKS}})
+    for arm in en.BOOKS:
+        en._book_job((arm, 3))
+    assert seen == [(0.6, None, True, 3), (0.6, None, False, 3), (0.0, "down", False, 3)]
