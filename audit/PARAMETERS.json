@@ -2388,6 +2388,74 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md: the second road's position as a share of the account, near live's mean of 0.09. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-22"
+    },
+    "backend/backtest/demo_start_2026_12.py::CHANCE": {
+      "value": 0.239,
+      "kind": "measured",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-demo-from-monday-the-three-changes-together-preregistration.md: the chance a candidate gets past what the engine lacks, real_book_2026_12's calibration of 2026-12-22 (live's 5.1 positions on the same days). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23",
+      "engine": "engine_fast at apex 34091fa",
+      "commit": "34091fa",
+      "sample": "140 runs over 2026-07-07..10-16 (seven chances, twenty draws), set on live's 5.1 positions"
+    },
+    "backend/backtest/demo_start_2026_12.py::TWENTY": {
+      "value": 20,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-demo-from-monday-the-three-changes-together-preregistration.md: the closed trades in demo before live may follow (R223 a, Niclas 2026-12-23). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/demo_start_2026_12.py::SHORT": {
+      "value": 84,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-demo-from-monday-the-three-changes-together-preregistration.md: the sessions a short start is read over. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/demo_start_2026_12.py::SHORT_DRAWS": {
+      "value": [
+        1,
+        2
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-demo-from-monday-the-three-changes-together-preregistration.md: draws per short start. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/demo_start_2026_12.py::AFTER": {
+      "value": 21,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-demo-from-monday-the-three-changes-together-preregistration.md: the sessions after which a short start's positions are counted. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/demo_start_2026_12.py::BAND": {
+      "value": [
+        5,
+        95
+      ],
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-demo-from-monday-the-three-changes-together-preregistration.md: the percentiles of the band nine starts of ten lie in. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/demo_start_2026_12.py::WRONG_AT_MOST": {
+      "value": 0.1,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-demo-from-monday-the-three-changes-together-preregistration.md: the share of the test's own starts the check of twenty trades may call misbehaving. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/demo_start_2026_12.py::DEMO_DOLLARS": {
+      "value": 2051.0,
+      "kind": "measured",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-demo-from-monday-the-three-changes-together-preregistration.md § Changes after the start, 2: demo's starting 2,000 dollars plus every closed trade's result. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23",
+      "engine": "none (data/apex.db trades, read only)",
+      "commit": "34091fa",
+      "sample": "119 closed trades to 2026-12-22"
     }
   }
 }
