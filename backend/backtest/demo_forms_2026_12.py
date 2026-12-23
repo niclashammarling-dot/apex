@@ -38,6 +38,8 @@ WITHOUT = 0.258                                                            # the
 ARMS = {ds.LIVE: (ds.LIVE, (), False, ds.CHANCE), ds.TODAY: (ds.TODAY, (), False, ds.CHANCE), FIVE: (ds.MONDAY, (pk.ADD,), False, ds.CHANCE),
         NEW: (ds.MONDAY, pg.THREE, False, WITHOUT), KEPT: (ds.MONDAY, pg.THREE, True, WITHOUT)}
 
+MONTHS = [1, 2, 3, 6, 9, 12]                                               # waits before live may follow
+
 _SHARED: dict = {}
 
 
@@ -105,6 +107,24 @@ def purchases(s: pd.DataFrame, form: str) -> dict:
     return out
 
 
+def what_months_can_say(d: pd.DataFrame, form: str, base: str) -> dict:
+    """What a wait of so many months tells about the form (R230 a: "Stämmer vår hypotes inom x månader så får strategin en promote till
+    live"): over every start, how much it is ahead of `base` in the middle, how often it is ahead at all if the test is right, how often
+    it would be if it were no better (the same leads less their mean), and how far behind it falls once in twenty although it is right."""
+    out = {}
+    for months in MONTHS:
+        n, lead = months * rb.STEP, []
+        for _, g in d[d["arm"].isin((form, base))].groupby(["window", "draw"]):
+            x, y = (np.array(g.loc[g["arm"] == a, "returns"].iloc[0], float) for a in (form, base))
+            m = min(len(x), len(y))
+            x, y = x[-m:], y[-m:]
+            lead += [np.prod(1 + x[i:i + n]) - np.prod(1 + y[i:i + n]) for i in range(0, m - n, rb.STEP)]
+        q = np.array(lead)
+        out[f"{months} months"] = {"starts": len(q), "expected": float(q.mean()), "ahead if right": float((q > 0).mean()), "ahead if no better": float((q - q.mean() > 0).mean()),
+                                   "one in twenty behind by": float(np.percentile(q, 5)), "no better, and not behind by that": float((q - q.mean() >= np.percentile(q, 5)).mean())}
+    return out
+
+
 def read(outdir: Path) -> dict:
     raw = {w: json.loads((outdir / f"runs_{w}.json").read_text()) for w in wh.RUNS}
     commits = {x["producer"]["commit"] for x in raw.values()}
@@ -117,7 +137,8 @@ def read(outdir: Path) -> dict:
     show = ["cagr", "fall", "positions", "invested", "trades", "closed_fall"]
     return {"run at commit": commits.pop(), "arms": {a: {k: float(v) for k, v in g.groupby("window")[show].mean().mean().items()} for a, g in slim.groupby("arm", sort=False)},
             "against live": {f: {"yearly": rb.against(slim[slim["arm"].isin((f, ds.LIVE))], ds.LIVE, rb.FALLS)[f], "periods": ds.lead(d, f, ds.LIVE, under),
-                                 "purchases after a month": purchases(short, f)} for f in FORMS}}
+                                 "purchases after a month": purchases(short, f)} for f in FORMS},
+            "what months can say": {f"{NEW} over {b}": what_months_can_say(d, NEW, b) for b in (ds.LIVE, ds.TODAY)}}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -63,6 +63,20 @@ def test_the_mark_is_what_nine_right_builds_of_ten_reach_in_months_somebody_coul
         assert 15 <= x["mark"] <= 18 and x["right builds that reach it"] >= 0.9 and x["builds that did not take and reach it"] == 0.0
 
 
+def test_months_tell_a_sure_lead_from_none_and_a_thin_one_hardly():
+    rng, rows = np.random.default_rng(4), []
+    for w in ("OOS", "IS"):
+        for draw in (1, 2):
+            y = rng.normal(0.0002, 0.006, 1500)
+            rows += [{"window": w, "draw": draw, "arm": df.ds.LIVE, "returns": y.tolist()}, {"window": w, "draw": draw, "arm": "sure", "returns": (y + 0.002).tolist()},
+                     {"window": w, "draw": draw, "arm": "thin", "returns": (y + 0.0002 + rng.normal(0, 0.006, 1500)).tolist()}]
+    d = pd.DataFrame(rows)
+    sure, thin = df.what_months_can_say(d, "sure", df.ds.LIVE)["6 months"], df.what_months_can_say(d, "thin", df.ds.LIVE)["6 months"]
+    assert sure["ahead if right"] == 1.0 and 0.3 < sure["ahead if no better"] < 0.7 and sure["one in twenty behind by"] > 0
+    assert 0.55 < thin["ahead if right"] < 0.85 and 0.4 < thin["ahead if no better"] < 0.6 and thin["expected"] == pytest.approx(0.026, abs=0.02)
+    assert thin["one in twenty behind by"] < 0 < thin["no better, and not behind by that"] <= 1.0
+
+
 def test_two_commits_are_not_read_as_one(tmp_path):
     for k, w in enumerate(df.wh.RUNS):
         (tmp_path / f"runs_{w}.json").write_text(json.dumps({"producer": {"commit": f"c{k > 2}"}, "long": [], "short": [], "under": []}))

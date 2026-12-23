@@ -3074,6 +3074,20 @@
       "tier": "ops",
       "source": "S36 B, pre-registered 2026-12-23: places and share of the cash left, 88 to 90 % out when full. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/demo_forms_2026_12.py::MONTHS": {
+      "value": [
+        1,
+        2,
+        3,
+        6,
+        9,
+        12
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Waits before live may follow, read for R230 a's promotion (Niclas 2026-12-23, 14:35: \"inom x månader\"). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
