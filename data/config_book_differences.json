@@ -131,10 +131,36 @@
       "test": "raw/notes/2026-11/2026-11-10-apex-s23-add-to-held-card.md § Result",
       "commit": "10e617d",
       "answer": "probable",
-      "odds": "96 of 100 a trade is better, 91 with both questions counted; 99 of 100 a year in demo's book, 92 at an equal swing (+0.4 % a year)",
+      "odds": "96 of 100 a trade is better, 91 with both questions counted; 99 of 100 a year in demo's book, 92 at an equal swing (+0.4 % a year); on the index as it was, the names that left it included, 99 of 100 a trade (+0.13 points)",
       "risk": "up to 15 % of the account in one name, both stops hit costing about twice one; a roster of names that came back favours it",
       "counts": "trades added to another, about two a month",
       "out": "the index as it was, with the names that left, turning the sign (M5 (B′)); or twenty closed adds behind the other trades of the same days"
+    },
+    {
+      "in": "2026-12-26",
+      "key": "l3_score_threshold_on",
+      "demo": false,
+      "why": "S29, R230 a (Niclas 2026-12-23: \"230: a därför att vi gjort grundläggande tester som visar riktning\"): no score is too low; the book asks down an order of its own, the score chosen on earlier years, until its places are taken. Goes in with L5's price checks silent or not at all",
+      "test": "raw/notes/2026-12/2026-12-23-apex-s29-the-entries-with-l5s-price-group-standing-preregistration.md § Result",
+      "commit": "b241c3e",
+      "answer": "probable",
+      "odds": "both together: 91 of 100 that a year is better than demo with the other five, 74 at an equal swing (+1.4 % a year); on names nobody picked, against demo from Monday, 94 and 92 (+3.2 % a year)",
+      "risk": "one draw in twenty costs 0.3 % a year; the window it deepened most falls 18.6 against 15.4 %, and 2017 to 2018 on the index 15.9 against 10.8 %",
+      "counts": "names asked for each one bought (six or seven) and names bought from under the old bar, on demo's card",
+      "out": "demo more than 6.5 % behind live after six months; or a week in which more than fifteen names are asked for each one bought and places stay empty"
+    },
+    {
+      "in": "2026-12-26",
+      "key": "l5_positioning_leading_price",
+      "demo": false,
+      "why": "S29, R230 a (Niclas 2026-12-23: \"230: a därför att vi gjort grundläggande tester som visar riktning\"): L5's price checks refuse 72 of 100 of the new order's first names; without a bar they are the bar over again. They run and are stored, and judge nothing",
+      "test": "raw/notes/2026-12/2026-12-23-apex-s29-the-entries-with-l5s-price-group-standing-preregistration.md § Result",
+      "commit": "b241c3e",
+      "answer": "probable",
+      "odds": "97 of 100 that a year is better than the same book with the checks judging, 86 at an equal swing (+0.9 % a year)",
+      "risk": "the window it deepened most falls 18.6 against 16.2 %; in three windows of six, 2000 to 2011, the checks were of use",
+      "counts": "bought names whose two price checks both said no, on the rows (recorded_only)",
+      "out": "L5's own read on 2027-01-15 turning the sign on demo's and live's rows"
     }
   ]
 }

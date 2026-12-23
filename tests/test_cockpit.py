@@ -190,15 +190,15 @@ def test_demos_series_counts_purchases_beside_lives_from_its_first_session(base,
     _row("live_gate_history", ticker="X", sector="Energy", signal_score=0.7, timestamp=f"{since}T15:36:00+00:00", gate_decision="FILTERED_L1_ELIGIBILITY",
          stop_code="FILTERED_L1_ELIGIBILITY_MARKET_TREND")
     s = cockpit.series(datetime(2027, 1, 5, 21, 0, tzinfo=UTC))
-    assert (s["sessions"], s["books"], s["spy_at_start"], s["mark"]) == (6, {"demo": {"bought": 2, "holds": 2}, "live": {"bought": 0, "holds": 0}}, "under", 13)
+    assert (s["sessions"], s["books"], s["spy_at_start"], s["mark"]) == (6, {"demo": {"bought": 2, "holds": 2}, "live": {"bought": 0, "holds": 0}}, "under", 15)
     conn = db.get_db()
     conn.execute("UPDATE live_gate_history SET stop_code = 'FILTERED_L1_ELIGIBILITY_REGIME'")
     conn.commit()
     conn.close()
-    assert cockpit.series(day)["mark"] == 7
+    assert cockpit.series(day)["mark"] == 8
 
 
 def test_the_marks_are_the_registered_reads():
-    """demo_start_2026_12's count after a month, read 2026-12-23 at e92d5cd: nine right builds of ten reach them."""
+    """demo_forms_2026_12's purchases after a month for the new entries, read 2026-12-23 at 91f99c6: nine right builds of ten reach them."""
     from backend.backtest import demo_start_2026_12 as ds
-    assert cockpit.SERIES["after"] == ds.AFTER and cockpit.SERIES["more_than_live"] == {"under": 13, "over": 7}
+    assert cockpit.SERIES["after"] == ds.AFTER and cockpit.SERIES["more_than_live"] == {"under": 15, "over": 8}

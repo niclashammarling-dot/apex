@@ -167,11 +167,12 @@ def figures(rows: list[dict]) -> dict:
             "profit_factor": gain / loss if loss > 0 else None}
 
 
-# Demo's series since its three changes together (R225 a, R226 a, R220 b): the day of its first session, and the mark its
-# purchases are read against after `after` sessions, demo's less live's, by where SPY stood at the start. Positions carry no
-# mark: a build that did not take holds as many in one case of three. Vault 2026-12-23-apex-demo-from-monday-the-three-changes-
-# together-preregistration.md; no month is read in which VIX closed both books throughout.
-SERIES = {"since": "2026-12-28", "after": 21, "more_than_live": {"under": 13, "over": 7}}
+# Demo's series from its new form (R225 a, R226 a, R220 b, S23, R230 a): the day of its first session, and the mark its purchases
+# are read against after `after` sessions, demo's less live's, by where SPY stood at the start: what nine right builds of ten reach,
+# with the new entries (demo_forms_2026_12). With SPY under its average no build that did not take reached it, over it one in four.
+# Positions carry no mark. Vault 2026-12-23-apex-demo-from-monday-the-three-changes-together-preregistration.md, Read 6; no month is
+# read in which VIX closed both books throughout.
+SERIES = {"since": "2026-12-28", "after": 21, "more_than_live": {"under": 15, "over": 8}}
 
 
 def series(now: datetime) -> dict | None:
