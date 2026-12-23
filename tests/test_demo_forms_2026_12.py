@@ -77,6 +77,26 @@ def test_months_tell_a_sure_lead_from_none_and_a_thin_one_hardly():
     assert thin["one in twenty behind by"] < 0 < thin["no better, and not behind by that"] <= 1.0
 
 
+def test_beside_its_own_model_the_market_is_gone():
+    rng, rows = np.random.default_rng(6), []
+    market = rng.normal(0.0003, 0.02, 1200)                                       # a wild market both meet, and a little of its own
+    for draw in range(1, 6):
+        rows.append({"window": "IS", "draw": draw, "arm": df.NEW, "returns": (market + rng.normal(0, 0.002, 1200)).tolist()})
+    band = df.beside_its_model(pd.DataFrame(rows), df.NEW)["3 months"]["band"]
+    assert -0.05 < band[0] < -0.01 and 0.01 < band[1] < 0.05                      # the market alone swings 32 % in three months
+
+
+def test_a_thin_lead_takes_years_to_see(tmp_path):
+    from backend.backtest import wide_2026_12 as wd
+    days = [str(d.date()) for d in pd.bdate_range("2017-01-02", periods=2100)]
+    for w, part in zip(wd.WINDOWS, (days[:500], days[500:])):
+        rng = np.random.default_rng(len(part))
+        y = rng.normal(0.0003, 0.005, len(part))
+        (tmp_path / f"runs_{w}.json").write_text(json.dumps({"books": [{"arm": wd.MONDAY, "days": part, "returns": y.tolist()}, {"arm": wd.WHOLE, "days": part, "returns": (y + rng.normal(0.0002, 0.003, len(part))).tolist()}]}))
+    r = df.months_to_see(tmp_path)
+    assert r["months read"] in (97, 98) and r["months to see it"] == int(np.ceil((2.487 * r["swing of a month"] / r["lead a month"]) ** 2)) and 4 < r["months to see it"] < 2000
+
+
 def test_two_commits_are_not_read_as_one(tmp_path):
     for k, w in enumerate(df.wh.RUNS):
         (tmp_path / f"runs_{w}.json").write_text(json.dumps({"producer": {"commit": f"c{k > 2}"}, "long": [], "short": [], "under": []}))

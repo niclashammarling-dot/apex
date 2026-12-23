@@ -3116,6 +3116,13 @@
       "tier": "ops",
       "source": "S37 A2, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/demo_forms_2026_12.py::SEEN": {
+      "value": 2.487,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Derived: 1.645 and 0.842, the normal's points for one false alarm in twenty and eighty of a hundred seen. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
