@@ -2700,6 +2700,174 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md family D: how far under the signal's close the order rests. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/outside_prices_2026_12.py::LATE": {
+      "value": {
+        "rate": 2,
+        "curve": 2,
+        "spread": 2,
+        "dollar": 7,
+        "oil": 7
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md § What it may see: sessions after its day a figure is used. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/outside_prices_2026_12.py::OVER": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md: sessions a change is taken over. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/outside_prices_2026_12.py::OWN_SPREAD": {
+      "value": 756,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md: sessions of its own spread a change is divided by. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/outside_prices_2026_12.py::YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md: the credit spread's own mean. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/outside_prices_2026_12.py::SIGNS": {
+      "value": {
+        "Energy": [
+          1,
+          1,
+          -1,
+          -1,
+          1
+        ],
+        "Materials": [
+          1,
+          1,
+          -1,
+          -1,
+          1
+        ],
+        "Industrials": [
+          1,
+          1,
+          -1,
+          -1,
+          0
+        ],
+        "Financials": [
+          1,
+          1,
+          -1,
+          0,
+          0
+        ],
+        "Technology": [
+          -1,
+          0,
+          -1,
+          -1,
+          0
+        ],
+        "Semiconductors": [
+          -1,
+          0,
+          -1,
+          -1,
+          0
+        ],
+        "Communication": [
+          -1,
+          0,
+          -1,
+          -1,
+          0
+        ],
+        "ConsumerDisc": [
+          0,
+          1,
+          -1,
+          1,
+          -1
+        ],
+        "ConsumerStaples": [
+          -1,
+          -1,
+          1,
+          -1,
+          -1
+        ],
+        "Utilities": [
+          -1,
+          -1,
+          1,
+          0,
+          0
+        ],
+        "RealEstate": [
+          -1,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "Healthcare": [
+          0,
+          -1,
+          1,
+          0,
+          0
+        ],
+        "Transportation": [
+          1,
+          1,
+          -1,
+          0,
+          -1
+        ],
+        "Homebuilders": [
+          -1,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "Defense": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md § (b), by the book: the signs written before. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/outside_prices_2026_12.py::RIDGE": {
+      "value": 0.1,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md § (b), by the years before: the ridge as a share of the days. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/outside_prices_2026_12.py::THIRD": {
+      "value": 0.3333333333333333,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md § (b): the day's sectors in thirds. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/outside_prices_2026_12.py::FEWEST": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md: names a sector needs on a day. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
