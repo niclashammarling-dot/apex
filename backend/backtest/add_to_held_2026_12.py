@@ -132,7 +132,7 @@ def _trade_job(cells: list[tuple[int, int]]) -> list[tuple[int, int, float, str,
 def run_all(outdir: Path, workers: int, log) -> None:
     global _SHARED
     from backend.backtest import ladder_2026_10 as ld
-    from backend.backtest.excluded_sectors_2026_12 import _map
+    from backend.backtest.excluded_sectors_2026_12 import _map, only_open
     demo, live = rb.files()
     started = archive.producer(WHY)
     for w in wh.RUNS:
@@ -140,7 +140,8 @@ def run_all(outdir: Path, workers: int, log) -> None:
         if path.exists():
             continue
         pre = rb._prepare(w, outdir)
-        P = ld.panels(pre)
+        with only_open(all_open=True):                                     # the opened sectors' names are held too
+            P = ld.panels(pre)
         _SHARED = {"pre": pre, "P": P, "closed": co.closed_market_days(pre), "files": {"demo": demo, "live": {**live, "stop_loss_pct": rb.LIVE_STOP_FROM_SATURDAY}}}
         rows = list(_map(_book_job, [(a, acc, d, 1.0) for a in (NONE, UP, DOWN) for acc in ACCOUNTS for d in rb.DRAWS], workers))
         size = {acc: larger(rows, acc) for acc in ACCOUNTS}
