@@ -3536,6 +3536,114 @@
       "tier": "ops",
       "source": "NYSE's close, 16:00 in New York, as minutes: a report received later is answered the next session. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/plateau_2026_12.py::STEPS": {
+      "value": {
+        "stop loss": [
+          0.08,
+          0.07,
+          0.09
+        ],
+        "target": [
+          0.06,
+          0.05,
+          0.07
+        ],
+        "lock begins at": [
+          0.04,
+          0.03,
+          0.05
+        ],
+        "longest hold": [
+          25,
+          20,
+          30
+        ],
+        "size under the average": [
+          0.5,
+          0.35,
+          0.65
+        ],
+        "the average's length": [
+          50,
+          40,
+          60
+        ],
+        "largest position": [
+          0.15,
+          0.125,
+          0.175
+        ],
+        "places": [
+          14,
+          12,
+          16
+        ],
+        "no purchase from a VIX of": [
+          30,
+          25,
+          35
+        ]
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: each number of demo's form of Saturday 2026-12-26 with a step each way. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/plateau_2026_12.py::SHAKES": {
+      "value": [
+        1,
+        2
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: the two shakes of the order's weights, as seeds. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/plateau_2026_12.py::SHAKE": {
+      "value": 0.5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: a weight is moved by up to half of itself. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/plateau_2026_12.py::LOOKS": {
+      "value": 20,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: the steps, two a number. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/plateau_2026_12.py::BEST": {
+      "value": [
+        0.01,
+        0.05
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: the best trades taken out. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/plateau_2026_12.py::PEAK": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: of 100 at an equal swing, under it a step is worse. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/plateau_2026_12.py::BETTER": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: of 100 after the looks. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/plateau_2026_12.py::LAST_TWO": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: sessions before the reaction day, as the blackout both books keep in shadow. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
