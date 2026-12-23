@@ -3109,6 +3109,13 @@
       "tier": "ops",
       "source": "Display only: demo's card counts the names asked and bought over the last week, as the Friday bundle's week does; no gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/next_sector_2026_12.py::SETS": {
+      "value": 8,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S37 A2, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
