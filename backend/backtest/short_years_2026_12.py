@@ -38,6 +38,7 @@ TO = "2018-07-31"
 BOTH = 5                                     # sessions from 2018-08-01 on that are added up as well, to be held against the whole
 PRICES = ["2008-06-01", "2017-03-02"]        # a year behind the first day, and the longest hold behind the last
 OLD = {"OLD3": [FROM, "2011-12-30"], "OLD4": ["2012-01-03", "2014-12-31"], "OOS": ["2015-01-02", "2017-01-03"]}
+FAULTY = 20                                  # files that may be faulty before the reader is taken to be
 TICKERS = 40                                 # asked for at a time
 
 
@@ -70,6 +71,8 @@ def summed(texts: dict[str, str | None], day: str) -> pd.DataFrame | None:
 
 
 def fetch(folder: Path, days: list[str], names: set[str], get, pause: float, log) -> tuple[int, int]:
+    """Every session not stored yet. One whose file is faulty (2010-12-13's holds its rows twice) is marked with what was wrong and passed
+    by, as one without a file is; more than FAULTY of them is a fault of the reader's and stops the run."""
     folder.mkdir(parents=True, exist_ok=True)
     n = none = 0
     for day in days:
@@ -81,10 +84,16 @@ def fetch(folder: Path, days: list[str], names: set[str], get, pause: float, log
             if p != "FNRA" or day < OWN_UNTIL:
                 texts[p] = get(PART.format(p, day.replace("-", "")))
                 time.sleep(pause)
-        d = summed(texts, day)
+        try:
+            d, why = summed(texts, day), "no file"
+        except ValueError as e:
+            d, why = None, str(e)
+            log(why)
         if d is None:
-            path.with_suffix(".none").touch()
+            path.with_suffix(".none").write_text(why)
             none += 1
+            if sum(f.read_text() != "no file" for f in folder.glob("*.none")) > FAULTY:
+                raise RuntimeError(f"more than {FAULTY} faulty files, the last {why}")
         else:
             part = path.with_suffix(".part")
             d[d.index.isin(names)].to_csv(part)
@@ -194,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     share = s5.shares(a.outdir / "sales", sessions()[:-BOTH])
     left = ia.table(a.index, a.ours)[0]
     outside = pd.concat([*(pd.read_parquet(a.outdir / f"trades_{w}.parquet") for w in OLD), left[left["date"] > OLD["OOS"][1]]], ignore_index=True)
-    archive.write(a.outdir / "short_years.json", {"names and days the control held on": held, "sessions without a file": len(list((a.outdir / "sales").glob("*.none"))),
+    archive.write(a.outdir / "short_years.json", {"names and days the control held on": held, "sessions passed by": {f.stem: f.read_text() for f in sorted((a.outdir / "sales").glob("*.none"))},
                                                   **read(outside, dr.table(a.ours)[0], share)}, why=WHY)
     log("short_years.json written")
     return 0

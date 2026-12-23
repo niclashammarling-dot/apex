@@ -49,6 +49,16 @@ def test_finras_own_facility_is_asked_only_while_it_had_files(tmp_path):
     assert y.fetch(tmp_path / "sales", ["2013-12-31", "2014-01-03"], {"A"}, get, 0, print) == (0, 0) and len(asked) == 7
 
 
+def test_a_faulty_file_is_told_and_passed_by_and_many_stop_the_run(tmp_path, monkeypatch):
+    twice = _file("2010-12-13", [("A", 1, 2)]).strip() + "\n" + _file("2010-12-13", [("A", 1, 2)])
+    told = []
+    assert y.fetch(tmp_path / "sales", ["2010-12-13"], {"A"}, lambda url: twice, 0, told.append) == (0, 1)
+    assert "where the file tells of 1" in told[0] and (tmp_path / "sales" / "2010-12-13.none").read_text() == told[0]
+    monkeypatch.setattr(y, "FAULTY", 1)
+    with pytest.raises(RuntimeError, match="more than 1 faulty"):
+        y.fetch(tmp_path / "sales", ["2010-12-14"], {"A"}, lambda url: "x|y\nz", 0, told.append)
+
+
 def test_the_years_end_where_the_consolidated_file_begins_and_the_control_runs_past_it(tmp_path):
     days = y.sessions()
     assert (days[0], days[-y.BOTH - 1], days[-y.BOTH]) == ("2009-08-03", "2018-07-31", "2018-08-01") and len(days) == 2265 + y.BOTH

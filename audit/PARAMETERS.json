@@ -3679,6 +3679,13 @@
       "tier": "ops",
       "source": "Pre-registered 2026-12-23: ten draws on each list. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/short_years_2026_12.py::FAULTY": {
+      "value": 20,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Of 2,265 sessions: one in a hundred may have a faulty file before the reader is taken to be at fault. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
