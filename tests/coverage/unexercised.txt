@@ -316,7 +316,6 @@ backend/data/l5_positioning_pcr_collector.py::_fetch_pcr	money
 backend/data/l5_positioning_pcr_collector.py::_fetch_vix	money
 backend/db.py::get_existing_snapshot_dates	money
 backend/db.py::get_existing_ticker_history_dates	money
-backend/db.py::get_open_tickers	money
 backend/db.py::get_rolling_win_rate	money
 backend/db.py::get_watchlist	money
 backend/db.py::get_yesterday_sector_avg_scores	money

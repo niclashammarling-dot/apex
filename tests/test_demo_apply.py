@@ -40,6 +40,20 @@ def test_a_whole_row_goes_in_and_each_gap_is_named(world):
     assert "not among the closed sectors" in ok({**ROW, "key": "sectors_opened", "demo": ["Technology"]})[0]
 
 
+def test_a_producer_counts_only_when_it_is_on_master(tmp_path, monkeypatch):
+    import subprocess
+
+    def git(*a: str) -> str:
+        return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, text=True, check=True).stdout.strip()
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "the test's code")
+    pushed = git("rev-parse", "HEAD")
+    git("update-ref", "refs/remotes/origin/master", pushed)
+    git("commit", "-q", "--allow-empty", "-m", "not pushed yet")
+    monkeypatch.setattr(da, "ROOT", tmp_path)
+    assert da.on_master(pushed) and not da.on_master(git("rev-parse", "HEAD")) and not da.on_master("0123456")
+
+
 @pytest.fixture
 def files(world, monkeypatch):
     from backend import demo_config
