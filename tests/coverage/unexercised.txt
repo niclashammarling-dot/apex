@@ -360,7 +360,6 @@ backend/routers/signals_router.py::get_watchlist	money
 backend/routers/signals_router.py::get_weekend_bundle	money
 backend/routers/signals_router.py::remove_from_watchlist	money
 backend/routers/signals_router.py::remove_ticker_from_sector	money
-backend/routers/signals_router.py::run_backtest	money
 backend/routers/signals_router.py::run_backtest_ab	money
 backend/routers/signals_router.py::sectors_backfill	money
 backend/routers/signals_router.py::sectors_backfill.<locals>._run	money

@@ -90,11 +90,11 @@ UNIVERSE = {"Technology": {"etf": "XLK", "tickers": ["TUA", "TUB"]}, EXCLUDED: {
 def test_the_poll_scores_only_the_tradable_tickers(monkeypatch):
     from backend.data import fetcher_yahoo as fy
     monkeypatch.setattr("backend.ticker_config.get_sectors", lambda: UNIVERSE)
-    monkeypatch.setattr(fy, "_spy_data", lambda: {"regime": "neutral", "return_20d": 0.0})
+    monkeypatch.setattr(fy, "_spy_data", lambda given=None: {"regime": "neutral", "return_20d": 0.0})
     monkeypatch.setattr(fy, "get_rolling_win_rate", lambda: 0.5)
     monkeypatch.setattr(fy, "load_regime_state", lambda: None)
     etfs, scored = [], []
-    monkeypatch.setattr(fy, "_etf_regime", lambda etf: etfs.append(etf) or 1.0)
+    monkeypatch.setattr(fy, "_etf_regime", lambda etf, given=None: etfs.append(etf) or 1.0)
     monkeypatch.setattr(fy, "_score_ticker", lambda symbol, sector, *a, **k: scored.append((symbol, sector)) or {"ticker": symbol})
     rows = fy.fetch_all_sectors()
     assert etfs == ["XLK"] and scored == [("TUA", "Technology"), ("TUB", "Technology")]

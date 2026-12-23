@@ -190,6 +190,11 @@ LIVE_DATA_QUALITY_DIVERGENCE = float(os.getenv("LIVE_DATA_QUALITY_DIVERGENCE", "
 # SPY ticker used for market regime check in P(win) adjustment
 SPY_TICKER = "SPY"
 
+# Which source the poll asks first for our own names, their funds and SPY (R235 a, Niclas 2026-12-23: "lägg alpaca som primär och Yahoo som
+# backup då"). "yahoo" until Tuesday 2027-01-19, while both are read side by side (backend/data/two_sources.py); then "alpaca", and Yahoo is
+# asked for what Alpaca does not give. The names a book has beside ours (names_added_count) are Alpaca's alone.
+PRICE_SOURCE_FIRST = "yahoo"
+
 # Yahoo Finance RSS — primary news fallback when NewsAPI quota is exhausted
 # Pattern: substitute {ticker} before use
 RSS_URL_TEMPLATE = "https://feeds.finance.yahoo.com/rss/2.0/headline?s={ticker}&region=US&lang=en-US"

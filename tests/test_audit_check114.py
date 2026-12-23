@@ -80,3 +80,25 @@ def test_the_card_gets_each_days_polls_and_a_day_that_does_not_say_is_told_apart
     got = [s["series"] for s in get_signal_freshness(days=10)["sessions"]]
     assert got == [{"polls": 2, "laid": 1, "lacking": 0}, {"polls": 1, "laid": 0, "lacking": 1}, {"polls": 0, "laid": 0, "lacking": 0}]
 
+
+def test_the_two_sources_are_told_and_a_week_without_the_added_prices_is_a_warning(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from backend import db
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "data" / "apex.db")
+    db.init_db()
+    at = (datetime.now(timezone.utc) - timedelta(days=3)).replace(hour=15, minute=0)
+    for k in range(3):
+        db.insert_price_poll({"at": (at + timedelta(minutes=15 * k)).isoformat(), "source": "yahoo", "added": 78, "added_scored": 70, "beside": 93, "first_same": 13, "other_side": 1})
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "elsewhere.db")
+    monkeypatch.setattr(core, "findings", [])
+    monkeypatch.setattr(core, "triggered", set())
+    for m in (core, cd):
+        monkeypatch.setattr(m, "REPO", tmp_path)
+    monkeypatch.setattr(cd, "flag", core.flag)
+    cd.check114()
+    out = [(f[2], f[4]) for f in core.findings if f[0] == 114]
+    assert [s for s, _ in out][:2] == ["WARNING", "INFO"] and "210 of 234 prices of the added names" in out[0][1] and "in 3 of 3 polls, 3 of 279 names" in out[1][1]
+    assert db.DB_PATH == tmp_path / "elsewhere.db"                                          # the check reads the file it was given and leaves the module as it was
+

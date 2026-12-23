@@ -16,6 +16,14 @@ export function leftOut(v) {
   return v.laid ? `laid in, ${v.laid} of ${v.polls} polls` : "—";
 }
 
+// Our own names from Yahoo and from Alpaca side by side (R235 a), and whether the added names' prices came (R233 a); nothing before the first row.
+export function sourcesLine(v) {
+  const a = v?.agree, w = v?.week, out = [];
+  if (a?.polls) out.push(`TWO SOURCES since ${a.since}: ${a.ordered ? `the order's first 14 the same but for one in ${a.same} of ${a.ordered} polls, ` : ""}${a.other_side} of ${a.names} names on the other side of their bar`);
+  if (w?.asked) out.push(`ADDED NAMES, last ${w.sessions} sessions: ${w.scored} of ${w.asked} prices came`);
+  return out.join(" · ");
+}
+
 export default function SignalFreshnessPanel() {
   const [data, setData]   = useState(null);
   const [error, setError] = useState(null);
@@ -47,6 +55,7 @@ export default function SignalFreshnessPanel() {
         <strong style={{ color: violations ? "var(--t-red)" : "var(--t-text-1)" }}>{violations}</strong>
         {" · "}NON-SESSION BAR (OBSERVED) <strong>{mism}</strong>
       </div>
+      {sourcesLine(data.sources) && <div className="t-meta" style={{ marginBottom: 10 }}>{sourcesLine(data.sources)}</div>}
       {data.sessions.length === 0 ? <div className="t-meta">no gate cycles in 10 days</div> : (
         <table className="t-tbl">
           <thead><tr><th>Session</th><th>Cycles</th><th>Stale refusals</th><th>No fresh</th><th>Live rows</th><th>Demo rows</th><th>Non-session bar</th><th title="Polls where Yahoo had no close for a finished session: laid in from Alpaca, or still lacking">Session left out</th></tr></thead>

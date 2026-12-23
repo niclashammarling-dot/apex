@@ -1221,6 +1221,8 @@ def get_signal_freshness(days: int = 10):
     series: polls that said whether a series lacked a finished session at Yahoo
     (since 2026-12-23, CHECK 114), how many had one laid in from Alpaca, and how
     many still lacked one; null where no poll of the day says.
+    sources: our own names read from Yahoo and from Alpaca side by side (R235 a),
+    and how many of the added names' prices came over the last week (R233 a).
     as_of is when this was computed; the panel shows it.
     """
     from collections import defaultdict
@@ -1294,7 +1296,8 @@ def get_signal_freshness(days: int = 10):
                 sec = b["by_sector"].setdefault(r["sector"] or "?", {"rows": 0, "entered": 0})
                 sec["rows"] += 1
                 sec["entered"] += entered
-    return {"as_of": now.isoformat(),
+    from backend.data import two_sources
+    return {"as_of": now.isoformat(), "sources": {"agree": two_sources.agree(), "week": two_sources.came(now)},
             "sessions": [{"date": d, **v, "series": series.get(d)} for d, v in sorted(out.items(), reverse=True)]}
 
 

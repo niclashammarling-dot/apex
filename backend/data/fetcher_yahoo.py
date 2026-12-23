@@ -38,14 +38,14 @@ _history_fail_count: dict[str, int] = {}
 #  SPY regime — fetched once per poll cycle, shared across all tickers         #
 # --------------------------------------------------------------------------- #
 
-def _spy_data() -> dict:
+def _spy_data(given: pd.DataFrame | None = None) -> dict:
     """
-    Fetch SPY once per cycle.  Returns:
+    SPY once per cycle, from `given` or asked for at Yahoo.  Returns:
       regime        — +0.03 if SPY > MA50, -0.03 below, 0.0 on error
       return_20d    — 20-day price return (for relative-strength scoring)
     """
     try:
-        df = whole(yf.Ticker(SPY_TICKER).history(period="70d", auto_adjust=True), SPY_TICKER).bars
+        df = whole(yf.Ticker(SPY_TICKER).history(period="70d", auto_adjust=True) if given is None else given.iloc[-70:], SPY_TICKER).bars
         if df.empty or len(df) < 50:
             return {"regime": 0.0, "return_20d": 0.0}
         close  = df["Close"].dropna()
@@ -63,13 +63,13 @@ def _spy_data() -> dict:
         return {"regime": 0.0, "return_20d": 0.0}
 
 
-def _etf_regime(etf_ticker: str) -> float:
+def _etf_regime(etf_ticker: str, given: pd.DataFrame | None = None) -> float:
     """
     Returns a signal multiplier based on whether the sector ETF is above its 20d MA.
     1.0 = ETF in uptrend (no penalty), 0.85 = ETF in downtrend (15% score penalty).
     """
     try:
-        df = whole(yf.Ticker(etf_ticker).history(period="30d", auto_adjust=True), etf_ticker).bars
+        df = whole(yf.Ticker(etf_ticker).history(period="30d", auto_adjust=True) if given is None else given.iloc[-30:], etf_ticker).bars
         close = df["Close"].dropna() if not df.empty else df       # an empty last close read as under the average for every sector (2026-12-23, 14:15)
         if len(close) < 20:
             return 1.0
@@ -97,8 +97,9 @@ def _score_ticker(
     poll_ts: str | None = None,
     regime_state: str = "neutral",
     given: pd.DataFrame | None = None,
+    quiet: bool = False,
 ) -> dict | None:
-    """One name's row. `given`: its series where it does not come from Yahoo (_added_bars)."""
+    """One name's row. `given`: its series where it does not come from Yahoo (_from_alpaca). `quiet`: no line in the log (two_sources)."""
     try:
         series = whole(yf.Ticker(symbol).history(period="90d", auto_adjust=True) if given is None else given, symbol)
         df = series.bars
@@ -148,7 +149,8 @@ def _score_ticker(
         # high-conviction signals (0.90+) get the full amount.
         kelly_scaled = round(evk["kelly_size"] * min(1.0, max(0.5, score)), 4)
 
-        logger.info(
+        logger.log(
+            "DEBUG" if quiet else "INFO",
             f"{symbol} [{sector}] "
             f"score={score:.3f}  "
             f"mom={mom['momentum_score']:.3f}  "
@@ -210,55 +212,62 @@ def _score_ticker(
 #  Public API                                                                   #
 # --------------------------------------------------------------------------- #
 
-def _added_bars(names: list[str]) -> dict[str, pd.DataFrame]:
-    """The series of the names a book has beside the roster's (names_added_count), from Alpaca in one question: Yahoo, whose address live
-    lives on, is asked no more however long the list grows (2026-12-23). A name without the session's own bar is left out; when the
-    question fails they all are: they get no score this poll, so the gate has nothing fresh on them and the book buys from the roster."""
+def _from_alpaca(names: list[str], otherwise: str) -> dict[str, pd.DataFrame]:
+    """The series of `names` from Alpaca in one question, each cut to the length Yahoo gives. A name without the bar of the session that is
+    due is left out, and all of them when the question fails; `otherwise` says in the log what happens to those."""
     if not names:
         return {}
     due = daily_bars.newest_due()
     try:
         got = daily_bars.bars(names, due - _CALENDAR_DAYS)
-    except Exception as e:  # noqa: BLE001 — any failure of the source is the same to the poll: no row for these names, said with its cause
-        logger.warning(f"poll: no bars from Alpaca for {len(names)} added names, none is scored — {type(e).__name__}: {e}")
+    except Exception as e:  # noqa: BLE001 — any failure of the source is the same to the poll, and is said with its cause
+        logger.warning(f"poll: no bars from Alpaca for {len(names)} names, {otherwise} — {type(e).__name__}: {e}")
         return {}
     fresh = {t: df.iloc[-_ROWS:] for t, df in got.items() if daily_bars.days(df)[-1] == due}
     if len(fresh) < len(names):
         gone = [t for t in names if t not in fresh]
-        logger.warning(f"poll: {len(gone)} of {len(names)} added names without a bar of {due} at Alpaca, not scored: {gone[:8]}")
+        logger.warning(f"poll: {len(gone)} of {len(names)} names without a bar of {due} at Alpaca, {otherwise}: {gone[:8]}")
     return fresh
 
 
-def fetch_all_sectors() -> list[dict]:
-    """Fetch every configured sector. Called by the scheduler."""
-    # Shared inputs and timestamp generated once — all tickers in this cycle
-    # share the same poll_ts so trend comparisons work correctly.
-    spy              = _spy_data()
-    rolling_win_rate = get_rolling_win_rate()
-    poll_ts          = datetime.now(timezone.utc).isoformat()
-    regime_state     = load_regime_state()
-
-    all_signals = []
-    polled = polled_sectors()                                    # open in at least one book (R220 b); one score for both
+def roster() -> set[str]:
+    """Our own names, whichever book may buy them."""
     from backend.ticker_config import get_sectors
-    ours = {t for cfg in get_sectors().values() for t in cfg["tickers"]}
-    added = [t for cfg in polled.values() for t in cfg["tickers"] if t not in ours]
-    given = _added_bars(added)
+    return {t for cfg in get_sectors().values() for t in cfg["tickers"]}
+
+
+def score(polled: dict, frames: dict[str, pd.DataFrame], ours: set[str], poll_ts: str, given_only: bool = False) -> list[dict]:
+    """Every polled name's row: from `frames` where it holds the name, its fund or SPY, else asked for at Yahoo, one question a name. A name
+    outside `ours` is never asked for at Yahoo, whose address live lives on: without a frame it has no row this poll, so the gate has nothing
+    fresh on it and the book buys from the rest. `given_only`: nothing is asked for (two_sources)."""
+    if given_only:
+        polled = {s: {**c, "tickers": [t for t in c["tickers"] if t in frames]} for s, c in polled.items() if c["etf"] in frames}
+    spy, rolling_win_rate, regime_state = _spy_data(frames.get(SPY_TICKER)), get_rolling_win_rate(), load_regime_state()
+    out = []
     for sector_name, cfg in polled.items():
-        etf_mult = _etf_regime(cfg["etf"])
+        etf_mult = _etf_regime(cfg["etf"], frames.get(cfg["etf"]))
         for symbol in cfg["tickers"]:
-            if symbol not in ours and symbol not in given:
+            if symbol not in ours and symbol not in frames:
                 continue
-            row = _score_ticker(
-                symbol, sector_name,
-                spy["regime"], spy["return_20d"],
-                rolling_win_rate, etf_mult,
-                poll_ts=poll_ts,
-                regime_state=regime_state,
-                **({"given": given[symbol]} if symbol in given else {}),
-            )
+            row = _score_ticker(symbol, sector_name, spy["regime"], spy["return_20d"], rolling_win_rate, etf_mult,
+                                poll_ts=poll_ts, regime_state=regime_state, given=frames.get(symbol), quiet=given_only)
             if row:
-                all_signals.append(row)
+                out.append(row)
+    return out
+
+
+def fetch_all_sectors() -> list[dict]:
+    """Fetch every configured sector. Called by the scheduler. All of a poll's rows share its timestamp, so that comparisons over time hold."""
+    from backend import config
+    poll_ts = datetime.now(timezone.utc).isoformat()
+    polled, ours = polled_sectors(), roster()                    # open in at least one book (R220 b); one score for both
+    added = [t for cfg in polled.values() for t in cfg["tickers"] if t not in ours]
+    if config.PRICE_SOURCE_FIRST == "alpaca":
+        own = [SPY_TICKER, *dict.fromkeys(cfg["etf"] for cfg in polled.values()), *(t for cfg in polled.values() for t in cfg["tickers"] if t in ours)]
+        frames = {**_from_alpaca(own, "asked for at Yahoo"), **_from_alpaca(added, "not scored")}
+    else:
+        frames = _from_alpaca(added, "not scored")
+    all_signals = score(polled, frames, ours, poll_ts)
     lacked = [r for r in all_signals if r.get("bars_put_back") or r.get("bars_lacking")]
     if lacked:
         logger.warning(f"poll: {len(lacked)} of {len(all_signals)} series lacked a finished session at Yahoo; "

@@ -150,6 +150,13 @@ def poll_all_sectors(force: bool = False) -> None:
     # Auto-manage watchlist based on RECOVERING ticker signals
     _sync_watchlist()
 
+    # Last, when the scores are stored: what each source gave, and our own names read from both (R235 a)
+    try:
+        from backend.data.two_sources import after_poll
+        after_poll(signals)
+    except Exception as e:
+        logger.warning(f"two sources: no row for this poll — {type(e).__name__}: {e}")
+
 
 def _stamped(job: str, fn) -> None:
     """Run a gate job between job_runs stamps (2026-10-03, read by scripts/cycle_watch.py).

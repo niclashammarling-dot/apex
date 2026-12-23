@@ -161,6 +161,71 @@
       "risk": "the window it deepened most falls 18.6 against 16.2 %; in three windows of six, 2000 to 2011, the checks were of use",
       "counts": "bought names whose two price checks both said no, on the rows (recorded_only)",
       "out": "L5's own read on 2027-01-15 turning the sign on demo's and live's rows"
+    },
+    {
+      "in": "2026-12-26",
+      "key": "starting_balance",
+      "demo": 10000,
+      "why": "R234 a (Niclas 2026-12-23: \"Vi kan öka demos startbalans. Vad är då det rimliga?\"): live's own account, so both books meet the same smallest order; at half size the fourteenth position on 2,051 dollars was 57, against a smallest order of 50",
+      "test": "raw/notes/2026-12/2026-12-23-apex-demo-gets-the-packages-entries-scope.md § Rehearsed",
+      "commit": "4ad1c74",
+      "answer": "his word",
+      "odds": "none asked: 10.14 % a year on 10,000 dollars, 10.13 on demo's own",
+      "risk": "demo's curve in dollars breaks, and its fall since July is counted on another sum",
+      "counts": "no order refused as too small",
+      "out": "his word"
+    },
+    {
+      "in": "2027-01-04",
+      "key": "names_added_count",
+      "demo": 78,
+      "why": "R233 a (Niclas 2026-12-23: \"Vi lägger till en grupp varje vecka så eventuella fel och missar lättare upptäcks\"): 78 names of the index a week, by one lot over every open sector",
+      "test": "raw/notes/2026-12/2026-12-23-apex-s37-which-sector-next-and-twenty-names-on-the-index-preregistration.md § Result of C",
+      "commit": "5c81af1",
+      "answer": "probable",
+      "odds": "94 of 100 that the whole index beats a hundred names, 88 at an equal swing (79 in the read before it); a step at a time 67, 83 and 91",
+      "risk": "one draw in twenty 0.1 % a year behind; the fall about a point deeper",
+      "counts": "99 of 100 of the added names scored in the week's polls (price_polls), or the next step is refused",
+      "out": "the count set back a step when the prices do not come; or demo's own way out"
+    },
+    {
+      "in": "2027-01-11",
+      "key": "names_added_count",
+      "demo": 156,
+      "why": "R233 a (Niclas 2026-12-23: \"Vi lägger till en grupp varje vecka så eventuella fel och missar lättare upptäcks\"): 78 names of the index a week, by one lot over every open sector",
+      "test": "raw/notes/2026-12/2026-12-23-apex-s37-which-sector-next-and-twenty-names-on-the-index-preregistration.md § Result of C",
+      "commit": "5c81af1",
+      "answer": "probable",
+      "odds": "94 of 100 that the whole index beats a hundred names, 88 at an equal swing (79 in the read before it); a step at a time 67, 83 and 91",
+      "risk": "one draw in twenty 0.1 % a year behind; the fall about a point deeper",
+      "counts": "99 of 100 of the added names scored in the week's polls (price_polls), or the next step is refused",
+      "out": "the count set back a step when the prices do not come; or demo's own way out"
+    },
+    {
+      "in": "2027-01-19",
+      "key": "names_added_count",
+      "demo": 234,
+      "why": "R233 a (Niclas 2026-12-23: \"Vi lägger till en grupp varje vecka så eventuella fel och missar lättare upptäcks\"): 78 names of the index a week, by one lot over every open sector",
+      "test": "raw/notes/2026-12/2026-12-23-apex-s37-which-sector-next-and-twenty-names-on-the-index-preregistration.md § Result of C",
+      "commit": "5c81af1",
+      "answer": "probable",
+      "odds": "94 of 100 that the whole index beats a hundred names, 88 at an equal swing (79 in the read before it); a step at a time 67, 83 and 91",
+      "risk": "one draw in twenty 0.1 % a year behind; the fall about a point deeper",
+      "counts": "99 of 100 of the added names scored in the week's polls (price_polls), or the next step is refused",
+      "out": "the count set back a step when the prices do not come; or demo's own way out"
+    },
+    {
+      "in": "2027-01-25",
+      "key": "names_added_count",
+      "demo": 312,
+      "why": "R233 a (Niclas 2026-12-23: \"Vi lägger till en grupp varje vecka så eventuella fel och missar lättare upptäcks\"): 78 names of the index a week, by one lot over every open sector",
+      "test": "raw/notes/2026-12/2026-12-23-apex-s37-which-sector-next-and-twenty-names-on-the-index-preregistration.md § Result of C",
+      "commit": "5c81af1",
+      "answer": "probable",
+      "odds": "94 of 100 that the whole index beats a hundred names, 88 at an equal swing (79 in the read before it); a step at a time 67, 83 and 91",
+      "risk": "one draw in twenty 0.1 % a year behind; the fall about a point deeper",
+      "counts": "99 of 100 of the added names scored in the week's polls (price_polls), or the next step is refused",
+      "out": "the count set back a step when the prices do not come; or demo's own way out"
     }
   ]
 }

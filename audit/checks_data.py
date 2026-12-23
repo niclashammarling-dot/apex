@@ -1542,6 +1542,28 @@ def check99(now: datetime | None = None, since: str | None = None) -> None:
          f"distinct ticker-reports, {len(cand_days)} candidate-days")
 
 
+def _check114_sources(name: str, db) -> None:
+    """The two readings of price_polls, by the module that stores them. Silent before its first row."""
+    from backend import db as store
+    from backend.data import two_sources
+    where = "backend/data/two_sources.py"
+    kept, store.DB_PATH = store.DB_PATH, db
+    try:
+        week, both = two_sources.came(), two_sources.agree()
+    except sqlite3.Error as e:
+        if not _missing_table(e):
+            flag(114, name, "WARNING", "data/apex.db:price_polls", f"CHECK 114 did not evaluate the sources: {e}")
+        return
+    finally:
+        store.DB_PATH = kept
+    if week["asked"] and week["share"] < two_sources.CAME:
+        flag(114, name, "WARNING", where, f"{week['scored']} of {week['asked']} prices of the added names came over {week['sessions']} session(s), under "
+             f"{two_sources.CAME:.0%}: demo's list may not grow (R233 a), and the missing names are not asked about")
+    if both["polls"]:
+        flag(114, name, "INFO", where, f"two sources since {both['since']}: the first fourteen the same but for one in {both['same']} of {both['ordered']} polls, "
+             f"{both['other_side']} of {both['names']} names on the other side of their bar; {'within' if both['agree'] else 'not within'} R235's limits")
+
+
 C114_MAX_LACKING = 0.10     # share of a poll's names that may lack a session (one halted name is no hole in the source)
 
 
@@ -1558,6 +1580,9 @@ def check114(day: date | None = None) -> None:
                the scores and demo's order stand on a series with a hole
       WARNING  the session's scores carry no count: the writer stopped recording it (absence is not a whole series)
       INFO     polls read, and where a session was laid in, on how many
+    Beside it (R233 a and R235 a, 2026-12-23; backend/data/two_sources.py, price_polls), once they have rows:
+      WARNING  under C114_CAME of the added names' prices came over the last week: demo's list may not grow, and the names are missing
+      INFO     how often the first fourteen of demo's order, and each name's side of its bar, were the same from Yahoo and from Alpaca
     SKIPPED without apex.db; idle without a session's poll.
     """
     from zoneinfo import ZoneInfo
@@ -1565,6 +1590,7 @@ def check114(day: date | None = None) -> None:
     db = REPO / "data/apex.db"
     if not require_data_file(114, name, db):
         return
+    _check114_sources(name, db)
     try:
         conn = _ro(db)
         try:

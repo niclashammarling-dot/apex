@@ -3192,6 +3192,41 @@
       "tier": "ops",
       "source": "Set 2026-12-23: Alpaca answers an order, a position or a page of ten thousand bars in about a second, so twenty seconds without a byte is a dead connection; the exits' job runs every minute and the poll every fifteen.",
       "date": "2026-12-23"
+    },
+    "backend/data/two_sources.py::FIRST": {
+      "value": 14,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Demo's places (l2_risk_max_positions_count): what the order's first names decide.",
+      "date": "2026-12-23"
+    },
+    "backend/data/two_sources.py::AGREE_POLLS": {
+      "value": 0.95,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "R235 a (vault Vault/data/ruling-positions.tsv, sealed 2026-12-23 before he answered): our own names in both books from Alpaca if, over two weeks side by side, the order's first fourteen are the same but for one name in 95 of 100 polls.",
+      "date": "2026-12-23"
+    },
+    "backend/data/two_sources.py::AGREE_NAMES": {
+      "value": 0.01,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "R235 a (vault Vault/data/ruling-positions.tsv, sealed 2026-12-23 before he answered): our own names in both books from Alpaca if, over two weeks side by side, at most one name in a hundred stands on the other side of its sector's bar.",
+      "date": "2026-12-23"
+    },
+    "backend/data/two_sources.py::WEEK": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "R233 a: a step of demo's list a week, judged on the week before; a trading week.",
+      "date": "2026-12-23"
+    },
+    "backend/data/two_sources.py::CAME": {
+      "value": 0.99,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "R233 a (sealed and ruled 2026-12-23): each step only if fewer than one price request in a hundred failed the week before.",
+      "date": "2026-12-23"
     }
   }
 }

@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from tests.book_cfg import demo_cfg
+
 spec = importlib.util.spec_from_file_location("price_sources", Path(__file__).resolve().parents[1] / "scripts" / "price_sources.py")
 ps = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ps)
@@ -140,7 +142,7 @@ def test_the_same_minute_from_both_with_the_session_yahoo_left_out_named(monkeyp
     monkeypatch.setattr(yf, "Ticker", T)
     monkeypatch.setattr(yd, "YfData", Data)
     monkeypatch.setattr(ticker_config, "get_sectors", lambda: sectors)
-    monkeypatch.setattr(demo_config, "get_demo_config", lambda: {"sectors_opened": []})
+    monkeypatch.setattr(demo_config, "get_demo_config", lambda: demo_cfg(sectors_opened=[]))
     monkeypatch.setattr(daily_bars, "bars", lambda every, start: {t: full[t] for t in every})
     assert ps.compare(log=out.append) == 0
     assert sorted(asked) == sorted([*names, "XLK", "XLE", SPY_TICKER]) and "Yahoo, 23 questions" in out[0] and "Alpaca, a year of every name" in out[0]

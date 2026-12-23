@@ -14,6 +14,28 @@ shadow book instead. Facts as of 2026-10-19, read from code.
 
 **Class rule for every S card (ruling 2026-10-21; vault `2026-10-21-apex-preregistration-class-by-effect-window.md`):** a class is defined by the window its hypothesised effect occupies, stated before the class is coded, together with what else the measured return contains (card template item 2b; defect D7 "mixed class"). Three mixed classes were found in two days: CHECK 93's gap class (10-20), S13's FOMC_PRE (10-21), and S13's EVE (10-21, caught before code). Results carry their labels into every citation: a pre-registered "unanswered" stays "unanswered", and a look taken after the run is "exploratory" with its producer commit.
 
+## How a question is read (since 2026-12-22)
+
+Written 2026-12-23 on Niclas's word ("Var noga med att spara alla resultat, testmetod och vägval på relevant plats"); the reasons and the
+cases behind each are in vault `raw/notes/2026-12/2026-12-23-apex-how-a-question-is-tested-what-the-day-answered-and-the-choices-made.md`.
+
+1. **Written before it runs:** the arms, a table from reading to action, what it can see, the odds and the risk each answer is given with,
+   and what is expected. The note is pushed, then the code, then the run on a clean tree, and it is read once.
+2. **The material:** trades by demo's own exits on our own list since 2001 (`direction_2026_12.py`); the index as it was since 2017, the
+   names that left it included (`index_as_it_was_2026_12.py`); real minutes where a day's bar cannot tell what came first
+   (`lock_path_2026_12.py`, `entries_2026_12.py`).
+3. **The whole book, as full as the real one:** a candidate gets past with one chance, set so that the book holds as many positions as live
+   did on the same days, in five draws or more (`real_book_2026_12.py`). The reference is the book the change goes into, every lock counted.
+4. **Odds and risk** (`odds_2026_12.py`): of a hundred, alone and after the looks taken together; at an equal swing, so that a book that
+   only bets more is not called better; the gain a year, the one draw in twenty at the lower end, the worst fall, the windows ahead.
+5. **What our own list says of level is not a forecast** (0.65 % a trade on it, 0.36 on the index the same years): differences are quoted,
+   and a find on it is read once on the index.
+6. **A choice is never judged on what it was chosen from:** it stands beside chance choices of the same kind (S37's eight sets of three).
+7. **The quarter that begins after Christmas is read by no test before 2027-03-29,** and then once (`unread.py` refuses its prices; R231 a; vault INDEX "APEX the promotion of demo's new form to live").
+8. **An answer changes something** (R223 a): sure or probable with the brake through goes into demo at once, from
+   `data/config_book_differences.json` by `scripts/demo_apply.py`; a refuted or silent one is written down here all the same. A result's
+   figures go into the vault through `archive.py`, which names the commit that made them.
+
 | Id | Hypothesis | Information | Data for a backtest | Status |
 |---|---|---|---|---|
 | S1 | The aggregator's four components are one signal, not four: momentum, trend, RS and volume are all price/volume (`aggregator.py:13-16`) | redundancy measurement | in the signal cache (have) | discarded 2026-12-22 (cell F, vault `raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md`; rule written before the run: none earns → the score orders names when places are few and is not tuned): 411,681 sessions, seven windows 2000–2026, each part alone, the same day over other names and the same name over other days: momentum −0.08 / −0.04 points a trade, volume −0.05 / −0.01, trend −0.08 / −0.07, relative strength −0.19 / −0.07, none sure, the test sees 0.12 to 0.22. Momentum, trend and relative strength are one signal (rank correlation 0.62 to 0.81), volume stands apart (−0.03 to −0.01). Before: correlation of the components, then each one's marginal contribution. **Ruled 2026-10-21** (proposal (a) from Niclas's overview, vault `2026-10-21-apex-from-theory-to-application-mapped-to-the-ladder.md`): per-component rank IC at L0 (T1 design with its injection control), momentum, trend, RS and volume each alone, h 1/5/10/25; card committed before the run, slot 2026-10-23. It tests whether any part of L1 ranks direction when the combined score does not (S11), and answers Niclas's 10-21 question "how can we exclude even more losers and let through more winners" at the first lock **Proposed for the card (2026-10-24, from S20/S20b's thread):** add the 5-day return as a reference component (the score is 0.60 rank-correlated with it and its IC is negative, more so after stress), and report each component's IC by VIX state beside the unconditional one. |

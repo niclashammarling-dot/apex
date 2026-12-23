@@ -4,7 +4,7 @@ import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import Names, { NameMap, outcome, step, where } from "../components/NameMap.jsx";
-import { leftOut } from "../components/SignalFreshnessPanel.jsx";
+import { leftOut, sourcesLine } from "../components/SignalFreshnessPanel.jsx";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -78,6 +78,16 @@ describe("where it comes from", () => {
     expect(asked).toEqual(["/api/ops/names?book=demo", "/api/ops/names?book=live"]);
     expect(screen.getByText(/could not be read: HTTP 503/)).toBeTruthy();
     expect(screen.getByText("the grid")).toBeTruthy();
+  });
+});
+
+describe("the two sources", () => {
+  it("says how often they agreed and whether the added names' prices came, and nothing before the first row", () => {
+    expect([undefined, { agree: { polls: 0 }, week: { asked: 0 } }].map(sourcesLine)).toEqual(["", ""]);
+    const agree = { polls: 27, since: "2026-12-28", ordered: 26, same: 25, other_side: 3, names: 2511 };
+    expect(sourcesLine({ agree, week: { asked: 2106, scored: 2100, sessions: 1 } })).toBe(
+      "TWO SOURCES since 2026-12-28: the order's first 14 the same but for one in 25 of 26 polls, 3 of 2511 names on the other side of their bar · ADDED NAMES, last 1 sessions: 2100 of 2106 prices came");
+    expect(sourcesLine({ agree: { ...agree, ordered: 0 } })).toBe("TWO SOURCES since 2026-12-28: 3 of 2511 names on the other side of their bar");
   });
 });
 

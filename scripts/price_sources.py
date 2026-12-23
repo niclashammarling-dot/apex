@@ -2,6 +2,7 @@
 
     venv/bin/python scripts/price_sources.py compare                 # the same minute from Yahoo and Alpaca, demo's own names; asks both
     venv/bin/python scripts/price_sources.py missing --db PATH       # every stored poll row: does its 20-day average hold the session before?
+    venv/bin/python scripts/price_sources.py beside [--since DAY]    # R235's two limits and R233's week, from the row each poll leaves
 
 Read only: nothing is stored. `compare` asks Yahoo once a name, as one poll does. `missing` takes the closes from Alpaca and sets each stored
 20-day average beside the two it could be, with the session before and without. Vault
@@ -166,15 +167,29 @@ def missing(db: Path, log=print, client=None) -> int:
     return 0
 
 
+def beside_since(since: date | None, log=print) -> int:
+    from backend.data import two_sources as ts
+    a, w = ts.agree(since), ts.came()
+    if not a["polls"]:
+        log("PRICE-SOURCES: no poll laid side by side yet")
+        return 1
+    log(f"since {a['since']}, {a['sessions']} sessions, {a['polls']} polls: the first {ts.FIRST} the same but for one in {a['same']} of {a['ordered']} ({ts.AGREE_POLLS:.0%} asked for), "
+        f"{a['other_side']} of {a['names']} names on the other side of their bar ({ts.AGREE_NAMES:.0%} allowed): {'within the limits' if a['agree'] else 'not within the limits'}")
+    log(f"added names, last {w['sessions']} sessions: {w['scored']} of {w['asked']} prices came; the list may {'' if w['may grow'] else 'not '}grow")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
     sub.add_parser("compare", help="the same minute from both sources")
+    b = sub.add_parser("beside", help="the two sources side by side, from price_polls")
+    b.add_argument("--since", type=date.fromisoformat, default=None)
     m = sub.add_parser("missing", help="how often the session before was left out")
     m.add_argument("--db", type=Path, default=ROOT / "data" / "apex.db")
     a = ap.parse_args(argv)
     print(f"PRICE-SOURCES: {a.what} at {datetime.now(UTC).isoformat(timespec='seconds')}")
-    return compare() if a.what == "compare" else missing(a.db)
+    return compare() if a.what == "compare" else beside_since(a.since) if a.what == "beside" else missing(a.db)
 
 
 if __name__ == "__main__":

@@ -40,6 +40,15 @@ def test_a_whole_row_goes_in_and_each_gap_is_named(world):
     assert "not among the closed sectors" in ok({**ROW, "key": "sectors_opened", "demo": ["Technology"]})[0]
 
 
+def test_a_longer_list_waits_for_a_week_whose_prices_came(world):
+    """R233 a: each step of demo's list only if fewer than one price in a hundred failed the week before."""
+    row, keys = {**ROW, "key": "names_added_count", "demo": 156}, [*KEYS, "names_added_count"]
+    week = lambda grow: lambda: {"may grow": grow, "scored": 10400, "asked": 10530, "sessions": 5}
+    ask = lambda now, to, grow: da.refusals({**row, "demo": to}, {**DEMO, "names_added_count": now}, keys, lambda c: True, week(grow))
+    assert ask(78, 156, True) == [] and ask(0, 78, False) == [] and ask(156, 78, False) == []          # the first step, and a step back, wait for nothing
+    assert "the list waits (R233 a): 10400 of 10530 prices" in ask(78, 156, False)[0]
+
+
 def test_a_producer_counts_only_when_it_is_on_master(tmp_path, monkeypatch):
     import subprocess
 
@@ -64,7 +73,7 @@ def files(world, monkeypatch):
     monkeypatch.setattr(da, "ROOT", world)
     monkeypatch.setattr(da, "LIST", data / "list.json")
     monkeypatch.setattr(da, "on_master", lambda c: True)
-    monkeypatch.setattr(da.refusals, "__defaults__", (lambda c: True,))
+    monkeypatch.setattr(da.refusals, "__defaults__", (lambda c: True, da.week_came))
     monkeypatch.setattr(demo_config, "_KEYS", KEYS)
     monkeypatch.setattr(demo_config, "get_demo_config", lambda: dict(stored))
     monkeypatch.setattr(demo_config, "set_demo_config", lambda u, source: wrote.append((u, source)))

@@ -11,7 +11,8 @@ A row in `next` is refused, and then nothing is written, when
   - a field is missing: no odds, no risk, nothing to count, no way out;
   - its answer is not sure, probable or his word;
   - its test's note is not in the vault, or (sure, probable) the commit that produced it is not on origin/master;
-  - demo's file has no such key, or the value is of another kind, or demo already holds it.
+  - demo's file has no such key, or the value is of another kind, or demo already holds it;
+  - it makes demo's list of names longer still, and under 99 of 100 of the added names' prices came the week before (R233 a, 2026-12-23).
 
 Usage: venv/bin/python scripts/demo_apply.py [--day YYYY-MM-DD] [--write]
   (no --write)  what would change, and what is refused; nothing is written
@@ -42,7 +43,12 @@ def on_master(commit: str) -> bool:
     return subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", commit, "origin/master"], capture_output=True, check=False).returncode == 0
 
 
-def refusals(row: dict, demo: dict, keys: list[str], pushed=on_master) -> list[str]:
+def week_came() -> dict:
+    from backend.data.two_sources import came
+    return came()
+
+
+def refusals(row: dict, demo: dict, keys: list[str], pushed=on_master, week=week_came) -> list[str]:
     """Every reason not to write this row; none when it may go in."""
     from backend.config_types import refuse_wrong_types
     out = [f"no `{f}`" for f in NEED if row.get(f) in (None, "")]
@@ -64,6 +70,10 @@ def refusals(row: dict, demo: dict, keys: list[str], pushed=on_master) -> list[s
             refuse_wrong_types(demo, {row["key"]: row["demo"]}, keys)
         except (TypeError, ValueError) as e:
             out.append(str(e))
+    if row["key"] == "names_added_count" and not out and row["demo"] > demo[row["key"]] > 0:
+        w = week()
+        if not w["may grow"]:
+            out.append(f"the list waits (R233 a): {w['scored']} of {w['asked']} prices of the added names came over {w['sessions']} session(s), 99 of 100 are asked for over a week")
     return out
 
 

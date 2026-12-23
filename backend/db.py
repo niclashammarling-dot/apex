@@ -386,6 +386,26 @@ def init_db(allow_production: bool = False) -> None:
             );
             CREATE INDEX IF NOT EXISTS idx_gate_cycles_start ON gate_cycles(started_at);
 
+            -- One row a poll (R235 a and R233 a, 2026-12-23; backend/data/two_sources.py): what each source gave, and how far our own
+            -- names stood apart when read from both. beside NULL: not laid side by side (cause says why, or Alpaca is asked first).
+            -- first_same: of the first 14 of demo's order; NULL before any closes are stored. Never pruned.
+            CREATE TABLE IF NOT EXISTS price_polls (
+                at           TEXT PRIMARY KEY,
+                source       TEXT NOT NULL,
+                names        INTEGER,
+                scored       INTEGER,
+                added        INTEGER,
+                added_scored INTEGER,
+                put_back     INTEGER,
+                lacking      INTEGER,
+                beside       INTEGER,
+                first_same   INTEGER,
+                other_side   INTEGER,
+                price_apart  REAL,
+                score_apart  REAL,
+                cause        TEXT
+            );
+
             CREATE TABLE IF NOT EXISTS job_runs (
                 job         TEXT PRIMARY KEY,
                 started_at  TEXT NOT NULL,
@@ -755,6 +775,29 @@ def insert_signal(row: dict) -> int:
         """, {**row, **{k: row.get(k) for k in ("bar_date", "bars_put_back", "bars_lacking")}})
         conn.commit()
         return cur.lastrowid
+    finally:
+        conn.close()
+
+
+_PRICE_POLL = ("at", "source", "names", "scored", "added", "added_scored", "put_back", "lacking", "beside", "first_same", "other_side", "price_apart",
+               "score_apart", "cause")
+
+
+def insert_price_poll(row: dict) -> None:
+    """One poll's row in price_polls (backend/data/two_sources.py)."""
+    conn = get_db()
+    try:
+        conn.execute(f"INSERT OR REPLACE INTO price_polls ({', '.join(_PRICE_POLL)}) VALUES ({', '.join('?' * len(_PRICE_POLL))})", [row.get(k) for k in _PRICE_POLL])
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_price_polls(since=None) -> list[dict]:
+    """price_polls from `since` (a date or a time), oldest first."""
+    conn = get_db()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM price_polls WHERE at >= ? ORDER BY at", (since.isoformat() if since else "",))]
     finally:
         conn.close()
 
