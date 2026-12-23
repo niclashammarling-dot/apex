@@ -115,18 +115,21 @@ def timing(yf: pd.DataFrame, al: pd.DataFrame, seen: pd.DataFrame, sessions: lis
 
 def same_contracts(yf: pd.DataFrame, al: pd.DataFrame, sessions: list[str]) -> dict:
     """Not registered, read after the verdict (2026-12-23): which session's open interest is yfinance's? Its figure of a day beside Alpaca's
-    dated one, two and three sessions before that day, on the same two expiries: how often the calls and the puts are the very same number."""
+    dated one, two and three sessions before that day, on the same two expiries: how often the calls and the puts are the very same number,
+    and session by session, since a source can go stale along the way."""
     at = {d: k for k, d in enumerate(sessions)}
     y, keys = yf[yf["date"].between(FIRST, LAST)], ["ticker", "expiry_1", "expiry_2"]
     a = al.sort_values("date").drop_duplicates([*keys, "oi_date"])[[*keys, "oi_date", "pcr", "call_oi", "put_oi"]]
-    out = {}
+    out, days = {}, {}
     for n in (1, 2, 3):
         m = y.assign(oi_date=y["date"].map(lambda d, n=n: sessions[at[d] - n])).merge(a, on=[*keys, "oi_date"], suffixes=("", " alpaca"))
         ok = m[~m["pcr"].isin(NO_RATIO) & ~m["pcr alpaca"].isin(NO_RATIO)]
         apart = (ok["pcr alpaca"] / ok["pcr"] - 1).abs()
         out[f"{n} before"] = {"ticker-days": len(m), "the very same numbers": float(((m["call_oi"] == m["call_oi alpaca"]) & (m["put_oi"] == m["put_oi alpaca"])).mean()) if len(m) else None,
                               "median difference of the ratio": float(apart.median()) if len(ok) else None, "within one per cent": float((apart <= 0.01).mean()) if len(ok) else None}
-    return out
+        for d, x in apart.groupby(ok["date"]):
+            days.setdefault(d, {})[f"{n} before"] = [round(float(x.median()), 4), len(x)]
+    return {**out, "session by session, the median difference and the tickers": dict(sorted(days.items()))}
 
 
 def compare(yf: pd.DataFrame, al: pd.DataFrame, seen: pd.DataFrame, sessions: list[str]) -> dict:
@@ -226,7 +229,10 @@ def at_the_house(tickers: list[str], get, pause: float = 1.0) -> dict:
             failed[t] = f"{type(e).__name__}: {str(e)[:120]}"
         time.sleep(pause)
     middle = {s: {k: float(np.median([n[s][k] for n in names.values() if n[s][k] is not None])) for k in ("apart", "the very same number")} for s in ("yfinance", "Alpaca")} if names else {}
-    return {"names": names, "failed": failed, "the median name": middle, "right": [s for s, m in middle.items() if m["apart"] <= RIGHT]}
+    from backend.gate.l5_positioning import PCR_THRESHOLD
+    passes = {s: {t: n[s]["the source"] < PCR_THRESHOLD for t, n in names.items() if n[s]["apart"] is not None} for s in ("yfinance", "Alpaca")}
+    return {"names": names, "failed": failed, "the median name": middle, "right": [s for s, m in middle.items() if m["apart"] <= RIGHT],
+            "decided otherwise than by the house": {s: [t for t, ok in p.items() if ok != (names[t][s]["the house"] < PCR_THRESHOLD)] for s, p in passes.items()}}
 
 
 def the_page(ticker: str) -> str:

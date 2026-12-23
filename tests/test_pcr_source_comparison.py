@@ -60,6 +60,8 @@ def test_whose_session_a_figure_is_shows_where_the_numbers_are_the_same():
     r = p.same_contracts(yf, al, DAYS)
     assert r["1 before"]["the very same numbers"] == 1.0 and r["1 before"]["ticker-days"] == 19 * 12          # the last day's own is not read yet
     assert r["2 before"]["the very same numbers"] == 0.0 and r["2 before"]["median difference of the ratio"] > 0 and r["3 before"]["ticker-days"] == 19 * 12
+    days = r["session by session, the median difference and the tickers"]
+    assert list(days) == DAYS[2:] and days["2026-12-01"]["1 before"] == [0.0, 12] and days["2026-12-01"]["2 before"][0] > 0 and "1 before" not in days["2026-12-21"]
 
 
 def test_ratios_further_apart_than_the_sources_own_change_do_not_switch():
@@ -130,6 +132,9 @@ def test_each_source_is_set_beside_the_house_and_a_name_that_fails_is_told(monke
     n = r["names"]["RTX"]
     assert n["expiries"] == ["2026-12-24", "2026-12-31"] and n["yfinance"]["apart"] == 0.0 and n["yfinance"]["the very same number"] == 1.0
     assert n["Alpaca"]["apart"] == pytest.approx(0.02) and n["Alpaca"]["the very same number"] == 0.75 and r["right"] == ["yfinance"] and r["failed"] == {"XYZ": "ValueError: no chain"}
+    assert r["decided otherwise than by the house"] == {"yfinance": [], "Alpaca": []}
+    monkeypatch.setattr(p, "from_alpaca", lambda t: (house.assign(oi=[100, 334, 300, 66, 0, 0]), "2026-12-21"))
+    assert p.at_the_house(["RTX"], lambda t: PAGE, pause=0)["decided otherwise than by the house"] == {"yfinance": [], "Alpaca": ["RTX"]}
 
 
 def test_the_house_is_asked_with_a_limit_and_a_refusal_is_an_error(monkeypatch):
