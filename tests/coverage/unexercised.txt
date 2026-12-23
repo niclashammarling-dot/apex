@@ -332,7 +332,6 @@ backend/gate/l1_eligibility.py::_get_vix	money
 backend/gate/l4_sentiment.py::_build_prompt	money
 backend/gate/l4_sentiment.py::_call_grok	money
 backend/gate/l4_sentiment.py::evaluate	money
-backend/gate/l5_positioning.py::_check_relative_strength	money
 backend/gate/l6_review.py::_get_anthropic	money
 backend/json_io.py::_default	money
 backend/maintenance.py::_alert_failures	money
