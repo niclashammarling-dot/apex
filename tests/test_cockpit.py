@@ -147,8 +147,10 @@ def test_the_challenger_compares_the_same_days_and_lists_the_listed_keys(base, m
     c = cockpit.challenger()
     assert asked == [("demo", "2026-07-07"), ("live", "2026-07-07"), ("demo", "2026-12-22T15:26:45"), ("live", "2026-12-22T15:26:45")]
     assert c["changed"] == [{"key": "stop_loss_pct", "old": 0.07, "new": 0.08}]
-    listed = json.loads((cockpit.REPO / "data/config_book_differences.json").read_text())["differences"]
-    assert [k["key"] for k in c["keys"]] == list(listed)
+    listed = json.loads((cockpit.REPO / "data/config_book_differences.json").read_text())
+    assert [k["key"] for k in c["keys"]] == list(listed["differences"])
+    assert [(r["key"], r["day"], r["to"]) for r in c["next"]] == [(r["key"], r["in"], r["demo"]) for r in listed["next"]]
+    assert all(r["odds"] and r["risk"] for r in c["next"])
 
 
 def test_the_endpoint_is_registered_and_the_page_reads_it():

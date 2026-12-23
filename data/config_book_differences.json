@@ -1,40 +1,127 @@
 {
-  "_doc": "Every key on which data/live_config.json and data/demo_config.json differ, with both values, since when (git blame of each file's line, the later of the two; keys renamed by lock labels phase 3 on 2026-10-31, 3b60485, are blamed under their old name at its parent), and why as far as the record says. Held to the files by tests/test_config_book_differences.py: a difference that is not listed, a listed value that changed, or a listed key the files now agree on fails. A Settings save or a Promote that changes a differing key updates this list in the same commit, with its reason. Written 2026-11-28 on Niclas's direction with R151: 'när skillnaderna är avsiktliga är det värt att skriva ner vilka de är. Då går det att skilja en avsiktlig skillnad från en som har glidit dit.' Book parity (tests/test_book_parity.py) reads rules; this reads values. Vault: raw/notes/2026-11/2026-11-28-apex-get-config-readers-money-path-scope.md.",
+  "_doc": "Every key on which data/live_config.json and data/demo_config.json differ, with both values, since when (git blame of each file's line, the later of the two; keys renamed by lock labels phase 3 on 2026-10-31, 3b60485, are blamed under their old name at its parent), and why as far as the record says. Held to the files by tests/test_config_book_differences.py: a difference that is not listed, a listed value that changed, or a listed key the files now agree on fails. A Settings save or a Promote that changes a differing key updates this list in the same commit, with its reason. Written 2026-11-28 on Niclas's direction with R151: 'när skillnaderna är avsiktliga är det värt att skriva ner vilka de är. Då går det att skilja en avsiktlig skillnad från en som har glidit dit.' Book parity (tests/test_book_parity.py) reads rules; this reads values. Vault: raw/notes/2026-11/2026-11-28-apex-get-config-readers-money-path-scope.md. Since 2026-12-23 the list also says what demo is about to be: `next` holds the changes that wait for their day, each with its test, its answer, the odds and the risk, what should be countable afterwards and what takes it out again. scripts/demo_apply.py refuses a row that lacks one of them, writes demo's file from the rest and moves them up here.",
   "differences": {
     "live_account_since": {
-      "live": "2026-07-07", "demo": "<absent>",
+      "live": "2026-07-07",
+      "demo": "<absent>",
       "since": "live 916613c 2026-09-30",
       "why": "live only: the start of the canonical live sample, the Alpaca paper account reset of 2026-07-07; demo has no broker account, and nothing in demo reads the key"
     },
     "starting_balance": {
-      "live": 10000, "demo": 2000,
+      "live": 10000,
+      "demo": 2000,
       "since": "live 916613c 2026-09-30; demo cc2aa23 2026-04-01",
       "why": "account-size specific: each book's own denominator, never promoted (backend/live_config.py _PROMOTE_EXCLUDE)"
     },
     "l2_risk_sector_cap_max": {
-      "live": 0.3, "demo": 0.5,
+      "live": 0.3,
+      "demo": 0.5,
       "since": "demo 2026-12-22 (R218; 0.4 from 2026-05-22 until then); live 916613c 2026-09-30",
-      "why": "demo is the challenger (R218): 0.5 read best of 0.25/0.3/0.4/0.5 on demo's configuration, not expressly (Calmar +0.07 2019-2026, -0.05 2015-2018, floors 0.14 and 0.22). Test: vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result"
+      "why": "demo is the challenger (R218): 0.5 read best of 0.25/0.3/0.4/0.5 on demo's configuration, not expressly (Calmar +0.07 2019-2026, -0.05 2015-2018, floors 0.14 and 0.22). Test: vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result",
+      "test": "raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result",
+      "answer": "his word",
+      "odds": "not over the floors: a direction",
+      "risk": "more of the account in one sector, at most half",
+      "counts": "buys the cap at 30 % would have stopped",
+      "out": "a read where 0.5 is behind 0.3 on the same trades"
     },
     "l2_risk_max_positions_count": {
-      "live": 9, "demo": 14,
+      "live": 9,
+      "demo": 14,
       "since": "demo 2026-12-22 (R218; 10 from 2026-05-17 until then); live 916613c 2026-09-30 ('Config: max_positions 8 → 9 (Niclas, 2026-09-29)')",
-      "why": "demo is the challenger (R218): 14 read best of 6/9/10/14, not expressly (Calmar +0.00 and +0.05, inside the floors); Niclas 2026-12-22: 'Max positioner behöver inte vänta tror jag'. Test: vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result"
+      "why": "demo is the challenger (R218): 14 read best of 6/9/10/14, not expressly (Calmar +0.00 and +0.05, inside the floors); Niclas 2026-12-22: 'Max positioner behöver inte vänta tror jag'. Test: vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result",
+      "test": "raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result",
+      "answer": "his word",
+      "odds": "not over the floors: a direction",
+      "risk": "more names at once, each at its own size",
+      "counts": "days with ten names or more",
+      "out": "a read where 14 is behind 9 on the same trades"
     },
     "l3_score_threshold_min": {
-      "live": 0.65, "demo": 0.6,
+      "live": 0.65,
+      "demo": 0.6,
       "since": "demo ace44a5 2026-05-12; live 916613c 2026-09-30",
       "why": "acts on nothing: the key is the fallback for a sector without a calibrated threshold and all fifteen have one (measured 2026-12-22, R218). The calibration is read 2026-12-26. Test: vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result"
     },
     "l4_sentiment_grok_min": {
-      "live": 0.1, "demo": 0.2,
+      "live": 0.1,
+      "demo": 0.2,
       "since": "demo cc2aa23 2026-04-01; live 916613c 2026-09-30",
-      "why": "no reason on record for the difference itself. Read 2026-12-22 on stored rows (R218): the ticker-days between 0.1 and 0.2 lost in both books' own scores (24 and 26 trades), a direction and not evidence; demo goes to 0.3 after the stop loss has been read. Test: vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result"
+      "why": "no reason on record for the difference itself. Read 2026-12-22 on stored rows (R218): the ticker-days between 0.1 and 0.2 lost in both books' own scores (24 and 26 trades), a direction and not evidence; demo goes to 0.3 after the stop loss has been read. Test: vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result",
+      "test": "raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result",
+      "answer": "his word",
+      "odds": "none: 24 and 26 trades",
+      "risk": "fewer buys",
+      "counts": "names stopped at sentiment between 0.1 and 0.2",
+      "out": "the same read on more trades"
     },
     "stop_loss_pct": {
-      "live": 0.06, "demo": 0.08,
+      "live": 0.06,
+      "demo": 0.08,
       "since": "demo 2026-12-22 (R218; 0.07 from 2026-06-26 until then); live 916613c 2026-09-30",
-      "why": "demo is the challenger (R218): 8 % read best of 5/6/7/8/10 %, not expressly (Calmar +0.05 and -0.06, inside the floors). Test: vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result"
+      "why": "demo is the challenger (R218): 8 % read best of 5/6/7/8/10 %, not expressly (Calmar +0.05 and -0.06, inside the floors). Test: vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result",
+      "test": "raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md",
+      "answer": "sure",
+      "odds": "the direction in seven windows of seven",
+      "risk": "a full stop costs 1.2 % of the account in place of 0.9",
+      "counts": "stops at 8 %",
+      "out": "the index as it was, with the names that left, turning the sign (M5 (B′))"
     }
-  }
+  },
+  "next": [
+    {
+      "in": "2026-12-26",
+      "key": "l1_eligibility_regime_on",
+      "demo": false,
+      "why": "R225 a (Niclas 2026-12-22): the regime layer chooses sectors no better than all open, and the book without it grows more in six windows of six",
+      "test": "raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E",
+      "commit": "34091fa",
+      "answer": "sure",
+      "odds": "98 of 100 that a year is better, 91 at an equal swing (+1.7 % a year)",
+      "risk": "the worst window falls 5 points deeper, 17.7 against 12.7 %; one bad draw in twenty gives +0.3 % a year",
+      "counts": "at least 13 more buys than live in the first 21 sessions, if SPY starts under its average",
+      "out": "demo more than 6.3 points behind live after six months, or 7.6 after twelve; or his word"
+    },
+    {
+      "in": "2026-12-26",
+      "key": "l1_eligibility_market_trend_size",
+      "demo": 0.5,
+      "why": "R226 a (Niclas 2026-12-23): half-size buys while SPY is under its 50-day average, in place of none",
+      "test": "raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell G",
+      "commit": "34091fa",
+      "answer": "sure",
+      "odds": "96 of 100 that a year is better, 90 at an equal swing (+1.2 % a year)",
+      "risk": "the worst window falls 3 points deeper, 18.0 against 14.8 %; a roster of names that came back favours it",
+      "counts": "buys at half size on days SPY is under its average",
+      "out": "demo more than 6.3 points behind live after six months, or 7.6 after twelve; or his word"
+    },
+    {
+      "in": "2026-12-26",
+      "key": "sectors_opened",
+      "demo": [
+        "ConsumerStaples",
+        "Utilities"
+      ],
+      "why": "R220 b (Niclas 2026-12-23, his own pick): two closed sectors opened in demo as an experiment",
+      "test": "raw/notes/2026-12/2026-12-23-apex-demo-from-monday-the-three-changes-together-preregistration.md § Read 1",
+      "commit": "e92d5cd",
+      "answer": "his word",
+      "odds": "17 of 100 that a year is better, 52 at an equal swing (-0.3 % a year)",
+      "risk": "about 0.3 % a year; the fall half a point smaller",
+      "counts": "buys in the two sectors among demo's first twenty",
+      "out": "the index as it was (M5 (B′)) reading them behind the other sectors; or his word"
+    },
+    {
+      "in": "2026-12-26",
+      "key": "l4_sentiment_grok_min",
+      "demo": 0.3,
+      "why": "R218 (Niclas 2026-12-22): the names between 0.2 and 0.3 lost in both books' own scores",
+      "test": "raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result",
+      "answer": "his word",
+      "odds": "none: 10 trades apart, -2 % (-25 to +20)",
+      "risk": "fewer buys",
+      "counts": "names stopped at sentiment between 0.2 and 0.3, and what they did next",
+      "out": "the same read on forty more such names"
+    }
+  ]
 }

@@ -1,0 +1,98 @@
+"""scripts/demo_apply.py: demo's file is written from the list, and a change without its test, odds, risk or way out is refused
+(R210 c, R218; Niclas 2026-12-23: "visa ärliga odds och risk, sedan fatta beslut")."""
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("demo_apply", ROOT / "scripts" / "demo_apply.py")
+da = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(da)
+
+DEMO = {"stop_loss_pct": 0.08, "l1_eligibility_regime_on": True, "sectors_opened": []}
+KEYS = list(DEMO)
+ROW = {"in": "2026-12-26", "key": "l1_eligibility_regime_on", "demo": False, "why": "no better than all open", "test": "raw/t.md § Cell E", "commit": "abc",
+       "answer": "sure", "odds": "98 of 100", "risk": "5 points deeper", "counts": "13 more buys", "out": "6.3 points behind after six months"}
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    (tmp_path / "vault/raw").mkdir(parents=True)
+    (tmp_path / "vault/raw/t.md").write_text("a test")
+    monkeypatch.setattr(da, "VAULT", tmp_path / "vault")
+    return tmp_path
+
+
+def test_a_whole_row_goes_in_and_each_gap_is_named(world):
+    ok = lambda row, pushed=True: da.refusals(row, DEMO, KEYS, lambda c: pushed)
+    assert ok(ROW) == []
+    for f in ("odds", "risk", "counts", "out", "test"):
+        assert ok({**ROW, f: ""}) == [f"no `{f}`"]
+    assert "not one of sure, probable, his word" in ok({**ROW, "answer": "not seen"})[0]
+    assert ok({**ROW, "test": "raw/gone.md § X"}) == ["its test is not in the vault: raw/gone.md"]
+    assert ok(ROW, pushed=False) == ["the commit that produced its test is not on origin/master: 'abc'"]
+    assert ok({**ROW, "answer": "his word", "commit": None}, pushed=False) == []                      # his word needs no producer
+    assert ok({**ROW, "demo": True}) == ["demo already holds True"]
+    assert ok({**ROW, "key": "no_such_key"}) == ["demo's file has no key 'no_such_key'"]
+    assert "wrong kind" in ok({**ROW, "demo": "off"})[0]
+    assert "not among the closed sectors" in ok({**ROW, "key": "sectors_opened", "demo": ["Technology"]})[0]
+
+
+@pytest.fixture
+def files(world, monkeypatch):
+    from backend import demo_config
+    data = world / "data"
+    data.mkdir()
+    (data / "live_config.json").write_text(json.dumps({"stop_loss_pct": 0.06, "l1_eligibility_regime_on": True}))
+    stored, wrote = dict(DEMO), []
+    monkeypatch.setattr(da, "ROOT", world)
+    monkeypatch.setattr(da, "LIST", data / "list.json")
+    monkeypatch.setattr(da, "on_master", lambda c: True)
+    monkeypatch.setattr(da.refusals, "__defaults__", (lambda c: True,))
+    monkeypatch.setattr(demo_config, "_KEYS", KEYS)
+    monkeypatch.setattr(demo_config, "get_demo_config", lambda: dict(stored))
+    monkeypatch.setattr(demo_config, "set_demo_config", lambda u, source: wrote.append((u, source)))
+
+    def put(*rows):
+        (data / "list.json").write_text(json.dumps({"_doc": "x", "differences": {"stop_loss_pct": {"live": 0.06, "demo": 0.08, "since": "s", "why": "w"}}, "next": list(rows)}))
+        return data / "list.json"
+    return put, wrote
+
+
+def test_nothing_is_written_without_the_word_and_nothing_at_all_when_one_row_is_refused(files, capsys):
+    put, wrote = files
+    path = put(ROW)
+    before = path.read_text()
+    assert da.main([]) == 0 and wrote == [] and path.read_text() == before
+    put(ROW, {**ROW, "key": "stop_loss_pct", "demo": 0.10, "risk": ""})
+    assert da.main(["--day", "2026-12-26", "--write"]) == 1 and wrote == []
+    assert "refused: no `risk`" in capsys.readouterr().out
+    assert da.main(["--day", "2027-01-01"]) == 2
+
+
+def test_a_day_s_rows_go_in_together_and_the_list_follows(files, capsys):
+    put, wrote = files
+    path = put(ROW, {**ROW, "key": "stop_loss_pct", "demo": 0.06}, {**ROW, "in": "2027-01-09", "key": "sectors_opened", "demo": ["Utilities"]})
+    assert da.main(["--day", "2026-12-26", "--write"]) == 0
+    assert wrote == [({"l1_eligibility_regime_on": False, "stop_loss_pct": 0.06}, "the list, 2026-12-26")]
+    got = json.loads(path.read_text())
+    assert list(got["differences"]) == ["l1_eligibility_regime_on"]                                    # the stop is live's again: no difference
+    row = got["differences"]["l1_eligibility_regime_on"]
+    assert (row["live"], row["demo"], row["since"], row["odds"]) == (True, False, "demo 2026-12-26", "98 of 100")
+    assert [r["in"] for r in got["next"]] == ["2027-01-09"]
+    out = capsys.readouterr().out
+    assert "  l1_eligibility_regime_on true -> false" in out and "  stop_loss_pct 0.08 -> 0.06" in out   # CHECK 13 reads every key by its name
+
+
+def test_what_waits_in_the_list_today_can_go_in(monkeypatch, tmp_path):
+    from backend import demo_config
+    listed = json.loads((ROOT / "data/config_book_differences.json").read_text(encoding="utf-8"))
+    demo = json.loads((ROOT / "data/demo_config.json").read_text(encoding="utf-8"))
+    for r in listed["next"]:
+        note = tmp_path / r["test"].split(" § ", 1)[0]
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text("x")
+    monkeypatch.setattr(da, "VAULT", tmp_path)
+    assert {r["key"]: da.refusals(r, demo, demo_config._KEYS, lambda c: True) for r in listed["next"]} == {r["key"]: [] for r in listed["next"]}

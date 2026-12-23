@@ -201,7 +201,8 @@ def series(now: datetime) -> dict | None:
 
 def challenger() -> dict:
     """Demo against live over the same days: since live's sample began, and since demo's newest change; and every key the
-    two differ on, with why and since when (data/config_book_differences.json, held to the files by its test)."""
+    two differ on, with why and since when, and the changes that wait for their day with their odds and risk
+    (data/config_book_differences.json, held to the files by its test; scripts/demo_apply.py puts the waiting ones in)."""
     from backend import db
     start = db.live_sample_since()
     changes = [c for c in db.get_config_changes(limit=200) if c["file"] == "demo_config.json"]
@@ -210,11 +211,14 @@ def challenger() -> dict:
     def both(t: str) -> dict:
         return {"since": t, "demo": figures(db.demo_m4_rows(t)[0]), "live": figures(db.live_sample_rows(t))}
     newest = [c for c in changes if c["ts"] == since]
-    keys = json.loads((REPO / "data" / "config_book_differences.json").read_text(encoding="utf-8"))["differences"]
+    listed = json.loads((REPO / "data" / "config_book_differences.json").read_text(encoding="utf-8"))
+    keys, now = listed["differences"], json.loads((REPO / "data" / "demo_config.json").read_text(encoding="utf-8"))
     return {"since_start": both(start), "since_change": both(since) if since else None,
             "changed": [{"key": c["key"], "old": json.loads(c["old"]) if c["old"] else None,
                          "new": json.loads(c["new"]) if c["new"] else None} for c in newest],
-            "keys": [{"key": k, "live": v["live"], "demo": v["demo"], "since": v["since"], "why": v["why"]} for k, v in keys.items()]}
+            "keys": [{"key": k, "live": v["live"], "demo": v["demo"], "since": v["since"], "why": v["why"]} for k, v in keys.items()],
+            "next": [{"key": r["key"], "day": r["in"], "from": now.get(r["key"]), "to": r["demo"], "why": r["why"], "odds": r["odds"], "risk": r["risk"]}
+                     for r in listed.get("next", [])]}
 
 
 # ── does it work ──────────────────────────────────────────────────────────────

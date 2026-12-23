@@ -121,6 +121,17 @@ it("demo against live: the results over the same days, the keys that are a conte
   expect(container.textContent).toContain("8 % read best");
 });
 
+it("the challenger's card shows what demo gets next, with its odds and its risk when it is opened", () => {
+  const next = [{ key: "l1_eligibility_regime_on", day: "2026-12-26", from: true, to: false, why: "no better than all open", odds: "98 of 100", risk: "5 points deeper" }];
+  render(<ChallengerCard cockpit={{ ...cockpit, challenger: { ...challenger, next } }} />);
+  const row = screen.getByText("Regime Layer").closest("tr");
+  expect(row.textContent).toBe("Regime Layeronoff12-26");
+  expect(screen.queryByText("Odds: 98 of 100")).toBeNull();
+  fireEvent.click(row);
+  expect(screen.getByText("Odds: 98 of 100")).toBeTruthy();
+  expect(screen.getByText("Risk: 5 points deeper")).toBeTruthy();
+});
+
 it("the page answers in the ruled order: works, money and risk, positions, challenger, today, market, record", async () => {
   vi.stubGlobal("fetch", vi.fn(u => Promise.resolve({ ok: String(u).includes("cockpit"), status: 503, json: () => Promise.resolve(cockpit) })));
   const p = { ticker: "GD", sector: "Defense", shares: 2, avg_entry_price: 100, current_price: 105, unrealized_pnl: 10 };

@@ -200,6 +200,30 @@ export function SeriesLine({ series }) {
   );
 }
 
+// The changes demo gets on their day, from the list scripts/demo_apply.py writes: what is won, how sure it is and what it can cost.
+function NextChanges({ rows, open, setOpen }) {
+  if (!rows.length) return null;
+  return (
+    <table className="t-tbl" style={{ marginTop: 14 }}>
+      <thead><tr><th>DEMO GETS</th><th style={{ textAlign: "right" }}>FROM</th><th style={{ textAlign: "right" }}>TO</th><th style={{ textAlign: "right" }}>DAY</th></tr></thead>
+      <tbody>
+        {rows.map(r => (
+          <React.Fragment key={r.key}>
+            <tr onClick={() => setOpen(o => o === `next ${r.key}` ? null : `next ${r.key}`)} style={{ cursor: "pointer" }} title="Odds and risk">
+              <td><button className="t-plain" aria-expanded={open === `next ${r.key}`}>{CONFIG_LABELS[r.key] || r.key}</button></td>
+              <td style={{ textAlign: "right" }}>{configValue(r.key, r.from)}</td>
+              <td style={{ textAlign: "right" }}>{configValue(r.key, r.to)}</td>
+              <td style={{ textAlign: "right" }}>{r.day.slice(5)}</td>
+            </tr>
+            {open === `next ${r.key}` && <tr><td colSpan={4} style={{ whiteSpace: "normal", lineHeight: 1.5, color: "var(--t-text-2)" }}>
+              <div>{r.why}</div><div>Odds: {r.odds}</div><div>Risk: {r.risk}</div></td></tr>}
+          </React.Fragment>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function ChallengerCard({ cockpit }) {
   const [open, setOpen] = useState(null);
   const c = cockpit?.challenger;
@@ -232,6 +256,7 @@ export function ChallengerCard({ cockpit }) {
           ))}
         </tbody>
       </table>
+      <NextChanges rows={c.next || []} open={open} setOpen={setOpen} />
     </Card>
   );
 }
