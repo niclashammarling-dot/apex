@@ -2456,6 +2456,27 @@
       "engine": "none (data/apex.db trades, read only)",
       "commit": "34091fa",
       "sample": "119 closed trades to 2026-12-22"
+    },
+    "backend/backtest/lock_review_2026_12.py::PERMS": {
+      "value": 10000,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s19-lock-chain-review.md: label draws within each day. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/lock_review_2026_12.py::SEED": {
+      "value": 20261223,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s19-lock-chain-review.md: the draw's seed. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/lock_review_2026_12.py::FEWEST": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s19-lock-chain-review.md: the stops a part needs before it is compared with the entered trades. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
