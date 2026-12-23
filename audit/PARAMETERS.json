@@ -2626,6 +2626,42 @@
       "sample": "six windows 2000-2026, five draws of a book calibrated to live's positions",
       "engine": "engine_fast through real_book_2026_12",
       "source": "R226 a (Niclas 2026-12-23): the share of a full position bought while SPY is under its 50-day average. 0: under the average live buys nothing, as since 2026-12-16; it follows demo by R223 a. Vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md, cell G: half size 8.7 % a year against 7.3 for the stop, ahead in six windows of six, the fall 13.4 against 13.7."
+    },
+    "backend/backtest/odds_2026_12.py::AHEAD_AFTER": {
+      "value": {
+        "6 months": 6,
+        "12 months": 12,
+        "36 months": 36
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-s29-earning-without-choosing-the-day-scope.md § The package test: how often a change leads after half a year, one and three (months). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/odds_2026_12.py::LOWER": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-s29-earning-without-choosing-the-day-scope.md § The package test: the lower end is the draw one in twenty falls under (percentile). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/odds_2026_12.py::YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-s29-earning-without-choosing-the-day-scope.md § The package test: sessions a year, for a mean per day given per year. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/package_2026_12.py::WAIT": {
+      "value": {
+        "stop_loss_pct": 0.1,
+        "max_hold_days": 40,
+        "take_profit_pct": 0.04
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-s29-earning-without-choosing-the-day-scope.md § The package test: the exits the evening of 2026-12-22 chose for each window from the six others (apex-battery/evening-2026-12-22/package_chosen.json, conditions_2026_12.choose). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }

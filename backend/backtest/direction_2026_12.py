@@ -152,7 +152,9 @@ def known_at(m: pd.DataFrame, ticker_sector: dict[str, str], sector_etf: dict[st
     return long.reset_index()
 
 
-def table(outdir: Path) -> tuple[pd.DataFrame, dict]:
+def table(outdir: Path, unfinished: bool = False) -> tuple[pd.DataFrame, dict]:
+    """Every name and day with its trade and what was known at its close. `unfinished`: also the days whose trade the window's end
+    cut, which can be scored and not read."""
     raw = {w: json.loads((outdir / f"runs_{w}.json").read_text()) for w in wh.RUNS}
     commits = {x["producer"]["commit"] for x in raw.values()}
     if len(commits) != 1:
@@ -160,7 +162,7 @@ def table(outdir: Path) -> tuple[pd.DataFrame, dict]:
     any_ = raw["IS"]
     m = one_series([pd.read_parquet(outdir / f"moves_{w}.parquet") for w in wh.RUNS])
     d = pd.concat([pd.read_parquet(outdir / f"names_{w}.parquet") for w in wh.RUNS], ignore_index=True)
-    d = d[d["reason"] != "END"].merge(known_at(m, any_["ticker_sector"], any_["sector_etf"]), on=["date", "ticker"], how="inner")
+    d = (d if unfinished else d[d["reason"] != "END"]).merge(known_at(m, any_["ticker_sector"], any_["sector_etf"]), on=["date", "ticker"], how="inner")
     d = d.dropna(subset=KNOWN)
     d = d[d.groupby("date")["ticker"].transform("size") >= DAY_NAMES]
     return d.sort_values(["date", "ticker"]).reset_index(drop=True), raw
@@ -192,10 +194,10 @@ def slopes(d: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame([np.linalg.lstsq(X[a:b], Y[a:b], rcond=None)[0] for a, b in zip(cuts, cuts[1:])], index=at[cuts[:-1]], columns=KNOWN)
 
 
-def walk_forward(d: pd.DataFrame, value: str = "pnl") -> dict:
-    """The weights of every window from FIRST_READ on come from the days before it whose trades had closed; the new score is read
-    on that window alone."""
-    b = slopes(d)
+def chosen_scores(done: pd.DataFrame, d: pd.DataFrame) -> tuple[pd.Series, dict[str, pd.Series]]:
+    """The new score of every row of `d` from FIRST_READ on, and each window's weights: the mean of the daily slopes of `done`, the
+    trades that have closed, over the years before the window."""
+    b = slopes(done)
     place = d.groupby("date")[KNOWN].rank(pct=True) - 0.5
     order = list(wh.READ)
     year, new, weights = d["date"].str[:4], pd.Series(np.nan, index=d.index), {}
@@ -204,6 +206,13 @@ def walk_forward(d: pd.DataFrame, value: str = "pnl") -> dict:
         weights[w] = b[b.index.str[:4] < first].iloc[:-HOLD].mean()
         here = (year >= first) & (year <= last)
         new[here] = place[here].to_numpy(float) @ weights[w].to_numpy(float)
+    return new, weights
+
+
+def walk_forward(d: pd.DataFrame, value: str = "pnl") -> dict:
+    """The weights of every window from FIRST_READ on come from the days before it whose trades had closed; the new score is read
+    on that window alone."""
+    new, weights = chosen_scores(d, d)
     e = d.assign(new=new).dropna(subset=["new"])
     r = {"the new score": co._daily(fifths(e, "new", value)), "today's score": co._daily(fifths(e, "score", value))}
     signs = list(r["the new score"]["windows"].values())
