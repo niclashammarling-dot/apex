@@ -105,6 +105,9 @@ def _score_ticker(
         # Need 55 bars: MA50(50) + a few extra to avoid edge NaNs
         if df.empty or len(df) < 55:
             rows = len(df)
+            if given is not None:                                # a member listed this quarter: no fault of the source, and nothing to mail
+                logger.info(f"{symbol}: {rows} sessions, too few for a score")
+                return None
             _history_fail_count[symbol] = _history_fail_count.get(symbol, 0) + 1
             consecutive = _history_fail_count[symbol]
             logger.warning(f"{symbol}: insufficient history ({rows} rows) — consecutive failures: {consecutive}")

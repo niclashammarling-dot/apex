@@ -240,6 +240,16 @@ def test_when_alpaca_is_down_ours_are_scored_as_before_and_no_added_name_goes_to
     assert {r["ticker"] for r in fetcher_yahoo.fetch_all_sectors()} == {"AAA", "BBB"} and "CCC" not in sources.yahoo
 
 
+def test_an_added_name_listed_this_quarter_gets_no_score_and_no_mail(sources, monkeypatch):
+    from backend.data import daily_bars, fetcher_yahoo
+    asked = daily_bars.bars
+    monkeypatch.setattr(daily_bars, "bars", lambda names, start, **k: {t: df.iloc[-30:] if t == "DDD" else df for t, df in asked(names, start).items()})
+    monkeypatch.setattr("backend.alerts.alert_ticker_data_gap", lambda *a: pytest.fail("mailed"))
+    for _ in range(4):
+        assert {r["ticker"] for r in fetcher_yahoo.fetch_all_sectors()} == {"AAA", "BBB", "CCC"}
+    assert "DDD" not in fetcher_yahoo._history_fail_count
+
+
 def test_an_added_name_without_todays_bar_gets_no_score(sources):
     from backend.data import fetcher_yahoo
     sources.late = {"DDD"}
