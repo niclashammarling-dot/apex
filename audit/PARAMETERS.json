@@ -3756,6 +3756,61 @@
       "tier": "ops",
       "source": "Pre-registered 2026-12-23: the names that carry the order's worth. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/target_and_hold_2026_12.py::TARGETS": {
+      "value": [
+        0.06,
+        0.07,
+        0.08,
+        0.1
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md: the targets tried. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/target_and_hold_2026_12.py::HOLDS": {
+      "value": [
+        15,
+        20,
+        25,
+        30
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The same note: the longest holds tried, in sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/target_and_hold_2026_12.py::SATURDAYS": {
+      "value": [
+        0.06,
+        25
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The same note: demo's form of Saturday 2026-12-26. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/target_and_hold_2026_12.py::LATER": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The same note: from the third window on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/target_and_hold_2026_12.py::ENOUGH": {
+      "value": 80,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The same note: odds of 100 where the form was not chosen. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/target_and_hold_2026_12.py::DEEPER": {
+      "value": 0.02,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The same note: the worst window at most two points deeper. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
