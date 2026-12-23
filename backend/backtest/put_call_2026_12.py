@@ -28,7 +28,7 @@ from backend.backtest import real_book_2026_12 as rb
 
 WHY = "raw/notes/2026-12/2026-12-23-apex-s4-does-the-put-call-ratio-say-what-a-name-earns-preregistration.md"
 PRICES = ["2019-01-02", "2026-12-17"]        # the monthly table's own window, already fetched
-LAST = "2026-12-01"                          # yfinance's figure is exact until here and stale after
+LAST = "2026-12-01"                          # Yahoo's figure is exact until here and stale after
 EARLIER = 10                                 # rows a name needs behind it before its usual level is one
 READS = ("under the line of 0.85", "under its own usual level", "the day's lowest fifth less its highest")
 

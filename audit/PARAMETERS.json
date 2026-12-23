@@ -3383,6 +3383,41 @@
       "tier": "ops",
       "source": "Pre-registered 2026-12-23: rows a name needs behind it before its usual level is one. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/puts_and_calls_2026_12.py::SUM": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: a week's contracts, the session before the day the last of them. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/puts_and_calls_2026_12.py::CONTRACTS": {
+      "value": 500,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: contracts in the five sessions a name needs to have a ratio. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/puts_and_calls_2026_12.py::BACK": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: a quarter of the name's own ratios. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/puts_and_calls_2026_12.py::LEAST": {
+      "value": 20,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: a month of them at the least. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/puts_and_calls_2026_12.py::PAUSE": {
+      "value": 1.5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "One question a session with a pause between: courtesy to the clearing house. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
