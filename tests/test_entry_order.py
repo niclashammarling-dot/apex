@@ -113,3 +113,23 @@ def test_the_book_s_weights_are_every_window_s_formula_over_all_the_trades():
     r = dr.for_the_book(d)
     assert r["weights"]["7 to 12 months"] == pytest.approx(0.02, abs=0.001) and abs(r["weights"]["last 5"]) < 0.001
     assert set(r["weights"]) == set(eo.KNOWN) and (r["from"], r["to"], r["days"]) == (days[0], days[-1], 40)
+
+
+def test_the_download_gives_closes_by_day_and_its_failures_are_the_fetch_s(monkeypatch):
+    import yfinance as yf
+    days = pd.DatetimeIndex(["2026-12-21", "2026-12-22", "2026-12-23"])
+    raw = pd.concat({"Close": pd.DataFrame({"A": [1.0, 2.0, np.nan], "XT": [5.0, 6.0, np.nan]}, index=days), "Volume": pd.DataFrame({"A": [1, 1, 1], "XT": [1, 1, 1]}, index=days)}, axis=1)
+    asked = {}
+    monkeypatch.setattr(yf, "download", lambda symbols, **kw: asked.update(kw, symbols=symbols) or raw)
+    got = eo._download(["A", "XT"], "2025-11-01")
+    assert list(got.index) == ["2026-12-21", "2026-12-22"] and got.loc["2026-12-22"].to_dict() == {"A": 2.0, "XT": 6.0}       # a day without any close is none
+    assert asked["symbols"] == ["A", "XT"] and asked["start"] == "2025-11-01" and asked["auto_adjust"] and asked["timeout"] == 30
+    monkeypatch.setattr(yf, "download", lambda *a, **kw: pd.DataFrame())
+    with pytest.raises(ValueError, match="no rows"):
+        eo._download(["A"], "2025-11-01")
+
+    def limited(*a, **kw):
+        raise yf.exceptions.YFRateLimitError()
+    monkeypatch.setattr(yf, "download", limited)
+    with pytest.raises(ValueError, match="YFRateLimitError"):
+        eo._download(["A"], "2025-11-01")
