@@ -151,6 +151,15 @@ def test_the_list_may_grow_after_a_week_whose_prices_came(world, sessions, score
     assert two_sources.came(datetime(2026, 12, 1, tzinfo=UTC) - timedelta(days=400))["may grow"] is grows          # read from the rows, whatever the day
 
 
+def test_the_script_that_writes_demos_file_asks_these_rows(world):
+    from scripts import demo_apply
+    now = datetime.now(UTC).replace(hour=15, minute=0)
+    for k in range(1, 6):
+        _poll(now - timedelta(days=k), added=78, added_scored=78 if k > 1 else 70)
+    w = demo_apply.week_came()
+    assert (w["sessions"], w["scored"], w["asked"], w["may grow"]) == (5, 382, 390, False)
+
+
 def test_without_an_added_name_there_is_no_week_to_judge(world):
     _poll(datetime(2027, 1, 4, 15, tzinfo=UTC))
     w = two_sources.came(datetime(2027, 1, 5, tzinfo=UTC))

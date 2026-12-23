@@ -372,7 +372,6 @@ backend/scheduler.py::_check_missed_live_exits	money
 backend/scheduler.py::_check_missed_sentiment_prefetch	money
 backend/scheduler.py::_check_missed_weekly_report	money
 backend/scheduler.py::check_exit_conditions	money
-backend/scheduler.py::poll_all_sectors	money
 backend/scheduler.py::recalibrate_thresholds	money
 backend/scheduler.py::run_optimizer	money
 backend/scheduler.py::run_sentiment_prefetch	money
