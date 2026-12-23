@@ -18,7 +18,8 @@ evaluated_some_raised, all_raised; live adds disabled, halt_unreconciled,
 broker_unreachable, account_blocked, halt_data_quality, loss_cap (L0, a share of
 equity since 2026-10-24), halt_m4_drawdown, halt_m4_expectancy (L0 Portfolio, backend/gate/l0_portfolio.py).
 busy (2026-10-31, Finding 2): another live gate run held the runner's lock, nothing was placed.
-demo adds data_unreachable (2026-11-14): its data host refused the pre-flight connection, nothing was evaluated.
+demo adds data_unreachable (2026-11-14): its data host refused the pre-flight connection, nothing was evaluated; and, in a book
+without a score bar, book_full (every place taken, nobody asked) and order_unavailable (no order could be given, nobody asked; the cause is in the walk).
 A runner that exits without setting one records None.
 
 stale_excluded (Finding 1, 2026-10-10): distinct tickers refused by the session
@@ -42,6 +43,7 @@ class GateCycle:
     held_at_start: int | None = None                  # the serial phase's open count at its start (2026-11-07, Job 1)
     l2_risk_max_positions_count: int | None = None    # the cap in force for this cycle
     l3_refused: dict[str, int] | None = None          # tickers under their sector's bar, per sector (4b M6)
+    walk: dict | None = None                          # a book without a bar: how far down its order it asked (gate_runner._walk)
 
     @classmethod
     def unrecorded(cls) -> "GateCycle":
@@ -76,7 +78,7 @@ def run_recorded(job: str, trigger: str, run: Callable[..., list]) -> list:
             return
         try:
             finish_gate_cycle(cycle_id, outcome, cycle.reason, cycle.stale_excluded,
-                              cycle.held_at_start, cycle.l2_risk_max_positions_count, cycle.l3_refused)
+                              cycle.held_at_start, cycle.l2_risk_max_positions_count, cycle.l3_refused, cycle.walk)
         except Exception as e:
             logger.warning(f"gate_cycles finish failed for {job}: {e!r}")
 

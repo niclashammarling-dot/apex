@@ -187,7 +187,7 @@ def evaluate_chain(
         return _chain_fail(ticker, sector, lock_results, l4, states=states)
 
     # ── L5 POSITIONING ────────────────────────────────────────────────────────
-    l5 = l5_positioning_evaluate(ticker, sector, pcr_mode=cfg["l5_positioning_leading_mode"])
+    l5 = l5_positioning_evaluate(ticker, sector, pcr_mode=cfg["l5_positioning_leading_mode"], price_on=cfg["l5_positioning_leading_price"])
     lock_results[5] = l5
     states.update(verdict_states(5, "leading", l5))
     if not l5.passed:
@@ -370,6 +370,11 @@ def build_base_context(
         # acted, and the instruction Claude gets says so (l6_review.instruction).
         ctx["regime_layer"] = "off"
         sector_regime = rotation_scores = regime_bayes_result = None
+    if not cfg["l5_positioning_leading_price"]:
+        ctx["price_group"] = "off"                       # its checks are in the payload and judge nothing (l6_review.instruction)
+    if not cfg["l3_score_threshold_on"]:
+        # The book has no score bar (S29): who is asked is its order's turn, and the instruction says so.
+        ctx["score_bar"], ctx["order_place"] = "off", None if signal.get("place") is None else round(signal["place"], 2)
 
     if sector_regime and sector_regime.get("available"):
         sector_detail = sector_regime.get("sectors", {}).get(signal["sector"], {})

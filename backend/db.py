@@ -622,6 +622,11 @@ def init_db(allow_production: bool = False) -> None:
         # 2026-12-23): L3's threshold stops, which have no row of their own. NULL where the query did not run (a halt,
         # a cycle that raised before it) and on cycles before the build.
         _add_column_if_missing(conn, "gate_cycles", "l3_score_threshold_refused", "TEXT")
+        # A book without a score bar (S29, 2026-12-23) asks down its own order and stops at its last place: the cycle's row says how far
+        # it came (JSON: asked, bought, held, cooled, left, ended), since a name it did not reach has no row; each asked name's row holds
+        # its place in the day's order, 1 first. NULL in a book with a bar and on rows before the build.
+        _add_column_if_missing(conn, "gate_cycles", "l3_score_walk", "TEXT")
+        _add_column_if_missing(conn, "demo_gate_history", "l3_score_place", "REAL")
         # Which input each live entry was decided on (Finding 1): in_session,
         # same_day_pre_open or earlier_day. Written once for history by
         # scripts/flag_live_signal_class.py; entries after the bound are in_session by
@@ -1391,7 +1396,7 @@ def insert_demo_gate_result(row: dict) -> None:
                  earnings_near, days_to_earnings, overflow_slot, cycle_started_at,
                  signal_ts, bar_date, outcome_reason, stop_code, rule_states,
                  l2_risk_open_count, l2_risk_max_positions_count, l2_risk_overflow_threshold, exec_rank,
-                 pre_rotation, l6_review_size_pct)
+                 pre_rotation, l6_review_size_pct, l3_score_place)
             VALUES
                 (:timestamp, :ticker, :sector, :signal_score,
                  :l3_score_pass, :l4_sentiment_pass, :l5_positioning_pass, :l5_positioning_checks,
@@ -1400,10 +1405,10 @@ def insert_demo_gate_result(row: dict) -> None:
                  :earnings_near, :days_to_earnings, :overflow_slot, :cycle_started_at,
                  :signal_ts, :bar_date, :outcome_reason, :stop_code, :rule_states,
                  :l2_risk_open_count, :l2_risk_max_positions_count, :l2_risk_overflow_threshold, :exec_rank,
-                 :pre_rotation, :l6_review_size_pct)
+                 :pre_rotation, :l6_review_size_pct, :l3_score_place)
         """
         _assert_insert_fields("insert_demo_gate_result", _SQL, row)
-        conn.execute(_SQL, {**{k: None for k in _SLOT_COLUMNS}, **row,
+        conn.execute(_SQL, {**{k: None for k in _SLOT_COLUMNS}, "l3_score_place": None, **row,
               "stop_code":             row.get("stop_code"),
               "rule_states":           json.dumps(row["rule_states"]) if row.get("rule_states") is not None else None,
               "l4_sentiment_score": row.get("l4_sentiment_score"),
@@ -2311,14 +2316,15 @@ def earlier_cycle_errors(job: str, day: str, before_id: int | None) -> int:
 
 def finish_gate_cycle(cycle_id: int, outcome: str, reason: str | None,
                       stale_excluded: int | None = None, held_at_start: int | None = None,
-                      max_positions: int | None = None, l3_refused: dict[str, int] | None = None) -> None:
+                      max_positions: int | None = None, l3_refused: dict[str, int] | None = None,
+                      walk: dict | None = None) -> None:
     conn = get_db()
     try:
         conn.execute("UPDATE gate_cycles SET finished_at = ?, outcome = ?, reason = ?, stale_excluded = ?, "
-                     "held_at_start = ?, l2_risk_max_positions_count = ?, l3_score_threshold_refused = ? WHERE id = ?",
+                     "held_at_start = ?, l2_risk_max_positions_count = ?, l3_score_threshold_refused = ?, l3_score_walk = ? WHERE id = ?",
                      (datetime.now(timezone.utc).isoformat(), outcome, reason, stale_excluded,
                       held_at_start, max_positions, None if l3_refused is None else json.dumps(l3_refused, sort_keys=True),
-                      cycle_id))
+                      None if walk is None else json.dumps(walk), cycle_id))
         conn.commit()
     finally:
         conn.close()

@@ -290,6 +290,7 @@
    "cycle_started_at": "the books run about 7 minutes apart",
    "ticker": "join key",
    "signal_ts": "join key",
+   "l3_score_place": "demo's own: a name's place in the order a book without a score bar asks in (S29); live has a bar and no such column",
    "bar_date": "join key",
    "gate_decision": "the book's own positions, trades, exits and account size decide it; so do the config differences",
    "decision_reason": "as gate_decision",

@@ -54,7 +54,8 @@ describe("the arithmetic", () => {
   });
   it("names demo's experiments and never offers them to live", () => {
     expect([...NOT_PROMOTED].every(k => CONFIG_LABELS[k])).toBe(true);
-    expect([...NOT_PROMOTED].sort()).toEqual(["l1_eligibility_market_trend_size", "l1_eligibility_position_open_count", "l1_eligibility_regime_on", "sectors_opened"]);
+    expect([...NOT_PROMOTED].sort()).toEqual(["l1_eligibility_market_trend_size", "l1_eligibility_position_open_count", "l1_eligibility_regime_on", "l3_score_threshold_on",
+      "l5_positioning_leading_price", "sectors_opened"]);
   });
 });
 
@@ -136,6 +137,25 @@ it("the challenger's card shows what demo gets next, with its odds and its risk 
   fireEvent.click(row);
   expect(screen.getByText("Odds: 98 of 100")).toBeTruthy();
   expect(screen.getByText("Risk: 5 points deeper")).toBeTruthy();
+});
+
+it("a book that asks down its order says how many it asked for what it bought, and one with a bar says nothing", () => {
+  const asks = { days: 7, asked: 42, bought: 6, under_bar: 4, ended: "filled", cause: null };
+  const { container, rerender } = render(<ChallengerCard cockpit={{ ...cockpit, challenger: { ...challenger, asks } }} />);
+  expect(container.textContent).toContain("7 days: 42 names asked, 6 bought, 4 of them under the old bar. Last stop: the last place was taken.");
+  rerender(<ChallengerCard cockpit={{ ...cockpit, challenger: { ...challenger, asks: { ...asks, ended: "order_unavailable", cause: "no closes for 9 of 80" } } }} />);
+  expect(container.textContent).toContain("Last stop: no order could be made (no closes for 9 of 80).");
+  rerender(<ChallengerCard cockpit={{ ...cockpit, challenger: { ...challenger, asks: null } }} />);
+  expect(container.textContent).not.toContain("names asked");
+});
+
+it("the names bought once more are counted toward the twenty they are read on", () => {
+  const { container, rerender } = render(<ChallengerCard cockpit={{ ...cockpit, challenger: { ...challenger, added: { open: 1, closed: 3, a_trade: 0.0042 } } }} />);
+  expect(container.textContent).toContain("Bought once more: 1 open, 3 closed of the 20 it is read on, 0.42% a trade.");
+  rerender(<ChallengerCard cockpit={{ ...cockpit, challenger: { ...challenger, added: { open: 2, closed: 0, a_trade: null } } }} />);
+  expect(container.textContent).toContain("Bought once more: 2 open, 0 closed of the 20 it is read on.");
+  rerender(<ChallengerCard cockpit={cockpit} />);
+  expect(container.textContent).not.toContain("Bought once more");
 });
 
 it("the page answers in the ruled order: works, money and risk, positions, challenger, today, market, record", async () => {

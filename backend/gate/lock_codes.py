@@ -185,7 +185,8 @@ RULES: tuple[Rule, ...] = (
          "execution phase: gate_runner_live, wallet.execute_trade"),
     # since: phase 4b M6 (R193 a). The rule has stopped no row since 2026-06-11, when the candidate query took its test;
     # from this session its stops are counted there, per sector on the cycle's row, so the funnel's L3 is no longer 0.
-    Rule(3, "threshold", config_keys=("l3_score_threshold_min",), since="2026-12-23", counted="l3_score_threshold_refused",
+    # on: off (demo only, S29) every fresh name is a candidate, and the day's order (backend/entry_order.py) decides who is asked.
+    Rule(3, "threshold", config_keys=("l3_score_threshold_min", "l3_score_threshold_on"), since="2026-12-23", counted="l3_score_threshold_refused",
          source="db.get_l3_score_candidates: a fresh, tradable ticker under its sector's bar (l3_score.bar), counted "
                 "per sector on gate_cycles.l3_score_threshold_refused, no row per ticker; one that reaches the chain "
                 "raises (chain.py, ScoreUnderBar)"),
@@ -195,7 +196,8 @@ RULES: tuple[Rule, ...] = (
          source="l4_sentiment 'Grok API unavailable — failing closed'"),
     Rule(4, "unavailable_inferred", cooloff=True, history_only=True, check=False,
          source="history: no summary and no reason"),
-    Rule(5, "leading", config_keys=("l5_positioning_leading_mode",),
+    # price: false (demo only, S29) the price group is recorded and does not judge.
+    Rule(5, "leading", config_keys=("l5_positioning_leading_mode", "l5_positioning_leading_price"),
          source="l5_positioning: the leading-indicator checks (price and options groups; 2 of 4 before 2026-06-03)"),
     Rule(5, "unavailable", check=False,
          source="l5_positioning: a data error decided the failing group (price check error, or no options data "
@@ -447,8 +449,9 @@ def decorate_rows(rows: list[dict], book: str) -> list[dict]:
 # (a config file not yet rewritten, an archived result, a call with the old keyword) are read through upgrade_keys;
 # a hash that identified something before the rename (a battery unit, a live shape) is taken over legacy_keys, so
 # every archived key stays reachable.
-# on: whether the book runs the rule at all; size: the share of a full position a rule leaves instead of stopping (R225 a, R226 a).
-KEY_KINDS = ("min", "max", "days", "hours", "penalty", "floor", "step", "mode", "count", "ref", "on", "size")
+# on: whether the book runs the rule at all; size: the share of a full position a rule leaves instead of stopping (R225 a, R226 a);
+# price: whether the price half of a rule judges or is only recorded (S29).
+KEY_KINDS = ("min", "max", "days", "hours", "penalty", "floor", "step", "mode", "count", "ref", "on", "size", "price")
 LEGACY_KEYS: dict[str, str] = {
     "max_drawdown_pct": "l0_portfolio_drawdown_guard_max",
     "gate_cooloff_hours": "l1_eligibility_cooloff_hours",

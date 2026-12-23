@@ -477,6 +477,10 @@ const SETTINGS_FIELDS = [
     hint: "The share of a position bought while SPY is under its 50-day average. 0 stops new entries (R226)." },
   { key: "l1_eligibility_position_open_count", label: "Trades a Name", step: 1, min: 1, max: 2,
     hint: "At 2 a held name that passes every lock again at or under what was paid is bought once more, with its own exits (S23). Demo only: live refuses it, since one bracket a name rests at the broker." },
+  { key: "l3_score_threshold_on", label: "Score Bar", kind: "switch",
+    hint: "Off, every name with a fresh signal may be bought: the book asks in an order of its own, five at a time, until its places are taken (S29). Demo only." },
+  { key: "l5_positioning_leading_price", label: "L5's Price Checks", kind: "switch",
+    hint: "Off, relative strength and volume are recorded and judge nothing; the options still do (S29). Demo only." },
   { key: "sectors_opened", label: "Closed Sectors Opened", kind: "sectors",
     hint: "The closed sectors this book may buy all the same (R220)." },
 ];

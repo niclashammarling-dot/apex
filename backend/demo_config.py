@@ -27,6 +27,7 @@ _CONFIG_PATH = Path(__file__).parent.parent / "data" / "demo_config.json"
 
 _KEYS = [
     "l3_score_threshold_min",
+    "l3_score_threshold_on",
     "l4_sentiment_grok_min",
     "l6_review_claude_min",
     "take_profit_pct",
@@ -43,6 +44,7 @@ _KEYS = [
     "l1_eligibility_exit_cooloff_win_hours",
     "l2_risk_sector_cap_max",
     "l5_positioning_leading_mode",
+    "l5_positioning_leading_price",
     "starting_balance",
     "l0_portfolio_drawdown_guard_max",
     "profit_lock_trigger_pct",

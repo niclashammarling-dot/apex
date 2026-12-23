@@ -18,6 +18,9 @@ The chain's test (evaluate) is where L1's macro and L2's earnings penalties bite
 a score under the bar without a penalty cannot reach it: the chain raises ScoreUnderBar, which the runners store as an
 UNKNOWN row and mail.
 
+A book whose l3_score_threshold_on is off has no bar (S29, demo only): its runner gives 0 as every sector's bar, so each name with a
+fresh signal is a candidate and no penalty can stop one here, and the day's order (backend/entry_order.py) decides who is asked.
+
 Public API:
     from gate.l3_score import evaluate
     result = evaluate(ticker, sector, signal_score, on_watchlist=False)
@@ -96,7 +99,7 @@ def evaluate(
         f"Signal score {signal_score:.4f} >= threshold "
         f"{effective_threshold:.4f}"
         + (" (watchlist discount applied)" if on_watchlist else "")
-    )
+    ) if effective_threshold > 0 else f"Signal score {signal_score:.4f}; this book has no threshold"
     logger.debug(f"L3 SCORE [{ticker}] PASS — {reason}")
     return LockResult.pass_(
         lock_id=LOCK_ID,
@@ -143,4 +146,4 @@ def _sector_threshold(sector: str, sector_thresholds: dict | None = None, fallba
             )
             base = float(default)
     floor = SECTOR_THRESHOLD_FLOORS.get(sector)
-    return max(base, floor) if floor is not None else base
+    return max(base, floor) if floor is not None and base > 0 else base     # 0: a book without a bar has no floor either

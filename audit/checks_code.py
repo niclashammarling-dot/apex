@@ -457,7 +457,8 @@ def check50():
         pcr_pass  = bool(checks.get("put_call_ratio",      {}).get("pass", False))
         uc_pass   = bool(checks.get("unusual_calls",       {}).get("pass", False))
 
-        price_group   = rs_pass or va_pass
+        # A book whose price group judges nothing (S29, demo's l5_positioning_leading_price off) marks both checks on the row itself.
+        price_group   = rs_pass or va_pass or all(checks.get(c, {}).get("recorded_only") for c in ("relative_strength", "volume_accumulation"))
         options_group = pcr_pass or uc_pass
 
         if not price_group:

@@ -3088,6 +3088,27 @@
       "tier": "ops",
       "source": "Waits before live may follow, read for R230 a's promotion (Niclas 2026-12-23, 14:35: \"inom x månader\"). Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/entry_order.py::CALENDAR_DAYS": {
+      "value": 400,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Derived: a year of sessions (252) behind the last close is 365 calendar days, and 60 for the longest look's month and the holidays; tests/test_entry_order.py asks for a year behind every name. S29's order (vault 2026-12-23-apex-demo-gets-the-packages-entries-scope.md, item 2).",
+      "date": "2026-12-23"
+    },
+    "backend/entry_order.py::OLDEST_SESSIONS": {
+      "value": 1,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "A judgment, 2026-12-23: when the download fails the stored closes may lack one session, since ten of the order's eleven figures move little in a day; after two the book asks nobody and its cycle says why (order_unavailable).",
+      "date": "2026-12-23"
+    },
+    "backend/cockpit.py::ASKS_DAYS": {
+      "value": 7,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Display only: demo's card counts the names asked and bought over the last week, as the Friday bundle's week does; no gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }

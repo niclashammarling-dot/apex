@@ -8,13 +8,14 @@ Every row records the rules that ran (rule_states) and is stored under the code 
 (lock labels phase 2); an outcome no rule covers is FILTERED_UNKNOWN and is mailed once per cycle.
 """
 import json
+import math
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timezone
 from pathlib import Path
 
 from loguru import logger
 
-from backend import wallet
+from backend import entry_order, wallet
 from backend.db import (
     get_added_to,
     get_l3_score_candidates,
@@ -94,12 +95,19 @@ SLOT_FIELDS = ("l2_risk_open_count", "l2_risk_max_positions_count", "l2_risk_ove
                "pre_rotation")
 
 
+def _needs(open_count: int, cap: int, base_threshold: float, increment: float) -> float:
+    """The score a candidate needs for its place: 0 while one is free, a bar raised by `increment` for each place beyond the last, and
+    no score at all where the book has no bar to raise (base 0, l3_score_threshold_on off): full is full there, as the tests read it."""
+    if open_count < cap:
+        return 0.0
+    return round(base_threshold * (1 + (open_count - cap + 1) * increment), 4) if base_threshold > 0 else math.inf
+
+
 def _slot_evidence(signal: dict, exec_rank: int, open_count: int, cap: int, base_threshold: float,
                    increment: float) -> dict:
-    over = open_count >= cap
+    needs = _needs(open_count, cap, base_threshold, increment)
     return {"l2_risk_open_count": open_count, "l2_risk_max_positions_count": cap,
-            "l2_risk_overflow_threshold": round(base_threshold * (1 + (open_count - cap + 1) * increment), 4)
-            if over else None,
+            "l2_risk_overflow_threshold": needs if 0 < needs < math.inf else None,
             "exec_rank": exec_rank, "pre_rotation": 1 if signal.get("pre_rotation") else 0}
 
 
@@ -135,6 +143,7 @@ def _write_demo(signal: dict, result: dict, ts: str, unknown: list[dict]) -> Non
         "l6_review_size_pct":     (result.get("l6_review") or {}).get("raw_position_size_pct"),
         "signal_ts":              signal.get("timestamp"),
         "bar_date":               signal.get("bar_date"),
+        "l3_score_place":         signal.get("place"),
         **{k: (result.get("_slot") or {}).get(k) for k in SLOT_FIELDS},
     })
 
@@ -181,6 +190,12 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     for ident, verdict in l0_portfolio.rule_verdicts(l0).items():
         lock_codes.put(l0_states, ident, verdict)
 
+    # A book without a bar (S29, l3_score_threshold_on off): 0 is every sector's bar in this cycle, so each fresh name is a candidate, no
+    # penalty stops one at the score, and _in_order and the rounds below decide who is asked.
+    bar = cfg["l3_score_threshold_on"]
+    if not bar:
+        cfg, sector_thresholds = {**cfg, "l3_score_threshold_min": 0.0}, {}
+
     stale: list[dict] = []
     from backend import l3_shadow
     from backend.ticker_config import open_sectors
@@ -189,7 +204,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     candidates = get_l3_score_candidates(threshold=cfg["l3_score_threshold_min"],
                                       sector_thresholds=sector_thresholds,
                                       stale_out=stale,
-                                      shadow_thresholds=l3_shadow.for_cycle("Gate runner"), shadow_out=shadow,
+                                      shadow_thresholds=l3_shadow.for_cycle("Gate runner") if bar else None, shadow_out=shadow,
                                       refused_out=refused, sectors=open_sectors(cfg))
     record_refused(cycle, refused)
     l3_shadow.record(cycle.started_at, "demo", shadow, "Gate runner")
@@ -219,6 +234,11 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     blocked = held_tickers | failed_tickers | exited_tickers | won_tickers
     pre_checks = {"position_open": held_tickers, "cooloff": failed_tickers, "exit_cooloff": exited_tickers,
                   "exit_cooloff_win": won_tickers}
+    if not bar:
+        candidates = _in_order(cycle, candidates, held_tickers, blocked, len(open_tickers), cfg["l2_risk_max_positions_count"])
+        if not candidates:
+            _persist_multiplier_stats({}, None, [])
+            return []
     skipped = [c for c in candidates if c["ticker"] in blocked]
     candidates = [c for c in candidates if c["ticker"] not in blocked]
 
@@ -279,7 +299,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     # Pre-rotation promotion — pull tickers from "watching" sectors at a discounted
     # L1 threshold so early-stage setups enter the pipeline before they clear the
     # standard score filter.
-    forecast         = get_rotation_forecast() if layer else {}
+    forecast         = get_rotation_forecast() if layer and bar else {}
     watching_sectors = {w["sector"] for w in forecast.get("watching", [])}
     if watching_sectors:
         pr_candidates = get_l3_score_candidates(
@@ -328,6 +348,9 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
             logger.info(f"Gate runner [{c['ticker']}]: {refusal} before the chain "
                         f"(largest notional ${max_notional:.2f}, price {c.get('price')!r})")
             _write_demo(c, _pre_chain_result(c, states, refusal), ts, unknown)
+            if not bar and refusal == NO_MONEY:
+                cycle.walk["ended"] = NO_MONEY        # the money is the book's, not the name's: the next name would hear the same
+                break
         else:
             pre_states[c["ticker"]] = states
             affordable.append(c)
@@ -339,16 +362,93 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
         _persist_multiplier_stats({}, None, [])
         return []
 
-    # Evaluate all candidates in parallel, then execute trades sequentially
-    # (trade execution must be serial to prevent race conditions on position limits)
-    evaluated: list[tuple[dict, dict]] = []  # (signal, result)
+    # Evaluate candidates in parallel, then execute trades sequentially (trade execution must be serial to prevent race conditions on
+    # position limits). A book with a bar asks everybody over it in one round; one without asks its order a round at a time.
+    l2_risk_max_positions_count = cfg["l2_risk_max_positions_count"]
+    open_count      = len(open_tickers)                 # snapshot; incremented on each executed trade
+    everyone: list[tuple[dict, dict]] = []              # (signal, result) of every name asked
+    multipliers: dict[str, float] = {}
+    pre_exec_queued = asked = 0
+    cycle.held_at_start, cycle.l2_risk_max_positions_count = open_count, l2_risk_max_positions_count
+    rounds = [candidates] if bar else [candidates[i:i + _MAX_WORKERS] for i in range(0, len(candidates), _MAX_WORKERS)]
+    for batch in rounds:
+        if not bar and everyone:                        # what the round before bought is in Claude's context and in the cash
+            wallet_ctx = {**get_wallet_context(), "dynamic_caps": dynamic_caps}
+        evaluated = _ask(batch, pre_states, ts, unknown, (wallet_ctx, cfg, sector_regime, sector_thresholds, rotation_scores,
+                                                          regime_bayes_result, ticker_signals))
+        asked += len(batch)
+        cycle.reason = evaluated_reason(asked, len(everyone) + len(evaluated))
+        if bar:
+            evaluated.sort(key=lambda x: (0 if x[0].get("pre_rotation") else 1, x[0]["signal_score"]), reverse=True)
+        else:
+            turn = {c["ticker"]: i for i, c in enumerate(batch)}
+            evaluated.sort(key=lambda x: turn[x[0]["ticker"]])
+        sized = _compute_bayesian_multipliers(evaluated, regime_bayes_result)
+        multipliers.update(sized)
+        # Count queued outcomes before the serial loop mutates them to EXECUTED/REJECTED.
+        pre_exec_queued += sum(1 for _, r in evaluated if r["outcome"] in ("TRADE_QUEUED", "TRADE_QUEUED_PENDING_L6"))
+        open_count = _execute(evaluated, open_count, len(everyone), cfg, sector_thresholds, dynamic_caps, sized, adds, held_tickers, ts, unknown)
+        results.extend(r for _, r in evaluated)
+        everyone.extend(evaluated)
+        if not bar and _walked(cycle, len(batch), [r for _, r in evaluated], open_count >= l2_risk_max_positions_count,
+                               get_portfolio_summary()["cash"] * cfg["max_position_size"] < wallet.MIN_ORDER):
+            break
 
+    _alert_unknown("demo", unknown)
+    _persist_multiplier_stats(multipliers, regime_bayes_result, everyone,
+                              pre_exec_queued=pre_exec_queued)
+    return results
+
+
+# A book without a bar: what ends its walk down the order before the places or the names do. The market's own rules say the same of every
+# name, and a source that does not answer says nothing of any, so the next round would only repeat a paid question.
+MARKET_RULES = ("vix", "market_trend", "macro_event")
+NO_MONEY = "notional_too_small"
+
+
+def _in_order(cycle: GateCycle, candidates: list[dict], held: set[str], blocked: set[str], open_count: int, cap: int) -> list[dict]:
+    """The names a book without a bar may ask, first first (entry_order), each with its place in the day's order; a name the order cannot
+    place comes last, by its score. [] with the cycle's reason where nobody is asked: a full book, or no order to be had. Held and
+    cooled names get no row, since every name is a candidate every cycle; they are counted on the cycle's row (GateCycle.walk)."""
+    from backend.ticker_config import get_sectors
+    names = {c["ticker"] for c in candidates}
+    cycle.walk = {"asked": 0, "bought": 0, "held": len(names & held), "cooled": len((names & blocked) - held), "left": len(names - blocked), "ended": None}
+    cycle.held_at_start, cycle.l2_risk_max_positions_count = open_count, cap
+    if open_count >= cap:
+        cycle.reason = cycle.walk["ended"] = "book_full"
+        logger.info(f"Gate runner: {open_count} of {cap} places taken, nobody asked")
+        return []
+    sectors = get_sectors()
+    try:
+        place = entry_order.order(candidates, {t: s for s, c in sectors.items() for t in c["tickers"]}, {s: c["etf"] for s, c in sectors.items()})
+    except entry_order.OrderUnavailable as e:
+        cycle.reason = cycle.walk["ended"] = "order_unavailable"
+        cycle.walk["cause"] = str(e)[:300]
+        logger.error(f"Gate runner: no order for a book without a bar, nobody asked — {e}")
+        return []
+    free = [{**c, "place": place.get(c["ticker"])} for c in candidates if c["ticker"] not in blocked]
+    if not free:
+        cycle.reason, cycle.walk["ended"] = "all_skipped", "all_asked"
+    return sorted(free, key=lambda c: (c["place"] is not None, c["place"] or 0.0, c["signal_score"]), reverse=True)
+
+
+def _walked(cycle: GateCycle, asked: int, round_: list[dict], full: bool, broke: bool) -> bool:
+    """Count a round on the cycle's row; True when the walk ends here."""
+    walk = cycle.walk
+    walk["asked"] += asked
+    walk["left"] -= asked
+    walk["bought"] += sum(r["outcome"] == "TRADE_EXECUTED" for r in round_)
+    stops = [lock_codes.stop_of(r["rule_states"]) for r in round_]
+    silent = all(s is not None and s[1] in (*MARKET_RULES, "unavailable") for s in stops)       # a round where every name raised, too
+    walk["ended"] = "filled" if full else NO_MONEY if broke else "nothing_learned" if silent or (6, "unavailable") in stops else "all_asked"
+    return walk["ended"] != "all_asked"                   # what it stays at when the names run out
+
+
+def _ask(candidates: list[dict], pre_states: dict[str, dict], ts: str, unknown: list[dict], shared: tuple) -> list[tuple[dict, dict]]:
+    """Every candidate through the chain at once: (signal, result) as each is ready."""
+    evaluated: list[tuple[dict, dict]] = []
     with ThreadPoolExecutor(max_workers=min(_MAX_WORKERS, len(candidates))) as pool:
-        future_to_signal = {
-            pool.submit(_evaluate, signal, wallet_ctx, cfg, sector_regime, sector_thresholds,
-                        rotation_scores, regime_bayes_result, ticker_signals): signal
-            for signal in candidates
-        }
+        future_to_signal = {pool.submit(_evaluate, signal, *shared): signal for signal in candidates}
         for future in as_completed(future_to_signal):
             signal = future_to_signal[future]
             try:
@@ -362,21 +462,16 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
                 continue
             result["rule_states"] = {**pre_states[signal["ticker"]], **result.get("rule_states", {})}
             evaluated.append((signal, result))
-    cycle.reason = evaluated_reason(len(candidates), len(evaluated))
+    return evaluated
 
-    evaluated.sort(key=lambda x: (0 if x[0].get("pre_rotation") else 1, x[0]["signal_score"]), reverse=True)
-    l2_risk_max_positions_count        = cfg["l2_risk_max_positions_count"]
-    overflow_increment   = cfg["l2_risk_overflow_step"]
-    open_count           = len(open_tickers)  # snapshot; incremented on each executed trade
-    bayesian_multipliers = _compute_bayesian_multipliers(evaluated, regime_bayes_result)
-    # Count queued outcomes before the serial loop mutates them to EXECUTED/REJECTED.
-    pre_exec_queued = sum(
-        1 for _, r in evaluated
-        if r["outcome"] in ("TRADE_QUEUED", "TRADE_QUEUED_PENDING_L6")
-    )
 
-    cycle.held_at_start, cycle.l2_risk_max_positions_count = open_count, l2_risk_max_positions_count
-    for exec_rank, (signal, result) in enumerate(evaluated, 1):
+def _execute(evaluated: list[tuple[dict, dict]], open_count: int, before: int, cfg: dict, sector_thresholds: dict | None, dynamic_caps: dict,
+             multipliers: dict[str, float], adds: dict[str, dict], held_tickers: set[str], ts: str, unknown: list[dict]) -> int:
+    """The serial phase, one candidate at a time in the given turn: its place, Claude, its size, the trade and the row. `before`: how many
+    names the cycle has put through already. Returns the open count after it."""
+    l2_risk_max_positions_count = cfg["l2_risk_max_positions_count"]
+    overflow_increment = cfg["l2_risk_overflow_step"]
+    for exec_rank, (signal, result) in enumerate(evaluated, before + 1):
         result["_slot"] = _slot_evidence(
             signal, exec_rank, open_count, l2_risk_max_positions_count,
             (sector_thresholds or {}).get(signal.get("sector", ""), cfg["l3_score_threshold_min"]), overflow_increment)
@@ -397,7 +492,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
                 result.pop("_l5_context", None)
             elif open_count >= l2_risk_max_positions_count:
                 overflow_level     = open_count - l2_risk_max_positions_count + 1
-                overflow_threshold = round(base_threshold * (1 + overflow_level * overflow_increment), 4)
+                overflow_threshold = _needs(open_count, l2_risk_max_positions_count, base_threshold, overflow_increment)
                 _overflow_state(result, signal["signal_score"] < overflow_threshold)
                 if signal["signal_score"] < overflow_threshold:
                     logger.warning(
@@ -416,7 +511,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
         # Apply Bayesian sector sizing — scale L6 REVIEW recommendation by relative
         # signal strength within the sector's portfolio allocation.
         if result["outcome"] == "TRADE_QUEUED" and result.get("l6_review"):
-            _scale = bayesian_multipliers.get(ticker, 1.0)
+            _scale = multipliers.get(ticker, 1.0)
             if _scale != 1.0:
                 _raw  = result["l6_review"]["position_size_pct"]
                 result["l6_review"]["position_size_pct"] = min(
@@ -435,7 +530,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
                 sector           = signal.get("sector", "")
                 base_threshold   = (sector_thresholds or {}).get(sector, cfg["l3_score_threshold_min"])
                 overflow_level   = open_count - l2_risk_max_positions_count + 1
-                overflow_threshold = round(base_threshold * (1 + overflow_level * overflow_increment), 4)
+                overflow_threshold = _needs(open_count, l2_risk_max_positions_count, base_threshold, overflow_increment)
                 _overflow_state(result, signal["signal_score"] < overflow_threshold)
                 if signal["signal_score"] < overflow_threshold:
                     result["outcome"] = STOPPED
@@ -463,13 +558,8 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
                     open_count += 1
 
         _write_demo(signal, result, ts, unknown)
-        results.append(result)
         _log_summary(ticker, result)
-
-    _alert_unknown("demo", unknown)
-    _persist_multiplier_stats(bayesian_multipliers, regime_bayes_result, evaluated,
-                              pre_exec_queued=pre_exec_queued)
-    return results
+    return open_count
 
 
 def _evaluate(signal: dict, wallet_ctx: dict, cfg: dict,

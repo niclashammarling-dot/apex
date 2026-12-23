@@ -3,6 +3,7 @@
 
     venv/bin/python -u -m backend.backtest.direction_2026_12 OUTDIR [--workers 3]     # every name's trade on every day, and the books
     venv/bin/python -m backend.backtest.direction_2026_12 OUTDIR --read               # direction.json
+    venv/bin/python -m backend.backtest.direction_2026_12 OUTDIR --weights            # data/entry_order_weights.json, for the book itself
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md.
 
@@ -225,6 +226,13 @@ def walk_forward(d: pd.DataFrame, value: str = "pnl") -> dict:
     return r
 
 
+def for_the_book(d: pd.DataFrame) -> dict:
+    """The weights a book buys by from now on (backend/entry_order.py): the same mean of daily slopes as every window's, over every
+    trade that has closed."""
+    b = slopes(d)
+    return {"weights": {k: float(v) for k, v in b.mean().items()}, "from": str(b.index[0]), "to": str(b.index[-1]), "days": len(b), "names and days": len(d)}
+
+
 def over_the_bar(d: pd.DataFrame) -> dict:
     """The same day, the names over demo's bar less the names under it, and the names between each lower bar and the next."""
     day = d.groupby("date")["pnl"]
@@ -258,6 +266,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("outdir", type=Path)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--read", action="store_true", help="read the stored runs, run nothing")
+    ap.add_argument("--weights", action="store_true", help="write the weights the book buys by, from every closed trade")
     a = ap.parse_args(argv)
     a.outdir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
@@ -265,6 +274,11 @@ def main(argv: list[str] | None = None) -> int:
     def log(msg: str) -> None:
         print(f"[{timedelta(seconds=int(time.time() - t0))}] {msg}", flush=True)
 
+    if a.weights:
+        from backend.entry_order import WEIGHTS_PATH
+        archive.write(WEIGHTS_PATH, for_the_book(table(a.outdir)[0]), why=WHY)
+        log(f"{WEIGHTS_PATH} written")
+        return 0
     if not a.read:
         run_all(a.outdir, a.workers, log)
         return 0

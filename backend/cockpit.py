@@ -199,7 +199,44 @@ def series(now: datetime) -> dict | None:
             "mark": SERIES["more_than_live"].get(side)}
 
 
-def challenger() -> dict:
+ASKS_DAYS = 7
+
+
+def asks(now: datetime) -> dict | None:
+    """How a book without a score bar (S29) asked down its order over the last week: names asked and bought, how many of the bought
+    stood under their sector's bar, and what ended the newest walk. None where no cycle has walked."""
+    from backend.db import get_db, get_ticker_thresholds
+    from backend.gate.l3_score import bar
+    since = (now - timedelta(days=ASKS_DAYS)).isoformat()
+    conn = get_db()
+    try:
+        walks = [json.loads(r[0]) for r in conn.execute("SELECT l3_score_walk FROM gate_cycles WHERE job = ? AND started_at >= ? AND l3_score_walk IS NOT NULL "
+                                                        "ORDER BY started_at", (JOB["demo"], since))]
+        bought = conn.execute("SELECT sector, signal_score FROM demo_gate_history WHERE timestamp >= ? AND gate_decision = 'TRADE_EXECUTED' "
+                              "AND l3_score_place IS NOT NULL", (since,)).fetchall()
+    finally:
+        conn.close()
+    if not walks:
+        return None
+    bars = get_ticker_thresholds()
+    return {"days": ASKS_DAYS, "asked": sum(w["asked"] for w in walks), "bought": sum(w["bought"] for w in walks),
+            "under_bar": sum(r["signal_score"] < bar(r["sector"], bars) for r in bought), "ended": walks[-1]["ended"], "cause": walks[-1].get("cause")}
+
+
+def added() -> dict | None:
+    """Demo's trades that were added to another at or under its price (S23): how many are open and closed, and what a closed one earned.
+    None while there is none; twenty closed is what the add is read on."""
+    from backend.db import get_db
+    conn = get_db()
+    try:
+        rows = conn.execute("SELECT outcome, pnl, amount FROM trades WHERE added_to IS NOT NULL").fetchall()
+    finally:
+        conn.close()
+    closed = [r["pnl"] / r["amount"] for r in rows if r["outcome"] != "OPEN" and r["pnl"] is not None and r["amount"]]
+    return {"open": sum(r["outcome"] == "OPEN" for r in rows), "closed": len(closed), "a_trade": sum(closed) / len(closed) if closed else None} if rows else None
+
+
+def challenger(at: datetime | None = None) -> dict:
     """Demo against live over the same days: since live's sample began, and since demo's newest change; and every key the
     two differ on, with why and since when, and the changes that wait for their day with their odds and risk
     (data/config_book_differences.json, held to the files by its test; scripts/demo_apply.py puts the waiting ones in)."""
@@ -213,7 +250,7 @@ def challenger() -> dict:
     newest = [c for c in changes if c["ts"] == since]
     listed = json.loads((REPO / "data" / "config_book_differences.json").read_text(encoding="utf-8"))
     keys, now = listed["differences"], json.loads((REPO / "data" / "demo_config.json").read_text(encoding="utf-8"))
-    return {"since_start": both(start), "since_change": both(since) if since else None,
+    return {"since_start": both(start), "since_change": both(since) if since else None, "asks": asks(at or datetime.now(UTC)), "added": added(),
             "changed": [{"key": c["key"], "old": json.loads(c["old"]) if c["old"] else None,
                          "new": json.loads(c["new"]) if c["new"] else None} for c in newest],
             "keys": [{"key": k, "live": v["live"], "demo": v["demo"], "since": v["since"], "why": v["why"]} for k, v in keys.items()],

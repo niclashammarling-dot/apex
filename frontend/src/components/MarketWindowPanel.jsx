@@ -14,15 +14,15 @@ const LAUNCHER = {
   not_started: { label: "NO LAUNCHER", cls: "t-sev-medium" },
 };
 
-const QUIET = ["no_candidates", "all_skipped", "all_excluded"];
+const QUIET = ["no_candidates", "all_skipped", "all_excluded", "book_full"];
 const HALT = ["halt_unreconciled", "halt_data_quality", "broker_unreachable", "account_blocked", "loss_cap",
-              "halt_m4_drawdown", "halt_m4_expectancy"];
+              "halt_m4_drawdown", "halt_m4_expectancy", "order_unavailable"];
 
 function CycleReasons({ r }) {
   if (!r) return null;
   const sum = (book, keys) => keys.reduce((a, k) => a + (r[book][k] || 0), 0);
   const q = sum("demo", QUIET) + sum("live", QUIET);
-  const h = sum("live", HALT);
+  const h = sum("live", HALT) + (r.demo.order_unavailable || 0);
   const x = sum("demo", ["all_raised"]) + sum("live", ["all_raised"]);
   const m = r.manual.demo + r.manual.live;
   const detail = ["demo", "live"].map(b =>

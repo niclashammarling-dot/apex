@@ -20,7 +20,8 @@ def test_every_rule_key_derives_from_its_rule_with_one_kind():
 
 
 # Keys that never had another name: born derived (R225 a and R226 a, 2026-12-23).
-BORN_DERIVED = {"l1_eligibility_regime_on", "l1_eligibility_market_trend_size", "l1_eligibility_position_open_count"}
+BORN_DERIVED = {"l1_eligibility_regime_on", "l1_eligibility_market_trend_size", "l1_eligibility_position_open_count", "l3_score_threshold_on",
+                "l5_positioning_leading_price"}
 
 
 def test_the_legacy_map_covers_exactly_the_rule_keys():

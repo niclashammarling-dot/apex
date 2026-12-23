@@ -31,6 +31,7 @@ Public API:
 from __future__ import annotations
 
 import json
+from itertools import product
 from typing import Any
 
 import anthropic
@@ -116,15 +117,31 @@ _A_HELD_NAME = (
      "the price paid and the day), so an Executed on that day is the first purchase and no reason against this one."),
 )
 
+# A book without a score bar (S29, l3_score_threshold_on off): the three places that speak of a threshold say what is true there.
+_WITHOUT_A_BAR = (
+    ("L3 score (price and volume against the sector\nthreshold, after L1's macro-event and L2 risk's earnings penalties)",
+     "L3 score (this book sets no\nthreshold: the day's names are asked about in an order of its own, order_place 1.0 first, and a low signal score "
+     "is no reason against a name)"),
+    (", and a re-test of the score after L2 risk's\nsector-ETF penalty. Their", ". Their"),
+    ("L2 risk decided it before you were asked, and lets a ticker past a full book only when its score clears a raised bar.",
+     "L2 risk decided it before you were asked, and a full book asks about nobody."),
+)
+
+# A book whose L5 does not judge the price (S29, l5_positioning_leading_price off): the checks are in lock_results all the same.
+_PRICE_JUDGES_NOTHING = (
+    ("(what is done with money: options, accumulation)",
+     "(what is done with money: options; relative_strength and volume_accumulation are recorded there and judge nothing in this book)"),
+)
+
 SYSTEM_PROMPT_NO_LAYER = _replaced(SYSTEM_PROMPT, _WITHOUT_THE_LAYER)
-_INSTRUCTIONS = {(False, False): SYSTEM_PROMPT, (True, False): SYSTEM_PROMPT_NO_LAYER,
-                 (False, True): _replaced(SYSTEM_PROMPT, _A_HELD_NAME), (True, True): _replaced(SYSTEM_PROMPT_NO_LAYER, _A_HELD_NAME)}
+_VARIANTS = (_WITHOUT_THE_LAYER, _A_HELD_NAME, _WITHOUT_A_BAR, _PRICE_JUDGES_NOTHING)
+# Every combination is built at import, so a sentence changed under its variant stops the start and not a question.
+_INSTRUCTIONS = {on: _replaced(SYSTEM_PROMPT, [pair for v, used in zip(_VARIANTS, on) if used for pair in v]) for on in product((False, True), repeat=len(_VARIANTS))}
 
 
 def instruction(payload: dict) -> str:
-    """The instruction that is true for the book that asks and the name it asks about (chain.build_base_context marks a book without the
-    regime layer, and a held name it may buy more of)."""
-    return _INSTRUCTIONS[payload.get("regime_layer") == "off", "already_held" in payload]
+    """The instruction that is true for the book that asks and the name it asks about (chain.build_base_context marks what differs)."""
+    return _INSTRUCTIONS[payload.get("regime_layer") == "off", "already_held" in payload, payload.get("score_bar") == "off", payload.get("price_group") == "off"]
 
 
 def evaluate(

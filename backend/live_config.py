@@ -31,6 +31,7 @@ _CONFIG_PATH = Path(__file__).parent.parent / "data" / "live_config.json"
 # Keys that can be overridden at runtime
 _KEYS = [
     "l3_score_threshold_min",
+    "l3_score_threshold_on",
     "l4_sentiment_grok_min",
     "l6_review_claude_min",
     "take_profit_pct",
@@ -47,6 +48,7 @@ _KEYS = [
     "l1_eligibility_exit_cooloff_win_hours",
     "l2_risk_sector_cap_max",
     "l5_positioning_leading_mode",
+    "l5_positioning_leading_price",
     "starting_balance",
     "l0_portfolio_drawdown_guard_max",
     "profit_lock_trigger_pct",
@@ -128,6 +130,11 @@ def set_live_config(updates: dict, source: str = "settings") -> dict:
     if updates.get("l1_eligibility_position_open_count", 1) != 1:
         # One bracket a name rests at the broker and live_trades refuses a second open row: a second trade in a name is its own build.
         raise ConfigTypeError("l1_eligibility_position_open_count: live holds one trade a name (S23 is demo's; live's form is not built)")
+    if not updates.get("l3_score_threshold_on", True):
+        # Without a bar a book asks in its order and stops at its last place; live's runner asks everybody over the bar at once.
+        raise ConfigTypeError("l3_score_threshold_on: live has a bar (S29's entries are demo's; live's form is not built)")
+    if not updates.get("l5_positioning_leading_price", True):
+        raise ConfigTypeError("l5_positioning_leading_price: live's L5 judges the price until live gets a ruling of its own (S29's entries are demo's)")
     for k in _KEYS:
         if k in updates:
             current[k] = updates[k]
@@ -172,10 +179,10 @@ def _write_atomic(cfg: dict, source: str = "unknown") -> None:
 # starting_balance: demo=$2k, live=$100k — completely different denominator
 # (l0_portfolio_loss_cap_max left both config files on 2026-11-21, R111 a: the cap is L0's share of equity in both
 #  books, so no dollar cap is configured to leak.)
-# The four below are demo's experiments: each reaches live by its own ruling, when twenty closed demo trades have behaved
+# The six below are demo's experiments: each reaches live by its own ruling, when twenty closed demo trades have behaved
 # (R223 a), never with a button that copies everything.
 _PROMOTE_EXCLUDE = {"starting_balance", "l1_eligibility_regime_on", "l1_eligibility_market_trend_size", "sectors_opened",
-                    "l1_eligibility_position_open_count"}
+                    "l1_eligibility_position_open_count", "l3_score_threshold_on", "l5_positioning_leading_price"}
 
 
 def demo_thresholds() -> dict:

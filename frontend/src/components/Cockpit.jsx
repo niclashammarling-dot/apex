@@ -224,6 +224,29 @@ function NextChanges({ rows, open, setOpen }) {
   );
 }
 
+// A book without a score bar asks down an order of its own: how many it asked for each one it bought, and why it last stopped.
+const WALK_ENDED = { filled: "the last place was taken", book_full: "every place was taken", all_asked: "everybody was asked", nothing_learned: "the market's rules or a silent source stopped a whole round",
+  notional_too_small: "the money ran out", order_unavailable: "no order could be made" };
+
+function AsksLine({ asks }) {
+  if (!asks) return null;
+  return (
+    <div className="t-meta" style={{ marginTop: 10, whiteSpace: "normal", lineHeight: 1.5 }}>
+      {`${asks.days} days: ${asks.asked} names asked, ${asks.bought} bought, ${asks.under_bar} of them under the old bar. Last stop: ${WALK_ENDED[asks.ended] || asks.ended}${asks.cause ? ` (${asks.cause})` : ""}.`}
+    </div>
+  );
+}
+
+// Trades bought once more at or under what the first cost (S23); the read waits for twenty closed.
+function AddedLine({ added }) {
+  if (!added) return null;
+  return (
+    <div className="t-meta" style={{ marginTop: 10, whiteSpace: "normal", lineHeight: 1.5 }}>
+      {`Bought once more: ${added.open} open, ${added.closed} closed of the 20 it is read on${added.a_trade == null ? "" : `, ${(100 * added.a_trade).toFixed(2)}% a trade`}.`}
+    </div>
+  );
+}
+
 export function ChallengerCard({ cockpit }) {
   const [open, setOpen] = useState(null);
   const c = cockpit?.challenger;
@@ -256,6 +279,8 @@ export function ChallengerCard({ cockpit }) {
           ))}
         </tbody>
       </table>
+      <AsksLine asks={c.asks} />
+      <AddedLine added={c.added} />
       <NextChanges rows={c.next || []} open={open} setOpen={setOpen} />
     </Card>
   );

@@ -153,6 +153,25 @@ def test_the_challenger_compares_the_same_days_and_lists_the_listed_keys(base, m
     assert all(r["odds"] and r["risk"] for r in c["next"])
 
 
+def test_the_trades_bought_once_more_are_counted(base):
+    assert cockpit.added() is None
+    for t, out, pnl, first in (("A", "WIN", 6.0, None), ("A", "WIN", 6.0, 1), ("B", "LOSS", -4.0, 7), ("C", "OPEN", None, 9)):
+        _row("trades", timestamp="2026-12-29T15:40:00+00:00", ticker=t, sector="Energy", action="BUY", price=1.0, shares=100.0, amount=100.0, outcome=out, pnl=pnl, added_to=first)
+    assert cockpit.added() == {"open": 1, "closed": 2, "a_trade": pytest.approx(0.01)}
+
+
+def test_the_asks_of_a_book_without_a_bar_are_counted_over_a_week(base, monkeypatch):
+    monkeypatch.setattr(db, "get_ticker_thresholds", lambda: {"Energy": 0.6})
+    _cycle("run_gate", "2026-12-22T15:36:00+00:00")
+    assert cockpit.asks(NOW) is None                                              # a book with a bar walks nowhere
+    for at, walk in (("2026-12-10T15:36:00+00:00", {"asked": 50, "bought": 9, "ended": "filled"}), ("2026-12-21T15:36:00+00:00", {"asked": 10, "bought": 2, "ended": "filled"}),
+                     ("2026-12-22T15:56:00+00:00", {"asked": 0, "bought": 0, "ended": "order_unavailable", "cause": "no closes"})):
+        _row("gate_cycles", job="run_gate", trigger="scheduler", started_at=at, outcome="ok", l3_score_walk=json.dumps(walk))
+    for t, score, place in (("LOW", 0.4, 0.9), ("HIGH", 0.7, 0.8), ("OLD WAY", 0.4, None)):
+        _row("demo_gate_history", ticker=t, sector="Energy", signal_score=score, timestamp="2026-12-21T15:40:00+00:00", gate_decision="TRADE_EXECUTED", l3_score_place=place)
+    assert cockpit.asks(NOW) == {"days": 7, "asked": 10, "bought": 2, "under_bar": 1, "ended": "order_unavailable", "cause": "no closes"}
+
+
 def test_the_endpoint_is_registered_and_the_page_reads_it():
     from backend.routers import signals_router
     assert "/ops/cockpit" in {r.path.replace("/api", "") for r in signals_router.router.routes}

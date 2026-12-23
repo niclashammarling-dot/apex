@@ -145,7 +145,7 @@ VOL_ACCUM_THRESHOLD = 1.2
 VOL_ACCUM_WINDOW    = 20  # trading days
 
 
-def evaluate(ticker: str, sector: str, pcr_mode: str = "pooled_scalar") -> LockResult:
+def evaluate(ticker: str, sector: str, pcr_mode: str = "pooled_scalar", price_on: bool = True) -> LockResult:
     """
     Evaluate leading signals for a ticker.
 
@@ -159,10 +159,13 @@ def evaluate(ticker: str, sector: str, pcr_mode: str = "pooled_scalar") -> LockR
           (options errors surface at the shared fetch level: a failed fetch marks both checks
            `error`, so a fail it decides is L5 `unavailable`, data["unavailable"])
       LD passes only when BOTH groups pass.
+      A book whose l5_positioning_leading_price is off (S29, demo only) passes on the options group alone. Its two price checks
+      run and are stored all the same, marked `recorded_only`, so a later read has what they said.
 
     Args:
         ticker:   Stock ticker symbol
         sector:   Apex sector name
+        price_on: whether the price group judges
 
     Returns:
         LockResult with lock_id=5
@@ -218,6 +221,8 @@ def evaluate(ticker: str, sector: str, pcr_mode: str = "pooled_scalar") -> LockR
 
     inner_pool.shutdown(wait=False)
 
+    if not price_on:
+        rs_result, va_result = ({**r, "recorded_only": True} for r in (rs_result, va_result))
     checks = {
         "relative_strength":   rs_result,
         "put_call_ratio":      {**_check_put_call_ratio(oi_chains, oi_err, ticker=ticker, mode=pcr_mode),
@@ -238,7 +243,8 @@ def evaluate(ticker: str, sector: str, pcr_mode: str = "pooled_scalar") -> LockR
 
     price_group_pass   = price_errors == 0 and price_passes >= 1
     options_group_pass = options_passes >= 1
-    passed             = price_group_pass and options_group_pass
+    price_holds        = price_group_pass or not price_on          # what the price has to say about the verdict
+    passed             = price_holds and options_group_pass
 
     pass_count    = sum(1 for v in checks.values() if v and v.get("pass"))
     failed_checks = [k for k, v in checks.items() if not (v and v.get("pass"))]
@@ -254,20 +260,20 @@ def evaluate(ticker: str, sector: str, pcr_mode: str = "pooled_scalar") -> LockR
         "options_errors":      options_errors,
         # A data error decided the failing group: the rule is `unavailable`, not `leading` (lock_codes.RULES).
         # The price group fails on any error; the options group decides only when the price group passed.
-        "unavailable":         (not passed) and ((not price_group_pass and price_errors > 0)
-                                                 or (price_group_pass and options_errors > 0)),
+        "unavailable":         (not passed) and ((not price_holds and price_errors > 0)
+                                                 or (price_holds and options_errors > 0)),
         # Kept for DB compat (l5_positioning_checks serialised as JSON)
         "sub_checks":          checks,
     }
 
     if not passed:
-        if not price_group_pass and price_errors > 0:
+        if not price_holds and price_errors > 0:
             reason = (
                 f"price group failed ({price_errors} error(s)) — "
                 f"RS: {checks['relative_strength']['reason'][:60]}, "
                 f"VA: {checks['volume_accumulation']['reason'][:60]}"
             )
-        elif not price_group_pass:
+        elif not price_holds:
             reason = "price group failed — neither RS nor VA passed"
         elif options_errors > 0:
             reason = f"options group failed ({options_errors} error(s)) — {checks['put_call_ratio']['reason'][:60]}"
@@ -278,7 +284,7 @@ def evaluate(ticker: str, sector: str, pcr_mode: str = "pooled_scalar") -> LockR
 
     passed_names = [k for k, v in checks.items() if v and v.get("pass")]
     reason = (
-        f"price+options groups passed — "
+        f"{'price+options groups' if price_on else 'options group'} passed — "
         f"{', '.join(passed_names)}"
     )
     logger.debug(f"L5 POSITIONING [{ticker}] PASS — {reason}")

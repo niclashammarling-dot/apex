@@ -52,7 +52,8 @@ def has_cycle_table(conn) -> bool:
 # called a correct partial flag wrong. Recorded reasons only (gate_cycles, from
 # GATE_CYCLES_FROM); gate rows before it carry no reason.
 # data_unreachable (2026-11-14): the demo pre-flight found its data host unreachable (the 10-22 outage shape).
-NOT_ACTIONABLE = ("broker_unreachable", "data_unreachable")
+# order_unavailable (2026-12-23, S29): a book without a score bar had no order to ask in, so it asked nobody.
+NOT_ACTIONABLE = ("broker_unreachable", "data_unreachable", "order_unavailable")
 
 
 def cycle_starts(conn, table: str, since: str, actionable: bool = False) -> dict[str, list[str]]:

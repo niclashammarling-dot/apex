@@ -58,7 +58,7 @@ def test_the_count_is_decided_before_the_review_in_both_runners():
     import inspect
 
     from backend.gate import gate_runner, gate_runner_live
-    for src in (inspect.getsource(gate_runner.run), inspect.getsource(gate_runner_live._run)):
+    for src in (inspect.getsource(gate_runner._execute), inspect.getsource(gate_runner_live._run)):
         full = src.index("open_count >= l2_risk_max_positions_count")
         assert src.index("_overflow_state(result, signal[\"signal_score\"] < overflow_threshold)", full) < src.index("_run_l6_review_for_result(signal, result, cfg)", full)
 

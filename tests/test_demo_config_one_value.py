@@ -173,7 +173,7 @@ def test_the_card_endpoint_and_settings_show_unavailable_never_defaults(paths):
     cfg, _ = paths
     cfg.write_text(json.dumps(_full()))
     s = get_demo_config_state()
-    assert (s["available"], s["keys"], s["exits"], s["last_good"]["valid"]) == (True, 30, "file", True)
+    assert (s["available"], s["keys"], s["exits"], s["last_good"]["valid"]) == (True, 32, "file", True)
     _break(cfg, "corrupt")
     with patch("backend.alerts.alert_demo_config_unavailable"):
         s = get_demo_config_state()
