@@ -51,9 +51,9 @@ def _fetch(contracts=ROWS, snaps=SNAPS, yf=None):
         return (*out, yfm.call_count)
 
 
-def test_r126_pcr_decision_reads_yfinance_with_alpaca_beside_it():
-    """R126 (c): for the 20-session comparison the decision's open interest stays on yfinance; Alpaca's is recorded."""
-    assert l5.PCR_OI_SOURCE == "yfinance"
+def test_the_way_back_reads_yfinance_with_alpaca_beside_it(monkeypatch):
+    """R126 (c)'s form, twenty sessions from 2026-11-23, and the way back from R237 a: yfinance decides, Alpaca's is recorded."""
+    monkeypatch.setattr(l5, "PCR_OI_SOURCE", "yfinance")
     oi, vol, meta, yf_calls = _fetch()
     assert yf_calls == 1 and meta["oi_source"] == "yfinance" and meta["volume_source"] == "alpaca"
     assert l5._check_put_call_ratio(oi, ticker="AMT")["call_oi"] == 900                 # yfinance's chain
@@ -63,14 +63,16 @@ def test_r126_pcr_decision_reads_yfinance_with_alpaca_beside_it():
     assert l5._check_unusual_call_volume(vol, session=TODAY)["call_vol"] == 60          # volume is Alpaca's
 
 
-def test_r126_a_yfinance_failure_is_still_a_data_error_with_the_shadow_kept():
+def test_on_the_way_back_a_yfinance_failure_is_a_data_error_with_the_shadow_kept(monkeypatch):
+    monkeypatch.setattr(l5, "PCR_OI_SOURCE", "yfinance")
     oi, vol, meta, _ = _fetch(yf=RuntimeError("curl: (35) TLS connect error"))
     assert oi == [] and meta["oi_error"] == "curl TLS error" and meta["alpaca_shadow"]["call_oi"] == 500
     assert meta["volume_source"] == "alpaca" and "volume_error" not in meta
 
 
-def test_both_fields_from_alpaca_and_yfinance_not_called(monkeypatch):
-    monkeypatch.setattr(l5, "PCR_OI_SOURCE", "alpaca")                               # after the switch
+def test_both_fields_from_alpaca_and_yfinance_not_called():
+    """R237 a (Niclas 2026-12-24): Alpaca tells the open interest first, in both books."""
+    assert l5.PCR_OI_SOURCE == "alpaca"
     oi, vol, meta, yf_calls = _fetch()
     assert yf_calls == 0 and meta["oi_source"] == meta["volume_source"] == "alpaca"
     assert meta["oi_date"] == "2026-11-20" and [e for *_, e in oi] == EXP          # the two nearest expiries
@@ -80,8 +82,7 @@ def test_both_fields_from_alpaca_and_yfinance_not_called(monkeypatch):
     assert not ucv.get("error") and (ucv["call_vol"], ucv["put_vol"]) == (60, 20)  # the 11-18 bar is not today's
 
 
-def test_a_failed_snapshot_takes_volume_from_yfinance_only(monkeypatch):
-    monkeypatch.setattr(l5, "PCR_OI_SOURCE", "alpaca")
+def test_a_failed_snapshot_takes_volume_from_yfinance_only():
     oi, vol, meta, yf_calls = _fetch(snaps=ConnectionError("snapshot 503"))
     assert yf_calls == 1 and meta["oi_source"] == "alpaca" and meta["volume_source"] == "yfinance"
     assert "snapshot" in meta["alpaca_error"] and l5._check_unusual_call_volume(vol, session=TODAY)["call_vol"] == 5
@@ -123,9 +124,19 @@ def test_evaluate_records_the_source_on_each_options_check():
          patch.object(l5, "_fetch_options_chains", return_value=_yf_chains()):
         r = l5.evaluate("AMT", "RealEstate")
     checks = r.data["checks"]
-    assert checks["put_call_ratio"]["source"] == "yfinance" and checks["put_call_ratio"]["call_oi"] == 900
-    assert checks["put_call_ratio"]["alpaca_shadow"]["oi_date"] == "2026-11-20"
-    assert checks["unusual_calls"]["source"] == "alpaca" and "alpaca_shadow" not in checks["unusual_calls"]
+    assert checks["put_call_ratio"]["source"] == "alpaca" and checks["put_call_ratio"]["call_oi"] == 500
+    assert checks["put_call_ratio"]["oi_date"] == "2026-11-20" and "alpaca_shadow" not in checks["put_call_ratio"]
+    assert checks["unusual_calls"]["source"] == "alpaca" and "oi_date" not in checks["unusual_calls"]
+
+
+def test_a_name_alpaca_cannot_tell_is_decided_on_yfinance_and_the_row_says_why():
+    with patch.object(oa, "contracts", side_effect=ConnectionError("contracts 500")), \
+         patch.object(l5, "_check_relative_strength", return_value={"pass": True, "reason": "rs"}), \
+         patch.object(l5, "_check_volume_accumulation", return_value={"pass": True, "reason": "va"}), \
+         patch.object(l5, "_fetch_options_chains", return_value=_yf_chains()):
+        r = l5.evaluate("AMT", "RealEstate")
+    pcr = r.data["checks"]["put_call_ratio"]
+    assert pcr["source"] == "yfinance" and pcr["call_oi"] == 900 and pcr["alpaca_error"].startswith("contracts")
 
 
 def test_contracts_pages_and_keeps_the_fields():

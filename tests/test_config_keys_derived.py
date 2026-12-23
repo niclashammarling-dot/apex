@@ -147,7 +147,7 @@ def test_the_l0_rules_without_a_config_key_name_their_constants_by_rule_and_book
     assert not hasattr(config, constant_name(0, "halt_m4_expectancy", "ref"))
     for book, b in (("live", l0_portfolio.LIVE), ("demo", l0_portfolio.DEMO)):
         assert b.drawdown_max == getattr(config, constant_name(0, "halt_m4_drawdown", "max", book))
-    assert config.LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX == 0.06
+    assert (config.LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX, config.DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX) == (0.06, 0.16)
     assert not hasattr(config, constant_name(0, "halt_m4_drawdown", "max"))
 
 

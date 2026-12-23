@@ -30,8 +30,10 @@ The mean-based estimate is taken deliberately — the instability is in the tail
 one. K = 3 → w = 0.25 / 0.50 / 0.77 / 0.93 at n = 1 / 3 / 10 / 38.
 
 Computed once per process per calendar day from the DB (in memory; no disk
-cache, so no code-version key is needed). The table is the collector's
-(backend/data/l5_positioning_pcr_collector.py); CHECK 78 reads its completeness.
+cache, so no code-version key is needed). The tables are the collector's
+(backend/data/l5_positioning_pcr_collector.py), one a source, and the one read is
+the source's that decides (l5_positioning.PCR_OI_SOURCE; Alpaca's begins
+2026-11-23); CHECK 78 reads their completeness.
 """
 from __future__ import annotations
 
@@ -48,7 +50,8 @@ _cache: dict = {"date": None, "pooled": None, "pooled_n": 0, "by_ticker": {}}
 
 def _build() -> dict:
     from backend.db import get_pcr_history
-    rows = get_pcr_history(exclude_dislocation=True)
+    from backend.gate.l5_positioning import PCR_OI_SOURCE
+    rows = get_pcr_history(exclude_dislocation=True, source=PCR_OI_SOURCE)          # its own usual, by the source that decides
     by_ticker: dict[str, list[float]] = {}
     for r in rows:
         by_ticker.setdefault(r["ticker"], []).append(float(r["pcr"]))

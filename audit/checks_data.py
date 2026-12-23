@@ -1030,41 +1030,11 @@ def check77():
                  f"are unadjudicable (no written_at, logs rotated).")
 
 
-def check78():
-    """
-    lock4_pcr_history: every NYSE session since collection began must have
-    PCR rows. Cumulative gap count against the exchange calendar — never
-    inferred from the data.
+_C78_TABLES = (("lock4_pcr_history", "yfinance"), ("pcr_history_alpaca", "Alpaca"))     # Alpaca's decides from 2026-12-28 (R237 a)
 
-    CHECK 35 asks whether the most recent session landed (freshness). That
-    clears the moment any one day is collected and says nothing about the
-    days that were not: on 2026-09-16 the series was 38 of 80 sessions
-    present (47%) under a green CHECK 35 row, because the host was up at
-    16:15 on the latest day. PCR open interest is a snapshot with no history
-    — a missed session is irrecoverable — which is exactly why the gap count
-    is the quantity that matters (schedule-earning test clause b': the gap
-    detector counts rows against the trading calendar). CHECK 35 is kept for
-    the next-morning "yesterday didn't land" alert; this check is the
-    cumulative reading. First run is CRITICAL by construction.
-    """
-    from datetime import timedelta
-    name = "PCR history gap count"
-    db = REPO / "data/apex.db"
-    if not require_data_file(78, name, db):
-        return
-    try:
-        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-        have = {r[0] for r in conn.execute("SELECT DISTINCT date FROM lock4_pcr_history").fetchall()}
-        conn.close()
-    except sqlite3.Error as e:
-        flag(78, name, "WARNING", "data/apex.db:lock4_pcr_history",
-             f"could not query lock4_pcr_history: {e}")
-        return
-    if not have:
-        flag(78, name, "WARNING", "data/apex.db:lock4_pcr_history",
-             "table empty — collect_pcr has never completed")
-        return
-    first = date.fromisoformat(min(have))
+
+def _c78_last_due(name: str) -> date | None:
+    """The newest session whose collection should be written: today from 16:30 ET, once collect_pcr has said it is done."""
     # Anchor declared, not inherited (see last_due_session's rule in _audit_core).
     # collect_pcr runs 16:30 ET on the session itself, so today counts from 16:30 —
     # the audit's own slot is 16:33 ET. Until 2026-09-23 this read
@@ -1074,7 +1044,7 @@ def check78():
     last_due = last_due_session("1630", due_offset_sessions=0)
     if last_due is None:
         nothing_to_judge(78, name, "audit/_audit_core.py:last_due_session", "no session due yet")
-        return
+        return None
     # Completion gate (2026-09-23). The anchor above counts today from 16:30 ET,
     # and this audit publishes at 16:33 — measured slack 87 s against a ~93 s
     # collection, i.e. under one job-length. So drop the newest session back to
@@ -1096,14 +1066,22 @@ def check78():
                  f"data/pcr_collect_done.json unreadable ({type(e).__name__}: {str(e)[:80]}); the newest session "
                  f"is judged unfinished")
     if done_date != last_due.isoformat():
-        prev = last_due_session("1630", due_offset_sessions=1)
-        if prev is None:
+        last_due = last_due_session("1630", due_offset_sessions=1)
+        if last_due is None:
             nothing_to_judge(78, name, "audit/_audit_core.py:last_due_session", "no earlier session due")
-            return
-        last_due = prev
+    return last_due
+
+
+def _c78_gaps(name: str, table: str, whose: str, have: set[str], last_due: date) -> None:
+    """One source's table against the calendar, from its own first day."""
+    if not have:
+        flag(78, name, "WARNING", f"data/apex.db:{table}",
+             "table empty — collect_pcr has never completed")
+        return
+    first = date.fromisoformat(min(have))
     sessions = _nyse_sessions(first, last_due)
     if not sessions:
-        nothing_to_judge(78, name, "data/lock4_pcr_history", f"no NYSE session in {first}..{last_due}")
+        nothing_to_judge(78, name, f"data/{table}", f"no NYSE session in {first}..{last_due}")
         return
     missing = [s.isoformat() for s in sessions if s.isoformat() not in have]
     share   = len(missing) / len(sessions)
@@ -1114,18 +1092,56 @@ def check78():
     new_gaps = [m for m in missing if m >= sessions[-3].isoformat()] if len(sessions) >= 3 else missing
     if new_gaps:
         flag(78, name, "CRITICAL", "backend/scheduler.py:collect_pcr",
-             f"no PCR rows for {', '.join(new_gaps)} — a session in the trailing 3 with no 16:30 ET "
+             f"no {whose} PCR rows for {', '.join(new_gaps)} — a session in the trailing 3 with no 16:30 ET "
              f"collection; open interest is a snapshot, this cannot be backfilled. "
              f"Cumulative {len(missing)}/{len(sessions)} since {first}.")
     elif missing:
         level = "above" if share > 0.10 else "within"
         # INFO since 2026-10-10, as CHECK 77: the history cannot be backfilled (OI is a
         # snapshot); only a new gap is a decision.
-        flag(78, name, "INFO", "data/apex.db:lock4_pcr_history",
-             f"{len(missing)} of {len(sessions)} NYSE sessions since {first} have no PCR rows "
+        flag(78, name, "INFO", f"data/apex.db:{table}",
+             f"{len(missing)} of {len(sessions)} NYSE sessions since {first} have no {whose} PCR rows "
              f"({share:.0%}, {level} the 10% line); none in the trailing 3. Most recent gaps: "
              f"{', '.join(missing[-8:])}. Standing level — the per-ticker P25 calibration "
              f"reads a {1 - share:.0%}-present sample.")
+
+
+def check78():
+    """
+    lock4_pcr_history and pcr_history_alpaca: every NYSE session since each
+    source's collection began must have PCR rows. Cumulative gap count against
+    the exchange calendar — never inferred from the data. Both since 2026-12-28:
+    until then Alpaca's evening could fail for every name under a green row,
+    and its count is the one that decides (R237 a).
+
+    CHECK 35 asks whether the most recent session landed (freshness). That
+    clears the moment any one day is collected and says nothing about the
+    days that were not: on 2026-09-16 the series was 38 of 80 sessions
+    present (47%) under a green CHECK 35 row, because the host was up at
+    16:15 on the latest day. PCR open interest is a snapshot with no history
+    — a missed session is irrecoverable — which is exactly why the gap count
+    is the quantity that matters (schedule-earning test clause b': the gap
+    detector counts rows against the trading calendar). CHECK 35 is kept for
+    the next-morning "yesterday didn't land" alert; this check is the
+    cumulative reading. First run is CRITICAL by construction.
+    """
+    name = "PCR history gap count"
+    db = REPO / "data/apex.db"
+    if not require_data_file(78, name, db):
+        return
+    have: dict[str, set[str]] = {}
+    for table, _whose in _C78_TABLES:
+        try:
+            conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            have[table] = {r[0] for r in conn.execute(f"SELECT DISTINCT date FROM {table}").fetchall()}
+            conn.close()
+        except sqlite3.Error as e:
+            flag(78, name, "WARNING", f"data/apex.db:{table}",
+                 f"could not query {table}: {e}")
+    last_due = _c78_last_due(name) if any(have.values()) else None
+    for table, whose in _C78_TABLES:
+        if table in have and (last_due is not None or not have[table]):
+            _c78_gaps(name, table, whose, have[table], last_due)
 
 
 # ── CHECK 89 — live entry recorded at the fill ───────────────────────────────

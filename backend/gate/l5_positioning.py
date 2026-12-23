@@ -297,11 +297,15 @@ class MissingChainError(Exception):
     """A listed expiry's chain did not arrive on any attempt: the rest is half the input (2026-10-31)."""
 
 
-# The source PCR's live decision reads open interest from. R126 (c), ruled 2026-11-21 (vault ruling-positions): the
-# decision stays on yfinance for 20 sessions while Alpaca's open interest is recorded beside it (each L5 row's
-# `alpaca_shadow`, and the nightly collector's own table); the switch to "alpaca" waits for the pre-registered
-# comparison, and the PCR baseline's reader moves with it. Volume (unusual_calls) is Alpaca's from 2026-11-23.
-PCR_OI_SOURCE = "yfinance"
+# The source the put/call check reads open interest from, in both books. "alpaca" since 2026-12-28 (R237 a, Niclas
+# 2026-12-24: "237: a men spara Clearinghuset som potentiell reserv om behov uppstår"): Alpaca's contracts, and yfinance
+# when that call fails or lists none. Why: yfinance's count stood still from about 2026-12-02, and against the clearing
+# house's own on 13 names it was 8.8 % off where Alpaca was 3.0 % (vault, R126's note). "yfinance" is the way back: it
+# decides then, with Alpaca's beside it (R126 c, 2026-11-21, twenty sessions). The nightly collector stores both whichever
+# decides, and the per-ticker baseline reads the table of the one that does. A third source, the clearing house's page a
+# name (scripts/pcr_source_comparison.py), is built in here when both fail on a tenth of a session's rows (CHECK 101) or
+# Alpaca stops giving open interest. Volume (unusual_calls) is Alpaca's from 2026-11-23.
+PCR_OI_SOURCE = "alpaca"
 
 # Alpaca first (contracts, then the chain snapshot) and, when a field falls back, yfinance's fetch with its own
 # retries: the whole fetch keeps the yfinance call's 15 s ceiling plus room for the two Alpaca requests.
@@ -350,10 +354,10 @@ def _fetch_options(ticker: str, today: date | None = None) -> tuple[list[tuple],
 
     Returns (oi_chains, volume_chains, meta). put_call_ratio reads open interest from oi_chains and unusual_calls
     reads volume from volume_chains, both as [(calls, puts, expiry), ...] for the two nearest expiries.
-      open interest  while PCR_OI_SOURCE is "yfinance" (R126, the 20-session comparison): yfinance's chains, as
-                     before, a yfinance failure is a data error as before, and Alpaca's contracts are recorded
-                     beside the decision (meta alpaca_shadow). With "alpaca": Alpaca's contracts endpoint, yfinance
-                     when that call fails or lists no contract.
+      open interest  with PCR_OI_SOURCE "alpaca" (R237 a, from 2026-12-28): Alpaca's contracts endpoint, yfinance
+                     when that call fails or lists no contract. With "yfinance" (R126's comparison, the way back):
+                     yfinance's chains, a yfinance failure is a data error, and Alpaca's contracts are recorded
+                     beside the decision (meta alpaca_shadow).
       volume         Alpaca's chain snapshot (dailyBar, its date as lastTradeDate); yfinance when the snapshot
                      fails or open interest already fell back (the expiries then come from yfinance).
     meta: oi_source, volume_source ("alpaca" | "yfinance"), oi_date (Alpaca's open_interest_date, one session

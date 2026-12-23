@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-from backend.config import LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX, L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT
+from backend.config import DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX, LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX, L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT
 from backend.gate import l0_portfolio as l0
 from tests.book_cfg import demo_cfg, live_cfg
 
@@ -114,15 +114,16 @@ def test_a_reset_is_refused_while_rule_1_passes_and_for_an_unknown_book(client):
 
 def test_the_demo_book_resets_through_its_own_window(client):
     c, hdr, _ = client
-    planted = [{"pnl": -120.0, "exit_price": 1.0, "exited_at": "2026-11-25T15:00:00+00:00", "notional": 400.0}]
+    fall = -DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 2_000.0                    # demo's own limit, exactly (R225 a)
+    planted = [{"pnl": fall, "exit_price": 1.0, "exited_at": "2026-11-25T15:00:00+00:00", "notional": 400.0}]
     with ExitStack() as s:
-        s.enter_context(patch("backend.db.demo_m4_rows", return_value=(planted, 0.0, -120.0)))
+        s.enter_context(patch("backend.db.demo_m4_rows", return_value=(planted, 0.0, fall)))
         s.enter_context(patch("backend.wallet._daily_realized_loss", return_value=0.0))
         s.enter_context(patch("backend.demo_config.get_demo_config", return_value=demo_cfg(
             {"starting_balance": 2_000.0, "l0_portfolio_drawdown_guard_max": 0.2})))
         assert l0.evaluate_demo(2_000.0)["reason"] == l0.HALT_DRAWDOWN
         r = c.post("/api/ops/m4-reset", json={"book": "demo", "reason": "demo drawdown reviewed"}, headers=hdr)
-        assert r.status_code == 200 and r.json()["equity"] == 1_880.0
+        assert r.status_code == 200 and r.json()["equity"] == 2_000.0 + fall
         assert l0.evaluate_demo(2_000.0)["reason"] is None
         live = c.get("/api/ops/m4-resets").json()["records"]
         assert [x["book"] for x in live] == ["demo"]                        # the live book has no reset

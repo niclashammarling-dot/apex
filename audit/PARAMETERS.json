@@ -2600,10 +2600,10 @@
       "review": "INDEX \"APEX money parameter reviews (R132)\""
     },
     "backend/config.py::DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX": {
-      "value": 0.06,
+      "value": 0.16,
       "kind": "chosen",
       "tier": "money",
-      "source": "Demo's own M4 drawdown limit since 2026-12-23 (R225 a); live's value until demo's first session without the regime layer, 2026-12-28, when it goes to 0.16 (Niclas 2026-12-22: \"så sätter vi gränsen på 16%\"). Before that: M4 stop rule, ruled by Niclas 2026-10-24 (vault INDEX go-criterion line; apex audit/QUESTIONS.md G7/M4); run in live's L0 Portfolio from 2026-10-24 (Niclas: \"m4: då sätter vi de tre reglerna i L0 som hindrar L1 att ens starta. Kör på live redan nu\"). Drawdown on realised equity from its peak: \"6 %\" (\"i överkant men det är värdefullt att veta\"), \"m4: realiserat\". The engine at live sizing reaches 11.6-14.9 % (F15), live 2.69 % since 07-07 (measured 2026-10-24).",
+      "source": "Demo's own M4 drawdown limit: 0.16 from its first session without the regime layer, 2026-12-28 (R225 a; Niclas 2026-12-22: \"så sätter vi gränsen på 16%\"). What it does, measured 2026-12-23 (vault raw/notes/2026-12/2026-12-23-apex-m4-what-the-halt-does-to-demos-new-form-and-how-much-is-out-preregistration.md): demo's form reached 16 % in five stretches since 2003, each within a quarter of SPY's low. Before that (0.06, live's): M4 stop rule, ruled by Niclas 2026-10-24 (vault INDEX go-criterion line; apex audit/QUESTIONS.md G7/M4); run in live's L0 Portfolio from 2026-10-24 (Niclas: \"m4: då sätter vi de tre reglerna i L0 som hindrar L1 att ens starta. Kör på live redan nu\"). Drawdown on realised equity from its peak: \"6 %\" (\"i överkant men det är värdefullt att veta\"), \"m4: realiserat\". The engine at live sizing reaches 11.6-14.9 % (F15), live 2.69 % since 07-07 (measured 2026-10-24).",
       "date": "2026-10-24",
       "review": "INDEX \"APEX money parameter reviews (R132)\""
     },

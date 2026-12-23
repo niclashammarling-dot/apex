@@ -63,6 +63,31 @@ def test_baseline_is_built_once_per_day():
         assert m.call_count == 2
 
 
+def test_the_usual_is_read_from_the_source_that_decides(monkeypatch):
+    """R237 a: a name's own usual put/call from the count the check itself reads, never the other source's."""
+    asked = []
+    monkeypatch.setattr("backend.db.get_pcr_history", lambda **kw: asked.append(kw["source"]) or _rows({"A": [0.5] * 5}))
+    for source in ("alpaca", "yfinance"):
+        monkeypatch.setattr(l4, "PCR_OI_SOURCE", source)
+        pb.get_baseline(refresh=True)
+    assert asked == ["alpaca", "yfinance"]
+
+
+def test_the_history_of_each_source_comes_from_its_own_table():
+    from backend import db
+    db.insert_pcr_observation("ZZTOP", "2026-12-23", 0.5)
+    db.insert_pcr_alpaca_observation("ZZTOP", "2026-12-23", "2026-12-22", 0.9, "2026-12-26", "2027-01-02", 100, 90)
+    try:
+        got = {s: [r["pcr"] for r in db.get_pcr_history("ZZTOP", source=s)] for s in ("yfinance", "alpaca")}
+        assert got == {"yfinance": [0.5], "alpaca": [0.9]} and [r["pcr"] for r in db.get_pcr_history("ZZTOP")] == [0.5]
+    finally:
+        conn = db.get_db()
+        for table in db.PCR_HISTORY_TABLES.values():
+            conn.execute(f"DELETE FROM {table} WHERE ticker = 'ZZTOP'")
+        conn.commit()
+        conn.close()
+
+
 # ── gate check ────────────────────────────────────────────────────────────────
 
 def _chains(call_oi: int, put_oi: int):
