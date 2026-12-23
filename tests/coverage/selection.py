@@ -19,6 +19,10 @@ What runs, for the working tree against BASE:
     name a reader of that hash (HASH_READERS). The hash enters the optimizer's objective hash, so any edit there, even
     one no decision reads, invalidates NOISE_FLOOR; the call map cannot see a byte read (2026-12-17, vault 12-17 order
     Inkommet 7: an engine_fast edit pushed green locally and CI 500 failed test_audit_check98).
+  - any changed path: the tests that open it as data, from the map's reads (2026-12-23): a test that reads a whole folder
+    (test_lock_text every tracked file, test_book_cfg tests/, the frontend's field reader frontend/src) calls nothing in
+    it, so neither the call map nor its text named the file, and two of them failed only in CI (539, 2026-12-22). A path
+    the map has not seen (a new file): the tests that listed its folder, or opened a file of the same kind beside it.
 A missing or unreadable map is said on stderr (MAP: missing), never skipped silently; the importers stand in.
 
 Output on stdout: `FULL <reason>`, or one selection (test file or node id) per line. A summary line goes to stderr.
@@ -84,10 +88,27 @@ def naming(path: str, tests: dict[str, str]) -> set[str]:
     return {f for f, text in tests.items() if path in text and f != path}
 
 
+def readers(path: str, cmap: dict | None) -> set[str]:
+    """The tests that opened `path` as data in the run that wrote the map; for a path it did not hold, those that listed
+    its folder or opened a file of the same kind there."""
+    if not cmap or "reads" not in cmap:
+        return set()
+    hits = set(cmap["reads"].get(path, ()))
+    if path not in cmap["reads"]:
+        folder, _, name = path.rpartition("/")
+        kind = Path(name).suffix
+        hits |= set(cmap["lists"].get(folder or ".", ()))
+        for other, idx in cmap["reads"].items():
+            if other.rpartition("/")[0] == folder and Path(other).suffix == kind:
+                hits |= set(idx)
+    return {cmap["tests"][i] for i in hits}
+
+
 def load_map(path: Path) -> tuple[dict | None, str]:
     try:
         d = json.loads(path.read_text())
-        return d, f"MAP: {path} ({len(d['map'])} functions, {len(d['tests'])} tests)"
+        reads = f"{len(d['reads'])} files read" if "reads" in d else "no reads: run scripts/ci_local.sh --full once"
+        return d, f"MAP: {path} ({len(d['map'])} functions, {len(d['tests'])} tests, {reads})"
     except FileNotFoundError:
         return None, f"MAP: missing ({path}); run scripts/ci_local.sh --full once; importers stand in"
     except (OSError, ValueError, KeyError) as e:
@@ -118,7 +139,7 @@ def select(base: str, map_path: Path, root: Path = ROOT) -> tuple[list[str], lis
                 sel |= hits
             elif p.endswith(".py") and exists:
                 sel |= importers(p, tests)
-        sel |= naming(p, tests)
+        sel |= naming(p, tests) | readers(p, cmap)
         if hashed_by_signal_code(p):
             sel |= {f for f, text in tests.items() if any(k in text for k in HASH_READERS)}
     funcs = r.defined(root)

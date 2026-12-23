@@ -96,6 +96,32 @@ def test_a_changed_function_takes_its_mapped_tests_and_an_unmapped_one_its_impor
     assert "tests/test_other.py" in s                              # d is unmapped: the module's importers
 
 
+def test_a_test_that_reads_a_whole_folder_is_selected_when_a_file_in_it_changes(repo):
+    """Item 7 of the 12-23 order. The two faults of CI 539 and the two found by hand the same evening: a reader of
+    frontend/src, one of tests/, one of every tracked file, and one that reads a register through a module's constant."""
+    for p in ("frontend/src/Card.jsx", "frontend/src/Old.jsx", "backend/REGISTER.md"):
+        (repo / p).parent.mkdir(parents=True, exist_ok=True)
+        (repo / p).write_text("one\n")
+    _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "files")
+    names = ["tests/test_mod.py::test_fields", "tests/test_mod.py::test_every_file", "tests/test_other.py"]
+    cmap = {"tests": names, "map": {},
+            "reads": {"frontend/src/Card.jsx": [0, 1], "frontend/src/Old.jsx": [0, 1], "backend/REGISTER.md": [1, 2], "backend/mod.py": [1]},
+            "lists": {"frontend/src": [0], "backend": []}}
+    (repo / "frontend/src/Card.jsx").write_text("two\n")
+    assert _select(repo, cmap)[0] == names[1::-1]                       # sorted: test_every_file, test_fields
+    _git(repo, "checkout", "--", "frontend/src/Card.jsx")
+    (repo / "backend/REGISTER.md").write_text("two\n")
+    assert _select(repo, cmap)[0] == ["tests/test_mod.py::test_every_file", "tests/test_other.py"]
+    _git(repo, "checkout", "--", "backend/REGISTER.md")
+    (repo / "frontend/src/New.jsx").write_text("new\n")                 # the map has never seen it: its folder's readers
+    _git(repo, "add", "-A")
+    assert _select(repo, cmap)[0] == names[1::-1]
+    old = {k: v for k, v in cmap.items() if k not in ("reads", "lists")}
+    s, info = _select(repo, old)
+    assert s == [] and any("no reads" in line for line in info)           # a map from before the change says what it lacks
+
+
 def test_a_missing_map_is_said_and_importers_stand_in(repo):
     (repo / "backend/mod.py").write_text("def a():\n    return 10\n\n\ndef b():\n    return 2\n")
     s, info = _select(repo)
@@ -125,6 +151,33 @@ def test_changed_only_ratchet_judges_changed_functions_and_the_whole_baseline_fo
     assert ch == {("backend/mod.py", "b")}
     res = r.changed_only(r.evaluate(funcs, set(), baseline, []), ch)
     assert res["new_money"] == [("backend/mod.py", "b")] and r.failing(res)
+
+
+def test_the_recorder_holds_what_each_test_reads_and_lists(tmp_path):
+    (tmp_path / "src").mkdir()
+    for n in ("a.jsx", "b.jsx"):
+        (tmp_path / "src" / n).write_text("x")
+    (tmp_path / "reg.md").write_text("r")
+    (tmp_path / "lib.py").write_text("X = 1\n")
+    (tmp_path / "test_reads.py").write_text(
+        "from pathlib import Path\nimport lib\n\nHERE = Path(__file__).parent\nREG = (HERE / 'reg.md').read_text()\n\n"
+        "def test_folder():\n    assert [p.read_text() for p in sorted((HERE / 'src').glob('*.jsx'))] == ['x', 'x']\n\n"
+        "def test_source():\n    assert 'X' in (HERE / 'lib.py').read_text()\n\n"
+        "def test_writes():\n    (HERE / 'made.txt').write_text('y')\n")
+    out = tmp_path / "map.json"
+    env = dict(os.environ, APEX_CALLMAP_OUT=str(out), APEX_CALLMON_REPO=str(tmp_path) + os.sep, PYTHONDONTWRITEBYTECODE="1",
+               PYTHONPATH=f"{tmp_path}{os.pathsep}{APEX / 'tests' / 'coverage'}")
+    env.pop("APEX_CALLMON_OUT", None)
+    env.pop("APEX_CALLMON_OWNER", None)
+    p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "callmon", str(tmp_path / "test_reads.py")],
+                       capture_output=True, text=True, env=env, cwd=tmp_path)
+    assert p.returncode == 0, p.stdout + p.stderr
+    d = json.loads(out.read_text())
+    who = lambda kind, path: {d["tests"][i] for i in d[kind].get(path, [])}      # noqa: E731
+    assert who("reads", "src/a.jsx") == who("reads", "src/b.jsx") == {"test_reads.py::test_folder"} and "test_reads.py::test_folder" in who("lists", "src")
+    assert who("reads", "reg.md") == {"test_reads.py"}                           # read while the file is imported: the whole file is its reader
+    assert who("reads", "lib.py") == {"test_reads.py::test_source"}             # as text, never the import of it
+    assert "made.txt" not in d["reads"]
 
 
 def test_callmap_lists_both_tests_that_reach_one_function(tmp_path):
