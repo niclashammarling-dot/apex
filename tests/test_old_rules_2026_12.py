@@ -109,13 +109,116 @@ def test_the_macro_days_are_run_only_where_there_is_a_calendar():
     assert o.NO_MACRO in o.arms_of("IS") and o.NO_MACRO in o.arms_of("index_OOS") and o.NO_MACRO not in o.arms_of("OLD1") and len(o.arms_of("OLD1")) == 4
 
 
+# ── the days of a high VIX ────────────────────────────────────────────────────
+
+def test_the_vix_is_turned_about_and_put_back(monkeypatch):
+    days = pd.bdate_range("2020-03-02", periods=3).date.tolist()
+    vix = {d.isoformat(): v for d, v in zip(days, (29.9, 30.0, 55.0))}
+    plain = lambda w, outdir: {"vix_cache": dict(vix), "trading_days": days}
+    monkeypatch.setattr(o.rb, "_prepare", plain)
+    with o.high_days_alone():
+        inside = o.rb._prepare("IS", None)["vix_cache"]
+    assert [d for d in inside if inside[d] < o.VIX] == [days[1].isoformat(), days[2].isoformat()] and o.rb._prepare is plain and o.rb._prepare("IS", None)["vix_cache"] == vix
+    assert o.turned({}, ["2020-03-02"])["2020-03-02"] > o.VIX                                                 # a day without a VIX is let in by the engine, so it is no high day
+
+
+def test_the_added_days_are_laid_beside_the_rest_and_never_twice(tmp_path):
+    (tmp_path / "s30").mkdir()
+    old = pd.DataFrame({"date": ["2020-03-02", "2020-03-02"], "ticker": ["A", "B"], "pnl": [0.1, 0.2]})
+    old.to_parquet(tmp_path / "s30" / "names_IS.parquet", index=False)
+    old.to_parquet(tmp_path / "s30" / "names_OLD4.parquet", index=False)
+    (tmp_path / "s30" / "direction.json").write_text("{}")
+    more = pd.DataFrame({"ticker": ["A"], "date": ["2020-03-09"], "pnl": [0.3], "hold": [2]})
+    o.laid_beside(tmp_path / "s30", tmp_path / "out", {"names_IS.parquet": more, "names_OLD4.parquet": more.iloc[:0]})
+    got = pd.read_parquet(tmp_path / "out" / "names_IS.parquet")
+    assert got.values.tolist() == [["2020-03-02", "A", 0.1], ["2020-03-02", "B", 0.2], ["2020-03-09", "A", 0.3]] and len(pd.read_parquet(tmp_path / "out" / "names_OLD4.parquet")) == 2
+    assert (tmp_path / "out" / "direction.json").is_symlink() and not (tmp_path / "out" / "names_IS.parquet").is_symlink()
+    with pytest.raises(ValueError, match="stand in it already"):
+        o.laid_beside(tmp_path / "s30", tmp_path / "again", {"names_IS.parquet": more.assign(date="2020-03-02")})
+
+
+def test_another_order_on_any_other_day_stops_the_run():
+    old = {("A", "2020-03-02"): 0.5, ("B", "2020-03-02"): 1.0}
+    o.as_before({**old, ("A", "2020-03-09"): 0.7}, old, {"2020-03-09"}, lambda k: k[1])
+    for new in ({("A", "2020-03-02"): 0.5}, {**old, ("A", "2020-03-02"): 0.6}, {**old, ("A", "2020-03-03"): 0.1}):
+        with pytest.raises(RuntimeError, match="orders of other days changed"):
+            o.as_before(new, old, {"2020-03-09"}, lambda k: k[1])
+
+
+def test_the_weights_are_fitted_without_the_added_days(monkeypatch):
+    d = pd.DataFrame({"date": ["2020-03-02", "2020-03-02", "2020-03-09", "2020-03-09"], "ticker": ["A", "B", "A", "B"], "reason": ["TP", "END", "SL", "TP"]})
+    fitted = []
+    monkeypatch.setattr(o.dr, "table", lambda s30, unfinished: (d, {}))
+    monkeypatch.setattr(o.dr, "chosen_scores", lambda done, all_: (fitted.append(done) or pd.Series([1.0, 2.0, 4.0, 3.0]), {}))
+    assert o.places(None, {"2020-03-09"}) == {("A", "2020-03-02"): 0.5, ("B", "2020-03-02"): 1.0, ("A", "2020-03-09"): 1.0, ("B", "2020-03-09"): 0.5}
+    assert fitted[0][["date", "ticker"]].values.tolist() == [["2020-03-02", "A"]]
+
+
+def test_the_trades_of_the_high_days_come_from_the_same_code(monkeypatch, tmp_path):
+    from backend.backtest import excluded_sectors_2026_12 as ex
+    from backend.backtest import ladder_2026_10 as ld
+    days = pd.bdate_range("2020-03-02", periods=4).date.tolist()
+    at = [d.isoformat() for d in days]
+    sig = {"signal_score": 0.5, "components": (0.1, 0.2, 0.3, 0.4)}
+    monkeypatch.setattr(o.rb, "_prepare", lambda w, outdir: {"vix_cache": dict(zip(at, (20.0, 40.0, 41.0, 20.0))), "trading_days": days, "signal_cache": {(t, d): sig for t in ("A", "B") for d in at}})
+    monkeypatch.setattr(ld, "panels", lambda pre: {"tickers": ["A", "B"], "days": at, "close": pd.DataFrame([[1.0, 2.0]] * 4), "sector": {"A": "Technology", "B": "Energy"}})
+    monkeypatch.setattr(ex, "_map", lambda job, jobs, workers: [job(j) for j in jobs])
+    monkeypatch.setattr(o.ah, "_trade_job", lambda cells: [(i, j, 0.01 * i, "TP", i + j) for i, j in cells])
+    d = o.our_trades("IS", tmp_path, {}, 1)
+    assert d[["date", "ticker", "pnl", "hold"]].values.tolist() == [[at[1], "A", 0.01, 1], [at[2], "A", 0.02, 2], [at[1], "B", 0.01, 2], [at[2], "B", 0.02, 3]] and "i" not in d
+    monkeypatch.setattr(o.rb, "_prepare", lambda w, outdir: {"vix_cache": dict.fromkeys(at, 15.0), "trading_days": days, "signal_cache": {}})
+    assert len(o.our_trades("OLD4", tmp_path, {}, 1)) == 0
+
+
+def test_the_high_days_are_made_once_and_both_lists_books_are_run_on_them(monkeypatch, tmp_path):
+    for w in o.wh.RUNS:
+        (tmp_path / f"rules_{w}.json").write_text(json.dumps({"vix": {"2020-03-09": 54.0, "2020-03-02": 20.0}}))
+    index, s30 = tmp_path / "ix", tmp_path / "s30-source"
+    index.mkdir()
+    s30.mkdir()
+    (s30 / "direction.json").write_text(json.dumps({"B, the score chosen beforehand": {"weights": {"2004-2007": {}, "2015-2018": {"last 5": 1.0}}}}))
+    for f in ("bars.parquet", "members.csv", "current.csv"):
+        (index / f).write_text("x")
+    laid, ran, seen = [], [], []
+    day = pd.DataFrame({"date": ["2020-03-09"]})
+    monkeypatch.setattr(o.archive, "producer", lambda *a, **k: {"commit": "c"})
+    monkeypatch.setattr(o, "our_trades", lambda w, *a: day)
+    monkeypatch.setattr(o, "laid_beside", lambda source, target, added: laid.append((source.name, target.name, sorted(added))))
+    monkeypatch.setattr(o.ia, "run_all", lambda out, *a: seen.append(sorted(f.name for f in out.iterdir())))
+    monkeypatch.setattr(o.ia, "sectors", lambda p: {})
+    monkeypatch.setattr(o.pd, "read_parquet", lambda p: day)
+    monkeypatch.setattr(o, "places", lambda folder, high: seen.append(high) or {("A", "2020-03-02"): 0.5, ("A", "2020-03-09"): 0.7})
+    monkeypatch.setattr(o.pk, "order_scores", lambda folder: {("A", "2020-03-02"): 0.5})
+    monkeypatch.setattr(o.wd, "everybody", lambda a, b: (pd.DataFrame({"date": ["2017-01-04"]}), {}))
+    monkeypatch.setattr(o.wd, "the_days_order", lambda d, weights: seen.append(weights) or {"2020-03-02": []})
+    monkeypatch.setattr(o.wd, "with_the_others", lambda pre, bars, of: pre)
+    monkeypatch.setattr(o.rb, "_prepare", lambda w, outdir: {"trading_days": [pd.Timestamp("2015-01-02").date()]})
+    monkeypatch.setattr(o.co, "closed_market_days", lambda pre: set())
+    monkeypatch.setattr(o, "_run", lambda outdir, window, started, draws, workers, log, arms, name: ran.append((window, len(draws), arms, name)))
+    o.run_high(tmp_path, s30, index, 1, lambda m: None)
+    assert laid == [("s30-source", "s30", sorted(f"names_{w}.parquet" for w in o.wh.RUNS)), ("ix", "index", ["trades_IS.parquet", "trades_OOS.parquet"])]
+    assert seen[0] == ["bars.parquet", "current.csv", "members.csv"] and seen[1] == {"2020-03-09"} and seen[2] == {"2015-2018": {"last 5": 1.0}}
+    assert [r[0] for r in ran] == [*o.wh.RUNS, "index_OOS", "index_IS"] and all(r[2] == [o.TODAY, o.NO_VIX] and r[3] == "vix" for r in ran) and ran[-1][1] == o.ht.INDEX_DRAWS
+
+
+def test_the_book_as_on_saturday_must_be_the_same_on_the_widened_tables():
+    was = {"IS": {"books": [{"arm": o.TODAY, "draw": 1, "returns": [0.1, 0.2]}, {"arm": o.NO_VIX, "draw": 1, "returns": [0.0, 0.0]}]}}
+    now = {"IS": {"books": [{"arm": o.TODAY, "draw": 1, "returns": [0.1, 0.2]}, {"arm": o.NO_VIX, "draw": 1, "returns": [0.3, 0.0]}]}}
+    assert o.the_same_book(was, now) == 1
+    now["IS"]["books"][0]["returns"] = [0.1, 0.21]
+    with pytest.raises(RuntimeError, match="another on the widened tables"):
+        o.the_same_book(was, now)
+
+
 def _books(tmp_path, commit="a"):
     for k, w in enumerate([*o.wh.RUNS, *(f"{o.ht.INDEX}_{x}" for x in o.wd.WINDOWS)]):
         rows = []
         for n in (1, 2):
             base = np.random.default_rng([k, n]).normal(0.0004, 0.01, 500)
             rows += [{"arm": a, "draw": n, "days": DAYS, "returns": (base + (0.0003 if a == o.NO_VIX else -0.0003 if a == o.TEN else 0.0)).tolist(), "trades": 5, "invested": 0.7} for a in o.arms_of(w)]
-        (tmp_path / f"rules_{w}.json").write_text(json.dumps({"producer": {"commit": commit}, "books": rows, "vix": {d: 31.0 if i % 10 == 0 else 15.0 for i, d in enumerate(DAYS)}}))
+        vix = {d: 31.0 if i % 10 == 0 else 15.0 for i, d in enumerate(DAYS)}
+        (tmp_path / f"rules_{w}.json").write_text(json.dumps({"producer": {"commit": commit}, "books": rows, "vix": vix}))
+        (tmp_path / f"vix_{w}.json").write_text(json.dumps({"producer": {"commit": "later"}, "books": [r for r in rows if r["arm"] in (o.TODAY, o.NO_VIX)], "vix": vix}))
 
 
 def test_the_whole_is_read_for_both_lists_and_books_of_two_commits_are_refused(tmp_path, monkeypatch):
@@ -131,6 +234,7 @@ def test_the_whole_is_read_for_both_lists_and_books_of_two_commits_are_refused(t
     monkeypatch.setattr(o.ia, "sectors", lambda p: {n: "Technology" if int(n[1:]) < 6 else "Energy" for n in NAMES})
     r = o.read(tmp_path, tmp_path / "s30", tmp_path)
     ours = r["our own list"]
+    assert r["books found the same on the widened tables"] == 16 and r["the days of a high VIX at commit"] == "later"
     assert ours["B. VIX at 30"]["blocked days"] == 50 and ours["C. the fund's fall"]["-1% or more"]["days"] == 500 and r["E. the second answer"] == {"the sentiment": 1}
     b = ours["books"]
     assert b[o.NO_VIX]["gain a year"] > 0.05 and b[o.TEN]["after the looks"] <= b[o.TEN]["odds of 100 a year is better"] and b[o.NO_MACRO]["read over"] == ["OOS", "IS"]

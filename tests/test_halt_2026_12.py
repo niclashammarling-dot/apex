@@ -3,6 +3,7 @@ much-is-out-preregistration.md; backend/backtest/halt_2026_12.py)."""
 import json
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from backend.backtest import engine_fast
@@ -139,6 +140,29 @@ def test_each_way_is_read_against_never_halted_with_its_looks_and_its_halts(out)
     assert ours["arms"]["half out"]["worst window's fall"] < ours["arms"][h.NEVER]["worst window's fall"] and a["half out"]["off the worst window's fall"] > 0
     assert set(ours["how often a level is met"]) == set(h.SHARES)
     assert ours["how often a level is met"]["half"]["12 months"]["10%"] <= ours["how often a level is met"]["the whole account"]["12 months"]["10%"]
+
+
+def test_each_halt_is_set_beside_the_markets_low(monkeypatch, tmp_path):
+    days = [f"d{k:03d}" for k in range(300)]
+    spy = pd.Series([100.0 - k * 0.2 for k in range(100)] + [80.0 + (k - 100) * 0.1 for k in range(100, 300)], index=days)              # the low on d100
+    monkeypatch.setattr(h, "spy_closes", lambda outdir: spy)
+    rows = [{"arm": h.WAIT, "halts": [{"from": "d095"}, {"from": "d110"}]}, {"arm": h.WAIT, "halts": [{"from": "d095"}]}, {"arm": h.LEFT, "halts": [{"from": "d001"}]}]
+    monkeypatch.setattr(h, "stored", lambda outdir, windows: ({"IS": rows if windows == list(h.wh.RUNS) else []}, "a"))
+    monkeypatch.setattr(h.archive, "producer", lambda *a, **k: {"commit": "b"})
+    assert h.main([str(tmp_path), "--low"]) == 0
+    r = json.loads((tmp_path / "halt_low.json").read_text())
+    assert [(x["from"], x["the low"], x["sessions from it"]) for x in r["our own list"]] == [("d095", "d100", -5), ("d110", "d100", 10)] and r["the index as it was"] == []
+    assert r["our own list"][0]["SPY after"] == pytest.approx(spy["d155"] / spy["d095"] - 1) and r["run at commit"] == "a"
+
+
+def test_spys_closes_are_one_series_over_the_windows(monkeypatch, tmp_path):
+    def window(w, outdir):
+        k = list(h.wh.RUNS).index(w)
+        index = pd.DatetimeIndex(pd.bdate_range("2020-01-01", periods=3) + pd.Timedelta(days=7 * k))
+        return {"raw_data": pd.DataFrame({("SPY", "Close"): [1.0 + k, None, 3.0 + k]}, index=index)}
+    monkeypatch.setattr(h.rb, "_prepare", window)
+    s = h.spy_closes(tmp_path)
+    assert len(s) == 2 * len(h.wh.RUNS) and s.iloc[0] == 1.0 and s.index[0] == "2020-01-01" and list(s.index) == sorted(s.index)
 
 
 def test_books_of_two_commits_are_not_read_as_one(out):

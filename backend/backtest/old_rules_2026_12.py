@@ -3,6 +3,7 @@
 
     venv/bin/python -u -m backend.backtest.old_rules_2026_12 OUTDIR --s30 S30DIR [--workers 3]                      # the books, our own list
     venv/bin/python -u -m backend.backtest.old_rules_2026_12 OUTDIR --s30 S30DIR --index INDEXDIR [--workers 3]     # the books, the index as it was
+    venv/bin/python -u -m backend.backtest.old_rules_2026_12 OUTDIR --s30 S30DIR --index INDEXDIR --high [--workers 3]  # the days of a high VIX, which both tables lack
     venv/bin/python -m backend.backtest.old_rules_2026_12 OUTDIR --answers [--db PATH]                              # answers.json, from both books' rows
     venv/bin/python -m backend.backtest.old_rules_2026_12 OUTDIR --s30 S30DIR --index INDEXDIR --read               # old_rules.json
 
@@ -18,7 +19,7 @@ import math
 import sqlite3
 import sys
 import time
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -26,6 +27,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
+from backend.backtest import add_to_held_2026_12 as ah
 from backend.backtest import archive
 from backend.backtest import conditions_2026_12 as co
 from backend.backtest import demo_forms_2026_12 as df
@@ -88,11 +90,11 @@ def arms_of(window: str) -> list[str]:
     return [a for a in ARMS if a != NO_MACRO or window.removeprefix(f"{ht.INDEX}_") in CALENDAR]
 
 
-def _run(outdir: Path, window: str, started: dict, draws: list[int], workers: int, log) -> None:
+def _run(outdir: Path, window: str, started: dict, draws: list[int], workers: int, log, arms: list[str] | None = None, name: str = "rules") -> None:
     from backend.backtest.excluded_sectors_2026_12 import _map
-    rows = list(_map(_job, [(a, n) for a in arms_of(window) for n in draws], workers))
+    rows = list(_map(_job, [(a, n) for a in arms or arms_of(window) for n in draws], workers))
     vix = {d.isoformat(): _SHARED["pre"]["vix_cache"].get(d.isoformat()) for d in _SHARED["pre"]["trading_days"]}
-    (outdir / f"rules_{window}.json").write_text(json.dumps({"producer": started, "books": rows, "vix": vix}))
+    (outdir / f"{name}_{window}.json").write_text(json.dumps({"producer": started, "books": rows, "vix": vix}))
     log(f"{window}: {len(rows)} books")
 
 
@@ -117,6 +119,114 @@ def run_all(outdir: Path, s30: Path, index: Path | None, workers: int, log) -> N
             _SHARED = {"pre": pre, "closed": co.closed_market_days(pre), "window": f"{ht.INDEX}_{w}", "demo": demo, "asked": asked,
                        "start": max(d["date"].min(), pre["trading_days"][0].isoformat())}
             _run(outdir, f"{ht.INDEX}_{w}", started, list(range(1, ht.INDEX_DRAWS + 1)), workers, log)
+
+
+# ── the days of a high VIX ────────────────────────────────────────────────────
+# Both tables were made for books that buy nothing at VIX 30, so they lack those days (seen when the rule's book on the index came out the
+# same without it as with it). The same trades by the same code, for those days alone, laid beside the rest; the order's weights stay.
+
+def turned(vix: dict[str, float], days: list[str]) -> dict[str, float]:
+    """A VIX that lets in what the limit keeps out, and keeps out the rest."""
+    return {d: 0.0 if vix.get(d, 0.0) >= VIX else math.inf for d in days}
+
+
+@contextmanager
+def high_days_alone():
+    """The windows prepared with their VIX turned, for this block."""
+    plain = rb._prepare
+
+    def prepared(w: str, outdir: Path) -> dict:
+        pre = plain(w, outdir)
+        return {**pre, "vix_cache": turned(pre["vix_cache"], [d.isoformat() for d in pre["trading_days"]])}
+    rb._prepare = prepared
+    try:
+        yield
+    finally:
+        rb._prepare = plain
+
+
+def laid_beside(source: Path, target: Path, added: dict[str, pd.DataFrame]) -> None:
+    """`source`'s files in `target`, the tables named in `added` with their new rows; a day in both is refused."""
+    target.mkdir(parents=True, exist_ok=True)
+    for f in source.iterdir():
+        if f.is_file() and f.name not in added and not (target / f.name).exists():
+            (target / f.name).symlink_to(f.resolve())
+    for name, more in added.items():
+        old = pd.read_parquet(source / name)
+        if set(old["date"]) & set(more["date"]):
+            raise ValueError(f"{name}: {len(set(old['date']) & set(more['date']))} of the added days stand in it already")
+        (pd.concat([old, more[list(old.columns)]], ignore_index=True) if len(more) else old).to_parquet(target / name, index=False)
+
+
+def our_trades(w: str, outdir: Path, demo: dict, workers: int) -> pd.DataFrame:
+    """direction_2026_12's table for one window, the days of a high VIX alone."""
+    from backend.backtest import ladder_2026_10 as ld
+    from backend.backtest.excluded_sectors_2026_12 import _map, only_open
+    with high_days_alone():
+        pre = rb._prepare(w, outdir)
+    with only_open(all_open=True):
+        P = ld.panels(pre)
+    ah._SHARED = {"pre": pre, "P": P, "files": {"demo": demo}}
+    d = dr.name_days(pre, P, VIX)
+    cells = list(zip(d["i"], d["j"]))
+    got = {(i, j): rest for part in _map(ah._trade_job, [cells[k:k + dr.CHUNK] for k in range(0, len(cells), dr.CHUNK)], workers) for i, j, *rest in part}
+    d = d.drop(columns=["i", "j"])
+    return d.join(pd.DataFrame([got[c] for c in cells], columns=["pnl", "reason", "hold"], index=d.index))
+
+
+def places(s30: Path, high: set[str]) -> dict[tuple[str, str], float]:
+    """package_2026_12.order_scores with the weights fitted as they were, without the days of a high VIX."""
+    d, _ = dr.table(s30, unfinished=True)
+    new, _ = dr.chosen_scores(d[(d["reason"] != "END") & ~d["date"].isin(high)], d)
+    d = d.assign(new=new).dropna(subset=["new"])
+    return dict(zip(zip(d["ticker"], d["date"]), d.groupby("date")["new"].rank(pct=True).astype(float)))
+
+
+def as_before(new: dict, old: dict, high: set[str], day) -> None:
+    """The control: no other day may have another order than it had."""
+    apart = [k for k in set(old) | {k for k in new if day(k) not in high} if new.get(k) != old.get(k)]
+    if apart:
+        raise RuntimeError(f"{len(apart)} orders of other days changed, the first {min(apart)}")
+
+
+def run_high(outdir: Path, s30: Path, index: Path, workers: int, log) -> None:
+    """The two tables with the days they lack, then demo's form of Saturday and the book without the rule on both lists."""
+    global _SHARED
+    demo, _ = rb.files()
+    started = archive.producer(WHY)
+    ours, theirs = outdir / "s30", outdir / "index"
+    if not (ours / "names_IS.parquet").exists():
+        more = {}
+        for w in wh.RUNS:
+            more[f"names_{w}.parquet"] = our_trades(w, outdir, demo, workers)
+            log(f"{w}: {len(more[f'names_{w}.parquet'])} names and days at a high VIX")
+        laid_beside(s30, ours, more)
+    if not (theirs / "trades_IS.parquet").exists():
+        alone = outdir / "index-high"
+        alone.mkdir(exist_ok=True)
+        for f in ("bars.parquet", "members.csv", "current.csv"):
+            if not (alone / f).exists():
+                (alone / f).symlink_to((index / f).resolve())
+        with high_days_alone():
+            ia.run_all(alone, s30, workers, log)
+        laid_beside(index, theirs, {f"trades_{w}.parquet": pd.read_parquet(alone / f"trades_{w}.parquet") for w in wd.WINDOWS})
+    high = {d for w in wh.RUNS for d, v in json.loads((outdir / f"rules_{w}.json").read_text())["vix"].items() if v is not None and v >= VIX}
+    place = places(ours, high)
+    as_before(place, pk.order_scores(s30), high, lambda k: k[1])
+    for w, (a, b) in wh.RUNS.items():
+        if not (outdir / f"vix_{w}.json").exists():
+            pre = rb._prepare(w, outdir)
+            _SHARED = {"pre": pre, "closed": co.closed_market_days(pre), "window": w, "demo": demo, "place": {k: v for k, v in place.items() if a <= k[1] <= b} or None}
+            _run(outdir, w, started, rb.DRAWS, workers, log, [TODAY, NO_VIX], "vix")
+    d, _ = wd.everybody(ours, theirs)
+    weights = {w: b for w, b in json.loads((s30 / "direction.json").read_text())["B, the score chosen beforehand"]["weights"].items() if w >= "2015"}
+    asked, bars, of = wd.the_days_order(d, weights), pd.read_parquet(index / "bars.parquet"), ia.sectors(index / "current.csv")
+    as_before(asked, wd.the_days_order(wd.everybody(s30, index)[0], weights), high, lambda k: k)
+    for w in wd.WINDOWS:
+        if not (outdir / f"vix_{ht.INDEX}_{w}.json").exists():
+            pre = wd.with_the_others(rb._prepare(w, outdir), bars, of)
+            _SHARED = {"pre": pre, "closed": co.closed_market_days(pre), "window": f"{ht.INDEX}_{w}", "demo": demo, "asked": asked, "start": max(d["date"].min(), pre["trading_days"][0].isoformat())}
+            _run(outdir, f"{ht.INDEX}_{w}", started, list(range(1, ht.INDEX_DRAWS + 1)), workers, log, [TODAY, NO_VIX], "vix")
 
 
 # ── the trades ────────────────────────────────────────────────────────────────
@@ -213,10 +323,10 @@ def asked_again(db: Path) -> dict:
 
 # ── the read ──────────────────────────────────────────────────────────────────
 
-def of_books(runs: dict[str, list[dict]]) -> dict:
+def of_books(runs: dict[str, list[dict]], arms: tuple[str, ...] = tuple(ARMS)) -> dict:
     """Every arm of one list against the book as on Saturday; the macro days only over the windows their calendar covers."""
     out = {}
-    for a in ARMS:
+    for a in arms:
         mine = {w: rows for w, rows in runs.items() if any(r["arm"] == a for r in rows)}
         every = [r for rows in mine.values() for r in rows if r["arm"] == a]
         falls = {w: float(np.mean([rb.figures(r, rb.FALLS)["fall"] for r in rows if r["arm"] == a])) for w, rows in mine.items()}
@@ -229,11 +339,27 @@ def of_books(runs: dict[str, list[dict]]) -> dict:
     return out
 
 
+def the_same_book(before: dict[str, dict], now: dict[str, dict]) -> int:
+    """The other control: demo's form of Saturday on the widened tables is the very book it was, in every window and draw."""
+    n = 0
+    for w, x in now.items():
+        was = {r["draw"]: r["returns"] for r in before[w]["books"] if r["arm"] == TODAY}
+        for r in x["books"]:
+            if r["arm"] == TODAY:
+                n += 1
+                if r["returns"] != was[r["draw"]]:
+                    raise RuntimeError(f"{w}, draw {r['draw']}: the book as on Saturday is another on the widened tables")
+    return n
+
+
 def read(outdir: Path, s30: Path, index: Path) -> dict:
     ours, commit = _stored(outdir, list(wh.RUNS))
     theirs, other = _stored(outdir, [f"{ht.INDEX}_{w}" for w in wd.WINDOWS])
     if commit != other:
         raise ValueError(f"our list was run at {commit}, the index at {other}")
+    ours_high, at = _stored(outdir, list(wh.RUNS), "vix")
+    theirs_high, _ = _stored(outdir, [f"{ht.INDEX}_{w}" for w in wd.WINDOWS], "vix")
+    same = the_same_book(ours, ours_high) + the_same_book(theirs, theirs_high)
     vix = {d: v for x in ours.values() for d, v in x["vix"].items() if v is not None}
     high = {d for d, v in vix.items() if v >= VIX}
     raw = json.loads((s30 / "runs_IS.json").read_text())
@@ -242,18 +368,21 @@ def read(outdir: Path, s30: Path, index: Path) -> dict:
     b, _ = ia.table(index, s30)
     b = b[b["reason"] != "END"].reset_index(drop=True)
     b = b.assign(sector=b["ticker"].map(ia.sectors(index / "current.csv")))
-    out: dict = {"run at commit": commit}
-    for name, d, runs in (("our own list", a, ours), ("the index as it was", b, theirs)):
+    every = {"our own list": dr.table(outdir / "s30")[0], "the index as it was": ia.table(outdir / "index", outdir / "s30")[0].query("reason != 'END'")}
+    out: dict = {"run at commit": commit, "the days of a high VIX at commit": at, "books found the same on the widened tables": same}
+    for name, d, runs, more in (("our own list", a, ours, ours_high), ("the index as it was", b, theirs, theirs_high)):
         sessions = sorted(set(d["date"]))
         covered = {x for x in sessions if x >= wh.RUNS["OOS"][0]}
-        out[name] = {"names and days": len(d), "A. macro days": days_apart(d, macro_days(sorted(covered)), covered), "B. VIX at 30": days_apart(d, high, set(vix)),
-                     "C. the fund's fall": fund_falls(d, moves, raw["sector_etf"]), "D. after a stop": after_a_stop(d, sessions), "books": of_books({w: x["books"] for w, x in runs.items()})}
+        books = of_books({w: x["books"] for w, x in runs.items()})
+        books[NO_VIX] = of_books({w: x["books"] for w, x in more.items()}, (TODAY, NO_VIX))[NO_VIX]
+        out[name] = {"names and days": len(d), "A. macro days": days_apart(d, macro_days(sorted(covered)), covered), "B. VIX at 30": days_apart(every[name], high, set(vix)),
+                     "C. the fund's fall": fund_falls(d, moves, raw["sector_etf"]), "D. after a stop": after_a_stop(d, sessions), "books": books}
     got = json.loads((outdir / "answers.json").read_text())
     return {**out, "E. the second answer": got.get("result", got)}
 
 
-def _stored(outdir: Path, windows: list[str]) -> tuple[dict[str, dict], str]:
-    raw = {w: json.loads((outdir / f"rules_{w}.json").read_text()) for w in windows}
+def _stored(outdir: Path, windows: list[str], name: str = "rules") -> tuple[dict[str, dict], str]:
+    raw = {w: json.loads((outdir / f"{name}_{w}.json").read_text()) for w in windows}
     commits = {x["producer"]["commit"] for x in raw.values()}
     if len(commits) != 1:
         raise ValueError(f"the windows were run on more than one commit: {sorted(commits)}")
@@ -265,13 +394,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("outdir", type=Path)
     ap.add_argument("--s30", type=Path)
     ap.add_argument("--index", type=Path)
+    ap.add_argument("--high", action="store_true", help="the days of a high VIX, which both tables lack, and the VIX rule's books with them")
     ap.add_argument("--answers", action="store_true", help="the second answer, from both books' own rows")
     ap.add_argument("--db", type=Path, default=Path(__file__).resolve().parents[2] / "data" / "apex.db")
     ap.add_argument("--read", action="store_true", help="read what is stored")
     ap.add_argument("--workers", type=int, default=3)
     a = ap.parse_args(argv)
-    if a.read and not (a.s30 and a.index):
-        ap.error("--read needs --s30 and --index")
+    if (a.read or a.high) and not (a.s30 and a.index):
+        ap.error("--read and --high need --s30 and --index")
     if not a.answers and a.s30 is None:
         ap.error("the books need --s30")
     a.outdir.mkdir(parents=True, exist_ok=True)
@@ -285,6 +415,8 @@ def main(argv: list[str] | None = None) -> int:
     elif a.read:
         archive.write(a.outdir / "old_rules.json", read(a.outdir, a.s30, a.index), why=WHY)
         log("old_rules.json written")
+    elif a.high:
+        run_high(a.outdir, a.s30, a.index, a.workers, log)
     else:
         run_all(a.outdir, a.s30, a.index, a.workers, log)
     return 0

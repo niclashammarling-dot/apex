@@ -4,6 +4,7 @@ order, rows 3 and 4; the card of 2026-11-10; Niclas 2026-12-23: "Fortsätt med f
     venv/bin/python -u -m backend.backtest.halt_2026_12 OUTDIR --s30 S30DIR [--workers 3]                     # nine arms, six windows, five draws
     venv/bin/python -u -m backend.backtest.halt_2026_12 OUTDIR --s30 S30DIR --index INDEXDIR [--workers 3]    # the whole index as it was, ten draws
     venv/bin/python -m backend.backtest.halt_2026_12 OUTDIR --read                                            # halt.json
+    venv/bin/python -m backend.backtest.halt_2026_12 OUTDIR --low                                             # halt_low.json: where SPY stood at each halt
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-23-apex-m4-what-the-halt-does-to-demos-new-form-and-how-much-
 is-out-preregistration.md. The halt is demo's and live's own (l0_portfolio): nothing is bought on a day the closed trades stand LEVEL or
@@ -52,6 +53,7 @@ MONTHS = {"3 months": 63, "6 months": 126, "12 months": 252}
 YEARS = {"2001 and 2002": ("2001", "2002"), "2008": ("2008",), "2020": ("2020",), "2022": ("2022",)}
 INDEX_DRAWS = 10
 FEW = 10                                        # a way that rests on fewer halts is told as such
+AROUND = 60                                     # sessions either way in which the market's low is looked for: about a quarter
 TURNS = 200                                     # runs of one book before it is given up as never settling
 INDEX = "index"
 
@@ -268,15 +270,48 @@ def read(outdir: Path) -> dict:
     return {"run at commit": commit, "our own list": of_group(ours), "the index as it was": of_group(index)}
 
 
+# ── where the market stood ────────────────────────────────────────────────────
+# Asked after the read, registered nowhere: every halt seemed to come at the end of a fall.
+
+def spy_closes(outdir: Path) -> pd.Series:
+    """SPY's closes over every window the engine has, by day."""
+    parts = []
+    for w in wh.RUNS:
+        s = rb._prepare(w, outdir)["raw_data"]["SPY"]["Close"].dropna()
+        s.index = pd.DatetimeIndex(s.index).strftime("%Y-%m-%d")
+        parts.append(s)
+    out = pd.concat(parts)
+    return out[~out.index.duplicated()].sort_index()
+
+
+def beside_the_low(runs: dict[str, list[dict]], spy: pd.Series) -> list[dict]:
+    """Each day a halt began (started again after 25 sessions), its distance in sessions from SPY's lowest close within AROUND sessions
+    either way (negative: before it), and SPY's move over the AROUND sessions that followed."""
+    days, out = list(spy.index), []
+    for d in sorted({h["from"] for rows in runs.values() for r in rows if r["arm"] == WAIT for h in r["halts"]}):
+        k = days.index(d)
+        low = spy.iloc[max(0, k - AROUND):k + AROUND + 1].idxmin()
+        out.append({"from": d, "the low": low, "sessions from it": k - days.index(low), "SPY after": float(spy.iloc[min(k + AROUND, len(days) - 1)] / spy.iloc[k] - 1)})
+    return out
+
+
+def low(outdir: Path) -> dict:
+    ours, commit = stored(outdir, list(wh.RUNS))
+    index, _ = stored(outdir, [f"{INDEX}_{w}" for w in wd.WINDOWS])
+    spy = spy_closes(outdir)
+    return {"run at commit": commit, "our own list": beside_the_low(ours, spy), "the index as it was": beside_the_low(index, spy)}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("outdir", type=Path)
     ap.add_argument("--s30", type=Path)
     ap.add_argument("--index", type=Path, help="the whole index as it was in place of our own list")
     ap.add_argument("--read", action="store_true", help="read what is stored")
+    ap.add_argument("--low", action="store_true", help="where the market stood when each halt began")
     ap.add_argument("--workers", type=int, default=3)
     a = ap.parse_args(argv)
-    if not a.read and a.s30 is None:
+    if not (a.read or a.low) and a.s30 is None:
         ap.error("a run needs --s30")
     a.outdir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
@@ -286,6 +321,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.read:
         archive.write(a.outdir / "halt.json", read(a.outdir), why=WHY)
         log("halt.json written")
+    elif a.low:
+        archive.write(a.outdir / "halt_low.json", low(a.outdir), why=WHY)
+        log("halt_low.json written")
     elif a.index:
         run_index(a.outdir, a.s30, a.index, a.workers, log)
     else:

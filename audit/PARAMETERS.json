@@ -3369,6 +3369,13 @@
       "tier": "ops",
       "source": "Pre-registered 2026-12-23: today's rest, the week after it, and the next. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/halt_2026_12.py::AROUND": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Asked after the read of 2026-12-23: about a quarter either way. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
