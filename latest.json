@@ -1,83 +1,34 @@
 {
- "generated_at": "2026-12-22T21:34:36+00:00",
- "host_commit": "865d4b3",
+ "generated_at": "2026-12-23T11:02:16+00:00",
+ "host_commit": "a09ce56",
  "findings": [
   [
-   13,
-   "Undisclosed config change",
-   "WARNING",
-   "data/demo_config.json:\u2014",
-   "l1_eligibility_cooloff_hours: 5 \u2192 4 (in c66e02a0: \"Demo's config: seven keys changed after their test\")"
-  ],
-  [
-   13,
-   "Undisclosed config change",
-   "WARNING",
-   "data/demo_config.json:\u2014",
-   "l2_risk_etf_penalty: 0 \u2192 0.15 (in c66e02a0: \"Demo's config: seven keys changed after their test\")"
-  ],
-  [
-   13,
-   "Undisclosed config change",
-   "WARNING",
-   "data/demo_config.json:\u2014",
-   "l2_risk_max_positions_count: 10 \u2192 14 (in c66e02a0: \"Demo's config: seven keys changed after their test\")"
-  ],
-  [
-   13,
-   "Undisclosed config change",
-   "WARNING",
-   "data/demo_config.json:\u2014",
-   "l2_risk_sector_cap_max: 0.4 \u2192 0.5 (in c66e02a0: \"Demo's config: seven keys changed after their test\")"
-  ],
-  [
-   13,
-   "Undisclosed config change",
-   "WARNING",
-   "data/demo_config.json:\u2014",
-   "l5_positioning_leading_mode: per_ticker_p25 \u2192 pooled_scalar (in c66e02a0: \"Demo's config: seven keys changed after their test\")"
-  ],
-  [
-   13,
-   "Undisclosed config change",
-   "WARNING",
-   "data/demo_config.json:\u2014",
-   "max_position_size: 0.2 \u2192 0.15 (in c66e02a0: \"Demo's config: seven keys changed after their test\")"
-  ],
-  [
-   13,
-   "Undisclosed config change",
-   "WARNING",
-   "data/demo_config.json:\u2014",
-   "stop_loss_pct: 0.07 \u2192 0.08 (in c66e02a0: \"Demo's config: seven keys changed after their test\")"
+   9,
+   "Config value drift",
+   "INFO",
+   "data/*_config.json:\u2014",
+   "config commit without per-value note: 10e617d Four switches for demo's start on 12-28, all of them"
   ],
   [
    113,
    "Shared canon of the three books",
    "INFO",
    "audit/shared_canon.json",
-   "13 shared items read; 822 signals held by both books since 2026-12-15 compared on sector, signal_score, ticker_signal, pre_rotation, earnings_near, days_to_earnings, l1_eligibility_reason: 0 fault(s). Meant to differ: config (7 keys), rules, keys, account_state, real_behaviour"
+   "13 shared items read; 731 signals held by both books since 2026-12-16 compared on sector, signal_score, ticker_signal, pre_rotation, earnings_near, days_to_earnings, l1_eligibility_reason: 0 fault(s). Meant to differ: config (7 keys), rules, keys, account_state, real_behaviour"
   ],
   [
    38,
    "Live entry absence-of-activity",
-   "WARNING",
-   "data/apex.db:live_gate_history",
-   "live: 6 active trading days with no TRADE_EXECUTED (last entry 2026-12-14); avg 12 tickers assessed/day (163 rows); dominant filters by ticker-day: FILTERED_L1_ELIGIBILITY_REGIME 73%, FILTERED_L1_ELIGIBILITY_MARKET_TREND 27%"
-  ],
-  [
-   38,
-   "Live entry absence-of-activity",
-   "WARNING",
-   "data/apex.db:demo_gate_history",
-   "demo: 6 active trading days with no TRADE_EXECUTED (last entry 2026-12-14); avg 12 tickers assessed/day (186 rows); dominant filters by ticker-day: FILTERED_L1_ELIGIBILITY_REGIME 68%, FILTERED_L1_ELIGIBILITY_MARKET_TREND 30%"
-  ],
-  [
-   80,
-   "L5 POSITIONING PCR channel under per-ticker P25 (demo)",
    "INFO",
-   "data/demo_config.json",
-   "read closed: demo's leading mode is pooled_scalar, so no per_ticker_p25 rows arrive. Final numbers: Session coverage since build (cycles written / expected at 20m): 12-15 20/20, 12-16 19/20, 12-17 20/20, 12-18 20/20, 12-21 20/20; trailing-3 mean 100%. baseline (0.85, demo since 2026-05-21): 92/229 PCR passes = 40.2% of ticker-days (rows 234/1049). per_ticker_p25: 37/150 = 24.7% [18.5%, 32.1%] of ticker-days, first evaluation of each day (rows 60/1056). Composition of passes \u2014 blocked-under-0.85 names: 16% of passes vs 21% of evaluations (baseline 0% by construction); open-under-0.85 names: 51% of passes vs 49% of evaluations (baseline 79% of passes)."
+   "data/apex.db:live_gate_history",
+   "live: 6 active trading days with no TRADE_EXECUTED (last entry 2026-12-14); avg 12 tickers assessed/day (163 rows); dominant filters by ticker-day: FILTERED_L1_ELIGIBILITY_REGIME 73%, FILTERED_L1_ELIGIBILITY_MARKET_TREND 27%; closed by rule on fresh data (the regime's allocation as of 2026-12-21; SPY against its average as of 2026-12-21)"
+  ],
+  [
+   38,
+   "Live entry absence-of-activity",
+   "INFO",
+   "data/apex.db:demo_gate_history",
+   "demo: 6 active trading days with no TRADE_EXECUTED (last entry 2026-12-14); avg 12 tickers assessed/day (186 rows); dominant filters by ticker-day: FILTERED_L1_ELIGIBILITY_REGIME 68%, FILTERED_L1_ELIGIBILITY_MARKET_TREND 30%; closed by rule on fresh data (the regime's allocation as of 2026-12-21; SPY against its average as of 2026-12-21)"
   ],
   [
    83,
@@ -85,6 +36,13 @@
    "INFO",
    "data/apex.db:live_gate_history",
    "examined over the last 3 days: live 36 pair(s), 36 from gate_cycles, 0 between stamped row starts, 0 off-phase; demo 38 pair(s), 38 from gate_cycles, 0 between stamped row starts, 0 off-phase"
+  ],
+  [
+   84,
+   "L6 REVIEW judges the position count again",
+   "INFO",
+   "backend/gate/l6_review.py",
+   "since 2026-12-23: live 0 judged, 0 approval(s) name the count; demo 0 judged, 0 approval(s) name the count"
   ],
   [
    87,
@@ -112,7 +70,14 @@
    "L6 REVIEW output after the prompt change",
    "INFO",
    "backend/gate/l6_review.py:SYSTEM_PROMPT",
-   "L6 REVIEW approval 6/6 (100%) ticker-days in the 14 days before 2026-11-02 vs 26/31 (84%) since (first decision of each ticker-day; rows 6/6 (100%) vs 31/36 (86%)); repeated approvals since 2026-11-02: 5 L6 call(s) on 1 ticker-day(s) whose approval execution refused; approvals on rows an earlier rule stopped, not counted (R124 a): 6; median entry notional $1,148 (n=6) vs $834 (n=23). Change: chain names, gate-history stages and the dependency note (lock labels). Small n \u2014 a direction, not a test. Review 2026-12-07 (kept by Niclas 2026-12-07; next read by the sealed criterion, vault 2026-12-07-apex-lock5-read-criterion-sealed): keep, re-evaluate or retire this check."
+   "live: L6 REVIEW approval 12/16 (75%) ticker-days in the 4 weeks before 2026-12-23 vs 0/0 since (first decision of each ticker-day; rows 12/16 (75%) vs 0/0); repeated approvals since 2026-12-23: 0 L6 call(s) on 0 ticker-day(s) whose approval execution refused; approvals on rows an earlier rule stopped, not counted (R124 a): 0; median entry size $791 (n=12) vs none. Change: the position count out of the prompt and the context (R177 a); the share rises by the rejections that rested on it, 4 of 5 since 10-19. In demo also, from its first session without the regime layer, the sentences on the allocation, which does not act there (R225 a). Small n \u2014 a direction, not a test. Review 2027-01-06 (Niclas 2026-12-03, two weeks after its first session): keep, re-evaluate or retire this check."
+  ],
+  [
+   90,
+   "L6 REVIEW output after the prompt change",
+   "INFO",
+   "backend/gate/l6_review.py:SYSTEM_PROMPT",
+   "demo: L6 REVIEW approval 12/19 (63%) ticker-days in the 4 weeks before 2026-12-23 vs 0/0 since (first decision of each ticker-day; rows 12/19 (63%) vs 0/0); repeated approvals since 2026-12-23: 0 L6 call(s) on 0 ticker-day(s) whose approval execution refused; approvals on rows an earlier rule stopped, not counted (R124 a): 0; median entry size $170 (n=12) vs none. Change: the position count out of the prompt and the context (R177 a); the share rises by the rejections that rested on it, 4 of 5 since 10-19. In demo also, from its first session without the regime layer, the sentences on the allocation, which does not act there (R225 a). Small n \u2014 a direction, not a test. Review 2027-01-06 (Niclas 2026-12-03, two weeks after its first session): keep, re-evaluate or retire this check."
   ],
   [
    72,
@@ -154,7 +119,7 @@
    "Gate cycle raised",
    "INFO",
    "data/apex.db:gate_cycles",
-   "78 scheduler cycle(s) since 2026-12-21, 0 raised, 0 unfinished"
+   "39 scheduler cycle(s) since 2026-12-22, 0 raised, 0 unfinished"
   ],
   [
    112,
@@ -162,6 +127,13 @@
    "INFO",
    "data/apex.db",
    "nearest: Healthcare, live 21 / demo 21 closed (bar 30 in both)"
+  ],
+  [
+   55,
+   "IPO sentiment consecutive-zero",
+   "INFO",
+   "data/ipo_sentiment_history.json",
+   "total_ipos=0 for 3 consecutive logged days (2026-12-18, 2026-12-21, 2026-12-22) \u2014 no decision reads it: the term runs at 1 in both books (regime_bayes.IPO_LR_NEUTRAL). Before it is used again: a listing is counted only while its filing is under 30 days old (ADVI, listed 2026-12-09, left the count 2026-12-18); else verify against CHECK 56 (EDGAR S-1 smoke test), and if EDGAR itself is healthy this points to a pipeline regression in backend/regime/ipo_sentiment.py"
   ],
   [
    77,
@@ -224,56 +196,28 @@
    "earnings rule has its date",
    "INFO",
    "data/apex.db:live_gate_history",
-   "1 ticker-days (3 rows) since 2026-12-12: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
+   "1 ticker-days (3 rows) since 2026-12-13: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
   ],
   [
    36,
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:live_gate_history",
-   "live (PCR mode by ticker-day: pooled_scalar 19): 19 ticker-days, 50 rows since 2026-11-22; first evaluation of each day passed: put_call_ratio 12/19 (63%); relative_strength 16/19 (84%); unusual_calls 11/19 (58%); volume_accumulation 11/19 (58%)"
+   "live (PCR mode by ticker-day: pooled_scalar 19): 19 ticker-days, 50 rows since 2026-11-23; first evaluation of each day passed: put_call_ratio 12/19 (63%); relative_strength 16/19 (84%); unusual_calls 11/19 (58%); volume_accumulation 11/19 (58%)"
   ],
   [
    36,
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:demo_gate_history",
-   "demo (PCR mode by ticker-day: per_ticker_p25 25): 25 ticker-days, 117 rows since 2026-11-22; first evaluation of each day passed: put_call_ratio 5/25 (20%); relative_strength 22/25 (88%); unusual_calls 11/25 (44%); volume_accumulation 15/25 (60%). PCR per-ticker P25: gate 5/25 (20%), universe 606/2136 (28%) below the same estimator (lock4_pcr_history)"
-  ],
-  [
-   63,
-   "Healthcare composite dilution monitor",
-   "INFO",
-   "data/apex.db:sector_snapshots",
-   "Healthcare avg_score=0.3523 (at 2026-12-22T20:46:48.241522+00:00) below 0.55, and 0.2999 without ISRG/TMO: the breach does not come from the additions (they move it +0.0524); removing them would not clear it"
-  ],
-  [
-   67,
-   "Industrials composite dilution monitor",
-   "INFO",
-   "data/apex.db:sector_snapshots",
-   "Industrials avg_score=0.4902 (at 2026-12-22T20:46:48.241522+00:00) below 0.53, and 0.4997 without ETN/PWR/TT: the breach does not come from the additions (they move it -0.0095); removing them would not clear it"
-  ],
-  [
-   68,
-   "Defense composite dilution monitor",
-   "INFO",
-   "data/apex.db:sector_snapshots",
-   "Defense avg_score=0.6276 (at 2026-12-22T20:46:48.241522+00:00) below 0.65, and 0.6075 without AXON/HWM: the breach does not come from the additions (they move it +0.0201); removing them would not clear it"
-  ],
-  [
-   69,
-   "Technology composite dilution monitor",
-   "INFO",
-   "data/apex.db:sector_snapshots",
-   "Technology avg_score=0.4290 (at 2026-12-22T20:46:48.241522+00:00) below 0.51, and 0.4034 without ANET: the breach does not come from the additions (they move it +0.0256); removing them would not clear it"
+   "demo (PCR mode by ticker-day: per_ticker_p25 25): 25 ticker-days, 117 rows since 2026-11-23; first evaluation of each day passed: put_call_ratio 5/25 (20%); relative_strength 22/25 (88%); unusual_calls 11/25 (44%); volume_accumulation 15/25 (60%). PCR per-ticker P25: gate 5/25 (20%), universe 606/2136 (28%) below the same estimator (lock4_pcr_history)"
   ],
   [
    103,
    "Register forward dates point to INDEX",
    "INFO",
    "audit/QUESTIONS.md",
-   "1 register line(s) with a forward date in 344 lines; 0 date(s) without their INDEX tag"
+   "1 register line(s) with a forward date in 347 lines; 0 date(s) without their INDEX tag"
   ],
   [
    1,
@@ -287,7 +231,7 @@
    "Exception-catch coverage in tests",
    "INFO",
    "tests/",
-   "305 test file(s) read, 0 unasserted persistence test(s)"
+   "316 test file(s) read, 0 unasserted persistence test(s)"
   ],
   [
    8,
@@ -308,7 +252,7 @@
    "Import path integrity",
    "INFO",
    "backend/",
-   "144 file(s) read"
+   "150 file(s) read"
   ],
   [
    104,
@@ -336,46 +280,77 @@
    "Handled exceptions against their register",
    "INFO",
    "exception_census",
-   "214 expected handled exception(s) since 2026-12-16 across 5 registered site(s)"
-  ],
-  [
-   109,
-   "Money-path rule census against stated reasons",
-   "INFO",
-   "audit/rule_census_reasons.json",
-   "live L1_ELIGIBILITY_MARKET_TREND now fires (298, last 2026-12-22): remove its reason row"
+   "224 expected handled exception(s) since 2026-12-17 across 5 registered site(s)"
   ],
   [
    109,
    "Money-path rule census against stated reasons",
    "INFO",
    "live_gate_history",
-   "go-live line, live: 25 of 37 rules and exits measured firing; 12 stand on a stated reason or a WARNING above"
+   "live L3_SCORE_THRESHOLD was placed 2026-12-23, after the book's latest row: judged after its first session"
+  ],
+  [
+   109,
+   "Money-path rule census against stated reasons",
+   "INFO",
+   "live_gate_history",
+   "go-live line, live: 24 of 37 rules and exits measured firing; 13 stand on a stated reason or a WARNING above"
   ],
   [
    109,
    "Money-path rule census against stated reasons",
    "INFO",
    "demo_gate_history",
-   "go-live line, demo: 23 of 33 rules and exits measured firing; 10 stand on a stated reason or a WARNING above"
+   "demo L3_SCORE_THRESHOLD was placed 2026-12-23, after the book's latest row: judged after its first session"
+  ],
+  [
+   109,
+   "Money-path rule census against stated reasons",
+   "INFO",
+   "demo_gate_history",
+   "go-live line, demo: 22 of 33 rules and exits measured firing; 11 stand on a stated reason or a WARNING above"
   ],
   [
    110,
    "Module length past the split limit",
-   "WARNING",
-   "audit/checks_gate.py",
-   "2965 lines (limit 2500); no split proposal yet: write one naming the module boundary, its size and the importers it moves"
-  ],
-  [
-   110,
-   "Module length past the split limit",
-   "WARNING",
+   "INFO",
    "backend/db.py",
-   "3161 lines (limit 2500); split proposal exists (vault raw/notes/2026-11/2026-11-10-apex-db-split-proposal-scope.md); build its next step: phase 1: init_db and its migrations to backend/db_schema.py, S"
+   "3181 lines (limit 2000); split proposal exists (R228 a, vault raw/notes/2026-12/2026-12-23-apex-module-splits-the-argument.md); build its next step: the schema to backend/db_schema.py, then the gate's history to backend/db_gate.py, by 2026-12-30"
   ]
  ],
  "skipped": [],
- "idle": [],
+ "idle": [
+  [
+   80,
+   "L5 POSITIONING PCR channel under per-ticker P25 (demo)",
+   "data/demo_config.json",
+   "read closed: demo's leading mode is pooled_scalar, so no per_ticker_p25 rows arrive. Final numbers: Session coverage since build (cycles written / expected at 20m): 12-16 19/20, 12-17 20/20, 12-18 20/20, 12-21 20/20, 12-22 20/20; trailing-3 mean 100%. baseline (0.85, demo since 2026-05-21): 92/229 PCR passes = 40.2% of ticker-days (rows 234/1049). per_ticker_p25: 37/150 = 24.7% [18.5%, 32.1%] of ticker-days, first evaluation of each day (rows 60/1056). Composition of passes \u2014 blocked-under-0.85 names: 16% of passes vs 21% of evaluations (baseline 0% by construction); open-under-0.85 names: 51% of passes vs 49% of evaluations (baseline 79% of passes)."
+  ],
+  [
+   97,
+   "Demo exit checks kept up",
+   "audit/checks_gate.py",
+   "too early in the session for the exit-check horizon"
+  ],
+  [
+   63,
+   "Healthcare composite dilution monitor",
+   "data/apex.db:sector_snapshots",
+   "Healthcare avg_score=0.3664 (at 2026-12-22T21:40:41.999763+00:00) below 0.55, and 0.3085 without ISRG/TMO: the breach does not come from the additions (they move it +0.0579); removing them would not clear it"
+  ],
+  [
+   67,
+   "Industrials composite dilution monitor",
+   "data/apex.db:sector_snapshots",
+   "Industrials avg_score=0.5199 (at 2026-12-22T21:40:41.999763+00:00) below 0.53, and 0.5242 without ETN/PWR/TT: the breach does not come from the additions (they move it -0.0043); removing them would not clear it"
+  ],
+  [
+   69,
+   "Technology composite dilution monitor",
+   "data/apex.db:sector_snapshots",
+   "Technology avg_score=0.4593 (at 2026-12-22T21:40:41.999763+00:00) below 0.51, and 0.4344 without ANET: the breach does not come from the additions (they move it +0.0249); removing them would not clear it"
+  ]
+ ],
  "evaluated": [
   1,
   2,
@@ -482,7 +457,7 @@
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok as niclas.hammarling@gmail.com via smtp.gmail.com",
-  "checked_at": "2026-12-22T21:34:37+00:00"
+  "checked_at": "2026-12-23T11:02:17+00:00"
  },
- "run": "evening"
+ "run": "midday"
 }
