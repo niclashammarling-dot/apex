@@ -166,8 +166,14 @@ def test_without_an_added_name_there_is_no_week_to_judge(world):
     assert (w["asked"], w["share"], w["may grow"]) == (0, None, False)
 
 
-def test_the_command_reads_both_out(world, capsys):
+def test_the_command_reads_both_out(world, capsys, monkeypatch):
     from scripts import price_sources as ps
+
+    class NextDay(datetime):                                                                  # three weeks back from now are read: the poll below must not age out of them
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 1, 5, 15, tzinfo=tz)
+    monkeypatch.setattr(two_sources, "datetime", NextDay)
     assert ps.beside_since(None) == 1 and "no poll laid side by side yet" in capsys.readouterr().out
     _poll(datetime(2027, 1, 4, 15, tzinfo=UTC), added=78, added_scored=78)
     assert ps.main(["beside", "--since", "2027-01-04"]) == 0
