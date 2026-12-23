@@ -3227,6 +3227,78 @@
       "tier": "ops",
       "source": "R233 a (sealed and ruled 2026-12-23): each step only if fewer than one price request in a hundred failed the week before.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/halt_2026_12.py::ACCOUNT": {
+      "value": 10000.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "R234 a: demo's starting balance from 2026-12-26, and live's. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/halt_2026_12.py::DEMOS": {
+      "value": 0.16,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "R225 a: demo's halt from 2026-12-26. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/halt_2026_12.py::MIDDLE": {
+      "value": 0.1,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Niclas 2026-12-22: the level to read against in the general case is about 10 %. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/halt_2026_12.py::SESSIONS": {
+      "value": 25,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The card of 2026-11-10: the time stop's length, so every position held at the halt has closed. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/halt_2026_12.py::LEVELS": {
+      "value": [
+        0.06,
+        0.1,
+        0.16,
+        0.2
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Live's halt, the general case, demo's halt and one beyond; pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/halt_2026_12.py::MONTHS": {
+      "value": {
+        "3 months": 63,
+        "6 months": 126,
+        "12 months": 252
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "real_book_2026_12's PERIODS. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/halt_2026_12.py::INDEX_DRAWS": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "As the index's whole books of 2026-12-23 (S35, S37). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/halt_2026_12.py::FEW": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: an answer that rests on fewer halts is told as such. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/halt_2026_12.py::TURNS": {
+      "value": 200,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "More runs than a window has sessions of change: a book that has not settled by then is a fault. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }

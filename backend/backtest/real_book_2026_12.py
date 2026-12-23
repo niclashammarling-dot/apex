@@ -106,11 +106,13 @@ def closed_fall(trades: list[dict], start: float) -> float:
 
 
 def one_run(pre: dict, closed: set[str], cfg: dict, arm: tuple[bool, bool, str], chance: float, draw: int, start: str | None = None,
-            weekly: bool = False, end: str | None = None, begin: float = 10_000.0, add: str | None = None, engine: dict | None = None) -> dict:
+            weekly: bool = False, end: str | None = None, begin: float = 10_000.0, add: str | None = None, engine: dict | None = None,
+            scale: dict[str, float] | None = None) -> dict:
     """One whole book: demo's or live's file, the arm's layers, its candidates turned away; the lock sells as the real prices show.
     `start` and `end`: the book opens empty at the one and is read to the other, both within the window. `begin`: the account's
     dollars, which decide how soon the engine's smallest order (50 dollars, demo's own) refuses the next position. `add`: a held
-    name that is a candidate again is bought once more ("up", "down"; S23). `engine`: keywords of engine_fast.run beside the file's."""
+    name that is a candidate again is bought once more ("up", "down"; S23). `engine`: keywords of engine_fast.run beside the file's.
+    `scale`: a day's share of a position on top of the arm's own (0: nothing is bought; halt_2026_12)."""
     from contextlib import nullcontext
 
     from backend.backtest import profit_metrics as pm
@@ -120,6 +122,8 @@ def one_run(pre: dict, closed: set[str], cfg: dict, arm: tuple[bool, bool, str],
     regime, lock, way = arm
     days = [d.isoformat() for d in pre["trading_days"] if (start is None or d.isoformat() >= start) and (end is None or d.isoformat() <= end)]
     vix, share = by_day(way, days, closed, pre["vix_cache"])
+    if scale is not None:
+        share = {d: (share or {}).get(d, 1.0) * scale[d] for d in days}
     with size_cap(cfg["max_position_size"]), turns_away(chance, draw, weekly), sells_the_same_day() if lock else nullcontext():
         res = run(days[0], days[-1], initial_balance=begin, precomputed={**pre, "vix_cache": vix}, exposure_factor=share,
                   add_to_held=add, **co.book_kwargs(cfg, regime, lock), **({"peak_haircut": POLLED_PEAK_GAP} if lock else {}), **(engine or {}))
@@ -130,7 +134,7 @@ def one_run(pre: dict, closed: set[str], cfg: dict, arm: tuple[bool, bool, str],
     return {"days": days, "returns": [round(float(x), 7) for x in r], "book": book, "trades": len(log), "limit": cfg["l2_risk_max_positions_count"],
             "closed_fall": closed_fall(log, begin), "log": [(t["entry_date"], t["sector"], t["pnl_pct"], t["days_held"]) for t in log],
             "exits": [(t["entry_date"], t["exit_date"], t["exit_reason"]) for t in log],
-            "names": [(t["ticker"], t["entry_price"], t["amount"]) for t in log]}
+            "names": [(t["ticker"], t["entry_price"], t["amount"]) for t in log], "pnl": [t["pnl"] for t in log]}
 
 
 # ── the chance ────────────────────────────────────────────────────────────────
