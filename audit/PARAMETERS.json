@@ -3811,6 +3811,197 @@
       "tier": "ops",
       "source": "The same note: the worst window at most two points deeper. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/market_fear_2026_12.py::PAUSE": {
+      "value": 0.3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: seconds between two questions to the exchange's public files. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::FALL": {
+      "value": 0.15,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: SPY from high to low, what counts as a fall. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::LATE": {
+      "value": 0.08,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: under the high when a fall is seen surely but late. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::WITHIN": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: sessions either way in which SPY's low is looked for, M4's. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::LEVELS": {
+      "value": [
+        0.16,
+        0.1
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: demo's halt, and the general level he named. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::WEEK": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: sessions before purchases go on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::MONTHS": {
+      "value": 25,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: M4's wait. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::TURNED": {
+      "value": 0.03,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: SPY over its lowest close since the halt. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::CALMER": {
+      "value": 0.2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: VIX under its highest since the halt. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::ONE_IN": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: sign 1, one name in three. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::AVERAGE": {
+      "value": 50,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: sign 1, closes. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::TOGETHER": {
+      "value": 21,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: signs 2 and 3, sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::OWN_YEARS": {
+      "value": 756,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: sign 2, three years of sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::SECTORS": {
+      "value": 0.9,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: sign 3, the share of the funds. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::NEW_LOW": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: sign 4, sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::SMOOTH": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: signs 4, 6 and 7, sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: signs 6 and 7, their own last year. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::HIGHEST": {
+      "value": 0.8,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: where the highest fifth begins. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::FUNDS": {
+      "value": 8,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: the fewest sector funds a sign is read on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::NAMES": {
+      "value": 30,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: the fewest names a sign is read on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::MOST": {
+      "value": 0.5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: at least half of the signs known. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::LOOKS_B": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: the new ways to start again. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::LOOKS_C": {
+      "value": 8,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: the seven signs and most of them. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::LOOKS_D": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: the two books. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::LIVES_STOP": {
+      "value": 0.08,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: live's stop from 2026-12-26. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/falls_2026_12.py::LIVES_LEVELS": {
+      "value": [
+        0.06,
+        0.08,
+        0.1,
+        0.12,
+        0.16
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md: the levels live is counted at. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
