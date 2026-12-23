@@ -17,7 +17,7 @@ from tests.test_wallet import _clear, _gate_result, _open
 
 KEY = "l1_eligibility_position_open_count"
 NOW = datetime(2026, 12, 29, 16, 0, tzinfo=timezone.utc)                       # 11:00 in New York
-BEFORE = "2026-12-28T16:00:00+00:00"
+BEFORE = (NOW - timedelta(days=1)).isoformat()
 
 
 def _held(ticker="NVDA", price=100.0, ts=BEFORE, tid=7, **kw):
@@ -28,8 +28,8 @@ def _held(ticker="NVDA", price=100.0, ts=BEFORE, tid=7, **kw):
     ("held since yesterday, at a lower price", [_held()], 95.0, 2, {}, True),
     ("at the price that was paid", [_held()], 100.0, 2, {}, True),
     ("over it", [_held()], 100.01, 2, {}, False),
-    ("bought today", [_held(ts="2026-12-29T14:40:00+00:00")], 95.0, 2, {}, False),
-    ("yesterday evening in New York is still yesterday", [_held(ts="2026-12-29T01:30:00+00:00")], 95.0, 2, {}, True),
+    ("bought today", [_held(ts=NOW.replace(hour=14, minute=40).isoformat())], 95.0, 2, {}, False),
+    ("yesterday evening in New York is still yesterday", [_held(ts=NOW.replace(hour=1, minute=30).isoformat())], 95.0, 2, {}, True),
     ("it has had its add", [_held(), _held(tid=9, price=96.0, added_to=7)], 90.0, 2, {7: 1}, False),
     ("its add is sold already", [_held()], 90.0, 2, {7: 1}, False),
     ("another name's add", [_held()], 90.0, 2, {5: 1}, True),
