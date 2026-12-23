@@ -94,6 +94,8 @@ class Rule:
                                       # lies inside its window. tests/test_rule_placements.py fails a move without it.
     split_from: str = ""              # the rule whose stops this one took over by a rename or split (R070): the weekly
                                       # reference sums the two instead of netting
+    counted: str = ""                 # the gate_cycles column that counts its stops per sector, for a rule that stops
+                                      # before any row is written: a reader of rows alone sees a rule that never fires
 
 
 # The rules within each lock (phase 2, ruling B 2026-10-26: stop_code = the lock's code + "_" + rule).
@@ -180,7 +182,7 @@ RULES: tuple[Rule, ...] = (
          "execution phase: gate_runner_live, wallet.execute_trade"),
     # since: phase 4b M6 (R193 a). The rule has stopped no row since 2026-06-11, when the candidate query took its test;
     # from this session its stops are counted there, per sector on the cycle's row, so the funnel's L3 is no longer 0.
-    Rule(3, "threshold", config_keys=("l3_score_threshold_min",), since="2026-12-23",
+    Rule(3, "threshold", config_keys=("l3_score_threshold_min",), since="2026-12-23", counted="l3_score_threshold_refused",
          source="db.get_l3_score_candidates: a fresh, tradable ticker under its sector's bar (l3_score.bar), counted "
                 "per sector on gate_cycles.l3_score_threshold_refused, no row per ticker; one that reaches the chain "
                 "raises (chain.py, ScoreUnderBar)"),

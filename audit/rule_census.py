@@ -11,7 +11,10 @@ measured firing at least once".
 What a firing is:
 - a gate rule: a "fail" verdict under its key in rule_states (live_gate_history / demo_gate_history). That includes
   the penalty rules, which record fail when they apply. A rule's `since` (the session its current placement began)
-  bounds the count, so a moved rule is not credited with its old place.
+  bounds the count, so a moved rule is not credited with its old place. A rule placed after the book's latest row has
+  had no session yet: it is neither fired nor silent (`waits`).
+- a gate rule that stops before any row is written (Rule.counted: the score's bar, in the candidate query since
+  2026-12-23): the tickers its column on gate_cycles counts.
 - an exit: a closed trade with that exit_reason (live_trades / trades).
 
 Real has no gate and books no trades in phase 1, so it is not counted yet. Its book joins when phase 2 writes rows
@@ -19,8 +22,10 @@ Real has no gate and books no trades in phase 1, so it is not counted yet. Its b
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 
+from audit.gate_cycles import GATE_JOB
 from backend.gate import lock_codes as lc
 
 GATE_TABLE = {"live": "live_gate_history", "demo": "demo_gate_history"}
@@ -36,17 +41,30 @@ def rules_for(book: str) -> list[lc.Rule]:
     return [r for r in lc.RULES if book in r.books and not r.history_only]
 
 
+def _counted(conn: sqlite3.Connection, book: str, column: str, since: str) -> tuple[int, str | None]:
+    """A counted rule's stops on the book's cycles, and the last date one was counted. A database the serving process
+    has not yet opened with the new code lacks the column: nothing is counted there."""
+    if column not in {r[1] for r in conn.execute("PRAGMA table_info(gate_cycles)")}:
+        return 0, None
+    rows = conn.execute(f"SELECT substr(started_at, 1, 10), {column} FROM gate_cycles WHERE job = ? AND {column} IS NOT NULL "
+                        "AND started_at >= ?", (GATE_JOB[GATE_TABLE[book]], since)).fetchall()
+    stops = [(day, sum(json.loads(n).values())) for day, n in rows]
+    return sum(n for _, n in stops), max((day for day, n in stops if n), default=None)
+
+
 def gate_firings(conn: sqlite3.Connection, book: str) -> dict[str, dict]:
-    """{rule_key: {"fails": n, "last": date or None, "since": rule.since}} for the book's rules."""
+    """{rule_key: {"fails": n, "last": date or None, "since": rule.since, "waits": no session since it was placed}} for
+    the book's rules."""
     table = GATE_TABLE[book]
+    latest = conn.execute(f"SELECT MAX(substr(timestamp, 1, 10)) FROM {table}").fetchone()[0]
     out = {}
     for r in rules_for(book):
         key = lc.rule_key(r.owner, r.name)
-        row = conn.execute(
+        fails, last = _counted(conn, book, r.counted, r.since) if r.counted else conn.execute(
             f"SELECT COUNT(*), MAX(substr(timestamp, 1, 10)) FROM {table} "
             f"WHERE rule_states IS NOT NULL AND json_extract(rule_states, '$.' || ?) = 'fail' AND timestamp >= ?",
             (key, r.since or "")).fetchone()
-        out[key] = {"fails": row[0], "last": row[1], "since": r.since}
+        out[key] = {"fails": fails, "last": last, "since": r.since, "waits": bool(latest and r.since > latest)}
     return out
 
 

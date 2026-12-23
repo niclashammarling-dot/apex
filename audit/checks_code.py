@@ -1676,8 +1676,9 @@ def check109(db_path: Path | None = None, reasons: Path | None = None) -> None:
     exit's closed trades. Four sessions found a rule dead or firing through an undesigned path by a one-off question.
       WARNING  a rule or required exit that never fired with no row in audit/rule_census_reasons.json; the register or
                the database unreadable (did not evaluate).
-      INFO     a reason row for a rule that now fires (remove it); per book, the go-live line: rules and exits
-               measured firing against the total, the rest standing on a stated reason.
+      INFO     a reason row for a rule that now fires (remove it); a rule placed after the book's latest row, which no
+               session has tried yet; per book, the go-live line: rules and exits measured firing against the total,
+               the rest standing on a stated reason.
     Arguments for tests.
     """
     import json
@@ -1710,7 +1711,10 @@ def check109(db_path: Path | None = None, reasons: Path | None = None) -> None:
         fired = [k for k, v in required.items() if v["fails"] > 0]
         for key, v in required.items():
             row = stated.get(f"{book}:{key}")
-            if v["fails"] == 0 and row is None:
+            if v.get("waits"):
+                flag(109, name, "INFO", rcen.GATE_TABLE[book],
+                     f"{book} {key} was placed {v['since']}, after the book's latest row: judged after its first session")
+            elif v["fails"] == 0 and row is None:
                 flag(109, name, "WARNING", rcen.GATE_TABLE[book] if not key.startswith("EXIT_") else rcen.TRADE_TABLE[book],
                      f"{book} {key} has never fired{' since ' + v['since'] if v.get('since') else ''} and no reason is "
                      f"stated: read why at the code and the data, and state it in audit/rule_census_reasons.json, or fix "

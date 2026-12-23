@@ -1445,8 +1445,9 @@ def l3_refused(table: str, since: str | None = None, until: str | None = None) -
         where, params = where + " AND started_at < ?", [*params, until]
     conn = get_db()
     try:
-        rows = conn.execute(f"SELECT started_at, l3_score_threshold_refused FROM gate_cycles WHERE {where} "
-                            "ORDER BY started_at", params).fetchall()
+        # By id, the order they ran in: this machine's clock steps back a second now and then (measured 2026-12-23).
+        rows = conn.execute(f"SELECT started_at, l3_score_threshold_refused FROM gate_cycles WHERE {where} ORDER BY id",
+                            params).fetchall()
     finally:
         conn.close()
     sectors: dict[str, int] = {}

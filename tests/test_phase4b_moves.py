@@ -227,6 +227,18 @@ def test_m6_the_count_is_stored_and_a_cycle_that_never_asked_stores_nothing(fres
     assert db.l3_refused("live_gate_history")["cycles"] == 0 and db.l3_refused("demo_gate_history", since="2099")["first"] is None
 
 
+def test_m6_the_newest_cycle_is_the_one_that_ran_last_whatever_the_clock_said(fresh):
+    """2026-12-23: the machine's clock stepped back about a second between two cycles in 2 of 60 tries, and the newest
+    count was read as the older one's."""
+    run_recorded("run_gate", "scheduler", lambda cycle: record_refused(cycle, [{"ticker": "EB", "sector": "Energy"}]) or [])
+    run_recorded("run_gate", "scheduler", lambda cycle: record_refused(cycle, [{"ticker": "TC", "sector": "Technology"}]) or [])
+    with closing(db.get_db()) as conn:
+        conn.execute("UPDATE gate_cycles SET started_at = '2026-12-23T14:00:01' WHERE id = 1")
+        conn.execute("UPDATE gate_cycles SET started_at = '2026-12-23T14:00:00' WHERE id = 2")
+        conn.commit()
+    assert db.l3_refused("demo_gate_history")["last"] == {"Technology": 1}
+
+
 def test_m6_the_funnel_and_the_mail_read_the_count(fresh):
     from backend import weekly_report as wr
     _row("XOM", "FILTERED_L1_ELIGIBILITY_REGIME", minutes_ago=10)
