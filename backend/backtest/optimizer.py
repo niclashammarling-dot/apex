@@ -279,8 +279,13 @@ NOISE_FLOOR = {
     "kept_sigma": 2.9,
     "discarded": [0] * 20,
     "roster": {"n_tickers": 103, "hash": "6fa09571"},   # scripts/noise_floor_runs.py roster(); not in the key
-    "objective_hash": "544c137f",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14, 2026-12-15 x2, 2026-12-20 (below)
+    "objective_hash": "7e07714e",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14, 2026-12-15 x2, 2026-12-20, 2026-12-23 (below)
 }
+# Re-keyed 2026-12-23 without a re-measurement (544c137f -> 7e07714e): engine_fast gained S23's add_to_held, None by default
+# (PRODUCTION_GAP row 44), and counts its places in names instead of trades, which are the same number while no name is held
+# twice. The optimizer never sets it. Measured: 35 synthetic runs (five price draws; defaults, the golden's arguments, two and
+# three places, no loss cap, the regime layer, the drawdown halt), 1,507 trades, on the parent engine (b328441) and this one:
+# final balance, trade log and equity curve byte-identical in all 35.
 # Re-keyed 2026-12-20 without a re-measurement (b395fa1a -> 544c137f): engine_fast gained L0's M4 drawdown halt behind
 # l0_portfolio_halt_m4_drawdown=None (Niclas 2026-12-20, PRODUCTION_GAP row 33). The optimizer never sets it, so the
 # branch never runs; two float additions on a realised-equity tally decide nothing. Measured: three synthetic runs

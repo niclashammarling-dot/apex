@@ -258,7 +258,7 @@ def test_check21_fires_on_a_missing_or_wild_overflow_step(run):
 def test_check37_fires_when_starting_balance_becomes_promotable(run):
     lc = "backend/live_config.py"
     assert run("checks_config", 37, [lc]) == []
-    out = run("checks_config", 37, [lc], {lc: [('_PROMOTE_EXCLUDE = {"starting_balance"}', '_PROMOTE_EXCLUDE = {"x"}')]})
+    out = run("checks_config", 37, [lc], {lc: [('_PROMOTE_EXCLUDE = {"starting_balance", ', '_PROMOTE_EXCLUDE = {"x", ')]})
     assert [s for s, _, _ in out] == ["CRITICAL"] and "starting_balance" in out[0][2], out
 
 

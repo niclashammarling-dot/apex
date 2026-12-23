@@ -154,7 +154,7 @@ Every `.py` script in `audit/` must be explicitly called somewhere in these inst
 Account-size-specific config keys must not appear in the promotable set.
 - Run `python3 -c "from backend.maintenance import check_promote_exclusions; r = check_promote_exclusions(); print(r)"`.
 - Flag any non-empty result as CRITICAL — a leaked key means the next Promote will overwrite live account-specific constants with demo-scale values, silently corrupting sector exposure calculations or daily loss limits.
-- Specifically: `starting_balance` (sector exposure denominator; demo=$2k, live=$100k) and `l0_portfolio_loss_cap_max` (absolute dollars; demo=$100 → near-zero daily limit on $100k account) must be in `_PROMOTE_EXCLUDE` and absent from `demo_thresholds()`.
+- Specifically: `starting_balance` (sector exposure denominator; each account's own) must be in `_PROMOTE_EXCLUDE` and absent from `demo_thresholds()`. `l0_portfolio_loss_cap_max` left both config files 2026-11-21 (R111 a). The three switches demo starts on by itself (`l1_eligibility_regime_on`, `l1_eligibility_market_trend_size`, `sectors_opened`, 2026-12-23) stand there too: live follows by its own ruling, never by the button.
 
 ### CHECK 38 — Live entry absence-of-activity
 
