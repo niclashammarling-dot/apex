@@ -2526,6 +2526,78 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-11/2026-11-10-apex-s23-add-to-held-card.md § Made exact 2026-12-23: trades a worker takes at a time. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/direction_2026_12.py::YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md: sessions a name needs behind it, a year. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/direction_2026_12.py::VOL_DAYS": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md: sessions the volatility is taken over (cell B). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/direction_2026_12.py::HOLD": {
+      "value": 25,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md: sessions a trade can last (demo's max_hold_days): the weights' last days are left out by as many. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/direction_2026_12.py::FIFTH": {
+      "value": 0.2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md: the outer fifths of a day's names (cell A), as cell F of 2026-12-22. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/direction_2026_12.py::DAY_NAMES": {
+      "value": 40,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md: names a day needs before it is read. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/direction_2026_12.py::AHEAD": {
+      "value": [
+        10,
+        25,
+        63
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md: sessions of plain return beside the trade (cell A). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/direction_2026_12.py::SIGN_OF_FIVE": {
+      "value": 4,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md: windows of five with the sign (cell B). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/direction_2026_12.py::BARS": {
+      "value": {
+        "bar 0.60": 0.6,
+        "bar 0.50": 0.5,
+        "bar 0.40": 0.4,
+        "no bar": 0.0
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md: the score's bar in the whole book (cell C). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/direction_2026_12.py::CHUNK": {
+      "value": 1500,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md: trades a worker takes at a time. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }

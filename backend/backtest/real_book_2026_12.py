@@ -106,11 +106,11 @@ def closed_fall(trades: list[dict], start: float) -> float:
 
 
 def one_run(pre: dict, closed: set[str], cfg: dict, arm: tuple[bool, bool, str], chance: float, draw: int, start: str | None = None,
-            weekly: bool = False, end: str | None = None, begin: float = 10_000.0, add: str | None = None) -> dict:
+            weekly: bool = False, end: str | None = None, begin: float = 10_000.0, add: str | None = None, engine: dict | None = None) -> dict:
     """One whole book: demo's or live's file, the arm's layers, its candidates turned away; the lock sells as the real prices show.
     `start` and `end`: the book opens empty at the one and is read to the other, both within the window. `begin`: the account's
     dollars, which decide how soon the engine's smallest order (50 dollars, demo's own) refuses the next position. `add`: a held
-    name that is a candidate again is bought once more ("up", "down"; S23)."""
+    name that is a candidate again is bought once more ("up", "down"; S23). `engine`: keywords of engine_fast.run beside the file's."""
     from contextlib import nullcontext
 
     from backend.backtest import profit_metrics as pm
@@ -122,7 +122,7 @@ def one_run(pre: dict, closed: set[str], cfg: dict, arm: tuple[bool, bool, str],
     vix, share = by_day(way, days, closed, pre["vix_cache"])
     with size_cap(cfg["max_position_size"]), turns_away(chance, draw, weekly), sells_the_same_day() if lock else nullcontext():
         res = run(days[0], days[-1], initial_balance=begin, precomputed={**pre, "vix_cache": vix}, exposure_factor=share,
-                  add_to_held=add, **co.book_kwargs(cfg, regime, lock), **({"peak_haircut": POLLED_PEAK_GAP} if lock else {}))
+                  add_to_held=add, **co.book_kwargs(cfg, regime, lock), **({"peak_haircut": POLLED_PEAK_GAP} if lock else {}), **(engine or {}))
     log = res["trade_log"]
     curve = pd.Series({p["date"]: p["balance"] for p in res["equity_curve"]}).groupby(level=0).last().reindex(days).ffill()
     book = held(log, days, curve)
