@@ -2888,6 +2888,20 @@
       "sample": "six windows 2000-2026, five draws of a book calibrated to live's positions",
       "engine": "engine_fast through real_book_2026_12",
       "source": "S23 (Niclas 2026-12-23: \"Troligt är värt att agera på. Sedan testa vidare för att bekräfta\"; vault raw/notes/2026-11/2026-11-10-apex-s23-add-to-held-card.md § Result): the open trades a name may hold. 1 is the book as it was; live refuses another value at its writer: one bracket a name rests at the broker."
+    },
+    "backend/backtest/price_group_2026_12.py::CLOSES": {
+      "value": 8,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Derived: the closes gate/l5_positioning._check_relative_strength asks for (period=\"8d\"); tests/test_price_group_2026_12.py holds the two together. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/price_group_2026_12.py::FIRST": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The runner's workers, gate_runner._MAX_WORKERS: one round of questions in a book without a bar. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
