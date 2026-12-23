@@ -2847,6 +2847,13 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md: names a sector needs on a day. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/entries_2026_12.py::EVERY": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md family E: every third name of the roster in alphabetical order, since a page of bars holds nineteen sessions of one name. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }

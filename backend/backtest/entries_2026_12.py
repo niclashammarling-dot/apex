@@ -53,6 +53,7 @@ RESTS = 3                                                   # sessions an order 
 OPEN = "the next open"
 HOURS = ["10:00", "11:00", "12:00", "13:30", "15:00"]
 CLOSE = "the close"
+EVERY = 3                                                   # family E's names: the roster in the alphabet's order, each third
 CHUNK = 1500
 ENTRIES = (pk.BAR, pk.ORDER, pk.ADD)                         # S29's three entry parts, "all but exits" there
 FILTER, FALLEN, ON_TOP = "with the sector filter", "the fallen winner first", "the entries, the fallen winner first"
@@ -142,8 +143,8 @@ def run_trades(outdir: Path, s30: Path, workers: int, log) -> None:
 # ── family E: the hour ────────────────────────────────────────────────────────
 
 def page(symbol: str, token: str | None, headers: dict, pace: lp.Pace) -> dict:
-    """One page of a name's half-hour bars since 2016 (Alpaca, read only). One name a call: a call for many names gives a tenth of the
-    bars (measured 2026-12-23: 983 calls for one year of the roster)."""
+    """One page of a name's half-hour bars since 2016 (Alpaca, read only). A page holds the minutes of about nineteen sessions whatever
+    the bar's length or the number of names (measured 2026-12-23), which is why family E reads every EVERY-th name."""
     q = {"timeframe": "30Min", "start": lp.FIRST, "limit": 10000, "adjustment": "all", "feed": "sip"}
     if token:
         q["page_token"] = token
@@ -198,8 +199,8 @@ def run_fetch(outdir: Path, s30: Path, threads: int, log, get=page) -> None:
         pd.DataFrame(rows, columns=["ticker", "date", *HOURS, CLOSE]).to_parquet(path, index=False)
         return name, len(rows)
     with ThreadPoolExecutor(threads) as pool:
-        for n, (name, days) in enumerate(pool.map(one, sorted(raw["ticker_sector"])), 1):
-            if n % 20 == 0 or not days:
+        for n, (name, days) in enumerate(pool.map(one, sorted(raw["ticker_sector"])[::EVERY]), 1):
+            if n % 5 == 0 or not days:
                 log(f"{n} names; {name}: {days} days")
 
 

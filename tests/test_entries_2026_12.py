@@ -87,7 +87,7 @@ def test_the_hour_is_read_against_the_day_s_mean_and_a_day_with_a_hole_is_left_o
 
 def test_the_fetch_reads_every_page_of_a_name_and_nothing_twice(tmp_path, monkeypatch):
     import json
-    (tmp_path / "runs_IS.json").write_text(json.dumps({"ticker_sector": {"BRK-B": "Financials", "NEW": "Technology"}}))
+    (tmp_path / "runs_IS.json").write_text(json.dumps({"ticker_sector": {"BRK-B": "Financials", "CAT": "Industrials", "DIS": "Communication", "NEW": "Technology"}}))
     monkeypatch.setattr(en.archive, "producer", lambda why: {"commit": "x"})
     monkeypatch.setattr(en.lp, "_keys", dict)
     half, asked = [f"{h:02d}:{m:02d}" for h in range(9, 16) for m in (0, 30)][1:], []
