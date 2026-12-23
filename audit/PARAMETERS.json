@@ -4274,6 +4274,34 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s6-quality-does-a-sound-company-make-a-better-trade-preregistration.md: seconds between two questions to the SEC. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/short_books_2026_12.py::FULL": {
+      "value": 0.15,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md § Part 2: demo's position. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/short_books_2026_12.py::SMALLER": {
+      "value": 0.09,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md § Part 2: three fifths of it. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/short_books_2026_12.py::LOOKS": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md § Part 2: the three arms. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/short_books_2026_12.py::DEEPER": {
+      "value": 0.02,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md § Part 2: the worst window at most two points deeper. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
