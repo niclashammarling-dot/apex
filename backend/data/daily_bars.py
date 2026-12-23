@@ -17,6 +17,7 @@ import time
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
+from functools import partial
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
@@ -29,6 +30,7 @@ DELAY = timedelta(minutes=16)               # the free plan refuses a question t
 OPENS, OVER = clock(9, 30), clock(16, 16)   # New York: a session has a bar from the first, and its whole bar may be asked for from the second
 BACK = timedelta(days=10)                   # how far before the first lacking session a question begins, to a session both sources hold
 RETRY_S = 600                               # after a failed question, how long before the next one
+TIMEOUT = [5, 20]                           # seconds to reach Alpaca, and to wait for its next byte
 
 _lock = threading.Lock()                    # L5 reads several names at once
 _kept: dict = {}                            # on, start, asked, frames: the day's one question and its answer
@@ -46,10 +48,14 @@ class Whole(NamedTuple):
 
 
 def _client():
+    """The raw client, with a limit on every request: alpaca-py (0.43.2, common/rest.py) gives none, and the poll of both books waits on
+    this answer, so a connection that hangs would end their scores without a word."""
     from alpaca.data.historical import StockHistoricalDataClient
 
     from backend.config import ALPACA_API_KEY, ALPACA_SECRET_KEY
-    return StockHistoricalDataClient(ALPACA_API_KEY, ALPACA_SECRET_KEY, raw_data=True)
+    c = StockHistoricalDataClient(ALPACA_API_KEY, ALPACA_SECRET_KEY, raw_data=True)
+    c._session.request = partial(c._session.request, timeout=tuple(TIMEOUT))
+    return c
 
 
 def bars(symbols: Iterable[str], start: date, end: datetime | None = None, client=None, dividends: bool = True) -> dict[str, pd.DataFrame]:
