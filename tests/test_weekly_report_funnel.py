@@ -71,7 +71,7 @@ WEEK = {
 class TestFunnel:
     def test_each_row_is_counted_once_under_its_lock_and_rule(self):
         since, until = "2031-03-03T00:00:00+00:00", "2031-03-10T00:00:00+00:00"
-        _gate_rows("signals", since, WEEK)
+        _gate_rows("demo_gate_history", since, WEEK)
         f = wr._funnel("demo", since, until)
         assert f["total"] == 1114
         assert [(s["label"], s["count"]) for s in f["locks"]] == [
@@ -119,7 +119,7 @@ class TestSectorPnl:
 class TestReportText:
     def test_no_cause_labels_and_funnel_has_denominators(self, monkeypatch):
         since = "2031-05-05T00:00:00+00:00"
-        _gate_rows("signals", since, WEEK)
+        _gate_rows("demo_gate_history", since, WEEK)
         monkeypatch.setattr(wr, "_week_start_iso", lambda: since)
         monkeypatch.setattr(wr, "_fetch_prices", lambda tickers: {})
         monkeypatch.setattr(config_module, "OPENAI_API_KEY", "")

@@ -141,6 +141,7 @@ export function TodayCard({ cockpit, mode, funnel }) {
       <div style={{ fontSize: 15, lineHeight: 1.45 }}>{head}{why}</div>
       <div className="t-meta" style={{ margin: "4px 0 12px" }}>
         {t.last_bought ? `Last purchase ${t.last_bought.slice(0, 10)}, ${t.sessions_since_bought} ${t.sessions_since_bought === 1 ? "session" : "sessions"} ago` : "No purchase on record"}
+        {t.under_bar > 0 && ` · ${t.under_bar} more had a score under their sector's bar at the last look`}
         {t.sold.length > 0 && ` · sold ${t.sold.map(s => `${s.ticker} ${s.exit_reason ?? ""} ${money(s.pnl ?? 0)}`).join(", ")}`}
       </div>
       {!all && t.reasons.map(r => (

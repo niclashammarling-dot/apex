@@ -99,6 +99,13 @@ it("the day's card names the largest reason and lists its tickers on a click", (
   expect(container.textContent).toContain("ALLTIME");
 });
 
+it("the day's card counts the names under their sector's bar, once the gate has counted them", () => {
+  const show = today => render(<TodayCard cockpit={{ books: { demo: { today } } }} mode="demo" />).container.textContent;
+  expect(show({ ...book().today, under_bar: 71 })).toContain("71 more had a score under their sector's bar at the last look");
+  cleanup();
+  expect(show(book().today)).not.toContain("sector's bar");
+});
+
 it("demo against live: the results over the same days, the keys that are a contest, and why each differs", () => {
   const { container } = render(<ChallengerCard cockpit={cockpit} />);
   expect(container.textContent).toContain("1 KEYS DIFFER");

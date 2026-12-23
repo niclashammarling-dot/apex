@@ -16,6 +16,38 @@ def test_every_member_exists_at_head_and_nothing_changed_against_head():
     assert fails == [] and n["changed"] == 0 and n["groups"] >= 20
 
 
+def _long_unmapped(groups, root=ROOT, longest=100):
+    """(member, callee) where a member hands its work to a function of its own module that is longer than itself and over
+    `longest` lines, and neither mapped nor called by its counterparts: a change there would ask nothing of the other book."""
+    import ast
+    trees: dict = {}
+
+    def defs(path):
+        if path not in trees:
+            trees[path] = {n.name: n for n in ast.parse((root / path).read_text()).body if isinstance(n, ast.FunctionDef)}
+        return trees[path]
+    mapped = {m for g in groups for m in g["members"].values()}
+    out = []
+    for g in groups:
+        callees = {}
+        for m in g["members"].values():
+            path, fn = m.split("::")
+            names = {c.func.id for c in ast.walk(defs(path)[fn]) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)} if fn in defs(path) else set()
+            size = {n: d.end_lineno - d.lineno for n, d in defs(path).items()}
+            callees[m] = {n for n in names if size.get(n, 0) >= max(longest, size[fn])}
+        for m, mine in callees.items():
+            shared = set().union(*(c for k, c in callees.items() if k != m))
+            out += [(m, c) for c in sorted(mine - shared) if f"{m.split('::')[0]}::{c}" not in mapped]
+    return out
+
+
+def test_a_member_is_the_function_that_does_the_work():
+    groups = json.loads((ROOT / bp.MAP).read_text())["groups"]
+    assert _long_unmapped(groups) == []
+    wrapper = [{"name": "gate runner", "members": {"demo": "backend/gate/gate_runner.py::run", "live": "backend/gate/gate_runner_live.py::run"}}]
+    assert _long_unmapped(wrapper) == [("backend/gate/gate_runner_live.py::run", "_run")]       # as the map stood on 2026-12-22
+
+
 def _git(r, *a, msg=None):
     env = {**os.environ, "GIT_AUTHOR_DATE": "2026-12-22T10:00:00", "GIT_COMMITTER_DATE": "2026-12-22T10:00:00"}
     subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True,

@@ -101,6 +101,10 @@ def test_today_reads_the_newest_session_of_its_own_book(base):
     d, v = cockpit.today("demo", NOW), cockpit.today("live", NOW)
     assert (d["session"], d["is_today"], d["looked_at"], d["reasons"][0]["tickers"]) == ("2026-12-22", True, 1, ["AAA"])
     assert v["reasons"][0]["tickers"] == ["BBB"] and v["last_bought"] is None
+    assert d["under_bar"] == 0                                                # no cycle has counted them
+    for at, refused in (("2026-12-22T15:36:00+00:00", {"Energy": 9}), ("2026-12-22T15:56:00+00:00", {"Energy": 5, "Technology": 6})):
+        _row("gate_cycles", job="run_gate", trigger="scheduler", started_at=at, outcome="ok", l3_score_threshold_refused=json.dumps(refused))
+    assert cockpit.today("demo", NOW)["under_bar"] == 11 and cockpit.today("live", NOW)["under_bar"] == 0      # the newest look, this book's
 
 
 def _cycle(job, at, reason="evaluated"):

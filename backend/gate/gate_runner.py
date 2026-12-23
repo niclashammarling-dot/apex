@@ -23,10 +23,9 @@ from backend.db import (
     get_ticker_gate_fails,
     get_wallet_context,
     insert_demo_gate_result,
-    update_signal_gate,
 )
 from backend.gate.chain import ChainResult, build_base_context, evaluate_chain, verdict_states
-from backend.gate.cycle import GateCycle, evaluated_reason, record_stale
+from backend.gate.cycle import GateCycle, evaluated_reason, record_refused, record_stale
 from backend.gate import lock_codes
 # L1's rules before the chain live in their lock module since phase 4a M4 (i) (2026-11-28); both runners keep
 # these names (gate_runner_live imports them from here).
@@ -35,11 +34,6 @@ from backend.gate.l1_eligibility import pre_chain_states as _pre_chain_states  #
 
 # Max parallel workers — bounded to avoid hammering rate limits
 _MAX_WORKERS = 5
-
-# Pre-rotation promotion: tickers in "watching" sectors are eligible for gate
-# evaluation at this fraction of their normal L1 threshold, catching setups that
-# are building momentum before they clear the standard signal filter.
-PRE_ROTATION_FLOOR = 0.85
 
 # Data reachability pre-flight (2026-11-14, Saturday order item 7; found 2026-10-24). On 10-22 the ISP outage left Yahoo
 # fetches returning 0 rows (DNS failures, 245 warnings 19-21 CEST) while every demo cycle recorded `evaluated`; live
@@ -108,11 +102,10 @@ def _slot_evidence(signal: dict, exec_rank: int, open_count: int, cap: int, base
 
 
 def _write_demo(signal: dict, result: dict, ts: str, unknown: list[dict]) -> None:
-    """Finalize a demo row and write both copies (signals and demo_gate_history)."""
+    """Finalize a demo row and write it to demo_gate_history (until 2026-12-23 a copy went to the signal row too, M7)."""
     _finalize(result)
     if result["gate_decision"] == lock_codes.UNKNOWN:
         unknown.append(result)
-    update_signal_gate(signal["id"], result)
     insert_demo_gate_result({
         "cycle_started_at":       ts,
         "timestamp":              result["timestamp"],
@@ -189,10 +182,13 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     stale: list[dict] = []
     from backend import l3_shadow
     shadow: list[dict] = []
+    refused: list[dict] = []                 # L3 SCORE's threshold stops (4b M6): counted on the cycle's row
     candidates = get_l3_score_candidates(threshold=cfg["l3_score_threshold_min"],
                                       sector_thresholds=sector_thresholds,
                                       stale_out=stale,
-                                      shadow_thresholds=l3_shadow.for_cycle("Gate runner"), shadow_out=shadow)
+                                      shadow_thresholds=l3_shadow.for_cycle("Gate runner"), shadow_out=shadow,
+                                      refused_out=refused)
+    record_refused(cycle, refused)
     l3_shadow.record(cycle.started_at, "demo", shadow, "Gate runner")
     record_stale(cycle, stale, "Gate runner")
     n_stale_main = len(stale)
@@ -274,14 +270,11 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     forecast         = get_rotation_forecast()
     watching_sectors = {w["sector"] for w in forecast.get("watching", [])}
     if watching_sectors:
-        pr_sector_thresholds = {
-            s: (sector_thresholds or {}).get(s, cfg["l3_score_threshold_min"]) * PRE_ROTATION_FLOOR
-            for s in watching_sectors
-        }
         pr_candidates = get_l3_score_candidates(
-            threshold=cfg["l3_score_threshold_min"] * PRE_ROTATION_FLOOR,
-            sector_thresholds=pr_sector_thresholds,
+            threshold=cfg["l3_score_threshold_min"],
+            sector_thresholds={s: (sector_thresholds or {}).get(s, cfg["l3_score_threshold_min"]) for s in watching_sectors},
             stale_out=stale,
+            on_watchlist=True,               # the bar 15 % lower (l3_score.WATCHLIST_DISCOUNT), the chain's own discount
         )
         record_stale(cycle, stale, "Gate runner", start=n_stale_main)
         existing = {c["ticker"] for c in candidates}
@@ -295,6 +288,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
                 c["pre_rotation"] = True
                 candidates.append(c)
                 existing.add(c["ticker"])
+        record_refused(cycle, refused, admitted={c["ticker"] for c in candidates if c.get("pre_rotation")})
         pr_count = sum(1 for c in candidates if c.get("pre_rotation"))
         if pr_count:
             logger.info(f"Gate runner: +{pr_count} pre-rotation candidate(s) from {sorted(watching_sectors)}")
@@ -472,7 +466,7 @@ def _evaluate(signal: dict, wallet_ctx: dict, cfg: dict,
     ticker       = signal["ticker"]
     sector       = signal.get("sector", "")
     signal_score = signal["signal_score"]
-    # Pre-rotation tickers use the watchlist 15% discount in L3 SCORE — same as PRE_ROTATION_FLOOR
+    # Pre-rotation tickers use the watchlist 15% discount in L3 SCORE, the bar the candidate query let them in on
     on_watchlist = signal.get("pre_rotation", False)
 
     signal = dict(signal)

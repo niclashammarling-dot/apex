@@ -20,11 +20,15 @@ init_db()
 
 
 def _signal(ticker, ts, price, score=0.5, gate=None):
+    """A signal row, and with `gate` the demo gate's row that decided on it."""
     conn = get_db()
     try:
         cur = conn.execute(
-            "INSERT INTO signals (timestamp, ticker, sector, price, signal_score, gate_decision) "
-            "VALUES (?, ?, 'Technology', ?, ?, ?)", (ts, ticker, price, score, gate))
+            "INSERT INTO signals (timestamp, ticker, sector, price, signal_score) "
+            "VALUES (?, ?, 'Technology', ?, ?)", (ts, ticker, price, score))
+        if gate:
+            conn.execute("INSERT INTO demo_gate_history (timestamp, signal_ts, ticker, sector, gate_decision) "
+                         "VALUES (?, ?, ?, 'Technology', ?)", (ts, ts, ticker, gate))
         conn.commit()
         return cur.lastrowid
     finally:
@@ -104,18 +108,34 @@ class TestPruneCatchup:
         sched._check_missed_prune()
         assert calls == [1, 1]
 
-    def test_prune_keeps_gated_rows_and_newest_ungated(self):
+    def test_prune_keeps_the_rows_decided_on_and_the_newest_of_the_rest(self):
+        """The verdict's copy on the row chose what is kept until 2026-12-23 (lock labels 4b M7); now the gate's own
+        history does, and rows older than its first signal_ts are left alone."""
+        def left(where):
+            conn = get_db()
+            try:
+                return [r[0] for r in conn.execute(f"SELECT timestamp FROM signals WHERE ticker='PRN' AND {where} ORDER BY 1")]
+            finally:
+                conn.close()
+        conn = get_db()
+        first = conn.execute("SELECT MIN(signal_ts) FROM demo_gate_history").fetchone()[0]
+        conn.close()
+        old = "2025-06-01T15:00:00+00:00"                                   # before demo_gate_history names any signal
+        assert first is None or old < first
+        _signal("PRN", old, 1.0)
+        _signal("PRN", "2031-01-01T15:00:00+00:00", 1.0, gate="FILTERED_L2")   # the oldest of the rest, but decided on
         for i in range(14):
             _signal("PRN", f"2031-02-01T15:{i:02d}:00+00:00", 1.0)
-        _signal("PRN", "2031-01-01T15:00:00+00:00", 1.0, gate="FILTERED_L2")   # oldest, but gated
         db.prune_signals(keep_per_ticker=10)
-        conn = get_db()
-        try:
-            n_ungated = conn.execute("SELECT COUNT(*) FROM signals WHERE ticker='PRN' AND gate_decision IS NULL").fetchone()[0]
-            n_gated = conn.execute("SELECT COUNT(*) FROM signals WHERE ticker='PRN' AND gate_decision IS NOT NULL").fetchone()[0]
-        finally:
-            conn.close()
-        assert (n_ungated, n_gated) == (10, 1)
+        assert left("timestamp LIKE '2031-02%'") == [f"2031-02-01T15:{i:02d}:00+00:00" for i in range(4, 14)]
+        assert left("timestamp < '2031-02'") == [old, "2031-01-01T15:00:00+00:00"]
+
+    def test_a_ticker_nobody_decided_on_is_pruned_in_a_database_without_history(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(db, "DB_PATH", tmp_path / "fresh.db")
+        db.init_db()
+        for i in range(12):
+            _signal("PRF", f"2031-03-01T15:{i:02d}:00+00:00", 1.0)
+        assert db.prune_signals(keep_per_ticker=10) == 2
 
 
 class TestCheck86:

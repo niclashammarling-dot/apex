@@ -27,7 +27,7 @@ def _run(l1, earnings, order=None):
         st.enter_context(patch("backend.gate.chain.l3_score_evaluate",
                                side_effect=lambda *a, **k: (order.append("L3"), LockResult.fail(lock_id=3, reason="stop here",
                                                                                                 data={"effective_threshold": 0.5}))[1]))
-        return chain.evaluate_chain("AAPL", "Technology", 0.40, {}, CFG)
+        return chain.evaluate_chain("AAPL", "Technology", 0.60, {}, CFG)          # over the bar: a score under it raises (4b M6)
 
 
 # ── M2: the earnings rules are L2 RISK's own step, right after L1 ───────────────────────────────────────────────

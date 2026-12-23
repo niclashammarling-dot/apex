@@ -390,7 +390,8 @@ function adaptFunnel(funnel) {
   // phase 2). The executed row names how many entries used an overflow slot.
   const stages = (funnel.stages || []).map(s => ({
     stage: s.code,
-    label: s.kind === "executed" ? `${s.label} · ${funnel.overflow_executed} overflow` : s.label,
+    label: s.kind === "executed" ? `${s.label} · ${funnel.overflow_executed} overflow`
+      : s.lock === 3 && funnel.l3_counted_since ? `${s.label} · counted since ${funnel.l3_counted_since.slice(0, 10)}` : s.label,
     count: s.count,
   }));
   return [{ stage: "POLLED", label: "Tickers polled", count: funnel.total_candidates ?? 0 }, ...stages];

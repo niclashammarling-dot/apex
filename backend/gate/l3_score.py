@@ -11,6 +11,13 @@ This lock does no scoring itself — the score is always computed
 upstream by signals/aggregator.py before the gate chain runs.
 This module is purely a threshold gate on that pre-computed score.
 
+Where the rule stops a ticker (lock labels phase 4b M6, R193 a, 2026-12-23): at the candidate query,
+db.get_l3_score_candidates, before the chain, as it has since 2026-06-11. bar() is the one definition both read; the
+refusals are counted per sector on the cycle's row (gate_cycles.l3_score_threshold_refused), not as a row per ticker.
+The chain's test (evaluate) is where L1's macro and L2's earnings penalties bite on a score that cleared the bar, and
+a score under the bar without a penalty cannot reach it: the chain raises ScoreUnderBar, which the runners store as an
+UNKNOWN row and mail.
+
 Public API:
     from gate.l3_score import evaluate
     result = evaluate(ticker, sector, signal_score, on_watchlist=False)
@@ -24,6 +31,22 @@ from backend.gate.types import LockResult
 
 LOCK_ID            = 3
 WATCHLIST_DISCOUNT = 0.15   # 15% lower threshold for watchlist tickers
+
+
+class ScoreUnderBar(RuntimeError):
+    """A candidate whose own score is under its bar reached the chain: the candidate query let it through."""
+
+
+def _discounted(threshold: float, on_watchlist: bool) -> float:
+    """Unrounded, as the candidate query always took it (the chain rounded to four decimals until 2026-12-23: a score
+    on the last decimal could then pass one and fail the other)."""
+    return threshold * (1.0 - WATCHLIST_DISCOUNT) if on_watchlist else threshold
+
+
+def bar(sector: str, sector_thresholds: dict | None = None, fallback: float | None = None,
+        on_watchlist: bool = False) -> float:
+    """The score a ticker of `sector` needs: its threshold (_sector_threshold), 15 % lower on the watchlist."""
+    return _discounted(_sector_threshold(sector, sector_thresholds, fallback), on_watchlist)
 
 
 def evaluate(
@@ -46,12 +69,8 @@ def evaluate(
     Returns:
         LockResult with lock_id=3
     """
-    threshold = _sector_threshold(sector, sector_thresholds, fallback)
-
-    if on_watchlist:
-        effective_threshold = round(threshold * (1.0 - WATCHLIST_DISCOUNT), 4)
-    else:
-        effective_threshold = threshold
+    threshold           = _sector_threshold(sector, sector_thresholds, fallback)
+    effective_threshold = _discounted(threshold, on_watchlist)
 
     passed = signal_score >= effective_threshold
 

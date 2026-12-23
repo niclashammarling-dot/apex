@@ -83,7 +83,7 @@ def _fixture_repo(tmp_path):
     shutil.copy(db.DB_PATH, root / "data/apex.db")
     c = sqlite3.connect(root / "data/apex.db")
     c.execute("DELETE FROM live_trades")
-    c.execute("DELETE FROM signals")
+    c.execute("DELETE FROM demo_gate_history")
     c.execute("DELETE FROM config_changes")
     c.execute("DELETE FROM sector_posterior_history")
     lt = ("INSERT INTO live_trades (timestamp, ticker, sector, alpaca_order_id, entry_price, qty, notional, outcome, "
@@ -92,11 +92,11 @@ def _fixture_repo(tmp_path):
                    "2026-11-13T15:00:00+00:00", "SL"))
     c.execute(lt, ("2026-11-17T15:00:00+00:00", "DLR", "RealEstate", "o2", 100, 1, 100, "LOSS", 90, -49.55,
                    "2026-11-20T15:00:00+00:00", "SL"))
-    c.execute("INSERT INTO signals (timestamp, ticker, sector, price, signal_score, l1_eligibility_reason) "
-              "VALUES (?,?,?,?,?,?)", ("2026-11-19T15:00:00+00:00", "XOM", "Energy", 100, 0.65,
+    c.execute("INSERT INTO demo_gate_history (timestamp, signal_ts, ticker, sector, signal_score, l1_eligibility_reason) "
+              "VALUES (?,?,?,?,?,?)", ("2026-11-19T15:06:00+00:00", "2026-11-19T15:00:00+00:00", "XOM", "Energy", 0.65,
                                        "Sector 'Energy' has no allocation"))
-    c.execute("INSERT INTO signals (timestamp, ticker, sector, price, signal_score, l1_eligibility_reason) "
-              "VALUES (?,?,?,?,?,?)", ("2026-11-19T15:00:00+00:00", "LOW", "Energy", 100, 0.50,
+    c.execute("INSERT INTO demo_gate_history (timestamp, signal_ts, ticker, sector, signal_score, l1_eligibility_reason) "
+              "VALUES (?,?,?,?,?,?)", ("2026-11-19T15:06:00+00:00", "2026-11-19T15:00:00+00:00", "LOW", "Energy", 0.50,
                                        "Sector 'Energy' has no allocation"))       # under the threshold: not counted
     for d, p in (("2026-11-11", 0.40), ("2026-11-12", 0.38), ("2026-11-13", 0.36), ("2026-11-16", 0.35),
                  ("2026-11-17", 0.34), ("2026-11-18", 0.30)):

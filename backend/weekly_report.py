@@ -243,12 +243,16 @@ def _live_stats(since: str, until: str) -> dict:
 # after L5, its overflow and sector cap at execution), so no "reached" count is chained here. The skips are L1's rules (blocklist, position_open,
 # cooloff, exit_cooloff, affordability). Before phase 2 the funnel chained the module stages by their numbered codes,
 # which named the wrong lock for a third of the history (scope note 2026-10-26).
-_FUNNEL_TABLES = {"demo": "signals", "live": "live_gate_history"}
+# Demo's read the verdicts' copy on `signals` until 2026-12-23 (lock labels phase 4b M7), which kept a signal's last
+# evaluation only: 0 to 149 of a week's evaluations were missing from the mail (measured from 2026-09-28).
+_FUNNEL_TABLES = {"demo": "demo_gate_history", "live": "live_gate_history"}
 
 
 def _funnel(book: str, since: str, until: str) -> dict:
-    """Gate funnel for one book ('demo' | 'live') over [since, until)."""
-    from backend.db import get_db
+    """Gate funnel for one book ('demo' | 'live') over [since, until). `under_bar`: the ticker looks L3 SCORE stopped
+    before the chain (db.l3_refused, phase 4b M6), beside the candidates and not among them, so a lock's share of the
+    candidates still compares with the weeks before 2026-12-23, when nobody counted them."""
+    from backend.db import get_db, l3_refused
     table = _FUNNEL_TABLES[book]
     conn = get_db()
     try:
@@ -259,7 +263,7 @@ def _funnel(book: str, since: str, until: str) -> dict:
         """, (since, until)).fetchall()
     finally:
         conn.close()
-    return _funnel_shape({r["stop_code"]: r["cnt"] for r in rows})
+    return {**_funnel_shape({r["stop_code"]: r["cnt"] for r in rows}), "under_bar": l3_refused(table, since, until)}
 
 
 def _funnel_shape(counts: dict[str, int]) -> dict:
@@ -971,10 +975,20 @@ def _rules_text(st: dict) -> str:
     return ", ".join(f"{r['rule']} {r['count']}" for r in st["rules"])
 
 
+def _under_bar_text(f: dict) -> str:
+    """"71 a cycle under the score's bar before they were candidates (7,012 looks, 99 cycles)"; "" where nobody counted."""
+    u = f.get("under_bar") or {}
+    if not u.get("cycles"):
+        return ""
+    return (f"{u['refused'] / u['cycles']:.0f} a cycle under the score's bar, before they were candidates "
+            f"({u['refused']:,} looks, {u['cycles']} cycles)")
+
+
 def _plain_funnel(book: str, f: dict) -> str:
     out = f"GATE FUNNEL ({book})\n  Candidates {f['total']} | entered {f['entered']} | unknown {f['unknown']}\n"
     for st in f["locks"]:
-        out += f"  {st['label']:18s} {st['count']} stopped" + (f" ({_rules_text(st)})" if st["rules"] else "") + "\n"
+        out += f"  {st['label']:18s} {st['count']} stopped" + (f" ({_rules_text(st)})" if st["rules"] else "")
+        out += (f"; {_under_bar_text(f)}" if st["lock"] == 3 and _under_bar_text(f) else "") + "\n"
     if f["other"]:
         out += "  Other decisions: " + ", ".join(f"{k} {v}" for k, v in f["other"].items()) + "\n"
     if not f["balanced"]:
@@ -1187,14 +1201,16 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
     </table>"""
 
     # Gate funnel table — each lock's stops per rule, in chain order (lock_codes.funnel_stages)
-    def _lock_cell(st: dict) -> str:
+    def _lock_cell(st: dict, f: dict) -> str:
+        if st["lock"] == 3 and _under_bar_text(f):
+            return _td(f"{st['count']}; {_under_bar_text(f)}")
         if not st["count"]:
             return _td("0", color="#6b7280")
         return _td(f"{st['count']} ({_rules_text(st)})")
 
     funnel_rows = [_row(_td('Candidates'), _td(str(dfunnel['total'])), _td(str(lfunnel['total'])))]
     for dst, lst in zip(dfunnel['locks'], lfunnel['locks']):
-        funnel_rows.append(_row(_td(dst['label']), _lock_cell(dst), _lock_cell(lst)))
+        funnel_rows.append(_row(_td(dst['label']), _lock_cell(dst, dfunnel), _lock_cell(lst, lfunnel)))
     funnel_rows.append(_row(_td('Entered', bold=True), _td(str(dfunnel['entered']), bold=True),
                             _td(str(lfunnel['entered']), bold=True)))
     funnel_rows.append(_row(_td('Unknown (no rule)', color='#ef4444' if dfunnel['unknown'] or lfunnel['unknown'] else ''),

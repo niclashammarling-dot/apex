@@ -15,7 +15,8 @@ carries its chain lock as lock_id, and lock_results is keyed by it):
     → L2 RISK's earnings rules (l2_risk.earnings_lock; their own step since phase 4a, 2026-11-28, at the point
       l1_eligibility ran them)
     → earnings and macro pre-event penalties on the score
-    → L3 SCORE → L4 SENTIMENT → L5 POSITIONING
+    → L3 SCORE, where those penalties bite (its own threshold stops at the candidate query since phase 4b M6)
+    → L4 SENTIMENT → L5 POSITIONING
     → ETF penalty re-test of the score (L2 RISK, rule etf; l2_risk.check_etf)
     → drawdown guard (L0 PORTFOLIO, rule drawdown_guard; here until phase 4b moves it, M1)
     → L6 REVIEW (Claude)
@@ -43,7 +44,7 @@ from typing import Any, Callable
 from loguru import logger
 
 from backend.gate.l1_eligibility import evaluate as l1_eligibility_evaluate
-from backend.gate.l3_score import evaluate as l3_score_evaluate, _sector_threshold
+from backend.gate.l3_score import ScoreUnderBar, evaluate as l3_score_evaluate, _sector_threshold
 from backend.gate.l4_sentiment import evaluate as l4_sentiment_evaluate
 from backend.gate.l5_positioning import evaluate as l5_positioning_evaluate
 from backend.gate.l6_review import evaluate as l6_review_evaluate
@@ -169,7 +170,12 @@ def evaluate_chain(
     l3 = l3_score_evaluate(ticker, sector, signal_score, on_watchlist=on_watchlist,
                            sector_thresholds=sector_thresholds, fallback=cfg["l3_score_threshold_min"])
     lock_results[3] = l3
-    states.update(_score_states({**l1.data, **l2.data}, l3, unpenalised_score))
+    effective_threshold = l3.data.get("effective_threshold")
+    if effective_threshold is not None and unpenalised_score < effective_threshold:
+        # The rule stops at the candidate query (4b M6), so this is a fault there, never a verdict on the ticker.
+        raise ScoreUnderBar(f"{ticker}: score {unpenalised_score:.4f} is under {sector}'s bar {effective_threshold:.4f} "
+                            f"and reached the chain (db.get_l3_score_candidates let it through)")
+    states.update(_score_states({**l1.data, **l2.data}, l3))
     if not l3.passed:
         return _chain_fail(ticker, sector, lock_results, l3, states=states)
 
@@ -271,17 +277,16 @@ def verdict_states(owner: int, verdict_rule: str, result: LockResult) -> dict[st
     return {lock_codes.rule_key(owner, rule): FAIL}
 
 
-def _score_states(pre: dict, l3: LockResult, unpenalised_score: float) -> dict[str, str]:
+def _score_states(pre: dict, l3: LockResult) -> dict[str, str]:
     """L3's threshold test and the two pre-event penalties that bite at it: L1's macro_pre_event and L2's
-    earnings_near. The threshold fails only when the unpenalised score fails it too; otherwise each penalty that
-    applied fails, and stop_of gives the stop to the first in chain order (ruling 2026-10-28). A failed test
-    without its threshold names no rule, so the row's stop is unknown and alerts, rather than guessed."""
-    threshold = l3.data.get("effective_threshold")
-    if not l3.passed and threshold is None:
+    earnings_near. The threshold itself has passed: a score under its bar without a penalty raised above (4b M6). So a
+    failed test is a penalty's, each penalty that applied fails, and stop_of gives the stop to the first in chain
+    order (ruling 2026-10-28). A failed test without its threshold names no rule, so the row's stop is unknown and
+    alerts, rather than guessed."""
+    if not l3.passed and l3.data.get("effective_threshold") is None:
         return {}
-    own_fail  = (not l3.passed) and unpenalised_score < threshold
-    penalty_fail = (not l3.passed) and not own_fail
-    out = {lock_codes.rule_key(3, "threshold"): FAIL if own_fail else PASS}
+    penalty_fail = not l3.passed
+    out = {lock_codes.rule_key(3, "threshold"): PASS}
     for owner, rule, key in ((1, "macro_pre_event", "l1_eligibility_macro_pre_event_penalty"),
                              (2, "earnings_near", "earnings_near_penalty")):
         out[lock_codes.rule_key(owner, rule)] = FAIL if (penalty_fail and pre.get(key)) else PASS

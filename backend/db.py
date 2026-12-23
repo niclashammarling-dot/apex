@@ -161,12 +161,7 @@ def init_db(allow_production: bool = False) -> None:
                 momentum_score  REAL,
                 volume_score    REAL,
                 ev              REAL,
-                kelly_size      REAL,
-                l3_score_pass      INTEGER DEFAULT 0,
-                l4_sentiment_pass      INTEGER DEFAULT 0,
-                l6_review_pass      INTEGER DEFAULT 0,
-                gate_decision   TEXT,
-                decision_reason TEXT
+                kelly_size      REAL
             );
 
             CREATE TABLE IF NOT EXISTS trades (
@@ -515,6 +510,12 @@ def init_db(allow_production: bool = False) -> None:
         _add_column_if_missing(conn, "trades",  "price_exit",  "REAL")
         _add_column_if_missing(conn, "trades",  "exited_at",   "TEXT")
         _add_column_if_missing(conn, "trades",  "exit_reason", "TEXT")
+        # The demo gate's verdicts were written on `signals` a second time until 2026-12-23 (update_signal_gate; lock
+        # labels phase 4b M7): the eleven columns (l3_score_pass, l4_sentiment_pass, l5_positioning_pass,
+        # l5_positioning_checks, l6_review_pass, gate_decision, stop_code, rule_states, decision_reason,
+        # l4_sentiment_summary, l1_eligibility_reason) left the schema with it. A signal row evaluated twice kept only
+        # its last verdict there (0 to 149 evaluations a week lost since September). demo_gate_history has every one;
+        # the production table keeps the old columns and their rows, which nothing reads.
         # high_60d, low_60d, effective_sl, macd_hist (and avg_vol_30d in the base schema)
         # stopped being written 2026-10-10: no reader since the 03-27 L6 REVIEW context strip
         # (ded5edf) or ever; range position was tested and dropped 05-13; all recomputable
@@ -524,15 +525,12 @@ def init_db(allow_production: bool = False) -> None:
         _add_column_if_missing(conn, "signals", "low_60d",          "REAL")
         _add_column_if_missing(conn, "signals", "atr_pct",          "REAL")
         _add_column_if_missing(conn, "signals", "effective_sl",     "REAL")
-        _add_column_if_missing(conn, "signals", "decision_reason",  "TEXT")
         # Session 7 — new signals
         _add_column_if_missing(conn, "signals", "trend_score",      "REAL")
         _add_column_if_missing(conn, "signals", "macd_hist",        "REAL")
         _add_column_if_missing(conn, "signals", "ma50",             "REAL")
         _add_column_if_missing(conn, "signals", "rs_score",         "REAL")
         # Leading lock columns
-        _add_column_if_missing(conn, "signals",           "l5_positioning_pass",   "INTEGER DEFAULT 0")
-        _add_column_if_missing(conn, "signals",           "l5_positioning_checks", "TEXT")
         _add_column_if_missing(conn, "live_gate_history", "l5_positioning_pass",   "INTEGER DEFAULT 0")
         _add_column_if_missing(conn, "live_gate_history", "l5_positioning_checks", "TEXT")
         # Trailing stop — peak price tracking
@@ -549,8 +547,6 @@ def init_db(allow_production: bool = False) -> None:
             WHERE outcome = 'OPEN' AND peak_price IS NULL
         """)
         # Gate fail reasoning — why each lock failed
-        _add_column_if_missing(conn, "signals",           "l4_sentiment_summary",   "TEXT")
-        _add_column_if_missing(conn, "signals",           "l1_eligibility_reason", "TEXT")
         _add_column_if_missing(conn, "live_gate_history", "l4_sentiment_summary",   "TEXT")
         _add_column_if_missing(conn, "live_gate_history", "l1_eligibility_reason", "TEXT")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_demo_gate_ts ON demo_gate_history(timestamp DESC)")
@@ -585,7 +581,7 @@ def init_db(allow_production: bool = False) -> None:
         # Lock labels phase 2 (2026-10-31): stop_code = "FILTERED_" + the stopping rule's key, and rule_states, the
         # JSON of every rule that ran with its verdict (lock_codes; ruling B 2026-10-26, Niclas 2026-10-29). Written
         # by both runners; the history migration fills them on older rows.
-        for _t in ("live_gate_history", "demo_gate_history", "signals"):
+        for _t in ("live_gate_history", "demo_gate_history"):
             _add_column_if_missing(conn, _t, "stop_code",   "TEXT")
             _add_column_if_missing(conn, _t, "rule_states", "TEXT")
         _add_column_if_missing(conn, "live_gate_history", "cap_check",         "TEXT")
@@ -620,6 +616,10 @@ def init_db(allow_production: bool = False) -> None:
             _add_column_if_missing(conn, _t, "l6_review_size_pct",          "REAL")
         _add_column_if_missing(conn, "gate_cycles", "held_at_start",               "INTEGER")
         _add_column_if_missing(conn, "gate_cycles", "l2_risk_max_positions_count", "INTEGER")
+        # The tickers under their sector's bar at the candidate query, JSON {sector: n} (lock labels phase 4b M6,
+        # 2026-12-23): L3's threshold stops, which have no row of their own. NULL where the query did not run (a halt,
+        # a cycle that raised before it) and on cycles before the build.
+        _add_column_if_missing(conn, "gate_cycles", "l3_score_threshold_refused", "TEXT")
         # Which input each live entry was decided on (Finding 1): in_session,
         # same_day_pre_open or earlier_day. Written once for history by
         # scripts/flag_live_signal_class.py; entries after the bound are in_session by
@@ -835,11 +835,18 @@ def get_l3_score_candidates(threshold: float | None = None,
                          stale_out: list | None = None,
                          now: datetime | None = None,
                          shadow_thresholds: dict | None = None,
-                         shadow_out: list | None = None) -> list[dict]:
+                         shadow_out: list | None = None,
+                         on_watchlist: bool = False,
+                         refused_out: list | None = None) -> list[dict]:
     """
     Latest signal per ticker filtered by threshold, then bounded to this session.
     If sector_thresholds provided, each ticker is filtered against its sector's
     calibrated threshold (falling back to `threshold` for uncalibrated sectors).
+
+    This is where L3 SCORE's threshold rule stops a ticker (lock labels phase 4b M6, R193 a, 2026-12-23): the bar is
+    l3_score.bar, the chain's own, with SECTOR_THRESHOLD_FLOORS and, with `on_watchlist`, the 15 % discount of the
+    pre-rotation path. No row is written per ticker: each fresh, tradable ticker under its bar is appended to
+    refused_out as {ticker, sector, signal_score}, and the runner stores the count per sector on its gate_cycles row.
 
     Session bound (Finding 1, 2026-10-10; backend/gate/freshness.py): a ticker
     whose latest signal was written before today's open is refused (bar_date
@@ -852,11 +859,6 @@ def get_l3_score_candidates(threshold: float | None = None,
     count means "would have been a candidate". On a non-session day (or with the
     calendar unavailable) nothing is fresh: [] with reason no_session.
 
-    NOTE: this pre-filter uses only the ticker_thresholds DB table, not
-    SECTOR_THRESHOLD_FLOORS (empty since 2026-10-10). L3 SCORE applies floors on
-    top. Tickers blocked here never reach gate evaluation and produce no
-    gate_history row.
-
     L3 shadow (R088 a, 2026-12-16; backend/l3_shadow.py): with shadow_thresholds and a shadow_out list, every fresh,
     in-universe ticker on which the shadow and the current threshold disagree is appended to shadow_out with both
     thresholds and its verdict (`added`: the shadow alone admits it; `removed`: the current alone). The candidates
@@ -864,6 +866,7 @@ def get_l3_score_candidates(threshold: float | None = None,
     """
     from backend.config import DEMO_L3_SCORE_THRESHOLD_MIN
     from backend.gate.freshness import NO_SESSION, NOT_IN_UNIVERSE, session_for, stale_reason
+    from backend.gate.l3_score import bar
     from backend.ticker_config import tradable_tickers
     fallback = threshold if threshold is not None else DEMO_L3_SCORE_THRESHOLD_MIN
     conn = get_db()
@@ -883,12 +886,13 @@ def get_l3_score_candidates(threshold: float | None = None,
         conn.close()
 
     def current_threshold(c: dict) -> float:
-        return sector_thresholds.get(c.get("sector", ""), fallback) if sector_thresholds else fallback
+        return bar(c.get("sector", ""), sector_thresholds or {}, fallback, on_watchlist)
 
     shadow_only: list[dict] = []
     if shadow_thresholds is not None and shadow_out is not None:
         shadow_only = [c for c in candidates if c["signal_score"] < current_threshold(c)
                        and c["signal_score"] >= shadow_thresholds.get(c.get("sector", ""), fallback)]
+    under_bar = [c for c in candidates if c["signal_score"] < current_threshold(c)]
     candidates = [c for c in candidates if c["signal_score"] >= current_threshold(c)]
 
     def refuse(c: dict, reason: str) -> None:
@@ -919,6 +923,10 @@ def get_l3_score_candidates(threshold: float | None = None,
             refuse(c, reason)
             continue
         fresh.append(c)
+    if refused_out is not None:
+        refused_out.extend({"ticker": c["ticker"], "sector": c.get("sector"), "signal_score": c["signal_score"]}
+                           for c in under_bar if c["ticker"] in universe
+                           and not stale_reason(c.get("timestamp"), c.get("bar_date"), session_date, open_utc))
     if shadow_thresholds is not None and shadow_out is not None:
         def shadow_row(c: dict, verdict: str) -> dict:
             sector = c.get("sector", "")
@@ -932,44 +940,6 @@ def get_l3_score_candidates(threshold: float | None = None,
         shadow_out.extend(shadow_row(c, "added") for c in shadow_only if c["ticker"] in universe
                           and not stale_reason(c.get("timestamp"), c.get("bar_date"), session_date, open_utc))
     return fresh
-
-
-def update_signal_gate(signal_id: int, result: dict) -> None:
-    """Write gate verdicts back to the signal row."""
-    conn = get_db()
-    try:
-        conn.execute("""
-            UPDATE signals
-            SET l3_score_pass          = :l3_score_pass,
-                l4_sentiment_pass          = :l4_sentiment_pass,
-                l5_positioning_pass   = :l5_positioning_pass,
-                l5_positioning_checks = :l5_positioning_checks,
-                l6_review_pass          = :l6_review_pass,
-                gate_decision       = :gate_decision,
-                stop_code           = :stop_code,
-                rule_states         = :rule_states,
-                decision_reason     = :decision_reason,
-                l4_sentiment_summary          = :l4_sentiment_summary,
-                l1_eligibility_reason        = :l1_eligibility_reason
-            WHERE id = :id
-        """, {
-            # Flags NULL where the lock did not run (ruling D); the schema's DEFAULT 0 is never relied on.
-            "l3_score_pass":          result.get("l3_score_pass"),
-            "l4_sentiment_pass":          result.get("l4_sentiment_pass"),
-            "l5_positioning_pass":   result.get("l5_positioning_pass"),
-            "l5_positioning_checks": result.get("l5_positioning_checks"),
-            "l6_review_pass":          result.get("l6_review_pass"),
-            "gate_decision":       result["gate_decision"],
-            "stop_code":           result.get("stop_code"),
-            "rule_states":         json.dumps(result["rule_states"]) if result.get("rule_states") is not None else None,
-            "decision_reason":     result.get("claude_reasoning"),
-            "l4_sentiment_summary":          result.get("l4_sentiment_summary"),
-            "l1_eligibility_reason":        result.get("l1_eligibility_reason"),
-            "id":                  signal_id,
-        })
-        conn.commit()
-    finally:
-        conn.close()
 
 
 def get_wallet_context() -> dict:
@@ -1147,17 +1117,22 @@ def get_recently_failed_tickers(hours: float) -> set[str]:
     """Tickers the demo gate cooled within the last N hours: a stop by a rule marked cooloff in lock_codes.RULES
     (COOLOFF_STOPS: every L4 and L6 decision and the L0 drawdown guard, not a broker error). That is the set
     {FILTERED_L2, FILTERED_L3} held before lock labels phase 2 (ruling 6, 2026-10-24), the same row ids on the
-    migrated history (identity check)."""
+    migrated history (identity check).
+
+    The hours run from the signal the stop was decided on (signal_ts), as they did while this read the copy on
+    `signals` (until 2026-12-23, M7): the same tickers on all 705 demo cycles since 2026-10-31. Counted from the
+    evaluation, as live's are, 14 of those cycles would have held a ticker longer."""
     from backend.gate.lock_codes import COOLOFF_STOPS, sql_in
     from datetime import datetime, timedelta, timezone
     cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
     conn = get_db()
     try:
+        # A signal is never younger than its evaluation, so the row's own time bounds the search by the index.
         rows = conn.execute(f"""
-            SELECT DISTINCT ticker FROM signals
+            SELECT DISTINCT ticker FROM demo_gate_history
             WHERE stop_code IN ({sql_in(COOLOFF_STOPS)})
-            AND timestamp > ?
-        """, (cutoff,)).fetchall()
+            AND timestamp > ? AND COALESCE(signal_ts, timestamp) > ?
+        """, (cutoff, cutoff)).fetchall()
         return {r[0] for r in rows}
     finally:
         conn.close()
@@ -1263,8 +1238,8 @@ def _ticker_gate_fails(table: str, ticker: str, limit: int) -> list[dict]:
 
 
 def get_ticker_gate_fails(ticker: str, limit: int = 5) -> list[dict]:
-    """Demo: _ticker_gate_fails over the signals table."""
-    return _ticker_gate_fails("signals", ticker, limit)
+    """Demo: _ticker_gate_fails over demo_gate_history (the copy on `signals` until 2026-12-23, M7)."""
+    return _ticker_gate_fails("demo_gate_history", ticker, limit)
 
 
 def get_live_ticker_gate_fails(ticker: str, limit: int = 5) -> list[dict]:
@@ -1455,6 +1430,35 @@ def get_demo_gate_history(since: str | None = None, limit: int | None = 500) -> 
         conn.close()
 
 
+GATE_JOB = {"demo_gate_history": "run_gate", "live_gate_history": "run_live_gate"}
+
+
+def l3_refused(table: str, since: str | None = None, until: str | None = None) -> dict:
+    """L3 SCORE's threshold stops in one book over [since, until): the candidate query's refusals, which have no row of
+    their own (gate_cycles.l3_score_threshold_refused, lock labels phase 4b M6). {"refused": ticker looks under the bar,
+    "cycles": the cycles that counted, "first": the first of them, "last": {sector: n} of the newest, "sectors":
+    {sector: n} over all}. Cycles before 2026-12-23, and those that ended before the query, count nothing."""
+    where, params = "job = ? AND l3_score_threshold_refused IS NOT NULL", [GATE_JOB[table]]
+    if since:
+        where, params = where + " AND started_at >= ?", [*params, since]
+    if until:
+        where, params = where + " AND started_at < ?", [*params, until]
+    conn = get_db()
+    try:
+        rows = conn.execute(f"SELECT started_at, l3_score_threshold_refused FROM gate_cycles WHERE {where} "
+                            "ORDER BY started_at", params).fetchall()
+    finally:
+        conn.close()
+    sectors: dict[str, int] = {}
+    last: dict[str, int] = {}
+    for r in rows:
+        last = json.loads(r["l3_score_threshold_refused"])
+        for s, n in last.items():
+            sectors[s] = sectors.get(s, 0) + n
+    return {"refused": sum(sectors.values()), "cycles": len(rows), "first": rows[0]["started_at"] if rows else None,
+            "last": last, "sectors": sectors}
+
+
 def _gate_funnel_counts(table: str, since: str | None = None) -> dict:
     """The dashboard funnel for one gate table: stops per lock and rule from the one lock table
     (lock_codes.funnel_stages, counted by stop_code), the candidate total, and how many trades went into an
@@ -1465,8 +1469,12 @@ def _gate_funnel_counts(table: str, since: str | None = None) -> dict:
     overflow entries in demo_gate_history, and demo's `executed` counted TRADE_REJECTED too. Since
     phase 1 the frontend reads only `stages`, `total_candidates` and `overflow_executed`; the
     named per-code keys (l1_fail …) had no reader left and are gone.
+
+    L3's stage counts the tickers the candidate query found under their bar (l3_refused, phase 4b M6), and so do the
+    tickers polled: until 2026-12-23 L3 read 0 and seemed to pass everything. `l3_counted_since` is the first cycle
+    that counted them, since every other line reaches further back.
     """
-    from backend.gate.lock_codes import funnel_stages
+    from backend.gate.lock_codes import funnel_stages, stop_code
     where = "WHERE gate_decision IS NOT NULL"
     params: tuple = ()
     if since:
@@ -1482,9 +1490,14 @@ def _gate_funnel_counts(table: str, since: str | None = None) -> dict:
         """, params).fetchone()[0]
     finally:
         conn.close()
+    refused = l3_refused(table, since)
+    if refused["refused"]:
+        code = stop_code(3, "threshold")
+        counts[code] = counts.get(code, 0) + refused["refused"]
     return {
         "total_candidates":  sum(counts.values()),
         "overflow_executed": overflow_executed,
+        "l3_counted_since":  refused["first"],
         "stages":            funnel_stages(counts),
     }
 
@@ -2283,13 +2296,14 @@ def earlier_cycle_errors(job: str, day: str, before_id: int | None) -> int:
 
 def finish_gate_cycle(cycle_id: int, outcome: str, reason: str | None,
                       stale_excluded: int | None = None, held_at_start: int | None = None,
-                      max_positions: int | None = None) -> None:
+                      max_positions: int | None = None, l3_refused: dict[str, int] | None = None) -> None:
     conn = get_db()
     try:
         conn.execute("UPDATE gate_cycles SET finished_at = ?, outcome = ?, reason = ?, stale_excluded = ?, "
-                     "held_at_start = ?, l2_risk_max_positions_count = ? WHERE id = ?",
+                     "held_at_start = ?, l2_risk_max_positions_count = ?, l3_score_threshold_refused = ? WHERE id = ?",
                      (datetime.now(timezone.utc).isoformat(), outcome, reason, stale_excluded,
-                      held_at_start, max_positions, cycle_id))
+                      held_at_start, max_positions, None if l3_refused is None else json.dumps(l3_refused, sort_keys=True),
+                      cycle_id))
         conn.commit()
     finally:
         conn.close()
@@ -2995,21 +3009,24 @@ def prune_watchlist_auto(keep_tickers: set[str]) -> int:
 
 def prune_signals(keep_per_ticker: int = 10) -> int:
     """
-    Delete old signal rows, keeping only the most recent `keep_per_ticker`
-    rows per ticker. Rows with a gate_decision are always preserved so that
-    gate history is not lost. Returns the number of rows deleted.
+    Delete old signal rows, keeping every row the demo gate decided on (the scores behind the decision) and, of the
+    rest, the most recent `keep_per_ticker` per ticker. Returns the number of rows deleted.
+
+    demo_gate_history.signal_ts names the rows decided on (until 2026-12-23 the verdict's copy on the row did, M7).
+    It starts 2026-10-12, so rows older than the first of them are left alone: what was undecided among them was
+    pruned when it was new. On a copy of the production table both rules deleted the same 1,976 rows.
     """
     conn = get_db()
     try:
         cur = conn.execute("""
-            DELETE FROM signals
-            WHERE gate_decision IS NULL
-              AND id NOT IN (
-                SELECT id FROM signals s2
-                WHERE s2.ticker = signals.ticker
-                  AND s2.gate_decision IS NULL
-                ORDER BY s2.timestamp DESC
-                LIMIT ?
+            DELETE FROM signals WHERE id IN (
+                SELECT id FROM (
+                    SELECT id, ROW_NUMBER() OVER (PARTITION BY ticker ORDER BY timestamp DESC, id DESC) AS newest
+                    FROM signals
+                    WHERE timestamp >= COALESCE((SELECT MIN(signal_ts) FROM demo_gate_history), '')
+                      AND (ticker, timestamp) NOT IN (SELECT ticker, signal_ts FROM demo_gate_history
+                                                      WHERE signal_ts IS NOT NULL)
+                ) WHERE newest > ?
             )
         """, (keep_per_ticker,))
         conn.commit()

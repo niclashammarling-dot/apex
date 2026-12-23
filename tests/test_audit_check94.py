@@ -5,7 +5,7 @@ from datetime import date
 TODAY = date(2026, 11, 3)
 
 
-def _run94(tmp_path, monkeypatch, rows, migrated_at="2026-10-31T10:00:00+00:00"):
+def _run94(tmp_path, monkeypatch, rows, migrated_at="2026-10-31T10:00:00+00:00", copy=()):
     from audit import _audit_core as core
     from audit import checks_gate as cg
     repo = tmp_path / "repo"
@@ -18,6 +18,7 @@ def _run94(tmp_path, monkeypatch, rows, migrated_at="2026-10-31T10:00:00+00:00")
         conn.execute("CREATE TABLE gate_code_migration (migrated_at TEXT)")
         conn.execute("INSERT INTO gate_code_migration VALUES (?)", (migrated_at,))
     conn.executemany("INSERT INTO live_gate_history VALUES (?, ?, ?, ?)", rows)
+    conn.executemany("INSERT INTO signals VALUES (?, ?, ?, ?)", copy)
     conn.commit(); conn.close()
     monkeypatch.setattr(cg, "REPO", repo)
     monkeypatch.setattr(core, "REPO", repo)
@@ -37,6 +38,13 @@ CLEAN = [("AAA", "2026-10-20T15:00:00", "FILTERED_L1_ELIGIBILITY", "FILTERED_L1_
 
 def test_a_clean_table_is_silent(tmp_path, monkeypatch):
     assert _run94(tmp_path, monkeypatch, CLEAN) == []
+
+
+def test_the_retired_copy_on_signals_is_not_read(tmp_path, monkeypatch):
+    """The verdicts' second copy ended 2026-12-23 (lock labels 4b M7): its old rows are history, whatever a code is renamed to."""
+    legacy = ("OLD", "2026-11-02T15:00:00", "FILTERED_L3", None)
+    assert _run94(tmp_path, monkeypatch, CLEAN, copy=[legacy]) == []
+    assert _run94(tmp_path, monkeypatch, CLEAN + [legacy]) != []             # the same row in a book's history is a finding
 
 
 def test_a_legacy_code_after_the_migration_is_critical(tmp_path, monkeypatch):

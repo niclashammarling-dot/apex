@@ -193,12 +193,15 @@ def universe() -> tuple[list[str], dict]:
 
 
 def refusals(conn, since: str, through: str) -> tuple[list[dict], dict]:
-    """First qualifying refusal per ticker in (since, through] by New York date of the signal row."""
+    """First qualifying refusal per ticker in (since, through] by New York date of the signal row. Read from
+    demo_gate_history since 2026-12-23 (lock labels phase 4b M7 retired the copy on `signals`); a row before
+    2026-10-12 has no signal_ts, so its evaluation time stands in."""
     thr = {r["sector"]: float(r["threshold"]) for r in conn.execute("SELECT sector, threshold FROM ticker_thresholds")}
     upd = conn.execute("SELECT MAX(updated_at) FROM ticker_thresholds").fetchone()[0]
     rows = conn.execute(
-        "SELECT timestamp, ticker, sector, signal_score FROM signals WHERE l1_eligibility_reason LIKE ? "
-        "AND timestamp >= ? ORDER BY timestamp", (f"%{NO_ALLOC}%", since)).fetchall()
+        "SELECT COALESCE(signal_ts, timestamp) AS timestamp, ticker, sector, signal_score FROM demo_gate_history "
+        "WHERE l1_eligibility_reason LIKE ? AND COALESCE(signal_ts, timestamp) >= ? ORDER BY 1",
+        (f"%{NO_ALLOC}%", since)).fetchall()
     first: dict[str, dict] = {}
     for r in rows:
         d = datetime.fromisoformat(r["timestamp"]).astimezone(NY).strftime("%Y-%m-%d")

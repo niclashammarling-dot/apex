@@ -278,6 +278,12 @@
     "since": "",
     "split_from": "",
     "initial": true
+   },
+   {
+    "owner": 3,
+    "source": "db.get_l3_score_candidates: a fresh, tradable ticker under its sector's bar (l3_score.bar), counted per sector on gate_cycles.l3_score_threshold_refused, no row per ticker; one that reaches the chain raises (chain.py, ScoreUnderBar)",
+    "since": "2026-12-23",
+    "split_from": ""
    }
   ],
   "grok": [

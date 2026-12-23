@@ -178,7 +178,12 @@ RULES: tuple[Rule, ...] = (
          source="wallet.execute_trade: demo max positions without an overflow slot"),
     Rule(2, "sector_cap", ("sector_cap",), ("l2_risk_sector_cap_max",),
          "execution phase: gate_runner_live, wallet.execute_trade"),
-    Rule(3, "threshold", config_keys=("l3_score_threshold_min",), source="l3_score: score below the threshold"),
+    # since: phase 4b M6 (R193 a). The rule has stopped no row since 2026-06-11, when the candidate query took its test;
+    # from this session its stops are counted there, per sector on the cycle's row, so the funnel's L3 is no longer 0.
+    Rule(3, "threshold", config_keys=("l3_score_threshold_min",), since="2026-12-23",
+         source="db.get_l3_score_candidates: a fresh, tradable ticker under its sector's bar (l3_score.bar), counted "
+                "per sector on gate_cycles.l3_score_threshold_refused, no row per ticker; one that reaches the chain "
+                "raises (chain.py, ScoreUnderBar)"),
     Rule(4, "grok", config_keys=("l4_sentiment_grok_min",), cooloff=True,
          source="l4_sentiment: Grok's verdict (score at or below the minimum, or low conviction)"),
     Rule(4, "unavailable", cooloff=True, check=False,

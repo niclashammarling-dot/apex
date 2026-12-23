@@ -89,7 +89,7 @@ def test_cooloff_queries_select_the_cooloff_stops():
     conn = db.get_db()
     try:
         for i, code in enumerate(codes):
-            for table in ("live_gate_history", "signals"):
+            for table in ("live_gate_history", "demo_gate_history"):
                 conn.execute(f"INSERT INTO {table} (ticker, sector, gate_decision, stop_code, timestamp) "
                              "VALUES (?, 'Tech', ?, ?, ?)", (f"LC{i}", code.rsplit("_", 1)[0], code, now))
         conn.commit()
@@ -101,8 +101,7 @@ def test_cooloff_queries_select_the_cooloff_stops():
         got_demo = {t for t in db.get_recently_failed_tickers(1.0) if t.startswith("LC")}
         assert got_live == got_demo == want and len(want) == 9      # broker_unknown 2026-11-14, broker_holds 11-28
     finally:
-        # The session DB is shared: a scoreless signals row broke get_l3_score_candidates in a later file.
-        _delete("DELETE FROM live_gate_history WHERE ticker LIKE 'LC%'", "DELETE FROM signals WHERE ticker LIKE 'LC%'")
+        _delete("DELETE FROM live_gate_history WHERE ticker LIKE 'LC%'", "DELETE FROM demo_gate_history WHERE ticker LIKE 'LC%'")
 
 
 def test_api_shape():

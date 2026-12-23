@@ -41,6 +41,7 @@ class GateCycle:
     stale_excluded: int | None = None
     held_at_start: int | None = None                  # the serial phase's open count at its start (2026-11-07, Job 1)
     l2_risk_max_positions_count: int | None = None    # the cap in force for this cycle
+    l3_refused: dict[str, int] | None = None          # tickers under their sector's bar, per sector (4b M6)
 
     @classmethod
     def unrecorded(cls) -> "GateCycle":
@@ -75,7 +76,7 @@ def run_recorded(job: str, trigger: str, run: Callable[..., list]) -> list:
             return
         try:
             finish_gate_cycle(cycle_id, outcome, cycle.reason, cycle.stale_excluded,
-                              cycle.held_at_start, cycle.l2_risk_max_positions_count)
+                              cycle.held_at_start, cycle.l2_risk_max_positions_count, cycle.l3_refused)
         except Exception as e:
             logger.warning(f"gate_cycles finish failed for {job}: {e!r}")
 
@@ -109,6 +110,16 @@ def _mail_first_raise(job: str, cycle_id: int | None, started_at: str, err: Exce
         alert_gate_cycle_raised(book, job, f"{type(err).__name__}: {err}"[:600], started_at, note)
     except Exception as e:
         logger.error(f"first-raise mail for {job} failed: {type(e).__name__}: {e}")
+
+
+def record_refused(cycle: GateCycle, refused: list[dict], admitted: set[str] = frozenset()) -> None:
+    """L3 SCORE's threshold stops of the cycle, counted per sector for its gate_cycles row (lock labels phase 4b M6,
+    R193 a): the tickers the candidate query found under their bar, less those the pre-rotation path then let in at its
+    lower bar (`admitted`), so a ticker is counted once and never both stopped and evaluated."""
+    out: dict[str, int] = {}
+    for sector in (r["sector"] or "" for r in refused if r["ticker"] not in admitted):
+        out[sector] = out.get(sector, 0) + 1
+    cycle.l3_refused = out
 
 
 def record_stale(cycle: GateCycle, stale: list[dict], runner: str, start: int = 0) -> None:

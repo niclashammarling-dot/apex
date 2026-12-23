@@ -17,6 +17,9 @@ Earnings active: `--earnings-live` sets config.L2_RISK_EARNINGS_SHADOW False in 
 the near penalty act (shadow mode since 2026-11-14 blocks nothing, which leaves an earnings move unexercised; added
 2026-11-28 for phase 4a's M2).
 
+Since lock labels phase 4b M6 (2026-12-23) AAG, a score under its bar, is stopped by the candidate query, which this replay
+does not run: handed to the chain it raises and becomes an UNKNOWN row. Against an older parent AAG differs, and only AAG.
+
 Positive control: `--mutate` raises the VIX maximum to 40 for that run only, a behaviour change; compared with
 an unmutated run it must give differences (AAD passes L1), or the comparison is blind.
 
@@ -197,7 +200,10 @@ def run(root: Path, out: Path, mutate: bool = False, earnings_live: bool = False
             l4._cache.clear()
         signal = {"id": c["i"], "ticker": c["ticker"], "sector": c["sector"], "signal_score": c["score"],
                   "price": 100.0, "timestamp": f"{TODAY}T15:00:00", "bar_date": str(TODAY)}
-        result = gr._evaluate(signal, wallet, cfg, sector_thresholds=thresholds)
+        try:
+            result = gr._evaluate(signal, wallet, cfg, sector_thresholds=thresholds)
+        except Exception as e:      # the runner's own handling: one UNKNOWN row naming it (gate_runner.run)
+            result = gr._pre_chain_result(signal, {}, f"evaluation raised: {type(e).__name__}: {e}"[:300])
         pending = result.get("_l5_lock_results") is not None
         trade = None
         # The runner's execution phase with a free slot and no open position (gate_runner.run).

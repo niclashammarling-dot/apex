@@ -133,7 +133,6 @@ backend/config.py::WIN_RATE_MIN_TRADES
 backend/data/fetcher_yahoo.py::_HISTORY_FAIL_THRESHOLD
 backend/data/l5_positioning_pcr_collector.py::VIX_DISLOCATION_THRESHOLD
 backend/db.py::SECTOR_SCORE_MAX_SESSIONS
-backend/gate/gate_runner.py::PRE_ROTATION_FLOOR
 backend/gate/gate_runner.py::_MAX_WORKERS
 backend/gate/gate_runner_live.py::_MAX_WORKERS
 backend/gate/l1_eligibility.py::LOCK_ID

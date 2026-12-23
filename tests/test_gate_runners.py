@@ -170,7 +170,7 @@ def _demo_patches(candidates, open_tickers=None, failed_tickers=None,
       4  get_l3_score_candidates
       5  get_open_tickers
       6  get_recently_failed_tickers
-      7  update_signal_gate
+      7  get_ticker_gate_fails (until 2026-12-23 update_signal_gate, the verdicts' second copy; lock labels 4b M7)
       8  insert_demo_gate_result
       9  evaluate_chain
       10 wallet.execute_trade
@@ -197,7 +197,7 @@ def _demo_patches(candidates, open_tickers=None, failed_tickers=None,
               return_value=open_tickers or set()),                                         # 5
         patch("backend.gate.gate_runner.get_recently_failed_tickers",
               return_value=failed_tickers or set()),                                       # 6
-        patch("backend.gate.gate_runner.update_signal_gate"),                             # 7
+        patch("backend.gate.gate_runner.get_ticker_gate_fails", return_value=[]),         # 7
         patch("backend.gate.gate_runner.insert_demo_gate_result"),                        # 8
         # Chain evaluation — replaces individual lock patches
         patch("backend.gate.gate_runner.evaluate_chain", return_value=cr),               # 9
@@ -233,9 +233,9 @@ class TestDemoGateRunner:
         results, mocks = _run_demo(candidates=[_signal("NVDA")],
                                    open_tickers={"NVDA"})
         assert results == []
-        update_mock = mocks[7]  # update_signal_gate
-        update_mock.assert_called_once()
-        saved = update_mock.call_args[0][1]
+        insert_mock = mocks[8]  # insert_demo_gate_result
+        insert_mock.assert_called_once()
+        saved = insert_mock.call_args[0][0]
         assert saved["gate_decision"] == "FILTERED_L1_ELIGIBILITY"
         assert saved["stop_code"] == "FILTERED_L1_ELIGIBILITY_POSITION_OPEN"
 
@@ -243,7 +243,7 @@ class TestDemoGateRunner:
         results, mocks = _run_demo(candidates=[_signal("NVDA")],
                                    failed_tickers={"NVDA"})
         assert results == []
-        saved = mocks[7].call_args[0][1]
+        saved = mocks[8].call_args[0][0]
         assert saved["stop_code"] == "FILTERED_L1_ELIGIBILITY_COOLOFF"
 
     def test_mixed_skip_and_evaluate(self):
@@ -254,7 +254,7 @@ class TestDemoGateRunner:
         assert len(results) == 1
         assert results[0]["ticker"] == "AAPL"
         # Two DB writes: one L1 position_open skip + one evaluation result
-        assert mocks[7].call_count == 2
+        assert mocks[8].call_count == 2
 
     def test_eligibility_fail_returns_filtered_l1_eligibility(self):
         results, _ = _run_demo(candidates=[_signal()],
@@ -306,7 +306,7 @@ class TestDemoGateRunner:
 
     def test_all_lock_passes_written_to_db(self):
         results, mocks = _run_demo(candidates=[_signal()], trade_result=True)
-        saved = mocks[7].call_args[0][1]  # update_signal_gate second arg
+        saved = mocks[8].call_args[0][0]  # insert_demo_gate_result's row
         assert saved["l3_score_pass"]        == 1  # quant (L2) → old lock1 column
         assert saved["l4_sentiment_pass"]        == 1  # sentiment (L3) → old lock2 column
         assert saved["l5_positioning_pass"] == 1
@@ -314,7 +314,7 @@ class TestDemoGateRunner:
 
     def test_leading_checks_json_written_to_db(self):
         results, mocks = _run_demo(candidates=[_signal()], trade_result=True)
-        saved = mocks[7].call_args[0][1]
+        saved = mocks[8].call_args[0][0]
         assert saved["l5_positioning_checks"] is not None
         parsed = json.loads(saved["l5_positioning_checks"])
         assert "relative_strength" in parsed
@@ -743,7 +743,7 @@ class TestLiveGateRunner:
         live_results, live_mocks = _run_live(candidates=[sig],
                                              open_tickers={"NVDA"})
 
-        demo_saved = demo_mocks[7].call_args[0][1]  # update_signal_gate
+        demo_saved = demo_mocks[8].call_args[0][0]  # insert_demo_gate_result
         live_saved = live_mocks[9].call_args[0][0]  # insert_live_gate_result
 
         assert demo_saved["stop_code"] == live_saved["stop_code"] == "FILTERED_L1_ELIGIBILITY_POSITION_OPEN"

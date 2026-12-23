@@ -645,7 +645,7 @@ def check54() -> None:
         conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         try:
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-            for table in ("live_gate_history", "demo_gate_history", "signals"):
+            for table in ("live_gate_history", "demo_gate_history"):   # not signals: its copy retired 2026-12-23 (4b M7)
                 if table not in tables:
                     continue
                 for col in (r[1] for r in conn.execute(f"PRAGMA table_info({table})")):
@@ -2452,7 +2452,8 @@ def check93(fetch=None) -> None:
 
 # ── CHECK 94 — stored gate codes are the register's ──────────────────────────────
 
-_C94_TABLES = ("live_gate_history", "demo_gate_history", "signals")
+# Without `signals` since 2026-12-23: the verdicts' second copy there is no longer written or read (lock labels 4b M7).
+_C94_TABLES = ("live_gate_history", "demo_gate_history")
 
 
 def check94(today: date | None = None) -> None:
@@ -2520,14 +2521,13 @@ def check94(today: date | None = None) -> None:
                     flag(94, name, "CRITICAL", f"data/apex.db:{t}",
                          f"history-only rule on a row written after the migration ({cutover[:16]}): "
                          + ", ".join(f"{sc} ×{n}" for sc, n in late))
-            if t != "signals":                    # signals is demo's second copy of demo_gate_history
-                unknown = conn.execute(f"SELECT ticker, timestamp FROM {t} WHERE gate_decision = ? AND timestamp >= ? "
-                                       "ORDER BY timestamp", (lock_codes.UNKNOWN, since)).fetchall()
-                if unknown:
-                    flag(94, name, "CRITICAL", f"data/apex.db:{t}",
-                         f"{len(unknown)} FILTERED_UNKNOWN row(s) since {since}: "
-                         + ", ".join(f"{tk} {ts[:16]}" for tk, ts in unknown[:8])
-                         + " — find the rule that stopped each and register it (lock_codes.RULES)")
+            unknown = conn.execute(f"SELECT ticker, timestamp FROM {t} WHERE gate_decision = ? AND timestamp >= ? "
+                                   "ORDER BY timestamp", (lock_codes.UNKNOWN, since)).fetchall()
+            if unknown:
+                flag(94, name, "CRITICAL", f"data/apex.db:{t}",
+                     f"{len(unknown)} FILTERED_UNKNOWN row(s) since {since}: "
+                     + ", ".join(f"{tk} {ts[:16]}" for tk, ts in unknown[:8])
+                     + " — find the rule that stopped each and register it (lock_codes.RULES)")
         conn.close()
     except Exception as e:
         flag(94, name, "WARNING", "data/apex.db", f"could not query: {e}")

@@ -27,7 +27,7 @@ Check the codebase for bugs, inconsistencies, and violations of patterns learned
 
 ### CHECK 1 — Result-dict sync hazard
 Look for any place where a result dict is built early (e.g. `gate_decision` derived from `outcome` in `_gate_result()`) and then `outcome` is mutated later without updating the derived field before a DB write.
-- At every DB insert (`insert_live_gate_result`, `update_signal_gate`, etc.), verify the stored `gate_decision` comes from the final `outcome`, not an earlier snapshot.
+- At every DB insert (`insert_live_gate_result`, `insert_demo_gate_result`, etc.), verify the stored `gate_decision` comes from the final `outcome`, not an earlier snapshot.
 - Flag any pattern: dict built, then `result["outcome"] = Y` without matching `result["gate_decision"] = Y`, followed by a DB write that reads `result["gate_decision"]`.
 
 ### CHECK 2 — Exception-catch coverage in tests

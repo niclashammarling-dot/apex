@@ -1,13 +1,53 @@
 {
-  "_doc": "Book-dependent functions and their counterparts in the other books (vault INDEX 'APEX book-pair check'; Niclas 2026-12-18: 'varje gång en funktion testas eller modifieras i ena boken så bör motsvarande funktion kontrolleras i de andra böckerna … Inget får förväxlas mellan de 3'). Read by audit/book_pairs.py. A change to one member needs each counterpart changed in the same push range or a commit trailer 'Book-pair: <counterpart path::function>: <what was checked>'. 'missing' says why a book has no member yet; add the member when it exists. Python only: the frontend's books are held apart by frontend/src/__tests__/books.test.jsx.",
+  "_doc": "Book-dependent functions and their counterparts in the other books (vault INDEX 'APEX book-pair check'; Niclas 2026-12-18: 'varje gång en funktion testas eller modifieras i ena boken så bör motsvarande funktion kontrolleras i de andra böckerna … Inget får förväxlas mellan de 3'). Read by audit/book_pairs.py. A member is the function that does the work, not a wrapper around it (live's gate runner stood as the 25 lines that take its lock until 2026-12-23, so a change to its cycle asked nothing of demo). A change to one member needs each counterpart changed in the same push range or a commit trailer 'Book-pair: <counterpart path::function>: <what was checked>'. 'missing' says why a book has no member yet; add the member when it exists. Python only: the frontend's books are held apart by frontend/src/__tests__/books.test.jsx.",
   "groups": [
     {
       "name": "gate runner",
       "members": {
         "demo": "backend/gate/gate_runner.py::run",
-        "live": "backend/gate/gate_runner_live.py::run"
+        "live": "backend/gate/gate_runner_live.py::_run"
       },
       "missing": "no real runner yet"
+    },
+    {
+      "name": "gate evaluation",
+      "members": {
+        "demo": "backend/gate/gate_runner.py::_evaluate",
+        "live": "backend/gate/gate_runner_live.py::_evaluate"
+      },
+      "missing": "no real runner yet"
+    },
+    {
+      "name": "gate row",
+      "members": {
+        "demo": "backend/gate/gate_runner.py::_write_demo",
+        "live": "backend/gate/gate_runner_live.py::_write_live"
+      },
+      "missing": "no real runner yet"
+    },
+    {
+      "name": "gate cooloff",
+      "members": {
+        "demo": "backend/db.py::get_recently_failed_tickers",
+        "live": "backend/db.py::get_recently_failed_live_tickers"
+      },
+      "missing": "no real gate yet"
+    },
+    {
+      "name": "exit cooloff",
+      "members": {
+        "demo": "backend/db.py::get_recently_exited_tickers",
+        "live": "backend/db.py::get_recently_exited_live_tickers"
+      },
+      "missing": "no real gate yet"
+    },
+    {
+      "name": "the review's gate history",
+      "members": {
+        "demo": "backend/db.py::get_ticker_gate_fails",
+        "live": "backend/db.py::get_live_ticker_gate_fails"
+      },
+      "missing": "no real gate yet"
     },
     {
       "name": "exits",

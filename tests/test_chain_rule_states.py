@@ -140,8 +140,8 @@ CASES = [
      {K(1, "vix"): PASS, K(1, "macro_event"): FAIL}, True),
     ("earnings", {"l1": _l1(earnings_in=2)}, (2, "earnings"), {K(1, "macro_event"): PASS, K(2, "earnings"): FAIL},
      True),
-    # The score test: the threshold owns the stop only when the unpenalised score fails it too.
-    ("threshold", {"score": 0.50}, (3, "threshold"), {**SCORE_PASSED, K(3, "threshold"): FAIL}, False),
+    # The score test: only a penalty can fail it here. A score under the bar by itself stops at the candidate query
+    # (phase 4b M6) and raises if it gets this far (tests/test_phase4b_moves.py).
     ("macro_pre_event", {"l1": _l1(macro=("pre_event", "CPI on 2026-11-10 (in 1d)")), "score": 0.66},
      (1, "macro_pre_event"), {K(3, "threshold"): PASS, K(1, "macro_pre_event"): FAIL, K(2, "earnings_near"): PASS},
      True),

@@ -82,7 +82,8 @@ describe("the wallet and the positions say one thing per fact (2026-12-22)", () 
     vi.stubGlobal("fetch", vi.fn(u => Promise.resolve({ ok: String(u).includes("cockpit"), status: 503,
       json: () => Promise.resolve({ books: { demo: { today: day } } }) })));
     const data = buildTerminalData({ sectors: [], regimeData: null, settings: null, auditReports: [], equity: [], demoTrades: [],
-      gateHist: { rows: [], funnel: { total_candidates: 34533, overflow_executed: 2, stages: [{ code: "FILTERED_L2_RISK", label: "L2", kind: "lock", count: 86 }] } },
+      gateHist: { rows: [], funnel: { total_candidates: 34533, overflow_executed: 2, l3_counted_since: "2026-12-23T14:20:00+00:00",
+        stages: [{ code: "FILTERED_L2_RISK", label: "L2", kind: "lock", lock: 2, count: 86 }, { code: "FILTERED_L3_SCORE", label: "L3 · Score", kind: "lock", lock: 3, count: 1410 }] } },
       liveAccount: null, livePositions: [], liveOrders: [], liveTrades: [], liveStats: null, liveGateHist: null, liveEquity: [], wallet });
     return render(<ApexTerminal tweaks={{ mode: "demo" }} data={data} marketOpen={false} />).container.textContent;
   };
@@ -100,5 +101,6 @@ describe("the wallet and the positions say one thing per fact (2026-12-22)", () 
     const t = document.body.textContent;
     expect(t).toContain("34,533");
     expect(t).toContain("86<1%");
+    expect(t).toContain("L3 · Score · counted since 2026-12-23");     // the other lines reach back to April (lock labels 4b M6)
   });
 });

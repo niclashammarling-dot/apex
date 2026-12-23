@@ -130,7 +130,7 @@ def today(book: str, now: datetime) -> dict:
     """The newest session the gate looked at: candidates, entries, exits, the reasons, and when the book last bought."""
     from zoneinfo import ZoneInfo
 
-    from backend.db import get_db
+    from backend.db import get_db, l3_refused
     from backend.market_calendar import trading_days_since
     ny = ZoneInfo("America/New_York")
     table, trades = GATE_TABLE[book], "trades" if book == "demo" else "live_trades"
@@ -148,7 +148,7 @@ def today(book: str, now: datetime) -> dict:
     finally:
         conn.close()
     return {"session": day.isoformat() if day else None, "is_today": day == now.astimezone(ny).date(),
-            "looked_at": len({r["ticker"] for r in rows}), "bought": sorted({r["ticker"] for r in rows if r["gate_decision"] == "TRADE_EXECUTED"}),
+            "looked_at": len({r["ticker"] for r in rows}), "under_bar": sum(l3_refused(table, start)["last"].values()) if day else 0, "bought": sorted({r["ticker"] for r in rows if r["gate_decision"] == "TRADE_EXECUTED"}),
             "sold": exits, "reasons": reasons(rows), "last_bought": bought,
             "sessions_since_bought": trading_days_since(bought) if bought else None}
 
