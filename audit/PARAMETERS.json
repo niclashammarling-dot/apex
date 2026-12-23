@@ -2994,6 +2994,27 @@
       "tier": "ops",
       "source": "S34 A4, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/wide_2026_12.py::OTHER_LOCKS": {
+      "value": 0.258,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Derived: real_book_2026_12's 0.239 over the 0.926 of names over the bar that L5's price group lets through (price_group_2026_12, 2026-12-23); S35's pre-registration. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/wide_2026_12.py::DEPTH": {
+      "value": 150,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "How far down a day's order the book is offered names: 150 at 0.258 are 39 let through, for fourteen places; a judgment. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/wide_2026_12.py::NOTHING": {
+      "value": 0.01,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "S29's index read counts the two banks whose trading was stopped as a total loss; a price the engine can divide by. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
