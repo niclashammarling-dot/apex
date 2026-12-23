@@ -53,7 +53,7 @@ def everybody(s30: Path, index: Path) -> tuple[pd.DataFrame, dict[str, set[str]]
     of = ia.sectors(index / "current.csv")
     d, _ = ia.table(index, s30)
     r, _ = dr.table(s30, unfinished=True)
-    r = r[r["date"] >= ia.FROM]
+    r = r[r["date"] >= d["date"].min()]                                     # the first day the others have a year behind them, 2017-01-04
     rows, names, was = ia.members(index / "members.csv"), set(r["ticker"]), {}
     for day in sorted(set(d["date"]) | set(r["date"])):
         m = ia.on(rows, day)
@@ -164,7 +164,7 @@ def run_all(outdir: Path, s30: Path, index: Path, s34: Path, workers: int, log) 
         if path.exists():
             continue
         pre = with_the_others(rb._prepare(w, outdir), bars, of)
-        first = max(ia.FROM, pre["trading_days"][0].isoformat())
+        first = max(d["date"].min(), pre["trading_days"][0].isoformat())
         _SHARED = {"pre": pre, "closed": co.closed_market_days(pre), "demo": demo, "asked": ask, "start": first, "roster": set(d.loc[d["ours"], "ticker"])}
         rows = list(_map(_book_job, [(a, n) for a in ARMS for n in rb.DRAWS], workers))
         path.write_text(json.dumps({"producer": started, "books": rows}))

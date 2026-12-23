@@ -72,7 +72,7 @@ def test_a_name_that_left_keeps_its_last_price_and_a_stopped_bank_is_worth_nothi
 
 def test_everybody_is_a_member_that_day_in_a_sector_demo_opens(monkeypatch, tmp_path):
     outside = _names(["2018-01-02"], ["XOM2", "BANK", "SOAP"]).drop(columns=["sector", "ours"])
-    roster = _names(["2016-06-01", "2018-01-02"], ["META", "ASML"]).drop(columns="ours")
+    roster = _names(["2016-06-01", "2018-01-01", "2018-01-02"], ["META", "ASML"]).drop(columns="ours")     # there before the others are
     monkeypatch.setattr(wd.ia, "table", lambda index, s30: (outside, []))
     monkeypatch.setattr(wd.dr, "table", lambda s30, unfinished=False: (roster, {}))
     monkeypatch.setattr(wd.ia, "members", lambda p: [("2010-01-01", frozenset({"XOM2", "BANK", "SOAP", "FB"}))])
