@@ -42,8 +42,13 @@ def scan(root: Path) -> dict[str, bool]:
     return {str(p.relative_to(root)): uses_the_writer(s) for p in files if writes_json(s := p.read_text(encoding="utf-8")) or uses_the_writer(s)}
 
 
+# Writes JSON that is no result: the book's own list, which the backend and the config guards read as it stands.
+NOT_A_RESULT = {"scripts/demo_apply.py": "data/config_book_differences.json, what demo differs on and is about to get"}
+
+
 def test_a_new_script_writes_its_result_through_the_writer():
-    found = scan(ROOT)
+    found = {f: through for f, through in scan(ROOT).items() if f not in NOT_A_RESULT}
+    assert set(NOT_A_RESULT) <= set(scan(ROOT)), "gone or no longer writing: take it out of NOT_A_RESULT"
     frozen = set(FROZEN.read_text().split())
     past = {f for f, through in found.items() if not through}
     assert past - frozen == set(), "writes a result without backend/backtest/archive.py: call archive.write, which names the commit, the script and why"
