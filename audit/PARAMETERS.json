@@ -3644,6 +3644,20 @@
       "tier": "ops",
       "source": "Pre-registered 2026-12-23: sessions before the reaction day, as the blackout both books keep in shadow. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/short_years_2026_12.py::BOTH": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Sessions from 2018-08-01 on where both forms of FINRA's file exist, for the control. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/short_years_2026_12.py::TICKERS": {
+      "value": 40,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Names asked of Yahoo at a time. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
