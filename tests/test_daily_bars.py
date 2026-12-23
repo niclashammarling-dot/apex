@@ -156,6 +156,15 @@ def test_a_series_that_lacks_nothing_asks_nothing_and_is_the_same_object(alpaca)
     assert w.bars is df and (w.put_back, w.lacking) == (0, 0) and alpaca.asked == []
 
 
+@pytest.mark.parametrize("now, due", [
+    (datetime(2026, 12, 23, 14, 29, tzinfo=UTC), date(2026, 12, 22)),              # a minute before the open
+    (datetime(2026, 12, 23, 14, 30, tzinfo=UTC), date(2026, 12, 23)),
+    (datetime(2026, 12, 25, 16, 0, tzinfo=UTC), date(2026, 12, 24)),               # Christmas Day
+])
+def test_the_session_a_last_bar_should_be_of(now, due):
+    assert db.newest_due(now) == due
+
+
 @pytest.mark.parametrize("df", [pd.DataFrame(), pd.DataFrame({"Close": [1.0, 2.0]}), pd.DataFrame({"Open": [1.0]}, index=pd.DatetimeIndex(["2026-12-01"]))])
 def test_a_series_without_dates_or_closes_is_left_alone(alpaca, df):
     assert db.whole(df, "AAA").bars is df and alpaca.asked == []
@@ -217,6 +226,7 @@ def test_the_polls_score_is_the_whole_series_and_says_what_was_put_back(alpaca, 
     from backend.data import fetcher_yahoo as f
     sectors = {"Technology": {"etf": "XLK", "tickers": ["AAA", "BBB"]}}
     monkeypatch.setattr(f, "polled_sectors", lambda: sectors)
+    monkeypatch.setattr("backend.ticker_config.get_sectors", lambda: sectors)
     monkeypatch.setattr(f, "get_rolling_win_rate", lambda: None)
     _yahoo_without(monkeypatch, f, day=None)
     whole = {r["ticker"]: r for r in f.fetch_all_sectors()}

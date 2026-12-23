@@ -55,7 +55,7 @@ def test_a_book_with_a_bar_lists_its_names_by_how_far_each_stands_over_it(base):
 
 
 def test_a_book_without_a_bar_lists_them_in_the_order_it_asks_the_widened_ones_too(base, monkeypatch):
-    monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: demo_cfg(l3_score_threshold_on=False, sectors_widened=["Energy"]))
+    monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: demo_cfg(l3_score_threshold_on=False, names_added_count=2))
     monkeypatch.setattr(ticker_config, "index_names", lambda: {"Energy": ["NEW1", "NEW2"]})
     monkeypatch.setattr(name_list, "companies", lambda: {"NEW1": "New One"})
     _row("signals", timestamp=POLL, ticker="NEW1", sector="Energy", price=10.0, signal_score=0.3)

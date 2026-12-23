@@ -3155,6 +3155,33 @@
       "tier": "ops",
       "source": "Set 2026-12-23: as many as fit one line of the card.",
       "date": "2026-12-23"
+    },
+    "data/demo_config.json:names_added_count": {
+      "value": 0,
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-23",
+      "commit": "5c81af1",
+      "sample": "the index as it was, 2017 to 2026, two windows: thirty books of 100, 200 and 300 names by chance and ten of the whole index",
+      "engine": "engine_fast through next_sector_2026_12 --width",
+      "source": "Names of the index a book may buy beside our own, by one lot over its open sectors (S37 C, 2026-12-23: 100 names 7.3 % a year, 200 7.7, 300 8.3, the whole index 9.0). 0 in both files, as before the key; how fast demo's list grows is R233."
+    },
+    "data/live_config.json:names_added_count": {
+      "value": 0,
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-23",
+      "commit": "5c81af1",
+      "sample": "the index as it was, 2017 to 2026, two windows: thirty books of 100, 200 and 300 names by chance and ten of the whole index",
+      "engine": "engine_fast through next_sector_2026_12 --width",
+      "source": "Names of the index a book may buy beside our own, by one lot over its open sectors (S37 C, 2026-12-23: 100 names 7.3 % a year, 200 7.7, 300 8.3, the whole index 9.0). 0 in both files, as before the key; how fast demo's list grows is R233. Live refuses any (set_live_config)."
+    },
+    "backend/data/fetcher_yahoo.py::_ROWS": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Yahoo's period=\"90d\", which every score has been reckoned from since the first poll: an added name's series from Alpaca is cut to the same length, so its averages and MACD start as far back.",
+      "date": "2026-12-23"
     }
   }
 }

@@ -419,7 +419,7 @@ def _in_order(cycle: GateCycle, candidates: list[dict], held: set[str], blocked:
         logger.info(f"Gate runner: {open_count} of {cap} places taken, nobody asked")
         return []
     try:
-        # each name's sector from its own row: a book widened with the index's names (sectors_widened) asks about some that no roster holds
+        # each name's sector from its own row: a book with names of the index (names_added_count) asks about some that no roster holds
         place = entry_order.order(candidates, {c["ticker"]: c["sector"] for c in candidates}, {s: c["etf"] for s, c in get_sectors().items()})
     except entry_order.OrderUnavailable as e:
         cycle.reason = cycle.walk["ended"] = "order_unavailable"

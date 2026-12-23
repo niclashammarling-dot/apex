@@ -499,7 +499,7 @@ def _c113_rows(conn: sqlite3.Connection, cols: list[str], since: str, roster: di
     """(signals both books hold since `since`, faults): the same ticker, signal_ts and bar_date must carry the same
     value of each column in demo and live, and rows of cycles begun after the roster last changed carry its sector.
     A NULL is a lock that did not run, not a difference. `wide`: the index's names outside the roster by sector, which demo's rows may
-    carry since S35 (sectors_widened) and live's may not."""
+    carry since S37 (names_added_count) and live's may not."""
     ours = {t: s for s, cfg in roster.items() for t in cfg["tickers"]}
     known = {"demo": {**{t: s for s, names in (wide or {}).items() for t in names}, **ours}, "live": ours}
     held: dict[tuple, dict[str, sqlite3.Row]] = {}

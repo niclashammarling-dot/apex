@@ -1,4 +1,4 @@
-"""The S&P 500's members outside APEX's roster, by APEX sector: data/index_names.json, what a book widened in a sector may buy (S35,
+"""The S&P 500's members outside APEX's roster, by APEX sector: data/index_names.json, what a book with a longer list may buy (S35, S37,
 Niclas 2026-12-23; vault 2026-12-23-apex-demo-widened-by-whole-sectors-of-the-index-scope.md, item 1).
 
     venv/bin/python scripts/index_names.py DIR            # what would stand there; nothing is written
@@ -21,8 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-DOC = ("The S&P 500's members outside data/tickers.json, by APEX sector: what a book may buy beside the roster in the sectors its file is widened in "
-       "(sectors_widened; ticker_config.index_names). Written by scripts/index_names.py, never by hand. Live never reads it.")
+DOC = ("The S&P 500's members outside data/tickers.json, by APEX sector: what a book may buy beside the roster, as many as its file says, by one lot "
+       "(names_added_count; ticker_config.open_sectors). Written by scripts/index_names.py, never by hand. Live never reads it.")
 
 
 def names(directory: Path, roster: dict) -> dict:

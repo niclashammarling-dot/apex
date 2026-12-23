@@ -1,5 +1,6 @@
-"""Demo widened by whole sectors of the index (S35, Niclas 2026-12-23: "detta tycker jag är en accepterad risk"; vault
-2026-12-23-apex-demo-widened-by-whole-sectors-of-the-index-scope.md): the names are demo's alone, and nothing live reads moves."""
+"""Demo with names of the index beside our own (S35 and S37, Niclas 2026-12-23: "detta tycker jag är en accepterad risk"; vault
+2026-12-23-apex-demo-widened-by-whole-sectors-of-the-index-scope.md): as many as its file says, by one lot over its open sectors. They are
+demo's alone, their prices come from Alpaca, and nothing live reads moves."""
 import csv
 import json
 import sqlite3
@@ -15,8 +16,9 @@ from backend.gate.cycle import GateCycle
 from scripts import index_names as script
 from tests.book_cfg import demo_cfg, live_cfg
 
-KEY = "sectors_widened"
-WIDE = ["Industrials", "Defense"]
+KEY = "names_added_count"
+WIDE = 200
+OPEN = 259                                 # the index's names outside the roster in live's eleven sectors, counted below
 
 
 @pytest.fixture
@@ -29,31 +31,70 @@ def _names(cfg: dict) -> dict[str, set[str]]:
     return {s: set(c["tickers"]) for s, c in ticker_config.open_sectors(cfg).items()}
 
 
+def _new(n: int, **o) -> set[str]:
+    ours = {t for c in ticker_config.get_sectors().values() for t in c["tickers"]}
+    return set().union(*_names(demo_cfg(**{KEY: n, **o})).values()) - ours
+
+
 def test_the_new_names_are_in_two_answers_and_never_in_the_one_live_decides_on(widened):
     more, ours = ticker_config.index_names(), _names(live_cfg())
     demo = _names(demo_cfg(**{KEY: WIDE}))
-    assert {s for s in demo if demo[s] != ours[s]} == set(WIDE)
-    assert all(demo[s] - ours[s] == set(more[s]) and ours[s] < demo[s] for s in WIDE) and len(more["Industrials"]) > 40
+    assert all(ours[s] <= demo[s] and demo[s] - ours[s] <= set(more[s]) for s in demo) and len(_new(WIDE)) == WIDE
     assert {s: set(c["tickers"]) for s, c in ticker_config.polled_sectors().items()} == demo
     assert {s: set(c["tickers"]) for s, c in ticker_config.tradable_sectors().items()} == ours == _names(demo_cfg())
-    assert demo_cfg()[KEY] == live_cfg()[KEY] == []                                                    # nothing is widened today
+    assert demo_cfg()[KEY] == live_cfg()[KEY] == 0                                                     # none is added today
 
 
-def test_a_file_that_cannot_be_read_widens_nothing(tmp_path, monkeypatch):
+def test_each_step_holds_the_one_before_it_and_is_a_slice_across_the_sectors():
+    more = ticker_config.index_names()
+    steps = [_new(n) for n in (0, 78, 156, 234, OPEN)]
+    assert [len(s) for s in steps] == [0, 78, 156, 234, OPEN] and all(a < b for a, b in zip(steps, steps[1:]))
+    assert _new(402) == steps[-1] == {t for s in ticker_config.tradable_sectors() for t in more[s]}      # no more than the open sectors have
+    of = {t: s for s, names in more.items() for t in names}
+    share = {s: sum(of[t] == s for t in steps[2]) / len(more[s]) for s in ("Technology", "Industrials", "Healthcare", "ConsumerDisc")}
+    assert all(0.3 < v < 0.85 for v in share.values()), share                                            # 156 of them: about three in five of every large sector
+
+
+def test_a_member_that_leaves_the_index_moves_no_other_name(monkeypatch):
+    more, before = ticker_config.index_names(), _new(100)
+    gone = sorted(before)[0]
+    monkeypatch.setattr(ticker_config, "index_names", lambda: {s: [t for t in n if t != gone] for s, n in more.items()})
+    after = _new(100)
+    assert before - after == {gone} and len(after - before) == 1
+
+
+def test_a_sector_demo_alone_has_open_gives_names_too_and_both_books_are_polled(monkeypatch):
+    monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: demo_cfg(**{KEY: 402, "sectors_opened": ["Utilities"]}))
+    monkeypatch.setattr(live_config, "get_live_config", lambda: live_cfg())
+    polled = {s: set(c["tickers"]) for s, c in ticker_config.polled_sectors().items()}
+    assert set(ticker_config.index_names()["Utilities"]) < polled["Utilities"] and "Financials" not in polled
+    assert list(polled) == [s for s in ticker_config.get_sectors() if s in polled] and all(len(c["tickers"]) == len(set(c["tickers"])) for c in ticker_config.polled_sectors().values())
+
+
+def test_without_either_books_file_the_poll_reads_the_tradable_sectors(monkeypatch):
+    def gone():
+        raise demo_config.DemoConfigUnavailable("x")
+    monkeypatch.setattr(demo_config, "get_demo_exit_config", gone)
+    monkeypatch.setattr(live_config, "get_live_config", lambda: (_ for _ in ()).throw(live_config.LiveConfigUnavailable("x")))
+    assert ticker_config.polled_sectors() == ticker_config.tradable_sectors()
+
+
+def test_a_file_that_cannot_be_read_adds_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(ticker_config, "_INDEX_PATH", tmp_path / "gone.json")
     assert ticker_config.index_names() == {} and _names(demo_cfg(**{KEY: WIDE})) == _names(demo_cfg())
 
 
-def test_only_demo_may_be_widened_and_only_where_there_are_names(tmp_path, monkeypatch):
+def test_only_demo_may_have_more_names_and_no_more_than_there_are(tmp_path, monkeypatch):
     from backend.config_types import ConfigTypeError
     for mod, name, cfg in ((demo_config, "demo", demo_cfg), (live_config, "live", live_cfg)):
         path = tmp_path / f"{name}_config.json"
         path.write_text(json.dumps(cfg()))
         monkeypatch.setattr(mod, "_CONFIG_PATH", path)
     monkeypatch.setattr(demo_config, "_LAST_GOOD_PATH", tmp_path / "last_good.json")
-    with pytest.raises(ConfigTypeError, match="no names of the index stand there"):
-        demo_config.set_demo_config({KEY: ["Industrial"]})
-    assert demo_config.set_demo_config({KEY: WIDE})[KEY] == WIDE and demo_config.set_demo_config({KEY: []})[KEY] == []
+    for wrong in (403, -1, 7.5):
+        with pytest.raises(ConfigTypeError, match="a whole number of names, at most the 402"):
+            demo_config.set_demo_config({KEY: wrong})
+    assert demo_config.set_demo_config({KEY: WIDE})[KEY] == WIDE and demo_config.set_demo_config({KEY: 0})[KEY] == 0
     with pytest.raises(ConfigTypeError, match="live buys the roster's names"):
         live_config.set_live_config({KEY: WIDE})
     assert KEY not in live_config.demo_thresholds()
@@ -65,7 +106,7 @@ def test_only_demo_may_be_widened_and_only_where_there_are_names(tmp_path, monke
 def polled(tmp_path, monkeypatch):
     """Two databases with the same sixty sessions polled through the poll's own writers; the second poll holds the new names too, with
     scores far from the roster's."""
-    def build(name: str, wide: list[str]):
+    def build(name: str, wide: int):
         path = tmp_path / name
         monkeypatch.setattr(db, "DB_PATH", path)
         db.init_db()
@@ -90,7 +131,7 @@ def polled(tmp_path, monkeypatch):
         db.insert_sector_snapshots(rows)
         db.insert_ticker_history(history)
         return path
-    return build("roster.db", []), build("widened.db", WIDE)
+    return build("roster.db", 0), build("widened.db", WIDE)
 
 
 def test_lives_scores_signals_forecast_and_bars_are_the_same_with_the_new_names_polled(polled, monkeypatch):
@@ -125,7 +166,7 @@ def test_the_new_names_are_candidates_in_demo_and_outside_the_universe_in_live(t
     def ask(cfg):
         out: list = []
         return {c["ticker"] for c in db.get_l3_score_candidates(threshold=0.6, now=now, stale_out=out, sectors=ticker_config.open_sectors(cfg))}, [(o["ticker"], o["reason"]) for o in out]
-    assert ask(demo_cfg(**{KEY: WIDE})) == ({"ROK", "AAPL"}, [])
+    assert ask(demo_cfg(**{KEY: OPEN})) == ({"ROK", "AAPL"}, [])
     assert ask(live_cfg()) == ({"AAPL"}, [("ROK", "not_in_universe")]) == ask(demo_cfg())
 
 
@@ -139,6 +180,93 @@ def test_the_order_gives_a_new_name_a_place(monkeypatch):
     candidates = [{"ticker": t, "sector": "Industrials", "signal_score": 0.5} for t in ("CAT", "ROK")]
     got = gate_runner._in_order(GateCycle.unrecorded(), candidates, set(), set(), 0, 14)
     assert [c["ticker"] for c in got] == ["ROK", "CAT"] and seen["of"] == {"CAT": "Industrials", "ROK": "Industrials"} and seen["etf"]["Industrials"] == "XLI"
+
+
+# ── their prices come from Alpaca, and Yahoo is asked for our own alone ────────
+
+@pytest.fixture
+def sources(monkeypatch):
+    """Two names of our own and two added; what each source was asked for, and what Alpaca answers."""
+    from datetime import date
+
+    import numpy as np
+    import pandas as pd
+
+    from backend.data import daily_bars, fetcher_yahoo
+    from backend.market_calendar import _nyse_year
+    due = date(2026, 12, 23)
+    days = [d for y in (2025, 2026) for d in _nyse_year(y) if d <= due][-120:]
+
+    def series(t, last=due):
+        c = 50 * np.exp(np.cumsum(np.random.default_rng(sum(map(ord, t))).normal(0, 0.02, len(days))))
+        df = pd.DataFrame({"Open": c, "High": c, "Low": c, "Close": c, "Volume": 1e6}, index=pd.DatetimeIndex([pd.Timestamp(d) for d in days]).tz_localize("America/New_York"))
+        return df[[d <= last for d in days]]
+    s = SimpleNamespace(yahoo=[], alpaca=[], down=False, late=set(), series=series)
+
+    class T:
+        def __init__(self, t):
+            self.t = t
+
+        def history(self, period="90d", **k):
+            s.yahoo.append(self.t)
+            return series(self.t).iloc[-int(period[:-1]):]
+
+    def bars(names, start, **k):
+        s.alpaca.append((sorted(names), start))
+        if s.down:
+            raise ConnectionError("down")
+        return {t: series(t, days[-2] if t in s.late else due) for t in names if t != "GONE"}
+    roster = {"Technology": {"etf": "XLK", "tickers": ["AAA", "BBB"]}}
+    monkeypatch.setattr(fetcher_yahoo.yf, "Ticker", T)
+    monkeypatch.setattr(daily_bars, "bars", bars)
+    monkeypatch.setattr(daily_bars, "newest_due", lambda now=None: due)
+    monkeypatch.setattr(daily_bars, "last_finished", lambda now=None: days[-2])
+    monkeypatch.setattr(ticker_config, "get_sectors", lambda: roster)
+    monkeypatch.setattr(fetcher_yahoo, "polled_sectors", lambda: {"Technology": {"etf": "XLK", "tickers": ["AAA", "BBB", "CCC", "DDD"]}})
+    monkeypatch.setattr(fetcher_yahoo, "get_rolling_win_rate", lambda: None)
+    return s
+
+
+def test_the_added_names_are_one_question_to_alpaca_and_yahoo_is_asked_for_ours(sources):
+    from backend.data import fetcher_yahoo
+    got = {r["ticker"]: r for r in fetcher_yahoo.fetch_all_sectors()}
+    assert set(got) == {"AAA", "BBB", "CCC", "DDD"} and sorted(sources.yahoo) == ["AAA", "BBB", "SPY", "XLK"]
+    assert [n for n, _ in sources.alpaca] == [["CCC", "DDD"]] and got["CCC"]["bar_date"] == "2026-12-23" and got["CCC"]["bars_lacking"] == 0
+
+
+def test_when_alpaca_is_down_ours_are_scored_as_before_and_no_added_name_goes_to_yahoo(sources):
+    from backend.data import fetcher_yahoo
+    sources.down = True
+    assert {r["ticker"] for r in fetcher_yahoo.fetch_all_sectors()} == {"AAA", "BBB"} and "CCC" not in sources.yahoo
+
+
+def test_an_added_name_without_todays_bar_gets_no_score(sources):
+    from backend.data import fetcher_yahoo
+    sources.late = {"DDD"}
+    assert {r["ticker"] for r in fetcher_yahoo.fetch_all_sectors()} == {"AAA", "BBB", "CCC"}
+
+
+@pytest.mark.parametrize("down", [False, True])
+def test_the_order_takes_the_added_names_closes_from_alpaca_and_ours_keep_their_places_without_it(sources, monkeypatch, tmp_path, down):
+    import yfinance as yf
+
+    from backend import entry_order as eo
+    sources.down, asked = down, []
+
+    def download(symbols, **k):
+        import pandas as pd
+        asked.append(list(symbols))
+        got = pd.concat({"Close": pd.DataFrame({t: sources.series(t)["Close"] for t in symbols})}, axis=1)
+        got.index = got.index.tz_localize(None)
+        return got
+    monkeypatch.setattr(yf, "download", download)
+    monkeypatch.setattr(eo, "CLOSES_PATH", tmp_path / "closes.parquet")
+    monkeypatch.setattr(eo, "YEAR", 100)
+    monkeypatch.setattr(eo, "LOOKS", {k: (min(a, 90), b if b < 90 else 40, less) for k, (a, b, less) in eo.LOOKS.items()})
+    names = ["AAA", "BBB", "CCC", "GONE"]
+    signals = [{"ticker": t, "momentum_score": 0.1 * k, "volume_score": 0.2, "trend_score": 0.3, "rs_score": 0.4} for k, t in enumerate(names)]
+    place = eo.order(signals, dict.fromkeys(names, "Technology"), {"Technology": "XLK"}, datetime(2026, 12, 23, 16, tzinfo=timezone.utc))
+    assert asked == [["AAA", "BBB", "XLK"]] and set(place) == ({"AAA", "BBB"} if down else {"AAA", "BBB", "CCC"})
 
 
 # ── the file and the check ────────────────────────────────────────────────────

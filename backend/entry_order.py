@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -78,6 +78,24 @@ def places(known: pd.DataFrame, w: dict[str, float]) -> dict[str, float]:
     return pd.Series(score, index=k.index).rank(pct=True).astype(float).to_dict()
 
 
+def _added(symbols: list[str]) -> list[str]:
+    """Those of `symbols` no roster and no sector fund holds: a longer list's names (names_added_count), priced by Alpaca."""
+    from backend.ticker_config import get_sectors
+    ours = {t for c in get_sectors().values() for t in (*c["tickers"], c["etf"])}
+    return [s for s in symbols if s not in ours]
+
+
+def _added_closes(names: list[str], start: str) -> dict[str, pd.Series]:
+    """Closes of the added names from Alpaca, in one question. None when it fails: they get no place in the order, and ours keep theirs."""
+    from backend.data import daily_bars
+    try:
+        got = daily_bars.bars(names, date.fromisoformat(start))
+    except Exception as e:  # noqa: BLE001 — any failure of the source is the same to the order: these names have no place, said with its cause
+        logger.warning(f"entry order: no closes from Alpaca for {len(names)} added names, none has a place — {type(e).__name__}: {e}")
+        return {}
+    return {t: pd.Series(df["Close"].to_numpy(), index=[d.isoformat() for d in daily_bars.days(df)]) for t, df in got.items()}
+
+
 def _download(symbols: list[str], start: str) -> pd.DataFrame:
     import yfinance as yf
     from yfinance.exceptions import YFException
@@ -110,10 +128,14 @@ def closes(symbols: list[str], now: datetime | None = None, fetch: bool = True) 
             raise OrderUnavailable("no stored closes: no cycle has fetched them yet")
         return stored.reindex(columns=symbols)
     try:
-        got = _download(symbols, (now - timedelta(days=CALENDAR_DAYS)).strftime("%Y-%m-%d"))
-        lacking = [s for s in symbols if s not in got or got[s].dropna().empty]
-        if len(lacking) > len(symbols) // 10:
-            raise ValueError(f"no closes for {len(lacking)} of {len(symbols)}: {lacking[:5]}")
+        start, added = (now - timedelta(days=CALENDAR_DAYS)).strftime("%Y-%m-%d"), _added(symbols)
+        ours = [s for s in symbols if s not in set(added)]
+        got = _download(ours, start)
+        lacking = [s for s in ours if s not in got or got[s].dropna().empty]
+        if len(lacking) > len(ours) // 10:
+            raise ValueError(f"no closes for {len(lacking)} of {len(ours)}: {lacking[:5]}")
+        if added:
+            got = got.join(pd.DataFrame(_added_closes(added, start), dtype=float))
         got = got.reindex(columns=symbols)
         tmp = CLOSES_PATH.with_suffix(".tmp")
         got.to_parquet(tmp)

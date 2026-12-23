@@ -53,6 +53,7 @@ def shelf(tmp_path, monkeypatch):
         asked.append(sorted(symbols))
         return _closes()[symbols]
     monkeypatch.setattr(eo, "_download", source)
+    monkeypatch.setattr(eo, "_added", lambda symbols: [])                          # these letters are our own names (the added ones: tests/test_demo_widened.py)
     return tmp_path, asked
 
 

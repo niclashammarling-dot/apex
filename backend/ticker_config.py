@@ -14,6 +14,7 @@ config.SECTORS' definition role is removed separately (INDEX "APEX R176's defini
 Usage:
     from backend.ticker_config import get_sectors, set_sector_tickers
 """
+import hashlib
 import json
 import os
 import tempfile
@@ -143,27 +144,37 @@ def tradable_tickers() -> set[str]:
 # Three questions, three answers (R220 b, 2026-12-23; vault raw/notes/2026-12/2026-12-23-apex-r220-demo-opens-utilities-and-
 # consumerstaples-scope.md item 2): what is shared and decides for live is tradable_sectors(), live's sectors, whatever demo
 # tries; what a book may buy is open_sectors(its file); what is fetched and scored, once for both books, is polled_sectors().
-# A book widened in a sector (`sectors_widened`, S35, 2026-12-23) may buy every member of the index there, the roster's names and the
-# others: they are in the last two answers and never in the first, and in no roster (scheduler._snapshot_sectors, _record_ticker_history).
+# A book may buy names of the index beside the roster's (`names_added_count`, S37, 2026-12-23): so many as the count, by one lot over all its
+# open sectors. They are in the last two answers and never in the first, and in no roster (scheduler._snapshot_sectors, _record_ticker_history).
+# By lot and not by sector: a sector's past says nothing of its next (0.05), three whole sectors by chance cost 0.3 % a year, and a slice
+# across all of them earned more at every step (S37 C).
 
 def index_names() -> dict[str, list[str]]:
-    """The index's members outside the roster, by sector. An unreadable file widens nothing: the book buys the roster's names, and says so."""
+    """The index's members outside the roster, by sector. An unreadable file adds none: the book buys the roster's names, and says so."""
     try:
         names = json.loads(_INDEX_PATH.read_text(encoding="utf-8"))["names"]
         ours = {t for c in get_sectors().values() for t in c["tickers"]}
         return {s: [t for t in names[s] if t not in ours] for s in names}
     except (OSError, ValueError, KeyError, TypeError) as e:
-        logger.error(f"ticker_config: {_INDEX_PATH.name} unreadable ({type(e).__name__}: {e}) — no sector is widened, the roster's names only")
+        logger.error(f"ticker_config: {_INDEX_PATH.name} unreadable ({type(e).__name__}: {e}) — no name is added, the roster's only")
         return {}
 
 
+def _lot(ticker: str) -> str:
+    """A name's place in the one lot. A digest of the name itself, so a member that joins or leaves the index moves no other's place."""
+    return hashlib.sha256(f"apex names by lot, drawn 2026-12-23: {ticker}".encode()).hexdigest()
+
+
 def open_sectors(cfg: dict) -> dict:
-    """The sectors a book may buy and their names: tradable_sectors(), the closed ones its own file opens (`sectors_opened`), and in the
-    sectors it is widened in (`sectors_widened`) the index's other members too."""
-    tradable, opened, wide = tradable_sectors(), set(cfg["sectors_opened"]), set(cfg["sectors_widened"])
+    """The sectors a book may buy and their names: tradable_sectors(), the closed ones its own file opens (`sectors_opened`), and the first
+    `names_added_count` of the index's other members there, by the lot."""
+    tradable, opened, n = tradable_sectors(), set(cfg["sectors_opened"]), cfg["names_added_count"]
     out = {s: c for s, c in get_sectors().items() if s in tradable or s in opened}
-    more = index_names() if wide & set(out) else {}
-    return {s: {**c, "tickers": [*c["tickers"], *more.get(s, [])]} if s in wide else c for s, c in out.items()}
+    if not n:
+        return out
+    more = index_names()
+    drawn = set(sorted((t for s in out for t in more.get(s, [])), key=_lot)[:n])
+    return {s: {**c, "tickers": [*c["tickers"], *(t for t in more.get(s, []) if t in drawn)]} for s, c in out.items()}
 
 
 def polled_sectors() -> dict:
@@ -171,15 +182,14 @@ def polled_sectors() -> dict:
     so it opens nothing here."""
     from backend.demo_config import DemoConfigUnavailable, get_demo_exit_config
     from backend.live_config import LiveConfigUnavailable, get_live_config
-    asked: dict[str, set[str]] = {"sectors_opened": set(), "sectors_widened": set()}
+    books = [open_sectors({"sectors_opened": [], "names_added_count": 0})]
     for read in (get_live_config, get_demo_exit_config):
         try:
-            cfg = read()
+            books.append(open_sectors(read()))
         except (LiveConfigUnavailable, DemoConfigUnavailable):
             continue
-        for key, sectors in asked.items():
-            sectors.update(cfg[key])
-    return open_sectors(asked)
+    return {s: {**c, "tickers": list(dict.fromkeys(t for b in books if s in b for t in b[s]["tickers"]))}
+            for s, c in get_sectors().items() if any(s in b for b in books)}
 
 
 def set_sector_tickers(sector: str, tickers: list[str]) -> dict:

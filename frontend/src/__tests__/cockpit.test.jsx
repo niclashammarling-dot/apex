@@ -55,7 +55,7 @@ describe("the arithmetic", () => {
   it("names demo's experiments and never offers them to live", () => {
     expect([...NOT_PROMOTED].every(k => CONFIG_LABELS[k])).toBe(true);
     expect([...NOT_PROMOTED].sort()).toEqual(["l1_eligibility_market_trend_size", "l1_eligibility_position_open_count", "l1_eligibility_regime_on", "l3_score_threshold_on",
-      "l5_positioning_leading_price", "sectors_opened", "sectors_widened"]);
+      "l5_positioning_leading_price", "names_added_count", "sectors_opened"]);
   });
 });
 
@@ -202,9 +202,6 @@ describe("the two settings that are not numbers", () => {
   });
   it("opens and closes a closed sector, and offers only those", () => {
     const got = vi.fn();
-    const every = render(<SettingsChoice field={{ kind: "sectors", every: true, label: "Sectors Widened" }} value={["Defense"]} onChange={got} />);
-    expect(every.container.querySelectorAll("input").length).toBe(15);                    // any sector may be widened, a closed one is only opened
-    cleanup();
     render(<SettingsChoice field={{ kind: "sectors", label: "Closed Sectors Opened" }} value={["Utilities"]} onChange={got} />);
     expect(screen.getAllByRole("checkbox")).toHaveLength(4);
     fireEvent.click(screen.getByLabelText("Cons. Staples"));

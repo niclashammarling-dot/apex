@@ -3,12 +3,14 @@ Yahoo Finance data fetcher.
 Fetches OHLCV history per ticker and runs the Phase 2 signal engine.
 """
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
+import pandas as pd
 import yfinance as yf
 from loguru import logger
 
 from backend.config import SPY_TICKER
+from backend.data import daily_bars
 from backend.data.daily_bars import whole
 from backend.db import get_rolling_win_rate
 from backend.regime.regime_bayes import load_regime_state
@@ -27,6 +29,8 @@ from backend.ticker_config import polled_sectors
 # --------------------------------------------------------------------------- #
 
 _HISTORY_FAIL_THRESHOLD = 3
+_ROWS = 90                                    # sessions a score is reckoned from, as Yahoo's period="90d" gives them
+_CALENDAR_DAYS = timedelta(days=140)          # and the calendar days that hold them, a week's holidays to spare
 _history_fail_count: dict[str, int] = {}
 
 
@@ -92,9 +96,11 @@ def _score_ticker(
     etf_mult: float = 1.0,
     poll_ts: str | None = None,
     regime_state: str = "neutral",
+    given: pd.DataFrame | None = None,
 ) -> dict | None:
+    """One name's row. `given`: its series where it does not come from Yahoo (_added_bars)."""
     try:
-        series = whole(yf.Ticker(symbol).history(period="90d", auto_adjust=True), symbol)
+        series = whole(yf.Ticker(symbol).history(period="90d", auto_adjust=True) if given is None else given, symbol)
         df = series.bars
         # Need 55 bars: MA50(50) + a few extra to avoid edge NaNs
         if df.empty or len(df) < 55:
@@ -201,6 +207,25 @@ def _score_ticker(
 #  Public API                                                                   #
 # --------------------------------------------------------------------------- #
 
+def _added_bars(names: list[str]) -> dict[str, pd.DataFrame]:
+    """The series of the names a book has beside the roster's (names_added_count), from Alpaca in one question: Yahoo, whose address live
+    lives on, is asked no more however long the list grows (2026-12-23). A name without the session's own bar is left out; when the
+    question fails they all are: they get no score this poll, so the gate has nothing fresh on them and the book buys from the roster."""
+    if not names:
+        return {}
+    due = daily_bars.newest_due()
+    try:
+        got = daily_bars.bars(names, due - _CALENDAR_DAYS)
+    except Exception as e:  # noqa: BLE001 — any failure of the source is the same to the poll: no row for these names, said with its cause
+        logger.warning(f"poll: no bars from Alpaca for {len(names)} added names, none is scored — {type(e).__name__}: {e}")
+        return {}
+    fresh = {t: df.iloc[-_ROWS:] for t, df in got.items() if daily_bars.days(df)[-1] == due}
+    if len(fresh) < len(names):
+        gone = [t for t in names if t not in fresh]
+        logger.warning(f"poll: {len(gone)} of {len(names)} added names without a bar of {due} at Alpaca, not scored: {gone[:8]}")
+    return fresh
+
+
 def fetch_all_sectors() -> list[dict]:
     """Fetch every configured sector. Called by the scheduler."""
     # Shared inputs and timestamp generated once — all tickers in this cycle
@@ -211,15 +236,23 @@ def fetch_all_sectors() -> list[dict]:
     regime_state     = load_regime_state()
 
     all_signals = []
-    for sector_name, cfg in polled_sectors().items():            # open in at least one book (R220 b); one score for both
+    polled = polled_sectors()                                    # open in at least one book (R220 b); one score for both
+    from backend.ticker_config import get_sectors
+    ours = {t for cfg in get_sectors().values() for t in cfg["tickers"]}
+    added = [t for cfg in polled.values() for t in cfg["tickers"] if t not in ours]
+    given = _added_bars(added)
+    for sector_name, cfg in polled.items():
         etf_mult = _etf_regime(cfg["etf"])
         for symbol in cfg["tickers"]:
+            if symbol not in ours and symbol not in given:
+                continue
             row = _score_ticker(
                 symbol, sector_name,
                 spy["regime"], spy["return_20d"],
                 rolling_win_rate, etf_mult,
                 poll_ts=poll_ts,
                 regime_state=regime_state,
+                **({"given": given[symbol]} if symbol in given else {}),
             )
             if row:
                 all_signals.append(row)
