@@ -53,6 +53,7 @@ _KEYS = [
     "l2_risk_earnings_near_penalty",
     "l1_eligibility_macro_pre_event_penalty",
     "l1_eligibility_regime_on",
+    "l1_eligibility_position_open_count",
     "l1_eligibility_market_trend_size",
     "sectors_opened",
 ]

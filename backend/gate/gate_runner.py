@@ -18,6 +18,7 @@ from backend import wallet
 from backend.db import (
     get_l3_score_candidates,
     get_open_tickers,
+    get_open_trades,
     get_recently_exited_tickers,
     get_recently_failed_tickers,
     get_ticker_gate_fails,
@@ -202,13 +203,18 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
 
     # Skip tickers already held, in gate cooloff, or in exit cooloff
     open_tickers   = get_open_tickers()
+    # S23: where a name may hold more than one trade, one held since an earlier day and priced at or under what was paid may be
+    # bought once more. It goes through every lock as a new candidate would, and it takes no place: places are names.
+    trades_a_name  = cfg["l1_eligibility_position_open_count"]
+    adds           = wallet.may_add(get_open_trades(), candidates, trades_a_name) if trades_a_name > 1 else {}
+    held_tickers   = open_tickers - set(adds)
     failed_tickers = get_recently_failed_tickers(cfg["l1_eligibility_cooloff_hours"])
     exited_tickers, won_tickers = get_recently_exited_tickers(
         sl_hours=cfg["l1_eligibility_exit_cooloff_hours"],
         tp_hours=cfg["l1_eligibility_exit_cooloff_win_hours"],
     )
-    blocked = open_tickers | failed_tickers | exited_tickers | won_tickers
-    pre_checks = {"position_open": open_tickers, "cooloff": failed_tickers, "exit_cooloff": exited_tickers,
+    blocked = held_tickers | failed_tickers | exited_tickers | won_tickers
+    pre_checks = {"position_open": held_tickers, "cooloff": failed_tickers, "exit_cooloff": exited_tickers,
                   "exit_cooloff_win": won_tickers}
     skipped = [c for c in candidates if c["ticker"] in blocked]
     candidates = [c for c in candidates if c["ticker"] not in blocked]
@@ -223,7 +229,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
         # held= counts candidates this cycle already holds; the book size is separate
         # (2026-09-30: "open=6" was read as the position count on 09-28 and 09-29).
         logger.info(f"Gate runner: skipped {len(skipped)} candidate(s) "
-                    f"(held={len(open_tickers & skipped_set)}, "
+                    f"(held={len(held_tickers & skipped_set)}, "
                     f"cooloff={len(failed_tickers & skipped_set)}, "
                     f"exit_cooloff={len(exited_tickers & skipped_set)}, "
                     f"exit_cooloff_win={len(won_tickers & skipped_set)}) "
@@ -372,20 +378,21 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
             signal, exec_rank, open_count, l2_risk_max_positions_count,
             (sector_thresholds or {}).get(signal.get("sector", ""), cfg["l3_score_threshold_min"]), overflow_increment)
         ticker = signal["ticker"]
+        add_to = adds.get(ticker)                          # an add takes no place, so a full book does not stop it
 
         # L5 deferred path — run Claude only when a slot is confirmed available.
         if result["outcome"] == "TRADE_QUEUED_PENDING_L6":
             sector         = signal.get("sector", "")
             base_threshold = (sector_thresholds or {}).get(sector, cfg["l3_score_threshold_min"])
             states = result.setdefault("rule_states", {})
-            lock_codes.put(states, "position_open", lock_codes.FAIL if ticker in open_tickers else lock_codes.PASS)
-            if ticker in open_tickers:
+            lock_codes.put(states, "position_open", lock_codes.FAIL if ticker in held_tickers else lock_codes.PASS)
+            if ticker in held_tickers:
                 logger.info(f"Gate runner: trade skipped [{ticker}]: position already open (pre-L5)")
                 result["outcome"] = STOPPED
                 result["outcome_reason"] = "position_open"
                 result.pop("_l5_lock_results", None)
                 result.pop("_l5_context", None)
-            elif open_count >= l2_risk_max_positions_count:
+            elif add_to is None and open_count >= l2_risk_max_positions_count:
                 overflow_level     = open_count - l2_risk_max_positions_count + 1
                 overflow_threshold = round(base_threshold * (1 + overflow_level * overflow_increment), 4)
                 _overflow_state(result, signal["signal_score"] < overflow_threshold)
@@ -420,7 +427,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
             _size_in_a_weak_market(ticker, result)
 
         if result["outcome"] == "TRADE_QUEUED":
-            if open_count >= l2_risk_max_positions_count:
+            if add_to is None and open_count >= l2_risk_max_positions_count:
                 # Overflow slot — check escalating quant threshold
                 sector           = signal.get("sector", "")
                 base_threshold   = (sector_thresholds or {}).get(sector, cfg["l3_score_threshold_min"])
@@ -447,9 +454,9 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
                         )
             else:
                 _overflow_state(result, False)          # a free slot passes overflow
-                trade = wallet.execute_trade(result, signal["price"], dynamic_caps=dynamic_caps, cfg=cfg)
+                trade = wallet.execute_trade(result, signal["price"], dynamic_caps=dynamic_caps, cfg=cfg, **({"add_to": add_to} if add_to else {}))
                 result["outcome"] = "TRADE_EXECUTED" if trade else STOPPED
-                if result["outcome"] == "TRADE_EXECUTED":
+                if result["outcome"] == "TRADE_EXECUTED" and add_to is None:
                     open_count += 1
 
         _write_demo(signal, result, ts, unknown)

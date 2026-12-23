@@ -541,6 +541,8 @@ def init_db(allow_production: bool = False) -> None:
         # A close the catch-up made from the 5-minute bars of a missed interval (R157 b, 2026-11-29): its own column,
         # so exit_reason keeps the values the win cooloff reads (exit_reason IN ('TP', 'TSL'), get_recently_exited_tickers).
         _add_column_if_missing(conn, "trades",      "exit_catch_up", "INTEGER DEFAULT 0")
+        # S23 (2026-12-23): a name bought once more at or under its entry is a trade of its own; this is the id of the first.
+        _add_column_if_missing(conn, "trades",      "added_to", "INTEGER")
         _add_column_if_missing(conn, "live_trades", "peak_price", "REAL")
         conn.execute("""
             UPDATE live_trades SET peak_price = entry_price
@@ -995,12 +997,12 @@ def insert_trade(row: dict) -> int:
             INSERT INTO trades
               (timestamp, ticker, sector, action, price, shares, amount,
                signal_score, sentiment_score, claude_confidence, claude_reasoning,
-               outcome, pnl, peak_price)
+               outcome, pnl, peak_price, added_to)
             VALUES
               (:timestamp, :ticker, :sector, :action, :price, :shares, :amount,
                :signal_score, :sentiment_score, :claude_confidence, :claude_reasoning,
-               :outcome, :pnl, :peak_price)
-        """, {**row, "peak_price": row.get("peak_price", row.get("price"))})
+               :outcome, :pnl, :peak_price, :added_to)
+        """, {**row, "peak_price": row.get("peak_price", row.get("price")), "added_to": row.get("added_to")})
         conn.commit()
         return cur.lastrowid
     finally:
@@ -1678,7 +1680,7 @@ def get_portfolio_summary() -> dict:
         }
 
         open_count = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM trades WHERE outcome = 'OPEN'"
+            "SELECT COUNT(DISTINCT ticker) AS cnt FROM trades WHERE outcome = 'OPEN'"       # places are names (S23's adds)
         ).fetchone()["cnt"]
 
         return {

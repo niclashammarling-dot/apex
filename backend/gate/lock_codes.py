@@ -129,7 +129,8 @@ RULES: tuple[Rule, ...] = (
          source="chain.py mechanical pre-L5 guard (reason ends '(mechanical pre-L5 guard)')"),
     Rule(1, "blocklist", ("blocklist",), books=("live",),
          source="gate_runner_live: the live blocklist, before the chain; the verdict from l1_eligibility.pre_chain_states since phase 4a M4 (i), 2026-11-28"),
-    Rule(1, "position_open", ("position_open",),
+    # count: the open trades a name may hold. Over 1 (demo only, S23) a name held since an earlier day passes at or under what was paid.
+    Rule(1, "position_open", ("position_open",), ("l1_eligibility_position_open_count",),
          source="both runners before the chain, and the execution re-check (gate_runner_live, wallet); the verdict from l1_eligibility.pre_chain_states since phase 4a M4 (i), 2026-11-28"),
     Rule(1, "cooloff", ("cooloff",), ("l1_eligibility_cooloff_hours",),
          "both runners, before the chain: a recent L4/L6 stop (the gate cooloff; before 2026-10-31 SKIPPED_COOLOFF "

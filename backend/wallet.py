@@ -22,6 +22,7 @@ import yfinance as yf
 from loguru import logger
 
 from backend.config import EXIT_CHECK_INTERVAL
+from backend.market_calendar import NY
 from backend.db import (
     close_trade,
     get_open_trades,
@@ -40,8 +41,27 @@ MIN_ORDER = 50.0
 
 # ── Execution ────────────────────────────────────────────────────────────────
 
+def may_add(open_trades: list[dict], candidates: list[dict], count: int, now: datetime | None = None) -> dict[str, dict]:
+    """{ticker: the trade it would be added to}: a candidate held in fewer than `count` open trades, the first of them from an earlier
+    New York day, whose price now is at or under what was paid (S23, Niclas 2026-12-23: "Troligt är värt att agera på"; vault
+    2026-11-10-apex-s23-add-to-held-card.md). A name whose first trade was sold while its add runs on gets no other."""
+    today = (now or datetime.now(timezone.utc)).astimezone(NY).date()
+    held: dict[str, list[dict]] = {}
+    for t in open_trades:
+        held.setdefault(t["ticker"], []).append(t)
+    out = {}
+    for c in candidates:
+        mine = held.get(c["ticker"], [])
+        if not 1 <= len(mine) < count or mine[0].get("added_to") or not c.get("price") or not mine[0].get("price"):
+            continue
+        bought = datetime.fromisoformat(mine[0]["timestamp"]).astimezone(NY).date()
+        if bought < today and c["price"] <= mine[0]["price"]:
+            out[c["ticker"]] = mine[0]
+    return out
+
+
 def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = None,
-                  overflow: bool = False, cfg: dict | None = None) -> dict | None:
+                  overflow: bool = False, cfg: dict | None = None, add_to: dict | None = None) -> dict | None:
     """
     Open a BUY position for a gate-approved ticker.
     Returns the trade record dict, or None if rejected by risk checks.
@@ -51,6 +71,9 @@ def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = N
 
     overflow: if True, skip the l2_risk_max_positions_count check. The gate runner has already
     verified that the ticker cleared the escalating overflow quant threshold.
+
+    add_to: the open trade this one is added to (may_add). It takes no place and the name is held, so neither of those two checks
+    can refuse it, and the two together stay under max_position_size of the account at cost.
 
     cfg: the demo config the gate cycle read (R162 a, 2026-11-30: one read per cycle, so a file that breaks mid-cycle
     cannot give this trade levels the gate did not see); None reads the file.
@@ -79,7 +102,7 @@ def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = N
     l2_risk_max_positions_count  = cfg["l2_risk_max_positions_count"]
 
     # Risk checks
-    if not overflow and _check("max_positions", portfolio["open_position_count"] >= l2_risk_max_positions_count):
+    if add_to is None and not overflow and _check("max_positions", portfolio["open_position_count"] >= l2_risk_max_positions_count):
         logger.warning(f"Trade rejected [{ticker}]: max positions ({l2_risk_max_positions_count}) reached")
         return None
 
@@ -100,13 +123,16 @@ def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = N
     # the start-of-cycle verdict is the one this check gave per trade.
 
     # Already holding this ticker?
-    open_tickers = {t["ticker"] for t in get_open_trades()}
-    if _check("position_open", ticker in open_tickers):
+    open_trades = get_open_trades()
+    if _check("position_open", add_to is None and ticker in {t["ticker"] for t in open_trades}):
         logger.info(f"Trade skipped [{ticker}]: position already open")
         return None
 
     max_position_size = cfg["max_position_size"]
     amount = portfolio["cash"] * min(position, max_position_size)
+    if add_to is not None:
+        account = portfolio["cash"] + sum(t["amount"] for t in open_trades)
+        amount = min(amount, max_position_size * account - add_to["amount"])
     if _check("notional_too_small", amount < MIN_ORDER):
         logger.warning(f"Trade rejected [{ticker}]: insufficient cash (${portfolio['cash']:.2f})")
         return None
@@ -132,11 +158,12 @@ def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = N
         "claude_reasoning":   gate_result.get("claude_reasoning"),
         "outcome":            "OPEN",
         "pnl":                None,
+        "added_to":           add_to["id"] if add_to else None,
     })
 
     logger.info(
         f"Trade executed [{ticker}]: BUY {shares:.4f} shares @ ${price:.2f} "
-        f"= ${amount:.2f} ({position:.0%} of cash)"
+        f"= ${amount:.2f} ({position:.0%} of cash)" + (f", added to trade {add_to['id']} bought at ${add_to['price']:.2f}" if add_to else "")
     )
     return {"id": trade_id, "ticker": ticker, "amount": amount, "shares": shares}
 

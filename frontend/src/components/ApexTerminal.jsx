@@ -286,7 +286,7 @@ function Positions({ D, mode, cockpit }) {
             </thead>
             <tbody>
               {positions.map(p => (
-                <tr key={p.sym}>
+                <tr key={p.id ?? p.sym}>
                   <td><strong>{p.sym}</strong> <span className="t-meta">{p.sector}</span></td>
                   <td>{Number(p.qty).toLocaleString("en-US", { maximumFractionDigits: 3 })}</td>
                   <td>{(p.entry ?? 0).toFixed(2)}</td>

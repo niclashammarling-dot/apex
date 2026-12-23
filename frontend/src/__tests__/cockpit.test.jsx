@@ -34,6 +34,12 @@ describe("the arithmetic", () => {
     expect([r.level.now, r.level.entry, r.level.lock]).toEqual([0.75, 0.5, 0.7]);
     expect(allStopsHit([r])).toEqual({ fromNow: -30, realised: -20, unknown: [] });
   });
+  it("a name bought twice is two trades, each measured against its own stop", () => {
+    const again = { ...level, id: 9, anchor: 95, stop: 87.4, target: 100.7, lock_at: 98.8 };
+    const rows = withLevels([{ ...pos, id: 7 }, { ...pos, id: 9, entry: 95 }], [{ ...level, id: 7 }, again]);
+    expect(rows.map(r => r.level.stop)).toEqual([90, 87.4]);
+    expect(withLevels([pos], [{ ...level, id: 7 }])[0].level.stop).toBe(90);          // a position without a trade id is found by its name
+  });
   it("names a position without a level and never counts it as safe", () => {
     const rows = withLevels([pos, { ...pos, sym: "RTX" }], [level]);
     expect(rows[1].level).toBeNull();
@@ -48,7 +54,7 @@ describe("the arithmetic", () => {
   });
   it("names demo's experiments and never offers them to live", () => {
     expect([...NOT_PROMOTED].every(k => CONFIG_LABELS[k])).toBe(true);
-    expect([...NOT_PROMOTED].sort()).toEqual(["l1_eligibility_market_trend_size", "l1_eligibility_regime_on", "sectors_opened"]);
+    expect([...NOT_PROMOTED].sort()).toEqual(["l1_eligibility_market_trend_size", "l1_eligibility_position_open_count", "l1_eligibility_regime_on", "sectors_opened"]);
   });
 });
 

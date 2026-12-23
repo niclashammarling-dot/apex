@@ -363,6 +363,7 @@ export function buildTerminalData(s) {
 function adaptPositions(openPositions) {
   return (openPositions || []).map(p => ({
     sym:    p.ticker,
+    id:     p.id,
     sector: (Object.entries(SECTOR_META).find(([, m]) => m.code === (SECTOR_META[p.sector ?? ""]?.code)) || [])[1]?.code ?? "",
     qty:    p.shares ?? p.qty ?? 1,
     entry:  p.avg_entry_price ?? p.price ?? 0,
@@ -474,6 +475,8 @@ const SETTINGS_FIELDS = [
     hint: "Off: every open sector may enter, the sector cap is flat, no size by the score within a sector, no lower bar for the watchlist, and no exit when a sector leaves the board (R225)." },
   { key: "l1_eligibility_market_trend_size", label: "Size Under SPY's Average", step: 0.1, min: 0, max: 1,
     hint: "The share of a position bought while SPY is under its 50-day average. 0 stops new entries (R226)." },
+  { key: "l1_eligibility_position_open_count", label: "Trades a Name", step: 1, min: 1, max: 2,
+    hint: "At 2 a held name that passes every lock again at or under what was paid is bought once more, with its own exits (S23). Demo only: live refuses it, since one bracket a name rests at the broker." },
   { key: "sectors_opened", label: "Closed Sectors Opened", kind: "sectors",
     hint: "The closed sectors this book may buy all the same (R220)." },
 ];

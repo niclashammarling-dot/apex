@@ -26,6 +26,7 @@
   "l2_risk_earnings_near_penalty": 0.15,
   "l1_eligibility_macro_pre_event_penalty": 0.05,
   "l1_eligibility_regime_on": true,
+  "l1_eligibility_position_open_count": 1,
   "l1_eligibility_market_trend_size": 0,
   "sectors_opened": []
 }

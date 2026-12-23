@@ -2868,6 +2868,26 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-23-apex-s29-the-rules-read-once-on-the-index-as-it-was-preregistration.md: names a worker takes at a time. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "data/demo_config.json:l1_eligibility_position_open_count": {
+      "value": 1,
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-23",
+      "commit": "10e617d",
+      "sample": "six windows 2000-2026, five draws of a book calibrated to live's positions",
+      "engine": "engine_fast through real_book_2026_12",
+      "source": "S23 (Niclas 2026-12-23: \"Troligt är värt att agera på. Sedan testa vidare för att bekräfta\"; vault raw/notes/2026-11/2026-11-10-apex-s23-add-to-held-card.md § Result): the open trades a name may hold. 1 is the book as it was; 2 waits in data/config_book_differences.json `next` for 2026-12-26."
+    },
+    "data/live_config.json:l1_eligibility_position_open_count": {
+      "value": 1,
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-23",
+      "commit": "10e617d",
+      "sample": "six windows 2000-2026, five draws of a book calibrated to live's positions",
+      "engine": "engine_fast through real_book_2026_12",
+      "source": "S23 (Niclas 2026-12-23: \"Troligt är värt att agera på. Sedan testa vidare för att bekräfta\"; vault raw/notes/2026-11/2026-11-10-apex-s23-add-to-held-card.md § Result): the open trades a name may hold. 1 is the book as it was; live refuses another value at its writer: one bracket a name rests at the broker."
     }
   }
 }

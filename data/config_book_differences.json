@@ -122,6 +122,19 @@
       "risk": "fewer buys",
       "counts": "names stopped at sentiment between 0.2 and 0.3, and what they did next",
       "out": "the same read on forty more such names"
+    },
+    {
+      "in": "2026-12-26",
+      "key": "l1_eligibility_position_open_count",
+      "demo": 2,
+      "why": "S23 (Niclas 2026-12-23: \"Troligt är värt att agera på. Sedan testa vidare för att bekräfta\"): a held name that passes every lock again at or under what was paid is bought once more",
+      "test": "raw/notes/2026-11/2026-11-10-apex-s23-add-to-held-card.md § Result",
+      "commit": "10e617d",
+      "answer": "probable",
+      "odds": "96 of 100 a trade is better, 91 with both questions counted; 99 of 100 a year in demo's book, 92 at an equal swing (+0.4 % a year)",
+      "risk": "up to 15 % of the account in one name, both stops hit costing about twice one; a roster of names that came back favours it",
+      "counts": "trades added to another, about two a month",
+      "out": "the index as it was, with the names that left, turning the sign (M5 (B′)); or twenty closed adds behind the other trades of the same days"
     }
   ]
 }

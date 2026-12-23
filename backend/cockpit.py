@@ -81,7 +81,7 @@ def levels(trade: dict, book: str, cfg: dict, logged_stop: float | None = None) 
         from backend.live_trades_tracker import _exit_anchor
         anchor, target = float(_exit_anchor(trade)), trade.get("tp_price")
         stop, locked = logged_stop or trade.get("sl_price"), logged_stop is not None
-    return {"ticker": trade["ticker"], "qty": trade.get("shares") or trade.get("qty"), "anchor": anchor, "stop": stop,
+    return {"id": trade.get("id"), "ticker": trade["ticker"], "qty": trade.get("shares") or trade.get("qty"), "anchor": anchor, "stop": stop,
             "target": target, "lock_at": anchor * (1 + trigger) if trigger else None, "locked": locked}
 
 
@@ -186,7 +186,7 @@ def series(now: datetime) -> dict | None:
         def count(sql: str) -> int:
             return conn.execute(sql, (SERIES["since"],)).fetchone()[0]
         books = {b: {"bought": count(f"SELECT COUNT(*) FROM {t} WHERE timestamp >= ?"),
-                     "holds": conn.execute(f"SELECT COUNT(*) FROM {t} WHERE exited_at IS NULL").fetchone()[0]}
+                     "holds": conn.execute(f"SELECT COUNT(DISTINCT ticker) FROM {t} WHERE exited_at IS NULL").fetchone()[0]}
                  for b, t in (("demo", "trades"), ("live", "live_trades"))}
         # Live keeps the stop, so its first session's rows say on which side of the average SPY stood.
         first = conn.execute("SELECT MIN(substr(timestamp, 1, 10)) FROM live_gate_history WHERE timestamp >= ?", (SERIES["since"],)).fetchone()[0]
