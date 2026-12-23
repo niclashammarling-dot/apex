@@ -5,6 +5,7 @@ import csv
 import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
+from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
@@ -48,7 +49,7 @@ def test_the_new_names_are_in_two_answers_and_never_in_the_one_live_decides_on(w
 def test_each_step_holds_the_one_before_it_and_is_a_slice_across_the_sectors():
     more = ticker_config.index_names()
     steps = [_new(n) for n in (0, 78, 156, 234, OPEN)]
-    assert [len(s) for s in steps] == [0, 78, 156, 234, OPEN] and all(a < b for a, b in zip(steps, steps[1:]))
+    assert [len(s) for s in steps] == [0, 78, 156, 234, OPEN] and all(a < b for a, b in pairwise(steps))
     assert _new(402) == steps[-1] == {t for s in ticker_config.tradable_sectors() for t in more[s]}      # no more than the open sectors have
     of = {t: s for s, names in more.items() for t in names}
     share = {s: sum(of[t] == s for t in steps[2]) / len(more[s]) for s in ("Technology", "Industrials", "Healthcare", "ConsumerDisc")}
@@ -57,7 +58,7 @@ def test_each_step_holds_the_one_before_it_and_is_a_slice_across_the_sectors():
 
 def test_a_member_that_leaves_the_index_moves_no_other_name(monkeypatch):
     more, before = ticker_config.index_names(), _new(100)
-    gone = sorted(before)[0]
+    gone = min(before)
     monkeypatch.setattr(ticker_config, "index_names", lambda: {s: [t for t in n if t != gone] for s, n in more.items()})
     after = _new(100)
     assert before - after == {gone} and len(after - before) == 1
@@ -294,6 +295,19 @@ def test_the_script_takes_each_company_once_and_none_the_roster_has(tmp_path):
     assert got["names"] == {"Communication": ["FOXA"], "Financials": ["BRK-B"], "Defense": ["LHX"]} and (got["members at"], got["source"][-3:]) == ("2026-12-04", "abc")
     with pytest.raises(ValueError, match="sectors the roster does not have"):
         script.names(tmp_path, {"Communication": {"tickers": ["GOOGL"]}})
+
+
+def test_the_file_is_written_only_when_asked_with_each_company_in_words(tmp_path, monkeypatch, capsys):
+    with (tmp_path / "current.csv").open("w", newline="") as f:
+        csv.writer(f).writerows([["Symbol", "Security", "GICS Sector", "GICS Sub-Industry", "CIK"], ("WST", "West Pharmaceutical Services", "Health Care", "x", "1"),
+                                 ("BRK.B", "Berkshire Hathaway", "Financials", "x", "2")])
+    (tmp_path / "members.csv").write_text('date,tickers\n2026-12-04,"WST,BRK.B"\n')
+    (tmp_path / "source_commit.txt").write_text("abc\n")
+    monkeypatch.setattr(ticker_config, "_INDEX_PATH", tmp_path / "index_names.json")
+    assert script.main([str(tmp_path)]) == 0 and not (tmp_path / "index_names.json").exists() and "nothing written" in capsys.readouterr().out
+    assert script.main([str(tmp_path), "--write"]) == 0 and "2 names" in capsys.readouterr().out
+    d = json.loads((tmp_path / "index_names.json").read_text())
+    assert d["companies"] == {"BRK-B": "Berkshire Hathaway", "WST": "West Pharmaceutical Services"} and d["names"]["Healthcare"] == ["WST"]
 
 
 def test_the_file_holds_no_name_of_the_roster_and_only_its_sectors():

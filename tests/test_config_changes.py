@@ -44,7 +44,7 @@ def _seed_live(lc):
     materialize any more; ensure_config_exists only reports a missing file)."""
     cfg = {k: 0.5 for k in lc._KEYS}
     cfg.update(l3_score_threshold_min=0.65, l5_positioning_leading_mode="pooled_scalar",
-               live_account_since="2026-07-07", l1_eligibility_position_open_count=1)    # live refuses another count
+               live_account_since="2026-07-07", l1_eligibility_position_open_count=1, names_added_count=0)    # live refuses another count of either
     lc._write_atomic(cfg, source="test_seed")
 
 

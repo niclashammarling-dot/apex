@@ -105,3 +105,50 @@ def test_the_command_names_what_it_does(monkeypatch, capsys):
     assert ps.main(["missing", "--db", "x.db"]) == 0
     with pytest.raises(SystemExit):
         ps.main([])
+
+
+def test_the_same_minute_from_both_with_the_session_yahoo_left_out_named(monkeypatch):
+    """compare(): Yahoo without the session before beside Alpaca with it, both through the real scoring and the real order."""
+    import yfinance as yf
+    import yfinance.data as yd
+
+    from backend import demo_config, ticker_config
+    from backend.config import SPY_TICKER
+    from backend.data import daily_bars
+    from backend.market_calendar import _nyse_year
+    names = [f"N{k}" for k in range(20)]
+    sectors = {"Technology": {"etf": "XLK", "tickers": names[:10]}, "Energy": {"etf": "XLE", "tickers": names[10:]}}
+    days = [d for y in (2025, 2026) for d in _nyse_year(y) if str(d) <= "2026-12-23"][-290:]
+    full = _frames(names, ["XLK", "XLE", SPY_TICKER], n=len(days))
+    for df in full.values():
+        df.index = pd.DatetimeIndex([pd.Timestamp(d) for d in days]).tz_localize("America/New_York")
+    asked, out = [], []
+
+    class T:
+        def __init__(self, t):
+            self.t = t
+
+        def history(self, period, **k):
+            asked.append(self.t)
+            df = full[self.t]
+            return df.drop(df.index[-2]).iloc[-int(period[:-1]):]
+
+    class Data:
+        def get_raw_json(self, url, params):
+            keys = ("regularMarketOpen", "regularMarketDayHigh", "regularMarketDayLow", "regularMarketPrice", "regularMarketVolume")
+            return {"quoteResponse": {"result": [{"symbol": t, **dict(zip(keys, full[t].iloc[-1].tolist()))} for t in params["symbols"].split(",")]}}
+    monkeypatch.setattr(yf, "Ticker", T)
+    monkeypatch.setattr(yd, "YfData", Data)
+    monkeypatch.setattr(ticker_config, "get_sectors", lambda: sectors)
+    monkeypatch.setattr(demo_config, "get_demo_config", lambda: {"sectors_opened": []})
+    monkeypatch.setattr(daily_bars, "bars", lambda every, start: {t: full[t] for t in every})
+    assert ps.compare(log=out.append) == 0
+    assert sorted(asked) == sorted([*names, "XLK", "XLE", SPY_TICKER]) and "Yahoo, 23 questions" in out[0] and "Alpaca, a year of every name" in out[0]
+    assert out[1] == "sessions Yahoo has no close for: 2026-12-22 on 23 of 23"
+    raw, alpaca, one = out[2:]
+    assert raw.startswith("Yahoo as it answers beside") and "rs_score 0.0000 (worst 0.0000" not in raw
+    for line in (alpaca, one):
+        assert "price 0.0000 (worst 0.0000" in line and "rs_score 0.0000 (worst 0.0000" in line and "5: 5, 14: 14" in line
+    monkeypatch.setattr(daily_bars, "bars", lambda every, start: {})
+    assert ps.compare(log=out.append) == 1 and out[-1] == "PRICE-SOURCES: a source gave nothing"
+

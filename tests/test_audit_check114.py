@@ -58,3 +58,25 @@ def test_without_a_poll_in_a_session_there_is_nothing_to_judge(tmp_path, monkeyp
 def test_a_table_without_the_columns_did_not_evaluate(tmp_path, monkeypatch):
     out = _run(tmp_path, monkeypatch, [(IN, 0, 0, 3)], columns="a INTEGER, b INTEGER")
     assert len(out) == 1 and out[0][0] == "WARNING" and "did not evaluate" in out[0][1]
+
+
+def test_the_card_gets_each_days_polls_and_a_day_that_does_not_say_is_told_apart(tmp_path, monkeypatch):
+    """/api/ops/freshness, the SIGNAL FRESHNESS card's last column (its words: frontend/src/__tests__/names.test.jsx)."""
+    from datetime import datetime, timedelta, timezone
+
+    from backend import db
+    from backend.routers.signals_router import get_signal_freshness
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "f.db")
+    db.init_db()
+    at = datetime.now(timezone.utc) - timedelta(days=2)
+    c = db.get_db()
+    for back, laid, lacking in ((0, 1, 0), (0, 0, 0), (1, 0, 1), (2, None, None)):
+        ts = (at - timedelta(days=back, minutes=5 * (laid or 0))).isoformat()
+        for t in ("AAA", "BBB"):
+            c.execute("INSERT INTO signals (timestamp, ticker, sector, price, signal_score, bars_put_back, bars_lacking) VALUES (?,?,'Technology',1.0,0.5,?,?)", (ts, t, laid, lacking))
+        c.execute("INSERT INTO gate_cycles (job, started_at, trigger, reason, outcome) VALUES ('run_gate', ?, 'scheduler', 'evaluated', 'ok')", (ts,))
+    c.commit()
+    c.close()
+    got = [s["series"] for s in get_signal_freshness(days=10)["sessions"]]
+    assert got == [{"polls": 2, "laid": 1, "lacking": 0}, {"polls": 1, "laid": 0, "lacking": 1}, {"polls": 0, "laid": 0, "lacking": 0}]
+
