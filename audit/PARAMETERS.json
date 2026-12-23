@@ -3299,6 +3299,76 @@
       "tier": "ops",
       "source": "More runs than a window has sessions of change: a book that has not settled by then is a fault. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/old_rules_2026_12.py::LOOKS": {
+      "value": {
+        "no macro days": 1,
+        "no VIX rule": 1,
+        "a rest of five sessions": 2,
+        "a rest of ten sessions": 2
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: the questions of a kind an answer is counted among. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/old_rules_2026_12.py::VIX": {
+      "value": 30.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "l1_eligibility_vix_max in both books. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/old_rules_2026_12.py::FALLS": {
+      "value": [
+        -0.01,
+        -0.02
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Live's floor for the fund's day (l2_risk_etf_floor, per cent) and twice it; pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/old_rules_2026_12.py::YES": {
+      "value": 0.3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Demo's line for the sentiment from 2026-12-26 (R218). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/old_rules_2026_12.py::CACHE_HOURS": {
+      "value": 1.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "GROK_CACHE_TTL, sixty minutes: a second row sooner holds the same answer. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/old_rules_2026_12.py::LATER": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: the next session and up to a week. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/old_rules_2026_12.py::SINCE_STOP": {
+      "value": {
+        "one session after a stop": [
+          1,
+          1
+        ],
+        "two to five": [
+          2,
+          5
+        ],
+        "six to ten": [
+          6,
+          10
+        ]
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Pre-registered 2026-12-23: today's rest, the week after it, and the next. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }
