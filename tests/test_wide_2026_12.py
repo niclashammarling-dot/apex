@@ -82,6 +82,27 @@ def test_everybody_is_a_member_that_day_in_a_sector_demo_opens(monkeypatch, tmp_
     assert "META" in was["2018-01-02"] and "ASML" not in was["2018-01-02"]
 
 
+def test_the_first_step_adds_three_whole_sectors_to_each_draw_s_hundred(monkeypatch, tmp_path):
+    days = ["2020-01-02", "2020-01-03"]
+    d = pd.concat([_names(days, [f"T{k}" for k in range(8)]), _names(days, ["U0", "U1"], sector="Utilities"), _names(days, ["E0"], sector="Energy")], ignore_index=True)
+    monkeypatch.setattr(wd.nm, "LIST", 4)
+    monkeypatch.setattr(wd, "everybody", lambda s30, index: (d, {}))
+    monkeypatch.setattr(wd, "WINDOWS", ())
+    (tmp_path / "direction.json").write_text(json.dumps({"B, the score chosen beforehand": {"weights": {"2019-2022": dict.fromkeys(KNOWN, 1.0)}}}))
+    monkeypatch.setattr(wd.pd, "read_parquet", lambda *a, **k: pd.DataFrame({"date": days}))
+    monkeypatch.setattr(wd.ia, "sectors", lambda p: {})
+    monkeypatch.setattr(wd.archive, "producer", lambda why: {})
+    seen = {}
+    plain = wd.the_days_order
+    monkeypatch.setattr(wd, "the_days_order", lambda x, w: seen.setdefault(len(seen), set(x["ticker"])) and plain(x, w))
+    wd.run_all(tmp_path, tmp_path, tmp_path, tmp_path, 1, lambda m: None, step=True)
+    lists = list(seen.values())
+    assert lists[0] == set(d["ticker"]) and len(lists) == 1 + 2 * len(wd.rb.DRAWS)
+    for hundred, more in zip(lists[1:6], lists[6:]):
+        assert len(hundred) == 4 and more == hundred | {"U0", "U1"}
+    assert wd.STEP_AGAINST[0] == (wd.THREE_MORE, wd.CHANCE_100)
+
+
 def test_growth_is_a_year_s_and_books_run_apart_are_not_read_as_one(tmp_path):
     runs = {"OOS": [{"arm": "x", "returns": [0.001] * 252}], "IS": [{"arm": "x", "returns": [0.0] * 252}, {"arm": "y", "returns": [0.5]}]}
     assert wd.growth(runs, "x") == pytest.approx(np.expm1(np.log1p(0.001) * 126))

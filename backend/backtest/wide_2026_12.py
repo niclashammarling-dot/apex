@@ -3,6 +3,7 @@ detta något vi bör faktorera in i valen kring att expandera sektorer och namn?
 
     venv/bin/python -u -m backend.backtest.wide_2026_12 OUTDIR --s30 S30DIR --index INDEXDIR --s34 S34DIR [--workers 3]     # five arms, two windows, five draws
     venv/bin/python -m backend.backtest.wide_2026_12 OUTDIR --s30 S30DIR --index INDEXDIR --s34 S34DIR --read               # wide.json
+    … --step [--read]                                                       # the first step: three whole sectors beside a hundred names (step.json)
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-23-apex-s35-a-wide-list-with-the-days-order-
 preregistration.md. S30DIR holds the roster's names and days, INDEXDIR every other member's bars and scores, S34DIR the roster's turnover.
@@ -36,6 +37,10 @@ WHY = "raw/notes/2026-12/2026-12-23-apex-s35-a-wide-list-with-the-days-order-pre
 WHOLE, CHANCE_100, LARGEST_100, OURS, MONDAY = "the whole index", "a hundred by chance", "the hundred largest", "today's roster", "the whole index, demo from Monday"
 ARMS = (WHOLE, CHANCE_100, LARGEST_100, OURS, MONDAY)
 AGAINST = ((WHOLE, CHANCE_100), (LARGEST_100, CHANCE_100), (WHOLE, LARGEST_100), (WHOLE, MONDAY), (OURS, WHOLE))
+THREE_MORE = "a hundred by chance and three whole sectors"                 # vault 2026-12-23-apex-demo-widened-by-whole-sectors-of-the-index-scope.md
+FIRST = ("Utilities", "Defense", "Industrials")
+STEP = (CHANCE_100, THREE_MORE, WHOLE)
+STEP_AGAINST = ((THREE_MORE, CHANCE_100), (WHOLE, THREE_MORE), (WHOLE, CHANCE_100))
 WINDOWS = ("OOS", "IS")
 OTHER_LOCKS = 0.258                          # price_group_2026_12: 0.239 over the names over the bar that L5's price group lets through
 DEPTH = 150                                  # how far down a day's order a book can come: 150 names at 0.258 fill fourteen places nearly three times
@@ -144,7 +149,7 @@ def _book_job(job: tuple[str, int]) -> dict:
             "trade": [[round(float(p), 5), int(h)] for (*_, p, h), (*_, why) in zip(got["log"], got["exits"]) if why != "END_OF_BACKTEST"]}
 
 
-def run_all(outdir: Path, s30: Path, index: Path, s34: Path, workers: int, log) -> None:
+def run_all(outdir: Path, s30: Path, index: Path, s34: Path, workers: int, log, step: bool = False) -> None:
     global _SHARED
     from backend.backtest.excluded_sectors_2026_12 import _map
     demo, _ = rb.files()
@@ -155,18 +160,24 @@ def run_all(outdir: Path, s30: Path, index: Path, s34: Path, workers: int, log) 
     bars, of = pd.read_parquet(index / "bars.parquet"), ia.sectors(index / "current.csv")
     can = {day: set(g) for day, g in d.groupby("date")["ticker"]}
     lists = {(CHANCE_100, n): by_chance(d, n) for n in rb.DRAWS}
-    lists[LARGEST_100, 0] = nm.lists(turnover(bars, s34), {x: was.get(x, set()) & can.get(x, set()) for x in sorted(set(bars["date"]) | set(can))}, ia.FROM)
-    ask = {(WHOLE, 0): the_days_order(d, weights), (OURS, 0): the_days_order(d[d["ours"]], weights), (MONDAY, 0): over_the_bar(d, demo["l3_score_threshold_min"]),
-           **{k: the_days_order(d[nm.on_the_list(d, v).fillna(False).astype(bool)], weights) for k, v in lists.items()}}
+    on = {k: nm.on_the_list(d, v).fillna(False).astype(bool) for k, v in lists.items()}
+    if step:
+        on.update({(THREE_MORE, n): on[CHANCE_100, n] | d["sector"].isin(FIRST) for n in rb.DRAWS})
+        ask = {(WHOLE, 0): the_days_order(d, weights)}
+    else:
+        largest = nm.lists(turnover(bars, s34), {x: was.get(x, set()) & can.get(x, set()) for x in sorted(set(bars["date"]) | set(can))}, ia.FROM)
+        on[LARGEST_100, 0] = nm.on_the_list(d, largest).fillna(False).astype(bool)
+        ask = {(WHOLE, 0): the_days_order(d, weights), (OURS, 0): the_days_order(d[d["ours"]], weights), (MONDAY, 0): over_the_bar(d, demo["l3_score_threshold_min"])}
+    ask.update({k: the_days_order(d[mine], weights) for k, mine in on.items()})
     log("the order of every arm and day")
     for w in WINDOWS:
-        path = outdir / f"runs_{w}.json"
+        path = outdir / f"{'step' if step else 'runs'}_{w}.json"
         if path.exists():
             continue
         pre = with_the_others(rb._prepare(w, outdir), bars, of)
         first = max(d["date"].min(), pre["trading_days"][0].isoformat())
         _SHARED = {"pre": pre, "closed": co.closed_market_days(pre), "demo": demo, "asked": ask, "start": first, "roster": set(d.loc[d["ours"], "ticker"])}
-        rows = list(_map(_book_job, [(a, n) for a in ARMS for n in rb.DRAWS], workers))
+        rows = list(_map(_book_job, [(a, n) for a in (STEP if step else ARMS) for n in rb.DRAWS], workers))
         path.write_text(json.dumps({"producer": started, "books": rows}))
         log(f"{w}: {len(rows)} books from {first}")
 
@@ -182,8 +193,8 @@ def turnover(bars: pd.DataFrame, s34: Path) -> pd.DataFrame:
 
 # ── the read ──────────────────────────────────────────────────────────────────
 
-def read(outdir: Path) -> dict:
-    raw = {w: json.loads((outdir / f"runs_{w}.json").read_text()) for w in WINDOWS}
+def read(outdir: Path, step: bool = False) -> dict:
+    raw = {w: json.loads((outdir / f"{'step' if step else 'runs'}_{w}.json").read_text()) for w in WINDOWS}
     commits = {x["producer"]["commit"] for x in raw.values()}
     if len(commits) != 1:
         raise ValueError(f"the windows were run on more than one commit: {sorted(commits)}")
@@ -194,7 +205,7 @@ def read(outdir: Path) -> dict:
     arms = {a: {"by window": {w: {c: float(v) for c, v in x[show].mean().items()} for w, x in g.groupby("window")},
                 "a year, both windows": growth(runs, a), **pk.shape([r for rows in runs.values() for r in rows if r["arm"] == a])} for a, g in b.groupby("arm")}
     return {"run at commit": commits.pop(), "arms": arms,
-            "against": {f"{a} over {c}": {**od.of_books(runs, a, c), "lead at an equal swing by window": pk.lead_at_even_swing(runs, a, c)} for a, c in AGAINST}}
+            "against": {f"{a} over {c}": {**od.of_books(runs, a, c), "lead at an equal swing by window": pk.lead_at_even_swing(runs, a, c)} for a, c in (STEP_AGAINST if step else AGAINST)}}
 
 
 def growth(runs: dict[str, list[dict]], arm: str) -> float:
@@ -211,6 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--s34", type=Path, required=True, help="S34's stored turnover of the roster")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--read", action="store_true", help="read the stored runs, run nothing")
+    ap.add_argument("--step", action="store_true", help="the first step of the widening in place of S35's five arms")
     a = ap.parse_args(argv)
     a.outdir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
@@ -219,10 +231,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[{timedelta(seconds=int(time.time() - t0))}] {msg}", flush=True)
 
     if not a.read:
-        run_all(a.outdir, a.s30, a.index, a.s34, a.workers, log)
+        run_all(a.outdir, a.s30, a.index, a.s34, a.workers, log, a.step)
         return 0
-    archive.write(a.outdir / "wide.json", read(a.outdir), why=WHY)
-    log("wide.json written")
+    name = "step.json" if a.step else "wide.json"
+    archive.write(a.outdir / name, read(a.outdir, a.step), why=WHY)
+    log(f"{name} written")
     return 0
 
 
