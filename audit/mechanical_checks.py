@@ -291,6 +291,12 @@ _CHECK_NAMES_LEGACY = {
 }
 
 
+# Checks whose INFO line says what they read when nothing was wrong (the false-clear review, 2026-12-16: a check that found
+# nothing shows that it looked). They raise a WARNING or CRITICAL when something is. The report lists them as read, and does
+# not count them as information (Niclas 2026-12-23: "Dessutom många info checks").
+READ_AND_CLEAN = {1, 2, 8, 18, 20, 72, 77, 78, 83, 84, 87, 95, 100, 102, 103, 104, 105, 106, 108, 113}
+
+
 def write_report(retirement_candidates: list) -> None:
     REPORT.parent.mkdir(exist_ok=True)
     _ALL_CHECKS = _executed_checks() | _ALL_CHECKS_LEGACY
@@ -302,8 +308,11 @@ def write_report(retirement_candidates: list) -> None:
         if num not in triggered and num not in skipped_nums:
             rows.append(f"| {num} {_CHECK_NAMES.get(num, f'CHECK {num}')} | ✓ | — | — | — |")
 
-    for num, name, sev, file_line, finding in sorted(findings, key=lambda x: x[0]):
-        rows.append(f"| {num} {name} | ⚠ | {sev} | {file_line} | {finding} |")
+    read = [f for f in findings if f[2] == "INFO" and f[0] in READ_AND_CLEAN]
+    for num, name, sev, file_line, finding in sorted((f for f in findings if f not in read), key=lambda x: x[0]):
+        rows.append(f"| {num} {name} | {'·' if sev == 'INFO' else '⚠'} | {sev} | {file_line} | {finding} |")
+    for num, name, _, file_line, finding in sorted(read, key=lambda x: x[0]):
+        rows.append(f"| {num} {name} | ✓ | READ | {file_line} | {finding} |")
 
     # SKIPPED: the check could not evaluate (runtime data file absent in this
     # environment). Not a finding, not a pass — kept out of the issue count.
@@ -319,12 +328,12 @@ def write_report(retirement_candidates: list) -> None:
 
     n_crit = sum(1 for _, _, s, _, _ in findings if s == "CRITICAL")
     n_warn = sum(1 for _, _, s, _, _ in findings if s == "WARNING")
-    n_info = sum(1 for _, _, s, _, _ in findings if s == "INFO")
+    n_info = sum(1 for _, _, s, _, _ in findings if s == "INFO") - len(read)
     n_supp = sum(1 for _, _, s, _, _ in findings if s == "SUPPRESSED")
     n_skip = len({s[0] for s in skipped})
 
     content = f"""# Batman's Report — {TODAY}
-{len(findings)} issues: {n_crit} critical, {n_warn} warnings, {n_info} info, {n_supp} suppressed — {n_skip} check(s) SKIPPED (could not evaluate: runtime data absent in this environment)
+{len(findings) - len(read)} issues: {n_crit} critical, {n_warn} warnings, {n_info} info, {n_supp} suppressed — {len({f[0] for f in read})} check(s) read their data and found nothing — {n_skip} check(s) SKIPPED (could not evaluate: runtime data absent in this environment)
 
 | Check | Status | Sev | File:line | Finding |
 |-------|--------|-----|-----------|---------|

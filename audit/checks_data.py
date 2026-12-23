@@ -700,13 +700,17 @@ def check55():
 
     recent = sorted(entries, key=lambda e: e["date"])[-3:]
     if len(recent) == 3 and all(e.get("total_ipos", 0) == 0 for e in recent):
+        from backend.regime.regime_bayes import IPO_LR_NEUTRAL
         dates = ", ".join(e["date"] for e in recent)
-        flag(55, "IPO sentiment consecutive-zero", "WARNING",
+        # A false zero in an input nothing reads costs nothing (2026-12-23): INFO while the regime runs the term at 1 in both
+        # books. The first cause found: a listing leaves the count when its last filing is 30 days old, however new it is.
+        flag(55, "IPO sentiment consecutive-zero", "INFO" if IPO_LR_NEUTRAL else "WARNING",
              "data/ipo_sentiment_history.json",
              f"total_ipos=0 for 3 consecutive logged days ({dates}) — "
-             f"verify against CHECK 56 (EDGAR S-1 smoke test); if EDGAR "
-             f"itself is healthy, this points to a pipeline regression "
-             f"in backend/regime/ipo_sentiment.py")
+             + ("no decision reads it: the term runs at 1 in both books (regime_bayes.IPO_LR_NEUTRAL). " if IPO_LR_NEUTRAL else "") +
+             "Before it is used again: a listing is counted only while its filing is under 30 days old (ADVI, listed "
+             "2026-12-09, left the count 2026-12-18); else verify against CHECK 56 (EDGAR S-1 smoke test), and if EDGAR "
+             "itself is healthy this points to a pipeline regression in backend/regime/ipo_sentiment.py")
 
 
 # ── CHECK 56 — EDGAR S-1 search API smoke test ───────────────────────────────

@@ -110,9 +110,12 @@ def check11():
 
 def check13():
     """
-    For each config file, show what changed in its most recent commit.
-    Fires every audit until a follow-up commit acknowledges the change.
-    A follow-up commit is one whose message contains the key name or 'config:'.
+    For each config file, show what changed in its most recent commit, unless a message names it: the commit's own or a
+    later one's, naming every changed key.
+
+    Until 2026-12-23 only later commits were read, and the word "config:" in any of them was enough. So c66e02a, whose own
+    message lists its seven keys with old and new value, warned seven times that night, and went quiet the next morning
+    on another commit's "config: none changed".
     """
     for config_file in ["data/demo_config.json", "data/live_config.json"]:
         path = REPO / config_file
@@ -164,18 +167,11 @@ def check13():
         if not changed_keys:
             continue
 
-        ack_result = run_tool(13, "Undisclosed config changes",
-                              ["git", "log", "--format=%B", f"{last_sha}..HEAD"])
-        if ack_result is None:
+        told = run_tool(13, "Undisclosed config changes", ["git", "log", "--format=%B", f"{prev_sha}..HEAD"])
+        if told is None:
             return
-        ack_messages = ack_result.stdout.lower()
-        acknowledged = "config:" in ack_messages or all(
-            k.lower() in ack_messages for k in changed_keys
-        )
-        if acknowledged:
-            continue
-
-        for k in sorted(changed_keys):
+        messages = told.stdout.lower()
+        for k in sorted(k for k in changed_keys if k.lower() not in messages):
             old_val = prev.get(k, "<absent>")
             new_val = curr.get(k, "<absent>")
             flag(13, "Undisclosed config change", "WARNING",

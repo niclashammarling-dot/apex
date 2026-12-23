@@ -26,6 +26,7 @@ def _db(tmp_path, avg, scores):
 def _run(monkeypatch, tmp_path):
     monkeypatch.setattr(cs, "REPO", tmp_path)
     monkeypatch.setattr(core, "findings", [])
+    monkeypatch.setattr(core, "idle", [])
     monkeypatch.setattr(cs, "flag", core.flag)
     monkeypatch.setattr(cs, "_decline_cache", {"v": (False, "test: no market-wide decline")})
     cs.check67()
@@ -35,10 +36,11 @@ def _run(monkeypatch, tmp_path):
 ORIG = {"CAT": 0.30, "DE": 0.31, "GE": 0.30, "HON": 0.30, "UNP": 0.30}
 
 
-def test_level_breach_is_info_not_a_removal(monkeypatch, tmp_path):
+def test_level_breach_is_nothing_to_judge_not_a_removal(monkeypatch, tmp_path):
+    """INFO every night from 2026-10-21 to 12-22; its own state since (nothing_to_judge): the level is not the additions'."""
     _db(tmp_path, 0.304, {**ORIG, "ETN": 0.31, "PWR": 0.30, "TT": 0.31})
-    out = _run(monkeypatch, tmp_path)
-    assert [s for s, _ in out] == ["INFO"] and "removing them would not clear it" in out[0][1]
+    assert _run(monkeypatch, tmp_path) == []
+    assert [(i[0], "removing them would not clear it" in i[3]) for i in core.idle] == [(67, True)]
 
 
 def test_breach_caused_by_the_additions_stays_critical(monkeypatch, tmp_path):
@@ -68,8 +70,8 @@ def test_check63_uses_the_same_rule(monkeypatch, tmp_path):
     con.commit(); con.close()
     monkeypatch.setattr(cs, "REPO", tmp_path)
     monkeypatch.setattr(core, "findings", [])
+    monkeypatch.setattr(core, "idle", [])
     monkeypatch.setattr(cs, "flag", core.flag)
     monkeypatch.setattr(cs, "_decline_cache", {"v": (False, "")})
     cs.check63()
-    out = [(f[2], f[4]) for f in core.findings if f[0] == 63]
-    assert [s for s, _ in out] == ["INFO"] and "without ISRG/TMO" in out[0][1]
+    assert core.findings == [] and [(i[0], "without ISRG/TMO" in i[3]) for i in core.idle] == [(63, True)]

@@ -11,7 +11,7 @@ import re
 import sqlite3
 from datetime import date, timedelta
 
-from audit._audit_core import REPO, flag, require_data_file
+from audit._audit_core import REPO, flag, nothing_to_judge, require_data_file
 
 
 # ── The roster (R176 a definition role, 2026-12-14) ───────────────────────────
@@ -718,11 +718,12 @@ def _dilution_monitor(check_num: int, sector: str, added: str, baseline: float,
         # Level, not dilution (2026-10-21): the composite without the additions breaches the same
         # floor, so removing them (this monitor's action) would not clear it. On 10-20 all three
         # monitors fired CRITICAL this way (Industrials: added 0.307 vs original 0.302).
-        flag(check_num, f"{sector} composite dilution monitor", "INFO",
-             "data/apex.db:sector_snapshots",
-             f"{sector} avg_score={avg_score:.4f} (at {ts}) below {floor}, and {without:.4f} without "
-             f"{added}: the breach does not come from the additions (they move it {avg_score - without:+.4f}); "
-             f"removing them would not clear it")
+        # Nothing to judge, not a line a night (2026-12-23): the additions of July and August are cleared, the level is the market's.
+        nothing_to_judge(check_num, f"{sector} composite dilution monitor",
+                         "data/apex.db:sector_snapshots",
+                         f"{sector} avg_score={avg_score:.4f} (at {ts}) below {floor}, and {without:.4f} without "
+                         f"{added}: the breach does not come from the additions (they move it {avg_score - without:+.4f}); "
+                         f"removing them would not clear it")
         return
     cf = f" Without {added}: {without:.4f}." if without is not None else f" Without {added}: not computable (no recent signals)."
 

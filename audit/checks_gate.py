@@ -347,6 +347,10 @@ def check38():
     are reported beside. Skips left out (
     lock_codes.skip_sql, the L1 rules that stop a candidate before any chain lock runs; SKIPPED_* before
     lock labels phase 2). The breakdown names the stopping rule (stop_code), counted in ticker-days.
+
+    INFO when the silence is the strategy's own (2026-12-23, Niclas: "Jag ser 3 check varningar … kontrollera"): rules that
+    close a sector or the whole market (_C38_CLOSURES) stopped nearly every ticker-day, and what they read is the last
+    session's. A closing rule on old data closes the gate just the same, so an old date keeps the WARNING and is named.
     """
     N = 5
     M = 3
@@ -357,6 +361,38 @@ def check38():
     # Both books since 2026-12-18 (the three-book rule; it read live only), each judged on its own rows; read-only.
     for book, table in (("live", "live_gate_history"), ("demo", "demo_gate_history")):
         _c38_book(book, table, db, N, M)
+
+
+_C38_CLOSURES = ("regime", "market_trend", "vix", "macro_event", "macro_pre_event")
+_C38_EXPLAINED = 0.9      # of the ticker-days since the last entry
+
+
+def _c38_closed(conn, table: str, since: str, day: str) -> tuple[bool, str]:
+    """(whether rules that close the market or a sector explain the silence on what they read last session, what they read)."""
+    from audit.critical_ledger import session_before
+    from backend.gate.lock_codes import skip_sql, sql_in, stop_code
+    closures = tuple(stop_code(1, r) for r in _C38_CLOSURES)
+    closed, all_ = conn.execute(
+        f"SELECT COUNT(DISTINCT CASE WHEN stop_code IN ({sql_in(closures)}) THEN ticker || DATE(timestamp) END), "
+        f"COUNT(DISTINCT ticker || DATE(timestamp)) FROM {table} "
+        f"WHERE gate_decision LIKE 'FILTERED_%' AND NOT {skip_sql()} {since}").fetchone()
+    if not all_ or closed / all_ < _C38_EXPLAINED:
+        return False, f"{closed} of {all_} ticker-days closed by a market or sector rule"
+    before, reads = session_before(day), []
+    for rule, what in (("regime", "the regime's allocation"), ("market_trend", "SPY against its average")):
+        row = conn.execute(f"SELECT decision_reason FROM {table} WHERE stop_code = ? AND DATE(timestamp) = ? "
+                           "ORDER BY timestamp DESC LIMIT 1", (stop_code(1, rule), day)).fetchone()
+        if row is None:
+            continue
+        if rule == "regime":
+            at = conn.execute("SELECT MAX(date) FROM sector_posterior_history WHERE date < ?", (day,)).fetchone()[0]
+        else:
+            m = re.search(r" on (\d{4}-\d{2}-\d{2}) ", row[0] or "")
+            at = m and m[1]
+        if at != before:
+            return False, f"on {day} {what} was read as of {at}, not the session before ({before})"
+        reads.append(f"{what} as of {at}")
+    return bool(reads), "closed by rule on fresh data (" + "; ".join(reads) + ")" if reads else f"no closing rule wrote a row on {day}"
 
 
 def _c38_book(book: str, table: str, db, N: int, M: int) -> None:
@@ -405,9 +441,13 @@ def _c38_book(book: str, table: str, db, N: int, M: int) -> None:
             ORDER BY cnt DESC
             LIMIT 3
         """).fetchall()
+        try:
+            explained, why = _c38_closed(conn, table, since_clause, active_silent[-1][0])
+        except sqlite3.Error as e:
+            explained, why = False, f"what closed it could not be read ({e})"
         conn.close()
-    except Exception:
-        filter_rows = []
+    except Exception as e:
+        filter_rows, explained, why = [], False, f"the stops could not be read ({type(e).__name__})"
 
     total_filtered  = sum(r[1] for r in filter_rows)
     breakdown_parts = []
@@ -420,9 +460,9 @@ def _c38_book(book: str, table: str, db, N: int, M: int) -> None:
     avg_rows   = sum(r[3] for r in active_silent) / consecutive
     entry_desc = f"last entry {last_entry_date}" if last_entry_date else "no entries ever recorded"
 
-    flag(38, "Live entry absence-of-activity", "WARNING", f"data/apex.db:{table}",
+    flag(38, "Live entry absence-of-activity", "INFO" if explained else "WARNING", f"data/apex.db:{table}",
          f"{book}: {consecutive} active trading days with no TRADE_EXECUTED ({entry_desc}); "
-         f"avg {avg_daily:.0f} tickers assessed/day ({avg_rows:.0f} rows); dominant filters by ticker-day: {breakdown}")
+         f"avg {avg_daily:.0f} tickers assessed/day ({avg_rows:.0f} rows); dominant filters by ticker-day: {breakdown}; {why}")
 
 
 # ── CHECK 49 — Gate funnel endpoint scope integrity ───────────────────────────
@@ -1079,8 +1119,8 @@ def check80() -> None:
     )
 
     if closed:
-        flag(80, name, "INFO", "data/demo_config.json",
-             f"read closed: demo's leading mode is {mode}, so no per_ticker_p25 rows arrive. Final numbers: {summary}")
+        nothing_to_judge(80, name, "data/demo_config.json",
+                         f"read closed: demo's leading mode is {mode}, so no per_ticker_p25 rows arrive. Final numbers: {summary}")
         return
 
     if n < _C80_MIN_ROWS:

@@ -224,7 +224,7 @@ def _git(repo, *argv, env=None):
 
 
 def test_check13_fires_on_an_unacknowledged_change_and_clears_on_its_ack(run):
-    def call(ack: bool):
+    def call(ack: str = "", own: str = "tweak"):
         def go():
             from audit import checks_config
             repo = checks_config.REPO
@@ -235,14 +235,17 @@ def test_check13_fires_on_an_unacknowledged_change_and_clears_on_its_ack(run):
             _git(repo, "add", "-A")
             _git(repo, "commit", "-qm", "first")
             cfg.write_text(json.dumps({"take_profit_pct": 0.08}))
-            _git(repo, "commit", "-qam", "tweak")
+            _git(repo, "commit", "-qam", own)
             if ack:
-                _git(repo, "commit", "-q", "--allow-empty", "-m", "config: take_profit_pct 0.06 -> 0.08 (ruled)")
+                _git(repo, "commit", "-q", "--allow-empty", "-m", ack)
             checks_config.check13()
         return run("checks_config", 13, call=go)
-    out = call(ack=False)
+    out = call()
     assert [s for s, _, _ in out] == ["WARNING"] and "take_profit_pct: 0.06 → 0.08" in out[0][2], out
-    assert call(ack=True) == []
+    assert call(ack="config: take_profit_pct 0.06 -> 0.08 (ruled)") == []
+    # 2026-12-23: c66e02a named its seven keys itself and warned seven times; a later "config: none changed" silenced them.
+    assert call(own="Demo's config: one key\n\n  take_profit_pct  0.06 -> 0.08") == []
+    assert [s for s, _, _ in call(ack="L6 REVIEW stops judging the count\n\nconfig: none changed")] == ["WARNING"]
 
 
 def test_check21_fires_on_a_missing_or_wild_overflow_step(run):
@@ -337,12 +340,17 @@ def test_check33_fires_on_all_unity_multipliers(run, monkeypatch):
     assert [s for s, _, _ in out] == ["CRITICAL"] and out[0][2].startswith("[live] 2/2"), out
 
 
-def test_check55_fires_on_three_zero_days(run):
+def test_check55_fires_on_three_zero_days(run, monkeypatch):
+    from backend.regime import regime_bayes
+    monkeypatch.setattr(regime_bayes, "IPO_LR_NEUTRAL", False)
     rows = [{"date": f"2026-12-1{i}", "total_ipos": n} for i, n in enumerate([2, 0, 0, 1])]
     assert run("checks_data", 55, write={"data/ipo_sentiment_history.json": json.dumps(rows)}) == []
     rows[-1]["total_ipos"] = 0
     out = run("checks_data", 55, write={"data/ipo_sentiment_history.json": json.dumps(rows)})
     assert [s for s, _, _ in out] == ["WARNING"] and "2026-12-11, 2026-12-12, 2026-12-13" in out[0][2], out
+    monkeypatch.setattr(regime_bayes, "IPO_LR_NEUTRAL", True)                                    # no decision reads it
+    out = run("checks_data", 55, write={"data/ipo_sentiment_history.json": json.dumps(rows)})
+    assert [s for s, _, _ in out] == ["INFO"] and "no decision reads it" in out[0][2], out
 
 
 def test_check56_fires_on_zero_hits_and_on_a_failed_request(run, monkeypatch):

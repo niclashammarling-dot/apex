@@ -160,6 +160,7 @@ def _run80(tmp_path, monkeypatch, base, post, hist, last="2026-09-18", mode=None
     monkeypatch.setattr(cg, "REPO", repo)
     monkeypatch.setattr(core, "REPO", repo)
     monkeypatch.setattr(core, "findings", [])
+    monkeypatch.setattr(core, "idle", [])
     monkeypatch.setattr(core, "triggered", set())
     monkeypatch.setattr(cg, "flag", core.flag)
     cg.check80()
@@ -206,7 +207,8 @@ def test_check80_is_closed_while_demo_runs_another_mode_and_opens_again(tmp_path
          + [("BLK", False, "per_ticker_p25")] * 72 + [("OPN", True, "pooled_scalar_fallback")] * 3
     (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
     closed = _run80(tmp_path / "a", monkeypatch, base, post, HIST, mode="pooled_scalar")
-    assert [s for s, _ in closed] == ["INFO"] and "read closed" in closed[0][1] and "30/240" in closed[0][1]
+    from audit import _audit_core as core
+    assert closed == [] and [(i[0], "read closed" in i[3], "30/240" in i[3]) for i in core.idle if i[0] == 80] == [(80, True, True)]
     opened = _run80(tmp_path / "b", monkeypatch, base, post, HIST, mode="per_ticker_p25")
     assert [s for s, _ in opened] == ["WARNING", "WARNING"]
 

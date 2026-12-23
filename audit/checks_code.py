@@ -1813,17 +1813,24 @@ def check106(census_dir: Path | None = None, treatments: Path | None = None, gap
 # reader in APEX (vault INDEX "APEX lint split part (3)"; ruling 3 of 2026-10-23: "fortsätt flagga, men behövs en
 # läsare och förslag på agerande"). The check is the reader inside APEX: each tracked module past the limit is a
 # WARNING that names its split proposal when one exists (then the action is that proposal's next phase) or asks for one.
-_C110_LIMIT = 2500
+# The limit follows how a file is read (R228 a, Niclas 2026-12-23; vault 2026-12-23-apex-module-splits-the-argument.md): 2,000
+# lines is what one read of a file shows, and it holds for a file whose parts need each other. A register, whose parts are read
+# one at a time, has none. A split that is ruled and dated is INFO until its day.
+_C110_LIMIT = 2000
 _C110_ROOTS = ("backend", "audit", "scripts")
+_C110_REGISTERS = {"audit/checks_gate.py": "each check is read alone, found by its number"}
 _C110_PROPOSALS = {
-    "backend/db.py": ("vault raw/notes/2026-11/2026-11-10-apex-db-split-proposal-scope.md",
-                      "phase 1: init_db and its migrations to backend/db_schema.py, S"),
+    "backend/db.py": ("R228 a, vault raw/notes/2026-12/2026-12-23-apex-module-splits-the-argument.md",
+                      "the schema to backend/db_schema.py, then the gate's history to backend/db_gate.py", "2026-12-30"),
 }
 
 
-def check110(proposals: dict | None = None):
+def check110(proposals: dict | None = None, registers: dict | None = None, today: str | None = None):
+    from datetime import date
     name = "Module length past the split limit"
     proposals = _C110_PROPOSALS if proposals is None else proposals
+    registers = _C110_REGISTERS if registers is None else registers
+    today = today or date.today().isoformat()
     listed = run_tool(110, name, ["git", "ls-files", "-z", "--", *_C110_ROOTS])
     if listed is None:
         return
@@ -1832,14 +1839,16 @@ def check110(proposals: dict | None = None):
         if not path.is_file():
             continue
         n = len(path.read_text(errors="ignore").splitlines())
-        if n <= _C110_LIMIT:
+        if n <= _C110_LIMIT or rel in registers:
             continue
+        sev = "WARNING"
         if rel in proposals:
-            where, step = proposals[rel]
-            action = f"split proposal exists ({where}); build its next step: {step}"
+            where, step, due = proposals[rel]
+            sev = "INFO" if due and today <= due else "WARNING"
+            action = f"split proposal exists ({where}); build its next step: {step}" + (f", by {due}" if due else "")
         else:
             action = "no split proposal yet: write one naming the module boundary, its size and the importers it moves"
-        flag(110, name, "WARNING", rel, f"{n} lines (limit {_C110_LIMIT}); {action}")
+        flag(110, name, sev, rel, f"{n} lines (limit {_C110_LIMIT}); {action}")
 
 def run() -> None:
     check3()

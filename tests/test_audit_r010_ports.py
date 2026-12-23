@@ -117,6 +117,21 @@ def test_19_and_34_are_retired_rows(n):
     assert f"\n| {n} |" in retired and f"\n| {n} |" not in text[:text.index("## Retired Checks")]
 
 
+def test_the_report_counts_a_check_that_read_and_found_nothing_as_read(monkeypatch, tmp_path):
+    """2026-12-23: 42 information lines a night, half of them a check saying what it had read (Niclas: "Dessutom många
+    info checks"). A read check that finds something keeps its warning."""
+    from audit import mechanical_checks as mc
+    monkeypatch.setattr(mc, "REPORT", tmp_path / "report.md")
+    monkeypatch.setattr(mc, "findings", [(100, "Split exit at Alpaca", "INFO", "x", "15 brackets, 0 splits"), (93, "Slippage", "INFO", "y", "median +0.02 %"),
+                                         (105, "Gate cycle raised", "WARNING", "z", "1 raised")])
+    monkeypatch.setattr(mc, "triggered", {100, 93, 105})
+    monkeypatch.setattr(mc, "skipped", [])
+    mc.write_report([])
+    text = (tmp_path / "report.md").read_text()
+    assert "2 issues: 0 critical, 1 warnings, 1 info, 0 suppressed — 1 check(s) read their data and found nothing" in text
+    assert "| 100 Split exit at Alpaca | ✓ | READ |" in text and "| 93 Slippage | · | INFO |" in text and "| 105 Gate cycle raised | ⚠ | WARNING |" in text
+
+
 def test_the_report_no_longer_announces_llm_checks(monkeypatch, tmp_path):
     """The form change ported the report's reader line: write_report wrote "*(LLM checks 1, 2, 7, 8 appended below by
     llm_checks.py)*" under every header, a promise nothing kept after 2026-06-27."""
