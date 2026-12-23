@@ -1603,87 +1603,60 @@ def check83() -> None:
          f"examined over the last {_C83_DAYS} days: " + "; ".join(examined))
 
 
-# ── CHECK 84 — L6 REVIEW decided on a stale position count ───────────────────
+# ── CHECK 84 — L6 REVIEW judges the position count again ─────────────────────
 
-_C84_DAYS  = 3    # trailing days read
-_C84_EVENT = 2    # a mismatch this recent is an event (WARNING); older ones are a tally
-# The counts L6 REVIEW cites for itself: "7 of 8 max positions", "open_positions (8)".
-_C84_CITED = (re.compile(r"(\d+) of \d+ max(?:imum)? positions"),
-              re.compile(r"open_positions \((\d+)\)"))
-
-
-def _c84_cited(reasoning: str | None) -> int | None:
-    for rx in _C84_CITED:
-        m = rx.search(reasoning or "")
-        if m:
-            return int(m.group(1))
-    return None
+_C84_SINCE = "2026-12-23"   # the first session on the prompt without the count (the backend's start 14:15 that day)
+_C84_DAYS  = 3              # trailing days read
+# Every way L6 REVIEW has named the count: "9/9 open positions", "7 of 8 max positions", "at the maximum position limit",
+# "open_positions (8)". On the 95 judged rows of both books 2026-10-19 to 12-22 it leaves out one mention of a position that is
+# no count ("positioning failures") and takes every one that is.
+_C84_CITED = re.compile(r"open[_ ]positions?|max(?:imum)?[_ ]positions?(?![_ ]size)|position (?:count|limit|cap)|\d+\s*(?:of|/)\s*\d+\s*(?:max\w*\s*)?positions?", re.I)
 
 
-def check84() -> None:
+def check84(today: date | None = None) -> None:
     """
-    CHECK 84 — L6 REVIEW decided on a stale position count.
+    CHECK 84 — does L6 REVIEW still judge the position count? The reader of R177 a (Niclas 2026-12-04: "Den blir då
+    läsaren som visar om R177 fungerar i praktiken").
 
-    2026-09-29 16:53 CEST: ADI's exit freed a slot, and KLAC and LRCX executed in
-    one cycle. L6 REVIEW's reasoning for BOTH says "7 of 8 max positions used (one slot
-    available)": it reads the portfolio as of cycle start, so its rule 1
-    (open_positions == l2_risk_max_positions_count → reject) cannot bind the second same-cycle
-    candidate. The 09-27 cap article showed the same for sector exposure. This
-    makes the position case a nightly count, not an anecdote: for each live
-    TRADE_EXECUTED, the count L6 REVIEW cited vs the live_trades rows open at that
-    trade's own execution (inserts are in execution order; gate-row timestamps are
-    evaluation completions and are not).
-
-    Evidence, not a defect alarm: overflow entries above l2_risk_max_positions_count are designed
-    (2026-04-14). It feeds the decision to move limit enforcement out of L6 REVIEW.
-      WARNING  a mismatch in the last _C84_EVENT days (names ticker, cited, actual)
-      INFO     tally over _C84_DAYS, incl. executions whose reasoning cites no count
-    SKIPPED without apex.db.
+    Until 2026-12-23 the prompt told Claude to reject at the position limit, beside L2's overflow rule that lets a high
+    enough score past it: overflow entered only in the cycle that filled the book. In the two months before, 13 of
+    Claude's 14 rejections in both books gave the count as their reason. The count has left the prompt and the context,
+    so a judgement that names it is the model reasoning about a number it was not given, or carrying an old rejection
+    forward from the gate history. Per book, on the rows Claude judged from _C84_SINCE, over _C84_DAYS:
+      WARNING  a rejection whose reasoning names the count (ticker, its words)
+      INFO     how many judgements were read, and the approvals that name it
+    Built 2026-09-30 for the stale count Claude read in a cycle (ADI, KLAC and LRCX 09-29: both second entries cited
+    "7 of 8"), which was the evidence for the ruling. SKIPPED without apex.db.
     """
     from datetime import timedelta
-    name = "L6 REVIEW decided on a stale position count"
+    from backend.gate.lock_codes import stop_code
+    name = "L6 REVIEW judges the position count again"
     db   = REPO / "data/apex.db"
     if not require_data_file(84, name, db):
         return
-    since  = (date.today() - timedelta(days=_C84_DAYS - 1)).isoformat()
-    recent = (date.today() - timedelta(days=_C84_EVENT - 1)).isoformat()
-    try:
-        conn = sqlite3.connect(db)
-        execs = conn.execute(
-            "SELECT timestamp, ticker, decision_reason FROM live_gate_history "
-            "WHERE gate_decision = 'TRADE_EXECUTED' AND timestamp >= ? ORDER BY timestamp", (since,)).fetchall()
-        trades = conn.execute(
-            "SELECT id, ticker, timestamp, exited_at FROM live_trades WHERE timestamp >= ? "
-            "OR exited_at IS NULL OR exited_at >= ?", (since, since)).fetchall()
-        conn.close()
-    except Exception as e:
-        flag(84, name, "WARNING", "data/apex.db:live_gate_history", f"could not query: {e}")
-        return
-    mismatches, uncited, checked = [], 0, 0
-    for gts, ticker, reasoning in execs:
-        cited = _c84_cited(reasoning)
-        if cited is None:
-            uncited += 1
+    today = today or date.today()
+    since = max(_C84_SINCE, (today - timedelta(days=_C84_DAYS - 1)).isoformat())
+    told: list[str] = []
+    for table in ("live_gate_history", "demo_gate_history"):
+        book = table.split("_")[0]
+        try:
+            conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            rows = conn.execute(f"SELECT timestamp, ticker, stop_code, decision_reason FROM {table} WHERE l6_review_pass IS NOT NULL "
+                                "AND timestamp >= ? ORDER BY timestamp", (since,)).fetchall()
+            conn.close()
+        except Exception as e:
+            flag(84, name, "WARNING", f"data/apex.db:{table}", f"could not query: {e}")
             continue
-        # This execution's own live_trades row: same ticker, first insert at/after the gate row.
-        own = min((t for t in trades if t[1] == ticker and t[2] >= gts), key=lambda t: t[2], default=None)
-        if own is None:
-            continue
-        at = own[2]
-        actual = sum(1 for t in trades if t[0] != own[0] and t[2] < at and (t[3] is None or t[3] > at))
-        checked += 1
-        if cited < actual:
-            mismatches.append((gts[:10], f"{gts[5:16].replace('T', ' ')}Z {ticker}: cited {cited}, actual {actual}"))
-    events = [m for d, m in mismatches if d >= recent]
-    if events:
-        flag(84, name, "WARNING", "backend/gate/l6_review.py",
-             f"{len(events)} live execution(s) where L6 REVIEW cited fewer open positions than were "
-             f"open when it executed (cycle-start state): " + "; ".join(events[:6])
-             + (" …" if len(events) > 6 else ""))
-    elif mismatches or uncited:
-        flag(84, name, "INFO", "backend/gate/l6_review.py",
-             f"{_C84_DAYS}-day tally: {len(mismatches)} stale-count execution(s) of {checked} checked; "
-             f"{uncited} execution(s) cite no count")
+        named = [(ts, tk, sc, m) for ts, tk, sc, why in rows if (m := _C84_CITED.search(why or ""))]
+        rejected = [(ts, tk, m) for ts, tk, sc, m in named if sc == stop_code(6, "claude")]
+        if rejected:
+            flag(84, name, "WARNING", "backend/gate/l6_review.py",
+                 f"{len(rejected)} {book} rejection(s) since {since} name the position count L2 already decided: "
+                 + "; ".join(f"{ts[5:16].replace('T', ' ')}Z {tk} \"{m.group(0)}\"" for ts, tk, m in rejected[:6])
+                 + (" …" if len(rejected) > 6 else "") + " — the prompt change did not take, or an old rejection is carried forward")
+        told.append(f"{book} {len(rows)} judged, {len(named) - len(rejected)} approval(s) name the count")
+    if told:
+        flag(84, name, "INFO", "backend/gate/l6_review.py", f"since {since}: " + "; ".join(told))
 
 
 _C85_SINCE    = "2026-10-02"  # first flagged session (seeded 10-03); earlier days have no flag to reconcile
@@ -2048,6 +2021,10 @@ _C90_CHANGES = (
     # date: vault raw/notes/2026-12/2026-12-07-apex-lock5-read-criterion-sealed.md (>= 30 entries and >= 10 rejections).
     ("2026-11-02", "2026-12-07", "chain names, gate-history stages and the dependency note (lock labels)",
      "kept by Niclas 2026-12-07; next read by the sealed criterion, vault 2026-12-07-apex-lock5-read-criterion-sealed"),
+    # R177 a: the count left the prompt and the context. 4 of live's 5 rejections since 10-19 rested on it, so the approval
+    # share rises by about that much by construction; a rise beyond it, or larger sizes, is the model and not the rule.
+    ("2026-12-23", "2027-01-06", "the position count out of the prompt and the context (R177 a); the share rises by the "
+     "rejections that rested on it, 4 of 5 since 10-19", "Niclas 2026-12-03, two weeks after its first session"),
 )
 _C90_PRIOR_DAYS = 28         # at most four weeks before the change
 # Rules that can stop a row after L6 REVIEW has approved it: the execution phase's checks (lock_codes.RULES source).

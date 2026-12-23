@@ -8,7 +8,6 @@ audit/checks_gate.py::_C82_SESSIONS
 audit/checks_gate.py::_C83_DAYS
 audit/checks_gate.py::_C83_MIN_GAP
 audit/checks_gate.py::_C84_DAYS
-audit/checks_gate.py::_C84_EVENT
 audit/checks_gate.py::_C85_PARTIAL
 audit/checks_gate.py::_C85_SESSIONS
 audit/checks_sector.py::CHECK65_DIVERGENCE_AGG

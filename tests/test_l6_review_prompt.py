@@ -39,6 +39,30 @@ def test_the_claims_hold_in_code():
         assert abs(m["A"] - 2 * 0.8 / 1.2) < 1e-3
 
 
+def test_the_review_does_not_judge_the_position_count():
+    """R177 a (Niclas 2026-12-03, directions 12-04): no reject rule on the count, no smaller size near the limit, no old
+    rejection carried forward on it, and Claude is not shown the number. The drawdown half of the rule stands verbatim."""
+    for gone in ("open_positions", "max_positions", "Reject if positions", "near position limit"):
+        assert gone not in SYSTEM_PROMPT
+    assert ("compute drawdown as (risk_limits.starting_balance - wallet_balance) / risk_limits.starting_balance. "
+            "Reject if drawdown exceeds risk_limits.max_drawdown_pct.") in SYSTEM_PROMPT
+    assert "not yours to judge and is not given to you: L2 risk decided it before you were asked" in SYSTEM_PROMPT
+    assert "gives the number of open positions as its reason, which is no longer judged at this stage" in SYSTEM_PROMPT
+    ctx = _ctx({"Technology": 0.45})
+    assert "open_positions" not in ctx and "max_positions" not in ctx["risk_limits"]
+    assert {"wallet_balance", "sector_exposure"} <= set(ctx) and ctx["risk_limits"]["max_drawdown_pct"]
+
+
+def test_the_count_is_decided_before_the_review_in_both_runners():
+    """The prompt's claim, in code: with the book full, a score under the raised bar stops at L2 before Claude is called."""
+    import inspect
+
+    from backend.gate import gate_runner, gate_runner_live
+    for src in (inspect.getsource(gate_runner.run), inspect.getsource(gate_runner_live._run)):
+        full = src.index("open_count >= l2_risk_max_positions_count")
+        assert src.index("_overflow_state(result, signal[\"signal_score\"] < overflow_threshold)", full) < src.index("_run_l6_review_for_result(signal, result, cfg)", full)
+
+
 def _ctx(dynamic_caps):
     from backend.gate.chain import build_base_context
     wallet = {"balance": 10_000.0, "open_positions": 2, "sector_exposure": {"Technology": 0.2},

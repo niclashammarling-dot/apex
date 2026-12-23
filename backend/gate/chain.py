@@ -344,14 +344,14 @@ def build_base_context(
     _caps       = wallet_ctx.get("dynamic_caps") or {}
     _sector     = signal.get("sector", "")
     ctx: dict[str, Any] = {
+        # Not the number of open positions, nor its limit (R177 a, Niclas 2026-12-04: "En modell som får se en siffra
+        # kommer att resonera om den"): L2's overflow decides the count, and the runners read it from wallet_ctx.
         "wallet_balance":  wallet_ctx["balance"],
-        "open_positions":  wallet_ctx["open_positions"],
         "sector_exposure": wallet_ctx["sector_exposure"],
-        # Claude's context keeps its own names (the prompt reads risk_limits.max_positions …); a rename there
+        # Claude's context keeps its own names (the prompt reads risk_limits.sector_cap …); a rename there
         # is a prompt change for CHECK 90, not a key rename.
         "risk_limits": {
             "starting_balance":    starting_balance,
-            "max_positions":       cfg["l2_risk_max_positions_count"],
             "sector_cap":          _caps.get(_sector, cfg["l2_risk_sector_cap_max"]),
             "sector_cap_source":   "dynamic" if _sector in _caps else "flat_fallback",
             "max_sector_exposure": cfg["l2_risk_sector_cap_max"],
