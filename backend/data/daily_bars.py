@@ -17,12 +17,17 @@ import time
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
-from functools import partial
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+from alpaca.data.enums import Adjustment, DataFeed
+from alpaca.data.historical import StockHistoricalDataClient
+from alpaca.data.requests import StockBarsRequest
+from alpaca.data.timeframe import TimeFrame
 from loguru import logger
+
+from backend.brokers.limits import limited
 
 COLUMNS = {"o": "Open", "h": "High", "l": "Low", "c": "Close", "v": "Volume"}
 NY = "America/New_York"
@@ -30,7 +35,6 @@ DELAY = timedelta(minutes=16)               # the free plan refuses a question t
 OPENS, OVER = clock(9, 30), clock(16, 16)   # New York: a session has a bar from the first, and its whole bar may be asked for from the second
 BACK = timedelta(days=10)                   # how far before the first lacking session a question begins, to a session both sources hold
 RETRY_S = 600                               # after a failed question, how long before the next one
-TIMEOUT = [5, 20]                           # seconds to reach Alpaca, and to wait for its next byte
 
 _lock = threading.Lock()                    # L5 reads several names at once
 _kept: dict = {}                            # on, start, asked, frames: the day's one question and its answer
@@ -48,23 +52,14 @@ class Whole(NamedTuple):
 
 
 def _client():
-    """The raw client, with a limit on every request: alpaca-py (0.43.2, common/rest.py) gives none, and the poll of both books waits on
-    this answer, so a connection that hangs would end their scores without a word."""
-    from alpaca.data.historical import StockHistoricalDataClient
-
     from backend.config import ALPACA_API_KEY, ALPACA_SECRET_KEY
-    c = StockHistoricalDataClient(ALPACA_API_KEY, ALPACA_SECRET_KEY, raw_data=True)
-    c._session.request = partial(c._session.request, timeout=tuple(TIMEOUT))
-    return c
+    return limited(StockHistoricalDataClient(ALPACA_API_KEY, ALPACA_SECRET_KEY, raw_data=True))       # the poll of both books waits on its answer
 
 
 def bars(symbols: Iterable[str], start: date, end: datetime | None = None, client=None, dividends: bool = True) -> dict[str, pd.DataFrame]:
     """Symbol -> its sessions from `start`, shaped as yfinance's history(): Open, High, Low, Close, Volume by midnight in New York. Today's
     forming bar is the last where the session has begun. A symbol Alpaca has no bar of is not in it. Raises when the question fails.
     dividends=False: adjusted for splits alone, the prices as they stood on the day."""
-    from alpaca.data.enums import Adjustment, DataFeed
-    from alpaca.data.requests import StockBarsRequest
-    from alpaca.data.timeframe import TimeFrame
     names = {s.replace("-", "."): s for s in symbols}
     if not names:
         return {}

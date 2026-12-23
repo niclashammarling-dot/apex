@@ -35,9 +35,10 @@ def _clients():
     if _trading is None or _data is None:
         from alpaca.data.historical.option import OptionHistoricalDataClient
         from alpaca.trading.client import TradingClient
+        from backend.brokers.limits import limited
         from backend.config import ALPACA_API_KEY, ALPACA_BASE_URL, ALPACA_SECRET_KEY
-        _trading = TradingClient(ALPACA_API_KEY, ALPACA_SECRET_KEY, paper="paper-api" in ALPACA_BASE_URL)
-        _data    = OptionHistoricalDataClient(ALPACA_API_KEY, ALPACA_SECRET_KEY, raw_data=True)
+        _trading = limited(TradingClient(ALPACA_API_KEY, ALPACA_SECRET_KEY, paper="paper-api" in ALPACA_BASE_URL))
+        _data    = limited(OptionHistoricalDataClient(ALPACA_API_KEY, ALPACA_SECRET_KEY, raw_data=True))
     return _trading, _data
 
 

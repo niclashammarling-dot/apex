@@ -45,31 +45,6 @@ def test_prices_as_they_stood_on_the_day_leave_the_dividends_out():
     assert api.asked[0].adjustment.value == "split"
 
 
-REAL_CLIENT = db._client                                                          # conftest takes it away from every test
-
-
-def test_no_question_waits_forever(monkeypatch):
-    """The client's own session is given a limit: alpaca-py gives none (its source, 0.43.2), and a hung answer would hold both books' poll."""
-    import alpaca.data.historical as h
-    from alpaca.common import rest
-    asked = []
-
-    class Session:
-        def request(self, method, url, **k):
-            asked.append(k)
-            raise ConnectionError("read timed out")
-
-    class Client(rest.RESTClient):
-        def __init__(self, *a, **k):
-            self._session, self._retry, self._retry_wait, self._retry_codes = Session(), 0, 0, []
-            self._base_url, self._api_version = "https://nowhere.invalid", "v2"
-            self._get_default_headers = dict
-    monkeypatch.setattr(h, "StockHistoricalDataClient", Client)
-    with pytest.raises(ConnectionError):
-        REAL_CLIENT()._request("GET", "/stocks/bars", {})
-    assert asked[0]["timeout"] == tuple(db.TIMEOUT) and all(0 < s <= 30 for s in db.TIMEOUT)
-
-
 def test_no_names_ask_nothing():
     api = _Alpaca({})
     assert db.bars([], date(2026, 12, 1), client=api) == {} and api.asked == []

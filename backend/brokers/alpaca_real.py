@@ -13,6 +13,7 @@ book's data.
 from alpaca.trading.client import TradingClient
 
 from backend.brokers import alpaca
+from backend.brokers.limits import limited
 
 
 class RealOffline(Exception):
@@ -28,7 +29,7 @@ def _client() -> TradingClient:
     from backend.config import ALPACA_REAL_API_KEY, ALPACA_REAL_SECRET_KEY
     if not (ALPACA_REAL_API_KEY and ALPACA_REAL_SECRET_KEY):
         raise RealOffline("ALPACA_REAL_API_KEY and ALPACA_REAL_SECRET_KEY are not set")
-    return TradingClient(ALPACA_REAL_API_KEY, ALPACA_REAL_SECRET_KEY, paper=False)
+    return limited(TradingClient(ALPACA_REAL_API_KEY, ALPACA_REAL_SECRET_KEY, paper=False))
 
 
 def get_account() -> dict:

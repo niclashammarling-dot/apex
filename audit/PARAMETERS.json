@@ -3183,14 +3183,14 @@
       "source": "Yahoo's period=\"90d\", which every score has been reckoned from since the first poll: an added name's series from Alpaca is cut to the same length, so its averages and MACD start as far back.",
       "date": "2026-12-23"
     },
-    "backend/data/daily_bars.py::TIMEOUT": {
+    "backend/brokers/limits.py::TIMEOUT": {
       "value": [
         5,
         20
       ],
       "kind": "structural",
       "tier": "ops",
-      "source": "Set 2026-12-23: a year of 419 names came in twelve questions of about a second each, so twenty seconds without a byte is a dead connection; the poll has fifteen minutes to the next one.",
+      "source": "Set 2026-12-23: Alpaca answers an order, a position or a page of ten thousand bars in about a second, so twenty seconds without a byte is a dead connection; the exits' job runs every minute and the poll every fifteen.",
       "date": "2026-12-23"
     }
   }

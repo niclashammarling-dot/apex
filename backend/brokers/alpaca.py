@@ -35,6 +35,8 @@ from alpaca.trading.requests import (
     TakeProfitRequest,
 )
 
+from backend.brokers.limits import limited
+
 
 class OrderTerminalError(Exception):
     """Order is already in a terminal state (filled, cancelled, expired).
@@ -46,7 +48,7 @@ def _client():
     """Return a TradingClient built from current config."""
     from backend.config import ALPACA_API_KEY, ALPACA_BASE_URL, ALPACA_SECRET_KEY
     paper = "paper-api" in ALPACA_BASE_URL
-    return TradingClient(ALPACA_API_KEY, ALPACA_SECRET_KEY, paper=paper)
+    return limited(TradingClient(ALPACA_API_KEY, ALPACA_SECRET_KEY, paper=paper))
 
 
 # ── Account ───────────────────────────────────────────────────────────────────
@@ -493,7 +495,7 @@ def get_prior_close(ticker: str) -> float | None:
     from backend.config import ALPACA_API_KEY, ALPACA_SECRET_KEY
 
     try:
-        client = StockHistoricalDataClient(ALPACA_API_KEY, ALPACA_SECRET_KEY)
+        client = limited(StockHistoricalDataClient(ALPACA_API_KEY, ALPACA_SECRET_KEY))
         now = datetime.now(timezone.utc)
         # The free data plan rejects any SIP query whose window touches the
         # last 15 minutes ("subscription does not permit querying recent SIP
@@ -536,7 +538,7 @@ def get_daily_open(ticker: str, day) -> float | None:
     from backend.config import ALPACA_API_KEY, ALPACA_SECRET_KEY
 
     try:
-        client = StockHistoricalDataClient(ALPACA_API_KEY, ALPACA_SECRET_KEY)
+        client = limited(StockHistoricalDataClient(ALPACA_API_KEY, ALPACA_SECRET_KEY))
         start = datetime.combine(day, dtime(0), tzinfo=timezone.utc)
         # The free plan rejects a SIP window touching the last 15 minutes (see get_prior_close).
         end = min(start + timedelta(days=1), datetime.now(timezone.utc) - timedelta(minutes=16))
