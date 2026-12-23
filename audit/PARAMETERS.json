@@ -2854,6 +2854,20 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md family E: every third name of the roster in alphabetical order, since a page of bars holds nineteen sessions of one name. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
+    },
+    "backend/backtest/index_as_it_was_2026_12.py::HELD_WITHIN": {
+      "value": 25,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s29-the-rules-read-once-on-the-index-as-it-was-preregistration.md, rule 3: sessions back a running first trade was bought. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
+    },
+    "backend/backtest/index_as_it_was_2026_12.py::CHUNK": {
+      "value": 20,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s29-the-rules-read-once-on-the-index-as-it-was-preregistration.md: names a worker takes at a time. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-23"
     }
   }
 }

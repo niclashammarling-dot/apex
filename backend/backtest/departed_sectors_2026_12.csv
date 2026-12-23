@@ -1,0 +1,270 @@
+# Members of the S&P 500 since 2016 that are no longer in it, each with the APEX sector of what the company did when it left.
+# By hand, 2026-12-23 (R194 a), from the company names in fja05680/sp500 at f4ded53 (MIT); read by index_as_it_was_2026_12.py.
+ticker,company,sector
+AA,Alcoa Inc.,Materials
+AAL,American Airlines Group,Transportation
+AAP,Advance Auto Parts,ConsumerDisc
+ABC,AmerisourceBergen,Healthcare
+ABMD,Abiomed,Healthcare
+ACE,ACE Limited,Financials
+ADS,Alliance Data Systems,Technology
+ADT,The ADT Corporation,Industrials
+AES,AES Corporation,Utilities
+AET,Aetna,Healthcare
+AGN,Allergan plc,Healthcare
+AIV,Apartment Investment and Management,RealEstate
+ALK,Alaska Air Group,Transportation
+ALXN,Alexion Pharmaceuticals,Healthcare
+AMG,Affiliated Managers Group,Financials
+AMTM,Amentum,Industrials
+AN,AutoNation,ConsumerDisc
+ANDV,Andeavor,Energy
+ANSS,ANSYS,Technology
+ANTM,Anthem,Healthcare
+APC,Anadarko Petroleum,Energy
+ARG,Airgas,Materials
+ARNC,Arconic,Industrials
+ATVI,Activision Blizzard,Communication
+AVB,AvalonBay Communities,RealEstate
+AYI,Acuity Brands,Industrials
+BBBY,Bed Bath & Beyond,ConsumerDisc
+BBT,BB&T Corporation,Financials
+BBWI,Bath & Body Works,ConsumerDisc
+BCR,CR Bard,Healthcare
+BHF,Brighthouse Financial,Financials
+BHGE,Baker Hughes a GE Company,Energy
+BHI,Baker Hughes,Energy
+BIO,Bio-Rad Laboratories,Healthcare
+BK,BNY,Financials
+BLDR,Builders FirstSource,Industrials
+BLL,Ball Corporation,Materials
+BMS,Bemis,Materials
+BRCM,Broadcom,Semiconductors
+BWA,BorgWarner,ConsumerDisc
+BXLT,Baxalta,Healthcare
+CA,CA Technologies,Technology
+CAG,Conagra Brands,ConsumerStaples
+CAM,Cameron International,Energy
+CBG,CB Richard Ellis Group,RealEstate
+CBS,CBS Corporation,Communication
+CCE,Coca-Cola Enterprises,ConsumerStaples
+CDAY,Ceridian,Technology
+CE,Celanese,Materials
+CELG,Celgene,Healthcare
+CERN,Cerner,Healthcare
+CHK,Chesapeake Energy,Energy
+CMA,Comerica,Financials
+CNX,CONSOL Energy,Energy
+COG,Cabot Oil & Gas,Energy
+COH,Coach,ConsumerDisc
+COL,Rockwell Collins,Defense
+COTY,Coty,ConsumerStaples
+CPB,Campbell's,ConsumerStaples
+CPGX,Columbia Pipeline Group,Energy
+CPRI,Capri Holdings,ConsumerDisc
+CSRA,CSRA,Technology
+CTL,CenturyTel,Communication
+CTLT,Catalent,Healthcare
+CTRA,Coterra Energy,Energy
+CTVA,Corteva,Materials
+CTXS,Citrix Systems,Technology
+CVC,Cablevision Systems,Communication
+CXO,Concho Resources,Energy
+CZR,Caesars Entertainment,ConsumerDisc
+DAY,Dayforce,Technology
+DFS,Discover Financial Services,Financials
+DISCA,Discovery Communications,Communication
+DISCK,Discovery Communications (Class C),Communication
+DISH,DISH Network,Communication
+DLPH,Delphi Automotive,ConsumerDisc
+DNB,Dun & Bradstreet,Industrials
+DO,Diamond Offshore Drilling,Energy
+DPS,Dr Pepper Snapple Group,ConsumerStaples
+DRE,Duke Realty,RealEstate
+DWDP,DowDuPont,Materials
+DXC,DXC Technology,Technology
+EA,Electronic Arts,Communication
+EMC,EMC Corporation,Technology
+EMN,Eastman Chemical Co.,Materials
+ENDP,Endo International,Healthcare
+ENPH,Enphase Energy,Technology
+EPAM,EPAM Systems,Technology
+EQR,Equity Residential,RealEstate
+ESRX,Express Scripts,Healthcare
+ESV,Ensco,Energy
+ETFC,E*TRADE Financial,Financials
+ETSY,Etsy,ConsumerDisc
+EVHC,Envision Healthcare,Healthcare
+FB,Facebook,Communication
+FBHS,Fortune Brands Home & Security,Industrials
+FBIN,Fortune Brands Innovations,Industrials
+FI,Fiserv,Financials
+FL,Foot Locker,ConsumerDisc
+FLIR,FLIR Systems,Technology
+FLR,Fluor,Industrials
+FLS,Flowserve,Industrials
+FLT,FleetCor Technologies,Technology
+FMC,FMC Corporation,Materials
+FRC,First Republic Bank,Financials
+FTI,FMC Technologies,Energy
+FTR,Frontier Communications,Communication
+GAS,AGL Resources,Utilities
+GGP,General Growth Properties,RealEstate
+GMCR,Keurig Green Mountain,ConsumerStaples
+GME,GameStop,ConsumerDisc
+GPS,Gap,ConsumerDisc
+GT,The Goodyear Tire & Rubber Company,ConsumerDisc
+HAR,Harman International Industries,ConsumerDisc
+HBI,Hanesbrands,ConsumerDisc
+HCN,Health Care REIT,RealEstate
+HCP,HCP Inc.,RealEstate
+HES,Hess Corporation,Energy
+HFC,HollyFrontier,Energy
+HOG,Harley-Davidson,ConsumerDisc
+HOLX,Hologic,Healthcare
+HOT,Starwood Hotels & Resorts,ConsumerDisc
+HP,Helmerich & Payne,Energy
+HRB,H&R Block,ConsumerDisc
+HRS,Harris Corporation,Defense
+INFO,IHS Markit,Industrials
+IPG,Interpublic Group,Communication
+IPGP,IPG Photonics,Technology
+JEC,Jacobs Engineering Group,Industrials
+JEF,Jefferies Financial Group,Financials
+JNPR,Juniper Networks,Technology
+JWN,Nordstrom,ConsumerDisc
+K,Kellanova,ConsumerStaples
+KMX,CarMax,ConsumerDisc
+KORS,Michael Kors,ConsumerDisc
+KSS,Kohl's,ConsumerDisc
+KSU,Kansas City Southern,Transportation
+KVUE,Kenvue,ConsumerStaples
+LB,L Brands,ConsumerDisc
+LEG,Leggett & Platt,ConsumerDisc
+LKQ,LKQ Corporation,ConsumerDisc
+LLL,L-3 Communications,Defense
+LLTC,Linear Technology,Semiconductors
+LM,Legg Mason,Financials
+LNC,Lincoln National Corporation,Financials
+LUK,Leucadia National,Financials
+LUMN,Lumen Technologies,Communication
+LVLT,Level 3 Communications,Communication
+LW,Lamb Weston,ConsumerStaples
+M,Macy's,ConsumerDisc
+MAC,Macerich,RealEstate
+MAT,Mattel,ConsumerDisc
+MBC,MasterBrand,Industrials
+MHFI,McGraw Hill Financial,Financials
+MHK,Mohawk Industries,ConsumerDisc
+MJN,Mead Johnson Nutrition,ConsumerStaples
+MKTX,MarketAxess,Financials
+MMC,Marsh McLennan,Financials
+MNK,Mallinckrodt,Healthcare
+MOH,Molina Healthcare,Healthcare
+MON,Monsanto,Materials
+MRO,Marathon Oil,Energy
+MTCH,Match Group,Communication
+MUR,Murphy Oil,Energy
+MXIM,Maxim Integrated,Semiconductors
+MYL,Mylan Laboratories,Healthcare
+NAVI,Navient,Financials
+NBL,Noble Energy,Energy
+NFX,Newfield Exploration,Energy
+NKTR,Nektar Therapeutics,Healthcare
+NLOK,NortonLifeLock,Technology
+NLSN,Nielsen Holdings,Industrials
+NOV,National Oilwell Varco,Energy
+NWL,Newell Brands,ConsumerDisc
+OGN,Organon & Co.,Healthcare
+OI,Owens-Illinois,Materials
+PARA,Paramount Global,Communication
+PAYC,Paycom,Technology
+PBCT,People's United Financial,Financials
+PBI,Pitney Bowes,Industrials
+PCL,Plum Creek Timber,RealEstate
+PCLN,Priceline.com,ConsumerDisc
+PCP,Precision Castparts,Defense
+PDCO,Patterson Companies,Healthcare
+PEAK,Healthpeak Properties,RealEstate
+PENN,Penn National Gaming,ConsumerDisc
+PKI,PerkinElmer,Healthcare
+POM,Pepco Holdings,Utilities
+POOL,Pool Corporation,ConsumerDisc
+PRGO,Perrigo,Healthcare
+PSKY,Paramount Skydance,Communication
+PVH,PVH,ConsumerDisc
+PX,Praxair,Materials
+PXD,Pioneer Natural Resources,Energy
+QRVO,Qorvo,Semiconductors
+R,Ryder System,Transportation
+RAI,Reynolds American,ConsumerStaples
+RE,Everest Re Group,Financials
+RHI,Robert Half International,Industrials
+RHT,Red Hat,Technology
+RIG,Transocean,Energy
+RRC,Range Resources,Energy
+RTN,Raytheon Company,Defense
+SATS,EchoStar,Communication
+SBNY,Signature Bank,Financials
+SCG,SCANA,Utilities
+SE,Spectra Energy,Energy
+SEDG,SolarEdge,Technology
+SEE,Sealed Air,Materials
+SIG,Signet Jewelers,ConsumerDisc
+SIVB,SVB Financial Group,Financials
+SLG,SL Green Realty,RealEstate
+SNI,Scripps Networks Interactive,Communication
+SOLS,Solstice Advanced Materials,Materials
+SPLS,Staples,ConsumerDisc
+SRCL,Stericycle,Industrials
+STI,SunTrust Banks,Financials
+STJ,St. Jude Medical,Healthcare
+SWN,Southwestern Energy,Energy
+SYMC,Symantec,Technology
+TAP,Molson Coors Brewing Company,ConsumerStaples
+TDC,Teradata,Technology
+TE,TECO Energy,Utilities
+TECH,Bio-Techne,Healthcare
+TFCF,Twenty-First Century Fox (Class B),Communication
+TFCFA,Twenty-First Century Fox (Class A),Communication
+TFX,Teleflex,Healthcare
+TGNA,TEGNA,Communication
+THC,Tenet Healthcare,Healthcare
+TIF,Tiffany & Co.,ConsumerDisc
+TMK,Torchmark,Financials
+TRIP,TripAdvisor,Communication
+TSO,Tesoro,Energy
+TSS,Total System Services,Technology
+TTD,The Trade Desk,Communication
+TWC,Time Warner Cable,Communication
+TWTR,Twitter,Communication
+TWX,Time Warner,Communication
+TYC,Tyco International,Industrials
+UA,Under Armour,ConsumerDisc
+UA.C,Under Armour (Class C),ConsumerDisc
+UAA,Under Armour (Class A),ConsumerDisc
+UNM,Unum,Financials
+URBN,Urban Outfitters,ConsumerDisc
+UTX,United Technologies,Defense
+VAR,Varian Medical Systems,Healthcare
+VFC,VF Corporation,ConsumerDisc
+VIAB,Viacom,Communication
+VIAC,ViacomCBS,Communication
+VNO,Vornado Realty Trust,RealEstate
+VNT,Vontier,Industrials
+WBA,Walgreens Boots Alliance,ConsumerStaples
+WBD,Warner Bros. Discovery,Communication
+WCG,WellCare,Healthcare
+WFM,Whole Foods Market,ConsumerStaples
+WHR,Whirlpool Corporation,ConsumerDisc
+WLTW,Willis Towers Watson,Financials
+WRK,WestRock,Materials
+WU,Western Union,Technology
+WYN,Wyndham Worldwide,ConsumerDisc
+XEC,Cimarex Energy,Energy
+XL,XL Capital,Financials
+XLNX,Xilinx,Semiconductors
+XRAY,Dentsply International,Healthcare
+XRX,Xerox,Technology
+YHOO,Yahoo!,Technology
+ZION,Zions Bancorporation,Financials
