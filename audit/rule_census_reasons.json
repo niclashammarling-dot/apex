@@ -6,7 +6,6 @@
     "live:L0_PORTFOLIO_HALT_M4_EXPECTANCY": {"why": "no_data by design until L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT (40) in-session trades close after the frozen reference (l0_portfolio.py:144, :151); no_data on all 10,134 rows since 2026-11-02", "read": "2026-12-18"},
     "live:L0_PORTFOLIO_DRAWDOWN_GUARD": {"why": "the 20 % drawdown guard (l0_portfolio_drawdown_guard_max 0.2) has not been reached in live; demo's fired 21 times in July", "read": "2026-12-18"},
     "live:L1_ELIGIBILITY_BLOCKLIST": {"why": "live_config.json holds no blocklist entry (read 2026-12-18), so the rule has nothing to stop", "read": "2026-12-18"},
-    "live:L1_ELIGIBILITY_MARKET_TREND": {"why": "since 2026-12-16 no live row reached it: every live row stopped earlier (regime 165, exit cooloff win 54); demo, with rows past those, failed 7 on 12-16", "read": "2026-12-18"},
     "live:L1_ELIGIBILITY_PRICE_MISSING": {"why": "no candidate without a price since its placement; the rule fails closed when one appears", "read": "2026-12-18"},
     "live:L1_ELIGIBILITY_BROKER_HOLDS": {"why": "since 2026-11-30 the broker has held no position the gate did not know (optional rule, live only)", "read": "2026-12-18"},
     "live:L1_ELIGIBILITY_BROKER_READ_FAILED": {"why": "since 2026-11-30 the broker's open-orders read before an entry has not failed", "read": "2026-12-18"},
