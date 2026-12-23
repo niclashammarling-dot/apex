@@ -55,16 +55,16 @@ def is_pushed(commit: str, root: Path = ROOT) -> bool:
 
 
 def producer(why: str, script: str | Path | None = None, run: str | None = None, root: Path = ROOT) -> dict:
-    """The block that names the code: refuses a dirty tree, and says whether the commit is pushed."""
+    """The block that names the code: refuses a dirty tree. Whether the commit is pushed is asked by to_vault, the only time it
+    matters: written here it would be wrong by then."""
     if changed := dirty(root):
         raise DirtyTree(f"commit first: {', '.join(changed)} would not be the code the archive names")
     path = Path(script or sys.modules["__main__"].__file__).resolve()
     if not path.is_relative_to(root):
         raise NotArchivable(f"{path} is not in the repository: a result needs a committed script")
-    commit = _git(root, "rev-parse", "HEAD")
     line = run or " ".join(["venv/bin/python", *sys.orig_argv[1:]])
-    return {"repo": "apex", "commit": commit, "script": str(path.relative_to(root)), "run": line, "why": why,
-            "run_at": datetime.now(UTC).isoformat(timespec="seconds"), "pushed": is_pushed(commit, root)}
+    return {"repo": "apex", "commit": _git(root, "rev-parse", "HEAD"), "script": str(path.relative_to(root)), "run": line,
+            "why": why, "run_at": datetime.now(UTC).isoformat(timespec="seconds")}
 
 
 def write(path: Path, result, *, why: str, arms: dict | None = None, explained: dict | None = None,
@@ -115,7 +115,7 @@ def to_vault(path: Path, name: str, day: str | None = None, vault: Path = VAULT,
     if not (vault / block["why"]).is_file():
         raise NotArchivable(f"the vault has no {block['why']}")
     day = day or date.today().isoformat()
-    to = vault / "raw/notes" / day[:7] / "data" / f"{day}-apex-{name}{path.suffix}"
+    to = vault / "raw/notes" / day[:7] / "data" / f"{day}-apex-{name.removeprefix('apex-')}{path.suffix}"
     if to.exists():
         raise NotArchivable(f"{to.name} is in the vault already: an archived result is not overwritten")
     to.parent.mkdir(parents=True, exist_ok=True)

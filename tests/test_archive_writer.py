@@ -95,7 +95,7 @@ def test_the_producer_is_read_from_git(repo, tmp_path):
     block = _write(r, tmp_path / "out/a.json", {"gain": np.float64(0.25), "n": np.int64(3)})
     kept = json.loads((tmp_path / "out/a.json").read_text())
     assert kept["producer"] == block and (kept["gain"], kept["n"]) == (0.25, 3)
-    assert (block["commit"], block["script"], block["pushed"]) == (_git(r, "rev-parse", "HEAD"), "backend/cell.py", True)
+    assert (block["commit"], block["script"]) == (_git(r, "rev-parse", "HEAD"), "backend/cell.py") and "pushed" not in block
 
 
 def test_a_tree_that_is_not_what_head_holds_is_refused(repo, tmp_path):
@@ -147,7 +147,7 @@ def test_into_the_vault_with_its_producer_and_only_once(repo, tmp_path):
     to = archive.to_vault(tmp_path / "a.json", "a-cell", "2026-12-23", vault, r)
     assert to == vault / "raw/notes/2026-12/data/2026-12-23-apex-a-cell.json" and json.loads(to.read_text())["producer"]["repo"] == "apex"
     with pytest.raises(archive.NotArchivable, match="in the vault already"):
-        archive.to_vault(tmp_path / "a.json", "a-cell", "2026-12-23", vault, r)
+        archive.to_vault(tmp_path / "a.json", "apex-a-cell", "2026-12-23", vault, r)      # the same name, prefix and all
     _write(r, tmp_path / "rows.csv", "a,b\n1,2\n")                                        # not JSON: the producer beside it
     to = archive.to_vault(tmp_path / "rows.csv", "rows", "2026-12-23", vault, r)
     assert to.read_text() == "a,b\n1,2\n" and json.loads((to.parent / (to.name + ".producer.json")).read_text())["script"] == "backend/cell.py"
@@ -160,7 +160,7 @@ def test_the_vault_takes_no_result_nobody_can_trace(repo, tmp_path):
         archive.to_vault(tmp_path / "typed.json", "a", "2026-12-23", vault, r)
     (r / "backend/cell.py").write_text("X = 3\n")
     _git(r, "commit", "-qam", "not pushed")
-    assert not _write(r, tmp_path / "a.json", {})["pushed"]
+    _write(r, tmp_path / "a.json", {})
     with pytest.raises(archive.NotArchivable, match="is not pushed"):
         archive.to_vault(tmp_path / "a.json", "a", "2026-12-23", vault, r)
     _git(r, "push", "-q", "origin", "HEAD:refs/heads/master")
