@@ -272,13 +272,28 @@ def _c36_shortfalls(rows) -> dict:
     return out
 
 
-def _c36_universe_below_p25(conn, since: str) -> tuple[int, int]:
+def _c36_pcr_table(rows) -> str:
+    """The collector's table of the source the book's per-ticker rows were decided on (yfinance's to 2026-12-23,
+    Alpaca's since: R237 a). Rows older than the `source` field are yfinance's."""
+    from backend.db import PCR_HISTORY_TABLES
+    last = "yfinance"
+    for _ts, _ticker, raw in rows:
+        try:
+            r = json.loads(raw).get("put_call_ratio") or {}
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if r.get("threshold_mode") == "per_ticker_p25" and r.get("source") in PCR_HISTORY_TABLES:
+            last = r["source"]
+    return PCR_HISTORY_TABLES[last]
+
+
+def _c36_universe_below_p25(conn, since: str, table: str) -> tuple[int, int]:
     """Collector rows dated `since` onward below pcr_baseline's estimator built from the rows before
     their day: the share the per-ticker P25 passes across the whole universe, beside the gate's."""
     from backend.gate.pcr_baseline import PCR_DESIGN_PCT, PCR_SHRINK_K
     import numpy as np
     hist = conn.execute(
-        "SELECT ticker, date, pcr FROM lock4_pcr_history "
+        f"SELECT ticker, date, pcr FROM {table} "
         "WHERE is_dislocation = 0 AND pcr IS NOT NULL ORDER BY date").fetchall()
     tables: dict = {}
     below = n = 0
@@ -322,7 +337,7 @@ def check36(today: date | None = None):
       - the unit is each ticker-day's first L5 evaluation (_c36_first_of_day);
       - the INFO line names the book and the PCR threshold modes it measured;
       - demo's per-ticker P25 rate sits beside the universe's share under the same estimator
-        over the same window (lock4_pcr_history), so a gap between the two is visible;
+        over the same window (the deciding source's table), so a gap between the two is visible;
       - a book with no L5 row in the window says so (nothing to judge), never a silent return.
     WARNING: a sub-check under 5 % of at least 10 ticker-days in a book, or a table it cannot read.
     WARNING (fail reasons, R053 a, 2026-12-18): a sub-check whose non-error fails are mostly a data shortfall
@@ -366,15 +381,16 @@ def check36(today: date | None = None):
             line = (f"{book} (PCR mode by ticker-day: {mode_txt}): {days} ticker-days, {n_rows} rows "
                     f"since {cutoff}; first evaluation of each day passed: {rates}")
             if book == "demo" and modes.get("per_ticker_p25"):
+                pcr_table = _c36_pcr_table(rows)
                 try:
-                    below, n_u = _c36_universe_below_p25(conn, cutoff)
+                    below, n_u = _c36_universe_below_p25(conn, cutoff, pcr_table)
                     t, p = counts.get("put_call_ratio", [0, 0])
                     line += (f". PCR per-ticker P25: gate {p}/{t}"
                              f"{f' ({100 * p / t:.0f}%)' if t else ''}, universe {below}/{n_u}"
                              f"{f' ({100 * below / n_u:.0f}%)' if n_u else ''} below the same estimator "
-                             f"(lock4_pcr_history)")
+                             f"({pcr_table})")
                 except Exception as e:
-                    flag(36, _C36_NAME, "WARNING", "data/apex.db:lock4_pcr_history",
+                    flag(36, _C36_NAME, "WARNING", f"data/apex.db:{pcr_table}",
                          f"demo: the universe comparison did not evaluate: {e!r}")
             flag(36, _C36_NAME, "INFO", f"data/apex.db:{table}", line)
             for name, (total, passes) in sorted(counts.items()):

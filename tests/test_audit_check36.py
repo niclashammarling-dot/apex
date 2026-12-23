@@ -219,3 +219,18 @@ def test_unusual_calls_before_the_options_market_traded_is_not_a_shortfall():
     assert cs._c36_shortfalls(rows + late) == {"unusual_calls": [1, 1]}
     traded = {"unusual_calls": {"pass": False, "reason": "no volume today", "n_contracts_today": 4}}
     assert cs._c36_shortfalls([("2026-12-07T14:36:00+00:00", "T", json.dumps(traded))]) == {"unusual_calls": [1, 1]}
+
+
+def test_the_universe_is_read_from_the_table_of_the_source_that_decided(monkeypatch, tmp_path):
+    """R237 a: from 2026-12-28 a per-ticker row is decided on Alpaca's count, so the universe beside it is Alpaca's too."""
+    rows = [("2026-12-08T15:00:00+00:00", "A", json.dumps({"put_call_ratio": {"pass": True, "pc_ratio": 0.5, "threshold_mode": "per_ticker_p25", **o}})) for o in ({}, {"source": "alpaca"})]
+    assert cs._c36_pcr_table(rows[:1]) == "lock4_pcr_history" and cs._c36_pcr_table(rows) == "pcr_history_alpaca"
+    assert cs._c36_pcr_table([("t", "A", "not json"), ("t", "A", json.dumps({"put_call_ratio": {"threshold_mode": "pooled_scalar", "source": "alpaca"}}))]) == "lock4_pcr_history"
+    repo = _db(tmp_path, demo=[rows[1]])
+    conn = sqlite3.connect(repo / "data" / "apex.db")
+    conn.execute("CREATE TABLE pcr_history_alpaca (ticker TEXT, date TEXT, pcr REAL, is_dislocation INTEGER)")
+    conn.executemany("INSERT INTO pcr_history_alpaca VALUES (?,?,?,0)", [("A", "2026-10-01", 1.0), ("B", "2026-10-01", 1.0), ("A", "2026-12-08", 0.2), ("B", "2026-12-08", 2.0)])
+    conn.commit()
+    conn.close()
+    demo = next(t for s, _w, t in _run(monkeypatch, repo) if s == "INFO" and t.startswith("demo"))
+    assert "universe 1/2 (50%) below the same estimator (pcr_history_alpaca)" in demo

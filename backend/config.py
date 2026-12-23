@@ -156,10 +156,10 @@ LIVE_MAX_POSITION_SIZE           = float(os.getenv("LIVE_MAX_POSITION_SIZE", "0.
 # notional mean 1.85 %, sd 3.95 % (measured 2026-10-24 from db.live_sample_rows).
 # The loss cap is this share of equity in both books (demo since 2026-11-21, R067 a). l0_portfolio_loss_cap_max is
 # no config key: it is L0's dollar product, put on each runner's cfg every cycle for L6 REVIEW's risk_limits.
-# One per book since 2026-12-23: demo's goes to 0.16 with its first session without the regime layer (R225 a with Niclas's
-# addition 2026-12-22: "så sätter vi gränsen på 16%"); until then it is live's.
+# One per book since 2026-12-23. Demo's is 0.16 from 2026-12-28, its first session without the regime layer (R225 a with
+# Niclas's addition 2026-12-22: "så sätter vi gränsen på 16%").
 LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX = 0.06
-DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX = 0.06
+DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX = 0.16
 L0_PORTFOLIO_LOSS_CAP_MAX             = 0.05
 L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT = 40
 LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF   = {"mean": 0.0185, "sd": 0.0395, "n": 34,

@@ -322,10 +322,10 @@ def init_db(allow_production: bool = False) -> None:
 
             CREATE INDEX IF NOT EXISTS idx_pcr_ticker_date ON lock4_pcr_history(ticker, date DESC);
 
-            -- Alpaca's put/call open interest, collected beside lock4_pcr_history's yfinance rows for the R126
-            -- comparison (2026-11-21; vault ruling-positions R126). At the switch the PCR baseline's reader moves
-            -- here and lock4_pcr_history becomes an archive. oi_date is Alpaca's open_interest_date: the
-            -- comparison pairs readings by it, not by the run's date.
+            -- Alpaca's put/call open interest, collected beside lock4_pcr_history's yfinance rows since 2026-11-23
+            -- (R126). Alpaca decides from 2026-12-28 (R237 a), so the PCR baseline reads here; both go on being
+            -- collected, for the review of the sources. oi_date is Alpaca's open_interest_date: a comparison pairs
+            -- readings by it, not by the run's date.
             CREATE TABLE IF NOT EXISTS pcr_history_alpaca (
                 id             INTEGER PRIMARY KEY AUTOINCREMENT,
                 ticker         TEXT    NOT NULL,
@@ -1878,10 +1878,14 @@ def insert_pcr_alpaca_observation(ticker: str, date: str, oi_date: str | None, p
         conn.close()
 
 
+PCR_HISTORY_TABLES = {"yfinance": "lock4_pcr_history", "alpaca": "pcr_history_alpaca"}
+
+
 def get_pcr_history(
     ticker: str | None = None,
     exclude_dislocation: bool = True,
     min_date: str | None = None,
+    source: str = "yfinance",
 ) -> list[dict]:
     """
     Retrieve PCR history for percentile calibration.
@@ -1890,7 +1894,9 @@ def get_pcr_history(
         ticker:              Filter to a specific ticker (None = all).
         exclude_dislocation: Drop rows where is_dislocation=1 (default True).
         min_date:            ISO date string lower bound (inclusive).
+        source:              whose open interest: "yfinance" or "alpaca" (PCR_HISTORY_TABLES).
     """
+    table = PCR_HISTORY_TABLES[source]
     conn = get_db()
     try:
         clauses = []
@@ -1906,7 +1912,7 @@ def get_pcr_history(
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
         rows = conn.execute(
             f"SELECT ticker, date, pcr, expiry_1, expiry_2, call_oi, put_oi, is_dislocation "
-            f"FROM lock4_pcr_history {where} ORDER BY ticker, date",
+            f"FROM {table} {where} ORDER BY ticker, date",
             params,
         ).fetchall()
         return [dict(r) for r in rows]

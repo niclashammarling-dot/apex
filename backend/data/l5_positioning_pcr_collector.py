@@ -1,10 +1,12 @@
 """
 data/l5_positioning_pcr_collector.py — Daily P/C ratio collection for L5 POSITIONING baseline calibration.
 
-Fetches near-term put/call OI ratios for all active APEX tickers after market close
-and stores them to lock4_pcr_history. backend/gate/pcr_baseline.py reads the table
-into the partial-pooled per-ticker P25 that L5 POSITIONING uses in "per_ticker_p25" mode
-(built 2026-09-17; the fixed PCR_THRESHOLD 0.85 remains the "pooled_scalar" mode).
+Fetches near-term put/call OI ratios for all active APEX tickers after market close,
+yfinance's to lock4_pcr_history and Alpaca's to pcr_history_alpaca.
+backend/gate/pcr_baseline.py reads the table of the source that decides
+(l5_positioning.PCR_OI_SOURCE) into the partial-pooled per-ticker P25 that L5
+POSITIONING uses in "per_ticker_p25" mode (built 2026-09-17; the fixed
+PCR_THRESHOLD 0.85 remains the "pooled_scalar" mode, both books' since 2026-12-22).
 
 Design rules:
   - Only tickers in the current universe (get_sectors()) are collected — stays clean
@@ -93,8 +95,8 @@ def _fetch_pcr(ticker: str) -> dict | None:
 
 
 def _fetch_pcr_alpaca(ticker: str, today: date) -> dict | None:
-    """Alpaca's near-term put/call open interest over the two nearest expiries, with its open_interest_date (R126,
-    2026-11-21: collected beside yfinance's for the 20-session comparison; its own table). None on any failure."""
+    """Alpaca's near-term put/call open interest over the two nearest expiries, with its open_interest_date (since
+    2026-11-21 beside yfinance's; its own table, the deciding source's from 2026-12-28). None on any failure."""
     from backend.data import options_alpaca as oa
     try:
         rows = oa.contracts(ticker, today)
@@ -147,7 +149,7 @@ def collect_pcr_snapshot(today: date | None = None) -> dict:
     alpaca_collected = alpaca_errors = 0
 
     for ticker in tickers:
-        alp = _fetch_pcr_alpaca(ticker, today)          # R126: beside the yfinance row, whatever that returns
+        alp = _fetch_pcr_alpaca(ticker, today)          # both sources every evening, whatever the other returns
         if alp is None:
             alpaca_errors += 1
         else:
@@ -177,7 +179,7 @@ def collect_pcr_snapshot(today: date | None = None) -> dict:
     )
     if alpaca_collected < 0.9 * len(tickers):
         logger.warning(f"PCR collector: Alpaca rows {alpaca_collected} of {len(tickers)} tickers on {date_str} — "
-                       f"the R126 comparison loses those sessions")
+                       f"the source that decides lacks them for good (open interest is a snapshot)")
 
     # Written only when the run actually produced rows: a completed run that
     # collected nothing is a gap, and must stay visible to CHECK 78.

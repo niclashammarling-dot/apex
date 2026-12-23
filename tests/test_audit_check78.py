@@ -19,6 +19,8 @@ def run78(tmp_path, monkeypatch):
     conn = sqlite3.connect(tmp_path / "data/apex.db")
     conn.execute("CREATE TABLE lock4_pcr_history (date TEXT, ticker TEXT, pcr REAL)")
     conn.executemany("INSERT INTO lock4_pcr_history VALUES (?, 'AAPL', 0.7)", [(d.isoformat(),) for d in S])
+    conn.execute("CREATE TABLE pcr_history_alpaca (date TEXT, ticker TEXT, pcr REAL)")
+    conn.executemany("INSERT INTO pcr_history_alpaca VALUES (?, 'AAPL', 0.7)", [(d.isoformat(),) for d in S])
     conn.commit()
     conn.close()
     monkeypatch.setattr(cd, "REPO", tmp_path)
@@ -29,7 +31,11 @@ def run78(tmp_path, monkeypatch):
     asked = []
     monkeypatch.setattr(cd, "_nyse_sessions", lambda a, b: asked.append(b) or [d for d in S if a <= d <= b])
 
-    def go(marker: str | None):
+    def go(marker: str | None, sql: str = ""):
+        if sql:
+            c = sqlite3.connect(tmp_path / "data/apex.db")
+            c.executescript(sql)
+            c.close()
         if marker is not None:
             (tmp_path / "data/pcr_collect_done.json").write_text(marker)
         core.findings.clear()
@@ -54,3 +60,19 @@ def test_an_absent_marker_drops_back_silently(run78):
 def test_a_marker_for_the_newest_session_reads_it(run78):
     out, last = run78(json.dumps({"date": S[-1].isoformat()}))
     assert out == [] and last == S[-1]
+
+
+def test_the_source_that_decides_is_counted_too(run78):
+    """R237 a: Alpaca's evening can fail for every name while yfinance's lands, and its count is the one L5 reads."""
+    done = json.dumps({"date": S[-1].isoformat()})
+    out, _ = run78(done, f"DELETE FROM pcr_history_alpaca WHERE date = '{S[-1]}'")
+    assert [s for s, _t in out] == ["CRITICAL"] and out[0][1].startswith(f"no Alpaca PCR rows for {S[-1]}")
+    out, _ = run78(done, "DELETE FROM pcr_history_alpaca")
+    assert [s for s, _t in out] == ["WARNING"] and out[0][1].startswith("table empty")
+    out, _ = run78(done, "DROP TABLE pcr_history_alpaca")
+    assert [s for s, _t in out] == ["WARNING"] and out[0][1].startswith("could not query pcr_history_alpaca")
+
+
+def test_a_source_that_began_later_is_counted_from_its_own_first_day(run78):
+    out, _ = run78(json.dumps({"date": S[-1].isoformat()}), f"DELETE FROM pcr_history_alpaca WHERE date = '{S[0]}'")
+    assert out == []
