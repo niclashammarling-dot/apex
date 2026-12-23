@@ -64,6 +64,25 @@ def test_a_cycle_adds_only_where_the_book_allows_two():
     assert [v for k, v in out["NVDA"]["rule_states"].items() if k.endswith("POSITION_OPEN")] == [PASS]
 
 
+def test_claude_is_told_that_the_name_is_held_and_only_then():
+    since = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
+    for count, told in ((2, {"price_paid": 210.0, "since": since[:10]}), (1, None)):
+        with ExitStack() as st:
+            mocks = [st.enter_context(p) for p in _demo_patches([_signal("NVDA", price=200.0), _signal("MSFT", sid=2)], open_tickers={"NVDA"},
+                                                                cfg_overrides={KEY: count, "l1_eligibility_regime_on": False})]
+            mp = st.enter_context(pytest.MonkeyPatch.context())
+            mp.setattr(gate_runner, "get_open_trades", lambda: [_held(price=210.0, ts=since)])
+            mp.setattr(gate_runner, "get_added_to", dict)
+            gate_runner.run()
+            asked = {c.args[0]: c.args[3] for c in mocks[9].call_args_list}
+        assert asked.get("NVDA", {}).get("already_held") == told and "already_held" not in asked["MSFT"]
+    from backend.gate.l6_review import SYSTEM_PROMPT, SYSTEM_PROMPT_NO_LAYER, instruction
+    waits = "may still be in play"
+    for flags, plain in (({}, SYSTEM_PROMPT), ({"regime_layer": "off"}, SYSTEM_PROMPT_NO_LAYER)):
+        held = instruction({**flags, "already_held": told or {}})
+        assert instruction(flags) == plain and waits in plain and waits not in held and "already held" in held
+
+
 def test_a_name_whose_add_is_sold_gets_no_second():
     held = [_held(price=210.0, ts=(datetime.now(timezone.utc) - timedelta(days=4)).isoformat())]
     out, trade, rows = _cycle(2, held, [_signal("NVDA", price=200.0), _signal("MSFT", sid=2)], had={7: 1})

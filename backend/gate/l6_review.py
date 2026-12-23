@@ -109,12 +109,22 @@ def _replaced(text: str, pairs) -> str:
     return text
 
 
+# A held name the book may buy once more (S23): the place that takes an earlier purchase as a reason to wait says what this one is.
+_A_HELD_NAME = (
+    ("A recent Executed means the ticker was entered recently and may still be in play.",
+     "This ticker is already held: the book buys a held name once more when it costs no more than was paid for it (already_held gives "
+     "the price paid and the day), so an Executed on that day is the first purchase and no reason against this one."),
+)
+
 SYSTEM_PROMPT_NO_LAYER = _replaced(SYSTEM_PROMPT, _WITHOUT_THE_LAYER)
+_INSTRUCTIONS = {(False, False): SYSTEM_PROMPT, (True, False): SYSTEM_PROMPT_NO_LAYER,
+                 (False, True): _replaced(SYSTEM_PROMPT, _A_HELD_NAME), (True, True): _replaced(SYSTEM_PROMPT_NO_LAYER, _A_HELD_NAME)}
 
 
 def instruction(payload: dict) -> str:
-    """The instruction that is true for the book that asks (chain.build_base_context marks one without the regime layer)."""
-    return SYSTEM_PROMPT_NO_LAYER if payload.get("regime_layer") == "off" else SYSTEM_PROMPT
+    """The instruction that is true for the book that asks and the name it asks about (chain.build_base_context marks a book without the
+    regime layer, and a held name it may buy more of)."""
+    return _INSTRUCTIONS[payload.get("regime_layer") == "off", "already_held" in payload]
 
 
 def evaluate(

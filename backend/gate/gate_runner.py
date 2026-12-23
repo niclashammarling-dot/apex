@@ -210,6 +210,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     trades_a_name  = cfg["l1_eligibility_position_open_count"]
     adds           = wallet.may_add(get_open_trades(), candidates, trades_a_name, get_added_to()) if trades_a_name > 1 else {}
     held_tickers   = open_tickers - set(adds)
+    candidates     = [{**c, "add_to": adds[c["ticker"]]} if c["ticker"] in adds else c for c in candidates]   # Claude is told it is held
     failed_tickers = get_recently_failed_tickers(cfg["l1_eligibility_cooloff_hours"])
     exited_tickers, won_tickers = get_recently_exited_tickers(
         sl_hours=cfg["l1_eligibility_exit_cooloff_hours"],

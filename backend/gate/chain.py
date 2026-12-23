@@ -363,6 +363,8 @@ def build_base_context(
     }
     if mode_label is not None:
         ctx["mode"] = mode_label
+    if signal.get("add_to"):                     # demo buys a held name once more (S23): the first purchase, and l6_review.instruction says so
+        ctx["already_held"] = {"price_paid": signal["add_to"]["price"], "since": signal["add_to"]["timestamp"][:10]}
     if not _layer:
         # The book runs without the regime layer (R225 a): what the layer says about sectors is not told, since none of it
         # acted, and the instruction Claude gets says so (l6_review.instruction).
