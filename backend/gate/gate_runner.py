@@ -16,6 +16,7 @@ from loguru import logger
 
 from backend import wallet
 from backend.db import (
+    get_added_to,
     get_l3_score_candidates,
     get_open_tickers,
     get_open_trades,
@@ -204,9 +205,10 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     # Skip tickers already held, in gate cooloff, or in exit cooloff
     open_tickers   = get_open_tickers()
     # S23: where a name may hold more than one trade, one held since an earlier day and priced at or under what was paid may be
-    # bought once more. It goes through every lock as a new candidate would, and it takes no place: places are names.
+    # bought once more. It goes through every lock as a new candidate would, the higher score a full book asks for included (as the
+    # test read it: engine_fast's overflow_admits stands before its adds), and it takes no place: places are names.
     trades_a_name  = cfg["l1_eligibility_position_open_count"]
-    adds           = wallet.may_add(get_open_trades(), candidates, trades_a_name) if trades_a_name > 1 else {}
+    adds           = wallet.may_add(get_open_trades(), candidates, trades_a_name, get_added_to()) if trades_a_name > 1 else {}
     held_tickers   = open_tickers - set(adds)
     failed_tickers = get_recently_failed_tickers(cfg["l1_eligibility_cooloff_hours"])
     exited_tickers, won_tickers = get_recently_exited_tickers(
@@ -378,7 +380,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
             signal, exec_rank, open_count, l2_risk_max_positions_count,
             (sector_thresholds or {}).get(signal.get("sector", ""), cfg["l3_score_threshold_min"]), overflow_increment)
         ticker = signal["ticker"]
-        add_to = adds.get(ticker)                          # an add takes no place, so a full book does not stop it
+        add_to = adds.get(ticker)
 
         # L5 deferred path — run Claude only when a slot is confirmed available.
         if result["outcome"] == "TRADE_QUEUED_PENDING_L6":
@@ -392,7 +394,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
                 result["outcome_reason"] = "position_open"
                 result.pop("_l5_lock_results", None)
                 result.pop("_l5_context", None)
-            elif add_to is None and open_count >= l2_risk_max_positions_count:
+            elif open_count >= l2_risk_max_positions_count:
                 overflow_level     = open_count - l2_risk_max_positions_count + 1
                 overflow_threshold = round(base_threshold * (1 + overflow_level * overflow_increment), 4)
                 _overflow_state(result, signal["signal_score"] < overflow_threshold)
@@ -427,7 +429,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
             _size_in_a_weak_market(ticker, result)
 
         if result["outcome"] == "TRADE_QUEUED":
-            if add_to is None and open_count >= l2_risk_max_positions_count:
+            if open_count >= l2_risk_max_positions_count:
                 # Overflow slot — check escalating quant threshold
                 sector           = signal.get("sector", "")
                 base_threshold   = (sector_thresholds or {}).get(sector, cfg["l3_score_threshold_min"])
@@ -443,9 +445,9 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
                     )
                 else:
                     trade = wallet.execute_trade(result, signal["price"], dynamic_caps=dynamic_caps,
-                                                 overflow=True, cfg=cfg)
+                                                 overflow=True, cfg=cfg, **({"add_to": add_to} if add_to else {}))
                     result["outcome"] = "TRADE_EXECUTED" if trade else STOPPED
-                    if result["outcome"] == "TRADE_EXECUTED":
+                    if result["outcome"] == "TRADE_EXECUTED" and add_to is None:
                         result["overflow_slot"] = True
                         open_count += 1
                         logger.info(

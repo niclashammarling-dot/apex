@@ -41,22 +41,21 @@ MIN_ORDER = 50.0
 
 # ── Execution ────────────────────────────────────────────────────────────────
 
-def may_add(open_trades: list[dict], candidates: list[dict], count: int, now: datetime | None = None) -> dict[str, dict]:
-    """{ticker: the trade it would be added to}: a candidate held in fewer than `count` open trades, the first of them from an earlier
-    New York day, whose price now is at or under what was paid (S23, Niclas 2026-12-23: "Troligt är värt att agera på"; vault
-    2026-11-10-apex-s23-add-to-held-card.md). A name whose first trade was sold while its add runs on gets no other."""
+def may_add(open_trades: list[dict], candidates: list[dict], count: int, had: dict[int, int], now: datetime | None = None) -> dict[str, dict]:
+    """{ticker: the trade it would be added to}: a held candidate whose first trade is from an earlier New York day, was paid at least
+    what the name costs now, and has made fewer than `count` trades with its adds, `had` (db.get_added_to) counting those that are sold
+    too (S23, Niclas 2026-12-23: "Troligt är värt att agera på"; vault 2026-11-10-apex-s23-add-to-held-card.md). A name whose first
+    trade was sold while its add runs on gets no other. The rule the test read: engine_fast.trade_to_add_to."""
     today = (now or datetime.now(timezone.utc)).astimezone(NY).date()
-    held: dict[str, list[dict]] = {}
-    for t in open_trades:
-        held.setdefault(t["ticker"], []).append(t)
+    firsts = {t["ticker"]: t for t in open_trades if not t.get("added_to")}
     out = {}
     for c in candidates:
-        mine = held.get(c["ticker"], [])
-        if not 1 <= len(mine) < count or mine[0].get("added_to") or not c.get("price") or not mine[0].get("price"):
+        first = firsts.get(c["ticker"])
+        if first is None or 1 + had.get(first["id"], 0) >= count or not c.get("price") or not first.get("price"):
             continue
-        bought = datetime.fromisoformat(mine[0]["timestamp"]).astimezone(NY).date()
-        if bought < today and c["price"] <= mine[0]["price"]:
-            out[c["ticker"]] = mine[0]
+        bought = datetime.fromisoformat(first["timestamp"]).astimezone(NY).date()
+        if bought < today and c["price"] <= first["price"]:
+            out[c["ticker"]] = first
     return out
 
 
@@ -109,7 +108,13 @@ def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = N
     # Check projected sector exposure (current + this trade).
     # sector_exposure fractions are stored as amount / the starting balance,
     # so compute the new trade's contribution on the same denominator (the cycle's config).
-    new_trade_exposure = (portfolio["cash"] * position) / float(cfg["starting_balance"])
+    open_trades = get_open_trades()
+    max_position_size = cfg["max_position_size"]
+    new_amount = portfolio["cash"] * position
+    if add_to is not None:                     # what is left under the cap for the two together
+        room = max_position_size * (portfolio["cash"] + sum(t["amount"] for t in open_trades)) - add_to["amount"]
+        new_amount = min(new_amount, max(room, 0.0))
+    new_trade_exposure = new_amount / float(cfg["starting_balance"])
     projected_exp = portfolio["sector_exposure"].get(sector, 0.0) + new_trade_exposure
     if _check("sector_cap", projected_exp > max_sector_exp):
         logger.warning(
@@ -123,16 +128,13 @@ def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = N
     # the start-of-cycle verdict is the one this check gave per trade.
 
     # Already holding this ticker?
-    open_trades = get_open_trades()
     if _check("position_open", add_to is None and ticker in {t["ticker"] for t in open_trades}):
         logger.info(f"Trade skipped [{ticker}]: position already open")
         return None
 
-    max_position_size = cfg["max_position_size"]
     amount = portfolio["cash"] * min(position, max_position_size)
     if add_to is not None:
-        account = portfolio["cash"] + sum(t["amount"] for t in open_trades)
-        amount = min(amount, max_position_size * account - add_to["amount"])
+        amount = min(amount, room)
     if _check("notional_too_small", amount < MIN_ORDER):
         logger.warning(f"Trade rejected [{ticker}]: insufficient cash (${portfolio['cash']:.2f})")
         return None

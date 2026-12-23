@@ -1117,6 +1117,16 @@ def get_open_tickers() -> set[str]:
         conn.close()
 
 
+def get_added_to() -> dict[int, int]:
+    """Trade id -> how many times it has been bought more of (S23), the adds that are sold included."""
+    conn = get_db()
+    try:
+        rows = conn.execute("SELECT added_to, COUNT(*) FROM trades WHERE added_to IS NOT NULL GROUP BY added_to").fetchall()
+        return {r[0]: r[1] for r in rows}
+    finally:
+        conn.close()
+
+
 def get_recently_failed_tickers(hours: float) -> set[str]:
     """Tickers the demo gate cooled within the last N hours: a stop by a rule marked cooloff in lock_codes.RULES
     (COOLOFF_STOPS: every L4 and L6 decision and the L0 drawdown guard, not a broker error). That is the set
