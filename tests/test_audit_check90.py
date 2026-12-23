@@ -3,7 +3,7 @@ import sqlite3
 from datetime import date
 
 
-def _run90(tmp_path, monkeypatch, gate_rows, trade_rows, today):
+def _run90(tmp_path, monkeypatch, gate_rows, trade_rows, today, demo_gate=(), demo_trades=(), book="live"):
     from audit import _audit_core as core
     from audit import checks_gate as cg
     repo = tmp_path / "repo"
@@ -11,10 +11,14 @@ def _run90(tmp_path, monkeypatch, gate_rows, trade_rows, today):
     (repo / "data/apex.db").unlink(missing_ok=True)
     conn = sqlite3.connect(repo / "data/apex.db")
     conn.execute("CREATE TABLE live_gate_history (timestamp TEXT, l6_review_pass INTEGER, stop_code TEXT, ticker TEXT)")
+    conn.execute("CREATE TABLE demo_gate_history (timestamp TEXT, l6_review_pass INTEGER, stop_code TEXT, ticker TEXT)")
     conn.execute("CREATE TABLE live_trades (timestamp TEXT, notional REAL)")
-    conn.executemany("INSERT INTO live_gate_history VALUES (?, ?, ?, ?)",
-                     [r if len(r) == 4 else (*r, f"T{i}") for i, r in enumerate(gate_rows)])   # one ticker per row unless named
+    conn.execute("CREATE TABLE trades (timestamp TEXT, amount REAL)")
+    for table, rows in (("live_gate_history", gate_rows), ("demo_gate_history", demo_gate)):
+        conn.executemany(f"INSERT INTO {table} VALUES (?, ?, ?, ?)",
+                         [r if len(r) == 4 else (*r, f"T{i}") for i, r in enumerate(rows)])   # one ticker per row unless named
     conn.executemany("INSERT INTO live_trades VALUES (?, ?)", trade_rows)
+    conn.executemany("INSERT INTO trades VALUES (?, ?)", demo_trades)
     conn.commit(); conn.close()
     monkeypatch.setattr(cg, "REPO", repo)
     monkeypatch.setattr(core, "REPO", repo)
@@ -23,7 +27,7 @@ def _run90(tmp_path, monkeypatch, gate_rows, trade_rows, today):
     monkeypatch.setattr(core, "triggered", set())
     monkeypatch.setattr(cg, "flag", core.flag)
     cg.check90(today=today)
-    return [(f[2], f[4]) for f in core.findings if f[0] == 90]
+    return [(f[2], f[4]) for f in core.findings if f[0] == 90 and f[4].startswith(f"{book}: ")]
 
 
 # Rows as stored from lock labels phase 2 (the history migrated the same way): Claude's approval is l6_review_pass 1,
@@ -50,6 +54,16 @@ def test_silent_before_the_change_and_info_after_the_review(tmp_path, monkeypatc
     assert _run90(tmp_path, monkeypatch, GATE, TRADES, date(2026, 10, 18)) == []
     out = _run90(tmp_path, monkeypatch, GATE, TRADES, date(2026, 10, 26))
     assert [s for s, _ in out] == ["INFO"]
+
+
+def test_each_book_is_read_and_one_without_a_judgement_on_the_new_prompt_does_not_warn(tmp_path, monkeypatch):
+    """2026-12-23: live had not reached L6 since the trend stop closed it on 12-18, so the change's rows come from demo."""
+    before = [r for r in GATE if r[0] < "2026-10-19"]
+    kw = {"demo_gate": GATE, "demo_trades": [("2026-10-01T15:00:00", 150.0), ("2026-10-20T15:00:00", 90.0)]}
+    live, = _run90(tmp_path, monkeypatch, before, TRADES[:1], date(2026, 10, 23), **kw)
+    demo, = _run90(tmp_path, monkeypatch, before, TRADES[:1], date(2026, 10, 23), book="demo", **kw)
+    assert live[0] == "INFO" and "1/2 (50%) ticker-days in the 4 weeks before 2026-10-19 vs 0/0 since" in live[1]
+    assert demo[0] == "WARNING" and "vs 2/2 (100%) since" in demo[1] and "$150 (n=1) vs $90 (n=1)" in demo[1]
 
 
 # The lock labels prompt (Niclas 10-26, review in two weeks): the check moves to the latest change, and

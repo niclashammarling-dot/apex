@@ -594,7 +594,8 @@ def check54() -> None:
          happened;
       C. the frontend holds no lock number of its own: a JSX text "L<n>:", a string literal
          starting "Lock <n>" or "L<n> · ", or "L<n>" followed by a word ("L1 threshold"), or a lock
-         count ("5-LOCK"), in any frontend/src .jsx file (comments excluded). Added after the phase 1
+         count ("5-LOCK"), in any frontend/src .jsx file (comments excluded, and __tests__: a fixture there is
+         the backend's answer, 2026-12-23). Added after the phase 1
          review (2026-10-26, R5): B only saw code/label pairs, so the Terminal's detail panel kept
          "L1: L3: L4: L5:" in the old numbering, and "L5:" sat on a column that holds every stage's
          reason. Widened the same day (Niclas: "När alla lock är designade och klara så måste det
@@ -673,6 +674,8 @@ def check54() -> None:
                  f"{len(own)} gate code(s) carry a label of their own ({', '.join(own)}) — "
                  f"render them from the gate-history responses' locks table")
     for path in sorted((REPO / "frontend/src").rglob("*.jsx")):
+        if "__tests__" in path.parts:
+            continue
         lines = (re.sub(r"\{/\*.*?\*/\}", "", re.sub(r"(^|\s)//.*$", r"\1", ln))
                  for ln in path.read_text().splitlines())
         numbers = sorted({next(g for g in m.groups() if g).strip()
@@ -2027,6 +2030,8 @@ _C90_CHANGES = (
      "rejections that rested on it, 4 of 5 since 10-19", "Niclas 2026-12-03, two weeks after its first session"),
 )
 _C90_PRIOR_DAYS = 28         # at most four weeks before the change
+# (book, its gate table, its trades, the column an entry's size stands in)
+_C90_BOOKS = (("live", "live_gate_history", "live_trades", "notional"), ("demo", "demo_gate_history", "trades", "amount"))
 # Rules that can stop a row after L6 REVIEW has approved it: the execution phase's checks (lock_codes.RULES source).
 # An approval stopped by one of them is still Claude's approval. An approval on a row stopped by any other lock 0-5
 # rule was given to a candidate an earlier rule had already stopped (pre-rotation past L1 until phase 4a M5,
@@ -2052,23 +2057,24 @@ def check90(today: date | None = None) -> None:
     Niclas 2026-10-26): the chain's names in the prompt and the lock_results keys, the gate history read by
     stage, and the note that the regime fields are one piece of evidence.
 
-    Compares, on live_gate_history and live_trades, the window before the latest started change (four
-    weeks, or back to the previous change if that is nearer) with the days since:
+    Compares, per book, on its gate table and its trades, the window before the latest started change (four
+    weeks, or back to the previous change if that is nearer) with the days since. Both books since 2026-12-23: the
+    prompt is one, and a stop before L6 can hold one book out of it for weeks (live's trend stop from 2026-12-18):
       - L6 REVIEW approval share: Claude's approvals (l6_review_pass 1) over those plus Claude's rejections (stop_code
         L6 claude). Fail-closed rows (L6 unavailable, CHECK 81's prefix), the guard (L0 since lock labels
         phase 2) and execution refusals before L6 are not Claude's judgement and are not counted. Until phase 2
         this read TRADE_EXECUTED + TRADE_FAILED against FILTERED_L3 minus the prefix; on the migrated history the
         same rows are Claude's decisions, plus approvals the execution phase then refused (sector cap, too small
         a notional), which were left out before. Both windows use the same definition;
-      - median live_trades.notional of entries.
+      - median size of entries.
     The share's unit is the ticker-day's first L6 decision (2026-12-10, the class of CHECK 36's 12-09 fix; the unit the
     sealed read of the 11-02 L6 REVIEW prompt counts, vault 2026-12-07-apex-lock5-read-criterion-sealed): an approval that execution then
     refused leaves the ticker unheld and uncooled, so L6 REVIEW approves it again every cycle (VTR 2026-11-04 and SPG
     2026-11-17, six rows each), and a count over rows read 86 % where the ticker-days read 81 %. The rows stay beside
     it, with the repeated approvals named as what they are: L6 calls on candidates execution refused. Approvals on rows
     an earlier rule stopped are left out (R124 a, addition 3; _C90_AFTER_L6) and counted in the detail.
-    WARNING (Friday bundle) from the change date to its review, INFO after — the review decides keep /
-    re-evaluate / retire. Silent before the first change. n is small (about 18 L6 REVIEW decisions a week (71 in
+    WARNING (Friday bundle) from the book's first judgement on the new prompt to the review, INFO before (nothing to
+    weigh yet) and after — the review decides keep / re-evaluate / retire. Silent before the first change. n is small (about 18 L6 REVIEW decisions a week (71 in
     the four weeks to 10-16)): a direction, not a test, and the detail says so.
     SKIPPED without apex.db.
     """
@@ -2092,23 +2098,7 @@ def check90(today: date | None = None) -> None:
     days = (date.fromisoformat(change) - date.fromisoformat(start)).days
     span = "4 weeks" if days == _C90_PRIOR_DAYS else f"{days} days"
     end   = (today + timedelta(days=1)).isoformat()
-    try:
-        conn = sqlite3.connect(db)
-        stored = conn.execute(
-            "SELECT date(timestamp), l6_review_pass, ticker, stop_code FROM live_gate_history "
-            "WHERE timestamp >= ? AND timestamp < ? AND (l6_review_pass = 1 OR stop_code = ?) ORDER BY timestamp",
-            (start, end, stop_code(6, "claude"))).fetchall()
-        trades = conn.execute(
-            "SELECT date(timestamp), notional FROM live_trades WHERE timestamp >= ? AND timestamp < ?",
-            (start, end)).fetchall()
-        conn.close()
-    except Exception as e:
-        flag(90, name, "WARNING", "data/apex.db:live_gate_history", f"could not query: {e}")
-        return
-
     pre_l6 = _c90_pre_l6_stops()
-    earlier = [r for r in stored if r[1] == 1 and r[3] in pre_l6]
-    rows = [r for r in stored if not (r[1] == 1 and r[3] in pre_l6)]
 
     def share(part):
         """(approved ticker-days, ticker-days, approved rows, rows, repeated approval rows, ticker-days repeating)."""
@@ -2120,20 +2110,34 @@ def check90(today: date | None = None) -> None:
         return (sum(first.values()), len(first), sum(per_day.values()), len(part),
                 sum(n - 1 for n in per_day.values()), sum(1 for n in per_day.values() if n > 1))
 
-    b = share([r for r in rows if r[0] < change])
-    a = share([r for r in rows if r[0] >= change])
-    b_sz = [n for d, n in trades if d < change and n]
-    a_sz = [n for d, n in trades if d >= change and n]
     pct  = lambda ok, n: f"{ok}/{n} ({ok / n:.0%})" if n else "0/0"
     med  = lambda xs: f"${median(xs):,.0f} (n={len(xs)})" if xs else "none"
-    sev  = "WARNING" if today.isoformat() <= review else "INFO"
-    flag(90, name, sev, "backend/gate/l6_review.py:SYSTEM_PROMPT",
-         f"L6 REVIEW approval {pct(b[0], b[1])} ticker-days in the {span} before {change} vs {pct(a[0], a[1])} since "
-         f"(first decision of each ticker-day; rows {pct(b[2], b[3])} vs {pct(a[2], a[3])}); "
-         f"repeated approvals since {change}: {a[4]} L6 call(s) on {a[5]} ticker-day(s) whose approval execution "
-         f"refused; approvals on rows an earlier rule stopped, not counted (R124 a): {len(earlier)}; "
-         f"median entry notional {med(b_sz)} vs {med(a_sz)}. Change: {what}. Small n — a direction, "
-         f"not a test. Review {review} ({who}): keep, re-evaluate or retire this check.")
+    for book, gate, entries, size in _C90_BOOKS:
+        try:
+            conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            stored = conn.execute(
+                f"SELECT date(timestamp), l6_review_pass, ticker, stop_code FROM {gate} "
+                "WHERE timestamp >= ? AND timestamp < ? AND (l6_review_pass = 1 OR stop_code = ?) ORDER BY timestamp",
+                (start, end, stop_code(6, "claude"))).fetchall()
+            trades = conn.execute(
+                f"SELECT date(timestamp), {size} FROM {entries} WHERE timestamp >= ? AND timestamp < ?", (start, end)).fetchall()
+            conn.close()
+        except sqlite3.Error as e:
+            flag(90, name, "WARNING", f"data/apex.db:{gate}", f"{book}: could not query: {e}")
+            continue
+        rows = [r for r in stored if not (r[1] == 1 and r[3] in pre_l6)]
+        b = share([r for r in rows if r[0] < change])
+        a = share([r for r in rows if r[0] >= change])
+        b_sz = [n for d, n in trades if d < change and n]
+        a_sz = [n for d, n in trades if d >= change and n]
+        flag(90, name, "WARNING" if a[1] and today.isoformat() <= review else "INFO",
+             "backend/gate/l6_review.py:SYSTEM_PROMPT",
+             f"{book}: L6 REVIEW approval {pct(b[0], b[1])} ticker-days in the {span} before {change} vs {pct(a[0], a[1])} "
+             f"since (first decision of each ticker-day; rows {pct(b[2], b[3])} vs {pct(a[2], a[3])}); "
+             f"repeated approvals since {change}: {a[4]} L6 call(s) on {a[5]} ticker-day(s) whose approval execution "
+             f"refused; approvals on rows an earlier rule stopped, not counted (R124 a): {len(stored) - len(rows)}; "
+             f"median entry size {med(b_sz)} vs {med(a_sz)}. Change: {what}. Small n — a direction, "
+             f"not a test. Review {review} ({who}): keep, re-evaluate or retire this check.")
 
 
 # ── CHECK 91 — macro calendar horizon ─────────────────────────────────────────

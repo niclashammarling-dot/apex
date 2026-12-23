@@ -364,8 +364,9 @@ _C113_DAYS = 7
 _C113_NAME = "Shared canon of the three books"
 _C113_CANON = "audit/shared_canon.json"
 _C113_REAL_READONLY = {"backend/brokers/alpaca_real.py", "backend/routers/real_router.py"}
-# A module of the real book; tests/test_real_divergence_register.py's gate reads the same pattern.
-REAL_MODULE = re.compile(r"^backend/(?:.+/)?(?:real_[a-z0-9_]+|[a-z0-9_]+_real)\.py$")
+# A module of the real book; tests/test_real_divergence_register.py's gate reads the same pattern. Research trades nothing,
+# whatever it is named (backtest/real_book_2026_12.py, the test book as full as the real one, 2026-12-23).
+REAL_MODULE = re.compile(r"^backend/(?!backtest/)(?:.+/)?(?:real_[a-z0-9_]+|[a-z0-9_]+_real)\.py$")
 _ABSENT = "<absent>"
 
 

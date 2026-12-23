@@ -115,6 +115,14 @@ def test_any_frontend_file_with_a_lock_number_before_a_word_or_a_lock_count_is_f
     assert len(out) == 2
 
 
+def test_a_fixture_that_plays_the_backends_answer_is_not_the_page(tmp_path, monkeypatch):
+    cg, core = _setup(tmp_path, monkeypatch, TABLE_DRIVEN, TABLE_DRIVEN)
+    (cg.REPO / "frontend/src/__tests__").mkdir()
+    (cg.REPO / "frontend/src/__tests__/oneLook.test.jsx").write_text('stages: [{ label: "L3 · Score", lock: 3 }]\n')
+    cg.check54()
+    assert _found(core, 54) == []
+
+
 def test_svg_paths_and_comments_are_not_lock_numbers(tmp_path, monkeypatch):
     cg, core = _setup(tmp_path, monkeypatch, TABLE_DRIVEN, NOT_LOCKS)
     cg.check54()

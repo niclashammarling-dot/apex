@@ -181,9 +181,11 @@ def test_config_drift_and_a_new_real_module_are_warnings(repo):
     cfg = json.loads((repo / "data/demo_config.json").read_text())
     (repo / "data/demo_config.json").write_text(json.dumps({**cfg, "take_profit_pct": 0.5}))
     (repo / "backend/gate/gate_runner_real.py").write_text("def run():\n    pass\n")
+    (repo / "backend/backtest").mkdir(parents=True, exist_ok=True)
+    (repo / "backend/backtest/real_book_2026_12.py").write_text("def one_run():\n    pass\n")      # research: no book of its own
     got = _bad()
     assert [f[0] for f in got] == ["WARNING", "WARNING"]
-    assert "backend/gate/gate_runner_real.py" in got[0][2] and "sector_roster" in got[0][2]
+    assert "backend/gate/gate_runner_real.py" in got[0][2] and "sector_roster" in got[0][2] and "backtest" not in got[0][2]
     assert "take_profit_pct" in got[1][2] and "not listed" in got[1][2]
 
 
