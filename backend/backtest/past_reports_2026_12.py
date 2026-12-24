@@ -71,6 +71,15 @@ def beside_the_others(after: pd.DataFrame, others: pd.DataFrame) -> dict:
             "odds of 100 the report's is more": round(100 * float((drawn > 0).mean())), "ci95": [float(v) for v in np.percentile(drawn, [2.5, 97.5])]}
 
 
+def what_sold_them(e: pd.DataFrame, v: np.ndarray, j: np.ndarray, more: np.ndarray, held: np.ndarray) -> dict:
+    """Of the trades held longer: their own exits, how soon after the answer, and what holding on gave after a rise and after a fall that day."""
+    x, n = e[held], e["next"].to_numpy(int)[held]
+    rose = v[n, j[held]] > v[n - 1, j[held]]
+    m = more[held]
+    return {"sold by": {str(k): float(a) for k, a in x["reason"].value_counts(normalize=True).items()}, "sessions after the answer, the middle one": float((x["k"] + x["hold"] - x["next"]).median()), "rose on the answer": float(rose.mean()),
+            "more a trade after a rise": float(m[rose].mean()) if rose.any() else None, "after a fall": float(m[~rose].mean()) if (~rose).any() else None}
+
+
 def without_a_report(d: pd.DataFrame, v: np.ndarray, col: dict[str, int], more: int) -> pd.DataFrame:
     """The trades with no report from the purchase to `more` sessions past their own exit, held those sessions longer the same way."""
     end = d["k"] + d["hold"]
@@ -93,7 +102,8 @@ def of_list(d: pd.DataFrame, close: pd.DataFrame, days: list[str]) -> dict:
         more = max(1, round(float(after["sessions"].mean()))) if len(after) else 1
         out[f"at least {h} sessions after"] = {**en.cell(f, len(AT_LEAST)), "held longer, of all": float(held.mean()), "a trade": float(pnl.mean()), "sessions held": float(hold.mean()), "a day held": float(pnl.sum() / hold.sum()),
                                                "of those held longer, more a trade": float((pnl - was)[held].mean()) if held.any() else None, "worst twentieth": od.tail(pnl)["worst twentieth"],
-                                               f"beside: a session past the exit, against {more} more of trades without a report": beside_the_others(after, without_a_report(d, v, col, more)) if len(after) else None}
+                                               f"beside: a session past the exit, against {more} more of trades without a report": beside_the_others(after, without_a_report(d, v, col, more)) if len(after) else None,
+                                               "beside: what had sold them": what_sold_them(e, v, j, pnl - was, held) if held.any() else None}
     return out
 
 

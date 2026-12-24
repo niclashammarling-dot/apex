@@ -48,7 +48,9 @@ def test_a_planted_rise_after_reports_is_found_and_nothing_is_not():
     ten = up["at least 10 sessions after"]
     assert ten["mean"] == pytest.approx(0.027, abs=0.01) and ten["odds of 100"] == 100 and ten["held longer, of all"] == 1.0 and ten["sessions held"] > up["as they went"]["sessions held"]
     assert pr.answer(up, up) == "the exits are held back [5, 10, 20] sessions after a report, in a book of its own"
-    assert not any(k.startswith("beside") and v["trades without one"] for k, v in ten.items() if isinstance(v, dict))                  # every trade here has a report in it
+    assert not any(k.startswith("beside: a session") and v["trades without one"] for k, v in ten.items())                                # every trade here has a report in it
+    sold = ten["beside: what had sold them"]
+    assert sold["sold by"] == {"TP": 1.0} and sold["sessions after the answer, the middle one"] == 1.0 and sold["more a trade after a rise"] > 0.01
     none = pr.of_list(*_world(-0.001), DAYS)
     assert pr.answer(none, up).startswith("the trade's own exit decides") and pr.answer(up, none).startswith("the trade's own exit decides")
 
@@ -59,7 +61,7 @@ def test_the_sessions_past_an_exit_are_set_beside_those_of_trades_without_a_repo
     alone = alone[alone["k"] >= 0].assign(date=lambda x: [DAYS[k] for k in x["k"]])
     alone["pnl"] = [close.iloc[k + h][t] / close.iloc[k][t] - 1 for k, h, t in zip(alone["k"], alone["hold"], alone["ticker"])]
     r = pr.of_list(pd.concat([e, alone], ignore_index=True), close, DAYS)["at least 5 sessions after"]
-    b = next(v for k, v in r.items() if k.startswith("beside"))
+    b = next(v for k, v in r.items() if k.startswith("beside: a session"))
     assert b["trades without one"] == len(alone) and b["after a report"] == pytest.approx(0.003, abs=0.0015) and abs(b["without one"]) < 0.0015 and b["odds of 100 the report's is more"] >= 99
 
 
