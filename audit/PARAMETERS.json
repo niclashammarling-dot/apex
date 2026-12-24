@@ -5493,6 +5493,20 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: with price's own looks taken out. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::A_DAY": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: names with changed targets a day needs before the share's own move is taken out of them. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::LOTS": {
+      "value": 400,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: times every name is handed another's. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }

@@ -37,6 +37,7 @@ WHY = "raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-re
 KEPT = 30                                    # days an analyst's change is counted
 FRESH = 63                                   # sessions a report is
 AT_LEAST = 2                                 # targets changed before a share of them is told
+A_DAY = 10                                   # names with changed targets a day needs before the share's own move is taken out of them
 MONTH = 21                                   # sessions the share's own move is taken over
 TOLD = 365                                   # days since the last change of any kind that a name's analysts are known
 WILD = 3.0                                   # a target moved to more than so many times what it was, or less than one part in it, is a split and not a view
@@ -46,12 +47,15 @@ IN_A_ROW = 5                                 # names that may fall before the ru
 ENOUGH = 0.95                                # of the names have to be stored before they are read
 TARGETS, BEYOND, RATING = "1, more raised their target than lowered it", "2, targets moved more than the share", "3, ratings raised, not lowered"
 SURPRISE, GUIDANCE, TONE, ALIKE = "4, the result over the forecast", "5, guidance raised, not lowered", "6, a better tone than its own last four", "7, like the release a year before"
-FIFTHS, SIDES = (TARGETS, BEYOND, SURPRISE, TONE, ALIKE), (RATING, GUIDANCE)
+FIFTHS, SIDES = (BEYOND, SURPRISE, TONE, ALIKE), (TARGETS, RATING, GUIDANCE)
 SEVEN = tuple(sorted((*FIFTHS, *SIDES)))
 SURE = 90                                    # odds of 100
 SAME_WAY = 60                                # the years before
 WITHOUT_PRICE = 80                           # with price's own looks taken out
+LOTS = 400                                   # times every name is handed another's
 TRADES, TEN, QUARTER = "demo's trades", "over ten sessions", "over a quarter"
+LOT, PRICE_OUT = "beside names mixed by lot", "beside: price taken out"
+ALONE, TOGETHER = "odds of 100", "of the looks taken together"
 
 
 # ── what is fetched ───────────────────────────────────────────────────────────
@@ -119,6 +123,18 @@ def in_the_month(d: pd.DataFrame, days: list[str]) -> pd.DataFrame:
     return d.iloc[row].reset_index(drop=True).assign(day=np.asarray(days, object)[k])
 
 
+def beyond(e: pd.DataFrame) -> pd.Series:
+    """How much further the targets moved than the day's other names' did for the same move of the share: what is left of them when the
+    share's own move is taken out, day by day. The one less the other would be the share's own move turned round where the targets say
+    nothing (found on names mixed by lot, before anything was read)."""
+    d = e.dropna(subset=["targets", "own"])
+    d = d[d.groupby("date")["own"].transform("size") >= A_DAY]
+    g = d.groupby("date")
+    x, y = d["own"] - g["own"].transform("mean"), d["targets"] - g["targets"].transform("mean")
+    slope = (x * y).groupby(d["date"]).transform("sum") / (x * x).groupby(d["date"]).transform("sum")
+    return (y - slope * x).reindex(e.index)
+
+
 def of_analysts(changes: pd.DataFrame, days: list[str], close: pd.DataFrame) -> pd.DataFrame:
     """Name and session with looks 1 to 3, where the name's last change of any kind is at most TOLD days old."""
     d = changes[(changes["date"] <= days[-1])]
@@ -136,7 +152,7 @@ def of_analysts(changes: pd.DataFrame, days: list[str], close: pd.DataFrame) -> 
                    left_on=["date", "ticker"], right_index=True, how="left")
     own = qr.long(close / close.shift(MONTH) - 1, "own")
     e = e.merge(own, on=["date", "ticker"], how="left")
-    return e.assign(**{BEYOND: e["targets"] - e["own"], RATING: e[RATING].fillna(0.0)})[["date", "ticker", TARGETS, BEYOND, RATING]]
+    return e.assign(**{BEYOND: beyond(e), RATING: e[RATING].fillna(0.0)})[["date", "ticker", TARGETS, BEYOND, RATING]]
 
 
 # ── S54: the last report ──────────────────────────────────────────────────────
@@ -201,28 +217,74 @@ def looked(e: pd.DataFrame, value: str, by_quarter: bool) -> dict:
     return out
 
 
+def leads(look: np.ndarray, value: np.ndarray, sides: bool) -> float:
+    """The mean over the days of the look's good side less its bad one; both are sessions x names, and a day is read by the names that have
+    both."""
+    a = np.where(np.isnan(value), np.nan, look)
+    if sides:
+        good, bad, fewest = a > 0, a < 0, en.FEWEST
+    else:
+        n = np.sum(~np.isnan(a), axis=1, keepdims=True)
+        place = np.empty(a.shape)
+        np.put_along_axis(place, np.argsort(a, axis=1), np.broadcast_to(np.arange(1, a.shape[1] + 1), a.shape), axis=1)               # those without come last
+        place = np.where(np.isnan(a), np.nan, place / np.maximum(n, 1))
+        good, bad, fewest = place > 1 - dr.FIFTH, place <= dr.FIFTH, 1
+    k, m = good.sum(axis=1), bad.sum(axis=1)
+    read = (k >= fewest) & (m >= fewest)
+    v = np.nan_to_num(value)
+    return float(np.mean((v * good).sum(axis=1)[read] / k[read] - (v * bad).sum(axis=1)[read] / m[read])) if read.any() else float("nan")
+
+
+def by_lot(e: pd.DataFrame, value: str) -> dict:
+    """Each look's lead beside LOTS where every name got another's changes and reports: what a name is, year in and year out, goes along
+    with the look, and the draws of months and quarters do not see it (found 2026-12-24: of 21 reads over a quarter on names mixed by
+    lot, eight said 95 or more, or 5 or less)."""
+    v = e.pivot(index="date", columns="ticker", values=value)
+    rng, out = np.random.default_rng(LOTS), {}
+    for k in SEVEN:
+        x = e.pivot(index="date", columns="ticker", values=k).reindex(index=v.index, columns=v.columns).to_numpy(float)
+        told = np.flatnonzero(~np.isnan(x).all(axis=0))
+        found = leads(x[:, told], v.to_numpy(float)[:, told], k in SIDES)
+        if np.isnan(found):
+            out[k] = {"lots": 0}
+            continue
+        other = np.array([leads(x[:, rng.permutation(told)], v.to_numpy(float)[:, told], k in SIDES) for _ in range(LOTS)])
+        odds = 100 * float(np.mean(other < found))
+        out[k] = {"lots": LOTS, "gain": found, "odds of 100": round(odds, 1), "of the looks taken together": round(max(0.0, 100 - len(SEVEN) * (100 - odds)), 1), "a lot swings": float(np.nanstd(other))}
+    return out
+
+
 def without_price(trades: pd.DataFrame, price: pd.DataFrame) -> dict:
     """Each look with price's own looks and the volatility taken out, on demo's trades."""
-    e = trades.merge(price, on=["date", "ticker"])
-    return {k: s5.without_price(e.assign(turned=-e[k]), "turned") for k in SEVEN}
+    e, looks = trades.merge(price, on=["date", "ticker"]), [*dr.LOOKS, "volatility"]
+    out: dict = {}
+    for k in SEVEN:
+        d = e.dropna(subset=[k, *looks])
+        # s5.without_price reads a day with twice as many names as it has columns: the look, price's own and one for the level
+        wide = d.groupby("date")["pnl"].transform("size") >= 2 * (len(looks) + 2)
+        out[k] = s5.without_price(d[wide].assign(turned=-d.loc[wide, k]), "turned") if wide.any() else {"days": 0}
+    return out
 
 
 def of_list(trades: pd.DataFrame | None, ahead: pd.DataFrame, price: pd.DataFrame | None) -> dict:
     out = {"names and days": len(ahead), "from": ahead["date"].min(), "to": ahead["date"].max(), "known, of the names and days": {k: float(ahead[k].notna().mean()) for k in SEVEN},
-           **({TRADES: looked(trades, "pnl", False)} if trades is not None else {TEN: looked(ahead, f"next {ins.HOLD}", False)}), QUARTER: looked(ahead, f"next {ins.QUARTER}", True)}
-    return {**out, **({"beside: price taken out": without_price(trades, price)} if price is not None and trades is not None else {})}
+           **({TRADES: looked(trades, "pnl", False)} if trades is not None else {TEN: looked(ahead, f"next {ins.HOLD}", False)}), QUARTER: looked(ahead, f"next {ins.QUARTER}", True),
+           LOT: {**({TRADES: by_lot(trades, "pnl")} if trades is not None else {TEN: by_lot(ahead, f"next {ins.HOLD}")}), QUARTER: by_lot(ahead, f"next {ins.QUARTER}")}}
+    return {**out, **({PRICE_OUT: without_price(trades, price)} if price is not None and trades is not None else {})}
 
 
 def answers(index: dict, before: dict) -> dict[str, str]:
+    """The table: for trades the draws of months and the lots both, over a quarter the lots alone."""
     out = {}
     for k in SEVEN:
-        def stands(now: str, then: str, look: str = k) -> bool:
-            return index[now][look].get("of the looks taken together", 0) >= SURE and before[then][look].get("odds of 100", 0) >= SAME_WAY
-        if stands(TRADES, TEN) and index["beside: price taken out"][k].get("odds of 100", 0) >= WITHOUT_PRICE:
+        def odds(book: dict, part: str, what: str, look: str = k) -> float:
+            lot = book[LOT][part][look].get(what, 0)
+            return lot if part == QUARTER else min(lot, book[part][look].get(what, 0))
+        if odds(index, TRADES, TOGETHER) >= SURE and odds(before, TEN, ALONE) >= SAME_WAY and index[PRICE_OUT][k].get(ALONE, 0) >= WITHOUT_PRICE:
             out[k] = "into the day's order, in whole books"
-        elif stands(QUARTER, QUARTER):
+        elif odds(index, QUARTER, TOGETHER) >= SURE and odds(before, QUARTER, ALONE) >= SAME_WAY:
             out[k] = "kept for a hold of a quarter, and asked again of the unread quarter"
-        elif max(index[p][k].get("odds of 100", 0) for p in (TRADES, QUARTER)) >= SURE:
+        elif max(odds(index, p, ALONE) for p in (TRADES, QUARTER)) >= SURE:
             out[k] = "asked again of the unread quarter, once"
         else:
             out[k] = "struck"

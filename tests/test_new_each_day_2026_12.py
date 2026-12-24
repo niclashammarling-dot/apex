@@ -28,11 +28,23 @@ def test_the_three_of_the_analysts():
                   ("C", "2016-06-01", "x", "main", 110, 100)])
     e = nd.of_analysts(d, DAYS, close).set_index(["date", "ticker"])
     a, b = e.loc["2017-02-15", "A"], e.loc["2017-02-15", "B"]
-    assert a[nd.TARGETS] == 1.0 and a[nd.BEYOND] == pytest.approx(0.15 - 0.04) and a[nd.RATING] == 1.0
+    assert a[nd.TARGETS] == 1.0 and np.isnan(a[nd.BEYOND]) and a[nd.RATING] == 1.0                                                                  # one name a day is too few to take the share's move out
     assert np.isnan(b[nd.TARGETS]) and np.isnan(b[nd.BEYOND]) and b[nd.RATING] == -1.0
     assert e.loc[("2017-04-20", "A"), nd.RATING] == 0.0 and np.isnan(e.loc[("2017-04-20", "A"), nd.TARGETS])                                    # known, and nothing changed in the month
     c = e.xs("C", level="ticker").index
     assert c.min() == DAYS[0] and c.max() <= "2017-06-01"                                                                                     # its analysts have been silent for more than a year
+
+
+def test_targets_that_only_follow_the_share_are_beyond_nothing():
+    """Found on names mixed by lot, 2026-12-24: the targets less the share's own move is that move turned round where the targets say nothing,
+    and chance read as 100 of 100 over a quarter."""
+    rng = np.random.default_rng(1)
+    own = rng.normal(0, 0.1, 40)
+    e = pd.DataFrame({"date": "2017-02-15", "own": own, "targets": 0.02 + 0.5 * own})
+    assert nd.beyond(e).abs().max() < 1e-12
+    e.loc[3, "targets"] += 0.1
+    assert nd.beyond(e).idxmax() == 3 and abs(np.corrcoef(nd.beyond(e), own)[0, 1]) < 1e-12
+    assert nd.beyond(e.iloc[:9]).isna().all()
 
 
 def test_a_report_speaks_from_the_session_that_could_answer_it_until_the_next_one():
@@ -64,15 +76,33 @@ def _world(effect, seed=1):
     return e.assign(pnl=v, **{f"next {nd.ins.HOLD}": v, f"next {nd.ins.QUARTER}": v})
 
 
-def test_a_planted_look_is_found_and_the_others_are_not():
-    e = _world(0.004)
+def test_a_planted_look_is_found_and_the_others_are_not(monkeypatch):
+    monkeypatch.setattr(nd, "LOTS", 80)
+    e = _world(0.004, seed=5)
     price = pd.concat([e[["date", "ticker"]], pd.DataFrame(np.random.default_rng(2).normal(size=(len(e), len(nd.dr.LOOKS) + 1)), columns=[*nd.dr.LOOKS, "volatility"])], axis=1)
     index, before = nd.of_list(e, e, price), nd.of_list(None, e, None)
     got = nd.answers(index, before)
     assert {k for k, v in got.items() if v.startswith("into the day's order")} == {nd.SURPRISE, nd.GUIDANCE}
     assert index[nd.TRADES][nd.SURPRISE]["gain a trade"] > 0.005 and index["beside: price taken out"][nd.GUIDANCE]["odds of 100"] >= 95 and nd.TRADES not in before
-    turned = {**index, "beside: price taken out": {k: {"odds of 100": 50} for k in nd.SEVEN}, nd.QUARTER: {k: {"days": 0} for k in nd.SEVEN}}                       # gone with price taken out, and nothing over a quarter
+    few = e[e["ticker"] < "N10"]
+    assert nd.without_price(few, price)[nd.SURPRISE] == {"days": 0}                                     # ten names a day are too few to take price out of
+    assert index[nd.LOT][nd.TRADES][nd.SURPRISE]["odds of 100"] == 100 and index[nd.LOT][nd.TRADES][nd.SURPRISE]["gain"] == pytest.approx(index[nd.TRADES][nd.SURPRISE]["gain a trade"], abs=1e-9)
+    nothing = {k: {"lots": 0} for k in nd.SEVEN}
+    turned = {**index, nd.PRICE_OUT: {k: {"odds of 100": 50} for k in nd.SEVEN}, nd.LOT: {**index[nd.LOT], nd.QUARTER: nothing}}                       # gone with price taken out, and nothing over a quarter
     assert nd.answers(turned, before)[nd.SURPRISE] == "asked again of the unread quarter, once"
+
+
+def test_what_a_name_is_year_in_and_year_out_is_no_find(monkeypatch):
+    """Ten names do well all the time, and look 4 stands high in them all the time by chance: the draws of months are sure, the lots are not."""
+    monkeypatch.setattr(nd, "LOTS", 200)
+    rng = np.random.default_rng(4)
+    names = [f"N{n:02d}" for n in range(40)]
+    good, high = dict(zip(names, rng.normal(0, 0.02, 40))), dict(zip(names, rng.normal(0, 1, 40)))
+    e = pd.DataFrame([(d, n) for d in DAYS for n in names], columns=["date", "ticker"])
+    e = e.assign(pnl=e["ticker"].map(good) + rng.normal(0, 0.01, len(e)), **{k: 0.0 for k in nd.SEVEN}).assign(**{nd.SURPRISE: e["ticker"].map(high) + rng.normal(0, 0.1, len(e))})
+    f = nd.lead(e, nd.SURPRISE, "pnl")
+    by_months, lots = nd.en.cell(f, 1)["odds of 100"], nd.by_lot(e, "pnl")[nd.SURPRISE]
+    assert by_months in (0, 100) and 3 < lots["odds of 100"] < 97
 
 
 def test_yahoo_is_asked_once_a_name_and_the_run_stops_when_it_has_stopped_answering(tmp_path):
