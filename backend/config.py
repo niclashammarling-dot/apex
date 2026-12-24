@@ -147,7 +147,7 @@ LIVE_L2_RISK_MAX_POSITIONS_COUNT = int(os.getenv("LIVE_L2_RISK_MAX_POSITIONS_COU
 LIVE_L2_RISK_SECTOR_CAP_MAX      = float(os.getenv("LIVE_L2_RISK_SECTOR_CAP_MAX", "0.20"))
 LIVE_MAX_POSITION_SIZE           = float(os.getenv("LIVE_MAX_POSITION_SIZE", "0.10"))
 # --- L0 Portfolio: the M4 stop rules (ruled 2026-10-24; backend/gate/l0_portfolio.py) ---
-# Drawdown on realised equity: Niclas 2026-10-24 "6 %" ("i överkant men det är värdefullt att veta"),
+# Drawdown on realised equity: Niclas 2026-10-24 "6 %" ("i överkant men det är värdefullt att veta", live's to 2026-12-27),
 # "m4: realiserat". Daily loss cap as a share of current equity: ruled as a share ("5% av aktuellt
 # kapital kan skala upp och ner"), level 4 % or 6 % open until the 2026-11-21 review; 5 % is the
 # interim, equal to the $500 fixed cap it replaces at the $10,000 starting balance. Expectancy: after
@@ -156,9 +156,12 @@ LIVE_MAX_POSITION_SIZE           = float(os.getenv("LIVE_MAX_POSITION_SIZE", "0.
 # notional mean 1.85 %, sd 3.95 % (measured 2026-10-24 from db.live_sample_rows).
 # The loss cap is this share of equity in both books (demo since 2026-11-21, R067 a). l0_portfolio_loss_cap_max is
 # no config key: it is L0's dollar product, put on each runner's cfg every cycle for L6 REVIEW's risk_limits.
-# One per book since 2026-12-23. Demo's is 0.16 from 2026-12-28, its first session without the regime layer (R225 a with
-# Niclas's addition 2026-12-22: "så sätter vi gränsen på 16%").
-LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX = 0.06
+# One per book since 2026-12-23, both 0.16 from 2026-12-28. Demo's: its first session without the regime layer (R225 a with
+# Niclas's addition 2026-12-22: "så sätter vi gränsen på 16%"). Live's: R238 c (Niclas 2026-12-24: "238: 16%"; 0.06 until then).
+# Live's own form meets 6 % within a year from 57 of 100 starts, 10 % from 12 and 16 % from 0.5, and a halt lifted within a
+# week costs nothing and takes nothing off the worst fall (vault 2026-12-24, S41 § E). Real money's level is another
+# question: it is set with G7's thresholds (audit/QUESTIONS.md).
+LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX = 0.16
 DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX = 0.16
 L0_PORTFOLIO_LOSS_CAP_MAX             = 0.05
 L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT = 40

@@ -11,6 +11,7 @@ import pytest
 import backend.backtest.battery_2026_10 as bt
 import backend.backtest.engine_fast as ef
 import backend.regime.regime_bayes as rbm
+from backend.config import LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX
 from tests.test_engine_flag_off_parity import RUN_KW, synthetic_precomputed
 
 
@@ -726,8 +727,8 @@ def test_run_reads_with_the_head_it_started_on(tmp_path, monkeypatch):
 def test_every_cell_reports_risk_capital_and_the_m4_line_per_arm(tmp_path):
     # Niclas 2026-12-20: Calmar and profit per capital-day in every test; M4 visible, the engine counts, not halts.
     idx = pd.bdate_range("2019-01-02", periods=4)
-    eq = [{"date": d.date().isoformat(), "balance": b} for d, b in zip(idx, (10000, 11000, 10300, 10400))]
-    rec = {"summary": {"calmar": 0.5, "max_drawdown": 0.064, "cagr": 0.1}, "equity_curve": eq,
+    eq = [{"date": d.date().isoformat(), "balance": b} for d, b in zip(idx, (10000, 11000, 9100, 9200))]
+    rec = {"summary": {"calmar": 0.5, "max_drawdown": 0.173, "cagr": 0.1}, "equity_curve": eq,
            "trade_log": [{"amount": 1000.0, "pnl": 40.0, "days_held": 2}]}
     s = FakeStore()
     cell = bt.Cell("t", "note", [bt.unit("IS", bt.R2, 0), bt.unit("IS", bt.R2, 1), bt.unit("IS", bt.R1, 0)]
@@ -737,7 +738,7 @@ def test_every_cell_reports_risk_capital_and_the_m4_line_per_arm(tmp_path):
     out = bt.risk_and_capital(cell, s)
     assert len(out) == 2                                          # two arms; RND units left out
     r2 = next(v for k, v in out.items() if '"regime_layer": true' in k)
-    assert r2["starts_read"] == 2 and r2["starts_halted"] == 2 and r2["m4_threshold"] == 0.06
+    assert r2["starts_read"] == 2 and r2["starts_halted"] == 2 and r2["m4_threshold"] == LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX
     assert r2["by_start"][0]["m4"]["first_halt"] == idx[2].date().isoformat()
     assert r2["median"]["profit_per_capital_day_252"] == 40.0 / 2000.0 * 252
     r1 = next(v for k, v in out.items() if '"regime_layer": false' in k)
