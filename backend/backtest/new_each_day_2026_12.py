@@ -32,6 +32,7 @@ from backend.backtest import quarter_2026_12 as qr
 from backend.backtest import releases_2026_12 as rl
 from backend.backtest import short_sellers_2026_12 as s5
 from backend.backtest import short_uses_2026_12 as su
+from backend.data.company_reports import CLOSES
 
 WHY = "raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md"
 KEPT = 30                                    # days an analyst's change is counted
@@ -171,7 +172,7 @@ def of_reports(rows: pd.DataFrame, looks: list[str], days: list[str]) -> pd.Data
 
 def answered(date: str, minute: int, days: list[str]) -> str | None:
     """The session that first could answer a result told at `minute` of `date` in New York; at midnight the hour is not known: the next one."""
-    late = minute >= ar.CLOSES or minute == 0
+    late = minute >= CLOSES or minute == 0
     k = bisect_right(days, date) if late else bisect_left(days, date)
     return days[k] if k < len(days) else None
 
