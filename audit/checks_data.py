@@ -1637,6 +1637,72 @@ def check114(day: date | None = None) -> None:
          f"{max(r[4] for r in laid)} names" if laid else "Yahoo's series held every finished session"))
 
 
+def check115(now: datetime | None = None) -> None:
+    """
+    CHECK 115 — demo knows whether each company it holds has reported, and sells what a report has held when its time is out.
+
+    Built 2026-12-24 with R241 a (Niclas: "ja lägg till detta"): a trade that stood open at its company's report is held at least
+    report_hold_days sessions after the answer, so an exit that does not know of a report sells as before without a word. The names are asked
+    about at the backend's start and five minutes before the open (scheduler.ask_company_reports; company_report_asks holds when, and the
+    fault). Read over demo's open trades bought before the latest session:
+
+      WARNING  a name not asked about since that session's day began, or whose last question failed: its report, if one came, holds nothing
+      WARNING  a trade whose own exit has come (exit_due) and whose time is out still stands open
+      INFO     names asked, and the trades a report holds
+    SKIPPED without apex.db; idle without an open trade, or before the tables are there (the backend's next start makes them).
+    """
+    from zoneinfo import ZoneInfo
+
+    from backend.market_calendar import _nyse_year
+    name, where, ny = "a held company's report is known", "backend/data/company_reports.py:ask", ZoneInfo("America/New_York")
+    db = REPO / "data/apex.db"
+    if not require_data_file(115, name, db):
+        return
+    today = (now or datetime.now(timezone.utc)).astimezone(ny).date()
+    day = max(d for y in (today.year - 1, today.year) for d in _nyse_year(y) if d <= today)
+    try:
+        conn = _ro(db)
+        conn.row_factory = sqlite3.Row
+        try:
+            trades = [dict(r) for r in conn.execute("SELECT id, ticker, timestamp, exit_due FROM trades WHERE outcome = 'OPEN'")]
+            asks = {r["ticker"]: r for r in conn.execute("SELECT ticker, asked_at, error FROM company_report_asks")}
+            answered: dict[str, list[str]] = {}
+            for r in conn.execute("SELECT DISTINCT ticker, answered_on FROM company_reports ORDER BY answered_on"):
+                answered.setdefault(r["ticker"], []).append(r["answered_on"])
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        if _missing_table(e) or "exit_due" in str(e):
+            nothing_to_judge(115, name, "data/apex.db:company_report_asks", "the tables are made at the backend's next start")
+        else:
+            flag(115, name, "WARNING", "data/apex.db:trades", f"CHECK 115 did not evaluate: {e}")
+        return
+    trades = [t for t in trades if datetime.fromisoformat(t["timestamp"]).astimezone(ny).date() < day]
+    if not trades:
+        nothing_to_judge(115, name, "data/apex.db:trades", f"no open demo trade bought before {day}")
+        return
+    from backend.demo_config import get_demo_exit_config
+    from backend.wallet import held_to
+    hold = get_demo_exit_config()["report_hold_days"]
+    unknown = {}
+    for t in sorted({t["ticker"] for t in trades}):
+        a = asks.get(t)
+        if a is None or datetime.fromisoformat(a["asked_at"]).astimezone(ny).date() < day:
+            unknown[t] = "never" if a is None else f"last {a['asked_at'][:16]}"
+        elif a["error"]:
+            unknown[t] = a["error"]
+    if unknown:
+        flag(115, name, "WARNING", where, f"{len(unknown)} of the names demo holds were not asked about on {day}: "
+             + "; ".join(f"{t} ({why})" for t, why in unknown.items()) + " — a report that has come holds nothing in them")
+    ends = {t["id"]: held_to(t, answered.get(t["ticker"], []), hold, today) if hold else None for t in trades}
+    late = [t for t in trades if t["exit_due"] and ends[t["id"]] is None]
+    if late:
+        flag(115, name, "WARNING", "backend/wallet.py:check_exits", f"{len(late)} trade(s) whose own exit has come and whose time is out still stand open: "
+             + ", ".join(f"{t['ticker']} #{t['id']} ({t['exit_due']})" for t in late))
+    held = [f"{t['ticker']} to {ends[t['id']]}" for t in trades if ends[t["id"]]]
+    names = len({t["ticker"] for t in trades})
+    flag(115, name, "INFO", where, f"{day}: {names - len(unknown)} of {names} names asked, {len(held)} trade(s) held by a report" + (f": {', '.join(held)}" if held else ""))
+
 def run() -> None:
     check14()
     check15()

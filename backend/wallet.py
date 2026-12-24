@@ -15,7 +15,7 @@ Exit flow (scheduler every 5 min during market hours):
   → gets current price via yfinance
   → closes on TP, SL, trailing stop, or time-stop (all configurable via demo_config)
 """
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 import yfinance as yf
@@ -30,6 +30,8 @@ from backend.db import (
     get_portfolio_summary,
     get_sector_score,
     insert_trade,
+    reports_answered,
+    set_trade_exit_due,
     set_trade_exits_checked,
     update_trade_peak_price,
 )
@@ -173,6 +175,29 @@ def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = N
 
 # ── Exit checks ──────────────────────────────────────────────────────────────
 
+FAR = 99.0                                   # a target no share reaches: what a held trade's is while bars are walked
+LAST_MINUTES = 10                            # before the close: two checks fall in them, and the first sells what is due
+
+
+def held_to(trade: dict, answered: list[str], sessions: int, today: date) -> date | None:
+    """The session a company's report holds a trade to (R241 a): the `sessions`:th after the one that answered the newest report since the
+    trade was bought. None when no report stands in its life, or the time is out. A trade bought on the day of the answer stood in no
+    report; a second filing within a week belongs to the first."""
+    from backend.data.company_reports import apart
+    from backend.market_calendar import session_after
+    bought = datetime.fromisoformat(trade["timestamp"]).astimezone(NY).date()
+    mine = [d for d in map(date.fromisoformat, apart(answered)) if bought < d <= today]
+    end = session_after(mine[-1], sessions) if mine else None
+    return end if end and today <= end else None
+
+
+def _closing(now: datetime) -> bool:
+    """Whether the session's last LAST_MINUTES have begun (an early close's too)."""
+    from backend.scheduler import _nyse_session_bounds
+    bounds = _nyse_session_bounds(now.astimezone(NY).date().isoformat())
+    return bounds is not None and now >= bounds[1] - timedelta(minutes=LAST_MINUTES)
+
+
 def check_exits() -> list[dict]:
     """
     Check all open positions against TP, SL, profit-lock trail, and time-stop.
@@ -185,6 +210,10 @@ def check_exits() -> list[dict]:
       3. Profit-lock trail: once peak gain >= profit_lock_trigger_pct, fires when
          drawdown from peak >= profit_lock_trail_pct
       4. Time-stop: held >= max_hold_days trading days
+
+    A trade its company's report holds (held_to; report_hold_days 0: none) is sold by the stop loss alone. The first of the others that
+    comes is written on it (exit_due), and sells it in the last minutes of the session it is held to; one with nothing due goes on under
+    its own exits. One whose session passed without a check, or whose key is back at 0, is sold at the next check.
     """
     open_trades = get_open_trades()
     if not open_trades:
@@ -203,8 +232,12 @@ def check_exits() -> list[dict]:
     trigger_pct       = cfg["profit_lock_trigger_pct"]
     lock_trail        = cfg["profit_lock_trail_pct"]
     max_hold_days     = cfg["max_hold_days"]
+    hold              = cfg["report_hold_days"]
+    now               = datetime.now(timezone.utc)
+    today             = now.astimezone(NY).date()
 
     tickers        = list({t["ticker"] for t in open_trades})
+    answered       = reports_answered(tickers) if hold else {}
     current_prices = _batch_prices(tickers)
     closed         = []
 
@@ -220,10 +253,12 @@ def check_exits() -> list[dict]:
             logger.warning(f"Exit check [{ticker}]: could not fetch price — skipping")
             continue
 
+        end = held_to(trade, answered.get(ticker, []), hold, today) if hold else None
+
         # Update peak price
         peak = trade.get("peak_price") or entry_price
 
-        caught = _catch_up(trade, peak, tp_pct, sl_pct, trigger_pct, lock_trail)
+        caught = _catch_up(trade, peak, FAR if end else tp_pct, sl_pct, None if end else trigger_pct, lock_trail)
         if caught is not None:
             peak = max(peak, caught["peak"])
             if caught["peak"] > (trade.get("peak_price") or entry_price):
@@ -264,7 +299,21 @@ def check_exits() -> list[dict]:
             reason  = "TIME"
             outcome = "EXPIRED"
         else:
+            reason = outcome = None
+
+        due = trade.get("exit_due")
+        if end is not None and reason != "SL":
+            if reason and not due:
+                due = reason
+                set_trade_exit_due(trade["id"], reason, now.isoformat())
+                logger.info(f"Exit [{ticker}]: {reason} has come at ${current:.2f} ({pnl_pct:+.1%}); held to {end} by its company's report")
+            reason = due if today == end and _closing(now) else None
+        elif end is None and due:
+            reason = reason if reason == "SL" else due
+        if reason is None:
             continue
+        if outcome is None or reason != "SL":
+            outcome = "EXPIRED" if reason == "TIME" else "WIN" if pnl_pct >= 0 else "LOSS"
 
         pnl = trade["amount"] * pnl_pct
         close_trade(

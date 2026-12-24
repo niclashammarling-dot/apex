@@ -11,10 +11,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import sys
 import time
-from bisect import bisect_right
 from contextlib import contextmanager, nullcontext
 from datetime import timedelta
 from pathlib import Path
@@ -32,6 +30,7 @@ from backend.backtest import real_book_2026_12 as rb
 from backend.backtest import saturday_2026_12 as sa
 from backend.backtest import wide_2026_12 as wd
 from backend.backtest import wider_history_2026_12 as wh
+from backend.backtest.saturday_2026_12 import held_back
 
 WHY = "raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md"
 NEWLY, LONG, BOTH = "a fund newly under its average first", "a fund long under it first", "both first"
@@ -41,7 +40,6 @@ SURE = 90                                    # odds of 100 on the index after th
 SEEN = 60                                    # and on our own list
 LOOKS = 3                                    # of each question
 DEEPER = 0.02                                # points the worst window's fall may grow
-FAR = 9.0                                    # a target nobody reaches
 
 _SHARED: dict = {}
 
@@ -98,53 +96,6 @@ def ahead(chosen: set[tuple[str, str]]):
 
 
 # ── the trades held back ──────────────────────────────────────────────────────
-
-@contextmanager
-def held_back(events: dict[str, list[str]], h: int, days: list[str]):
-    """engine_fast's exits with a trade that stood open at a report kept until `h` sessions after the market's answer, for this block: what
-    would have sold it in between sells it at that session's close, and the stop loss alone is in force until then."""
-    from backend.backtest import engine_fast as ef
-    plain, at = ef._check_exits_fast, {d: k for k, d in enumerate(days)}
-    answers = {t: [at[d] for d in es if d in at] for t, es in events.items()}
-
-    def until(t: dict, k: int) -> int | None:
-        e = answers.get(t["ticker"], ())
-        n = bisect_right(e, k) - 1
-        return e[n] + h if n >= 0 and e[n] > at[t["entry_date"]] and k <= e[n] + h else None
-
-    def checked(open_trades, price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw):
-        k, free, out = at[today_str], [], []
-        for t in open_trades:
-            end = until(t, k)
-            if end is None:
-                free.append(t)
-                continue
-            copy = dict(t)
-            if t.get("due"):                                                 # its own exit has come: the stop loss alone, from the day after
-                copy.update(tp=FAR, pl_trig=None, pl_trail=None)
-                hit = plain([copy], price_cache, today, today_str, FAR, sl, math.inf, None, None, None, **kw)
-            else:
-                hit = plain([copy], price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw)
-            if hit and hit[0]["record"]["exit_reason"] == "SL":
-                out.append({"_trade": t, "record": hit[0]["record"]})
-                continue
-            if hit:
-                t["due"] = hit[0]["record"]["exit_reason"]
-            elif "peak_price" in copy:
-                t["peak_price"] = copy["peak_price"]
-            now = price_cache.get((t["ticker"], today_str))
-            if k == end and t.get("due") and now:
-                pnl = now / t["entry_price"] - 1
-                out.append({"_trade": t, "record": ef.TradeRecord(ticker=t["ticker"], sector=t["sector"], entry_date=t["entry_date"], exit_date=today_str, entry_price=t["entry_price"], exit_price=round(now, 4),
-                                                                 shares=t["shares"], amount=t["amount"], pnl=round(t["amount"] * pnl, 2), pnl_pct=round(pnl, 4), outcome="WIN" if pnl >= 0 else "LOSS", exit_reason=t["due"],
-                                                                 signal_score=t["signal_score"], days_held=ef._trading_days_count(t["entry_date"], today_str, kw.get("session_calendar", True)))})
-        return out + (plain(free, price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw) if free else [])
-    ef._check_exits_fast = checked
-    try:
-        yield
-    finally:
-        ef._check_exits_fast = plain
-
 
 def rose_on(events: dict[str, list[str]], close: pd.DataFrame) -> dict[str, list[str]]:
     """Of each name's reports, those its own share rose on the day the market answered."""

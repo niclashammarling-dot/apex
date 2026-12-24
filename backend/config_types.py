@@ -51,5 +51,9 @@ def refuse_wrong_types(current: dict, updates: dict, keys) -> None:
         there, n = sum(map(len, index_names().values())), updates["names_added_count"]
         if n != int(n) or not 0 < n <= there:
             bad.append(f"names_added_count={n!r}: a whole number of names, at most the {there} of the index outside the roster")
+    if "report_hold_days" in keys and _is_number(updates.get("report_hold_days")):
+        n = updates["report_hold_days"]
+        if n != int(n) or not 0 <= n <= 60:
+            bad.append(f"report_hold_days={n!r}: a whole number of sessions, 0 to 60")
     if bad:
         raise ConfigTypeError("refused, wrong kind of value: " + "; ".join(bad))

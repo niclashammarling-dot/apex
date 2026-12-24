@@ -63,6 +63,7 @@ _KEYS = [
     "l1_eligibility_market_trend_size",
     "sectors_opened",
     "names_added_count",
+    "report_hold_days",
     "live_account_since",
 ]
 
@@ -138,6 +139,9 @@ def set_live_config(updates: dict, source: str = "settings") -> dict:
         raise ConfigTypeError("l5_positioning_leading_price: live's L5 judges the price until live gets a ruling of its own (S29's entries are demo's)")
     if updates.get("names_added_count"):
         raise ConfigTypeError("names_added_count: live buys the roster's names (the longer list is demo's, S37; live's has no ruling)")
+    if updates.get("report_hold_days"):
+        # Live's target and stop rest at the broker as one order: holding back is taking the target away and leaving the stop, a build of its own.
+        raise ConfigTypeError("report_hold_days: live sells by its own exits (held past a report is demo's, R241; live's form is not built)")
     for k in _KEYS:
         if k in updates:
             current[k] = updates[k]
@@ -182,10 +186,11 @@ def _write_atomic(cfg: dict, source: str = "unknown") -> None:
 # starting_balance: demo=$2k, live=$100k — completely different denominator
 # (l0_portfolio_loss_cap_max left both config files on 2026-11-21, R111 a: the cap is L0's share of equity in both
 #  books, so no dollar cap is configured to leak.)
-# The seven below are demo's experiments: each reaches live by its own ruling, when twenty closed demo trades have behaved
+# The eight below are demo's experiments: each reaches live by its own ruling, when twenty closed demo trades have behaved
 # (R223 a), never with a button that copies everything.
 _PROMOTE_EXCLUDE = {"starting_balance", "l1_eligibility_regime_on", "l1_eligibility_market_trend_size", "sectors_opened",
-                    "l1_eligibility_position_open_count", "l3_score_threshold_on", "l5_positioning_leading_price", "names_added_count"}
+                    "l1_eligibility_position_open_count", "l3_score_threshold_on", "l5_positioning_leading_price", "names_added_count",
+                    "report_hold_days"}
 
 
 def demo_thresholds() -> dict:

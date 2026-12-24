@@ -493,6 +493,8 @@ const SETTINGS_FIELDS = [
     hint: "The closed sectors this book may buy all the same (R220)." },
   { key: "names_added_count", label: "Names Added", step: 1, min: 0, max: 402,
     hint: "How many of the S&P 500's other members the book may buy beside our own names, by one lot over its open sectors (S37). Demo only: live refuses it." },
+  { key: "report_hold_days", label: "Held After a Report", step: 1, min: 0, max: 60,
+    hint: "Sessions a trade that stood open at its company's report is held after the market's answer, the stop loss alone in force; what would have sold it in between sells it then (R241). 0: its own exits. Demo only: live refuses it." },
 ];
 const CLOSED_SECTORS = Object.keys(SECTOR_META).filter(s => SECTOR_META[s].excluded);
 

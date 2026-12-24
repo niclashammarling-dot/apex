@@ -111,6 +111,19 @@ def collect_pcr_if_session() -> None:
         collect_pcr_snapshot()
 
 
+def ask_company_reports() -> None:
+    """Whether a name demo holds has reported since it was last asked (R241 a; backend/data/company_reports.py): at the start of the day and
+    five minutes before the open, so that the first exit check knows a report that came the evening before or in the morning. Asked whatever
+    demo's report_hold_days says, so that the answers are there the day it is set."""
+    if not is_session_today("company reports"):
+        return
+    from backend.data import company_reports
+    from backend.db import get_open_tickers
+    held = sorted(get_open_tickers())
+    if held:
+        company_reports.ask(held)
+
+
 def is_market_open() -> bool:
     now = datetime.now(NY)
     if now.weekday() >= 5:
@@ -1029,6 +1042,7 @@ STARTUP_CATCHUPS = (
     "_check_missed_pcr_collect",
     "_check_missed_audit_publish",
     "_check_missed_prune",
+    "ask_company_reports",
 )
 
 
@@ -1140,6 +1154,15 @@ def start_scheduler() -> None:
         hour=16,
         minute=30,          # 30 min after market close — OI data settled post-close
         id="collect_pcr",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        ask_company_reports,
+        "cron",
+        day_of_week="mon-fri",
+        hour=9,
+        minute=25,          # five minutes before the open: a morning's reports are out; the evening's were asked at the start
+        id="company_reports",
         replace_existing=True,
     )
     scheduler.add_job(

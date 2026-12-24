@@ -3509,13 +3509,6 @@
       "source": "Pre-registered 2026-12-23: past SPY's move that day, either way. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
     },
-    "backend/backtest/around_reports_2026_12.py::APART": {
-      "value": 7,
-      "kind": "structural",
-      "tier": "ops",
-      "source": "A second filing of results within a week belongs to the first. Research script, no live gate, size or exit reads it.",
-      "date": "2026-12-23"
-    },
     "backend/backtest/around_reports_2026_12.py::LOOKS": {
       "value": 3,
       "kind": "structural",
@@ -3528,13 +3521,6 @@
       "kind": "structural",
       "tier": "ops",
       "source": "Four questions a second at the most; the SEC asks for no more than ten. Research script, no live gate, size or exit reads it.",
-      "date": "2026-12-23"
-    },
-    "backend/backtest/around_reports_2026_12.py::CLOSES": {
-      "value": 960,
-      "kind": "structural",
-      "tier": "ops",
-      "source": "NYSE's close, 16:00 in New York, as minutes: a report received later is answered the next session. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
     },
     "backend/backtest/plateau_2026_12.py::STEPS": {
@@ -4853,13 +4839,6 @@
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: points the worst window's fall may grow. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
     },
-    "backend/backtest/first_and_held_2026_12.py::FAR": {
-      "value": 9.0,
-      "kind": "structural",
-      "tier": "ops",
-      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: a target nobody reaches. Research script, no live gate, size or exit reads it.",
-      "date": "2026-12-24"
-    },
     "backend/backtest/first_and_held_2026_12.py::SURE": {
       "value": 90,
       "kind": "structural",
@@ -5520,6 +5499,68 @@
       "kind": "structural",
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-the-order-and-the-short-sellers-held-against-names-mixed-by-lot-preregistration.md: under this the order is put to him before Monday. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "data/demo_config.json:report_hold_days": {
+      "value": 0,
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-24",
+      "commit": "4e8989b",
+      "sample": "whole books on the index as it was 2017-2026 and our own list 2015-2026; 844 trades open at a report on real five-minute prices",
+      "engine": "engine_fast through first_and_held_2026_12; past_reports_2026_12",
+      "source": "R241 a (Niclas 2026-12-24): sessions a trade that stood open at its company's report is held after the session that answers it. 0, its own exits, until the day in data/config_book_differences.json, then 20 in demo: +0.75 % a year at an equal swing on the index (99 of 100), +0.60 on our own list (90). Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md § Result of part 2."
+    },
+    "data/live_config.json:report_hold_days": {
+      "value": 0,
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-24",
+      "commit": "4e8989b",
+      "sample": "whole books on the index as it was 2017-2026 and our own list 2015-2026; 844 trades open at a report on real five-minute prices",
+      "engine": "engine_fast through first_and_held_2026_12; past_reports_2026_12",
+      "source": "R241 a (Niclas 2026-12-24): sessions a trade that stood open at its company's report is held after the session that answers it. 0, its own exits, until the day in data/config_book_differences.json, then 20 in demo: +0.75 % a year at an equal swing on the index (99 of 100), +0.60 on our own list (90). Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md § Result of part 2. Live refuses any (set_live_config)."
+    },
+    "backend/data/company_reports.py::APART": {
+      "value": 7,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "A second filing of results within a week belongs to the first. Demo's exits read it since R241 a.",
+      "date": "2026-12-24"
+    },
+    "backend/data/company_reports.py::CLOSES": {
+      "value": 960,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "NYSE's close, 16:00 in New York, as minutes: a report received later is answered the next session. Demo's exits read it since R241 a.",
+      "date": "2026-12-24"
+    },
+    "backend/data/company_reports.py::BACK_DAYS": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "R241 a: how far back a held name is asked about; no trade is held longer than 25 sessions and 20 after a report.",
+      "date": "2026-12-24"
+    },
+    "backend/wallet.py::FAR": {
+      "value": 99.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "R241 a: the target of a trade its report holds, while missed bars are walked: one no share reaches.",
+      "date": "2026-12-24"
+    },
+    "backend/wallet.py::LAST_MINUTES": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "R241 a: before the close; the exits are asked every five minutes, so two checks fall in them. The test sold at the close; what the minutes cost is not measured.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/saturday_2026_12.py::FAR": {
+      "value": 9.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: a target nobody reaches. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
     }
   }

@@ -85,21 +85,38 @@ def levels(trade: dict, book: str, cfg: dict, logged_stop: float | None = None) 
             "target": target, "lock_at": anchor * (1 + trigger) if trigger else None, "locked": locked}
 
 
+def held_by_reports(rows: list[dict], sessions: int) -> dict[int, str]:
+    """{trade: the session its company's report holds it to} (R241 a, wallet.held_to)."""
+    if not sessions:
+        return {}
+    from datetime import datetime
+
+    from backend.db import reports_answered
+    from backend.market_calendar import NY
+    from backend.wallet import held_to
+    answered, today = reports_answered(sorted({t["ticker"] for t in rows})), datetime.now(NY).date()
+    ends = {t["id"]: held_to(t, answered.get(t["ticker"], []), sessions, today) for t in rows}
+    return {k: d.isoformat() for k, d in ends.items() if d}
+
+
 def risk(book: str) -> dict:
     """The open trades' levels, the sessions each has left, and how much more may be lost before M4 halts the book."""
     from backend import db
     from backend.gate.l0_portfolio import rule1_now
     from backend.market_calendar import trading_days_since
+    held: dict[int, str] = {}
     if book == "demo":
         from backend.demo_config import get_demo_exit_config
         cfg, rows, logged = get_demo_exit_config(), db.get_open_trades(), {}
+        held = held_by_reports(rows, cfg["report_hold_days"])
     else:
         from backend.live_config import get_live_config
         cfg, rows, logged = get_live_config(), db.get_open_live_trades(), db.stop_ratchet_summary()[1]
     halt = rule1_now(book)
     dd, last = halt["drawdown"], halt["guard"]
     return {"positions": [{**levels(t, book, cfg, logged.get(t["id"])),
-                           "sessions_left": cfg["max_hold_days"] - trading_days_since(t["timestamp"])} for t in rows],
+                           "sessions_left": cfg["max_hold_days"] - trading_days_since(t["timestamp"]),
+                           "held_to": held.get(t["id"]), "exit_due": t.get("exit_due")} for t in rows],
             "halt": {"max": halt["max"], "drawdown": dd["drawdown"], "peak": dd["peak"], "equity": dd["equity"],
                      "room": min(d["equity"] - d["peak"] * (1 - d["max"]) for d in ({**dd, "max": halt["max"]}, last)), "halted": halt["failed"] or last["failed"],
                      "lifts_itself_on": halt["lifts_itself_on"]}}

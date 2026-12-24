@@ -295,7 +295,8 @@ function Positions({ D, mode, cockpit }) {
                   <td><LevelBar level={p.level} /></td>
                   <td className={(p.pnl ?? 0) >= 0 ? "t-pos" : "t-neg"}>{(p.pnl ?? 0) >= 0 ? "+" : ""}{(p.pnl ?? 0).toFixed(2)}</td>
                   <td className={p.pct == null ? "t-meta" : p.pct >= 0 ? "t-pos" : "t-neg"}>{p.pct == null ? "—" : `${p.pct >= 0 ? "+" : ""}${p.pct.toFixed(2)}%`}</td>
-                  <td title={p.level ? `Sold at the latest in ${p.level.sessions_left} sessions` : undefined}>{p.held != null ? `${p.held}d` : "—"}{p.level && <span className="t-meta"> of {p.held + p.level.sessions_left}</span>}</td>
+                  <td title={p.level ? `Sold at the latest in ${p.level.sessions_left} sessions` : undefined}>{p.held != null ? `${p.held}d` : "—"}{p.level && <span className="t-meta"> of {p.held + p.level.sessions_left}</span>}
+                    {p.level?.held_to && <div className="t-meta" title="It stood open at its company's report: the stop loss alone until then (R241)">held to {p.level.held_to.slice(5)}{p.level.exit_due ? `, ${p.level.exit_due} due` : ""}</div>}</td>
                 </tr>
               ))}
             </tbody>

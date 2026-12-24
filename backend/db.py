@@ -477,6 +477,25 @@ def init_db(allow_production: bool = False) -> None:
             CREATE TRIGGER IF NOT EXISTS m4_resets_no_delete BEFORE DELETE ON m4_resets
             BEGIN SELECT RAISE(ABORT, 'm4_resets is append-only'); END;
 
+            -- Companies' reports (R241 a, 2026-12-24; backend/data/company_reports.py): when the SEC received it (Yahoo's hour for a
+            -- company that files no 8-K) and the session that answers it. Demo's exits read it; asked for the names demo holds.
+            CREATE TABLE IF NOT EXISTS company_reports (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticker      TEXT NOT NULL,
+                received_at TEXT NOT NULL,       -- UTC ISO
+                answered_on TEXT NOT NULL,       -- the NYSE session, YYYY-MM-DD
+                source      TEXT NOT NULL CHECK (source IN ('sec', 'yahoo')),
+                seen_at     TEXT NOT NULL,
+                UNIQUE (ticker, received_at)
+            );
+
+            -- When each name was last asked about, and the fault if it could not be (CHECK 115).
+            CREATE TABLE IF NOT EXISTS company_report_asks (
+                ticker   TEXT PRIMARY KEY,
+                asked_at TEXT NOT NULL,
+                error    TEXT
+            );
+
             -- l5_token_usage: no writer since 2026-10-10 (no reader after CHECK 52's retirement);
             -- history kept.
             CREATE TABLE IF NOT EXISTS l5_token_usage (
@@ -563,6 +582,9 @@ def init_db(allow_production: bool = False) -> None:
         # A close the catch-up made from the 5-minute bars of a missed interval (R157 b, 2026-11-29): its own column,
         # so exit_reason keeps the values the win cooloff reads (exit_reason IN ('TP', 'TSL'), get_recently_exited_tickers).
         _add_column_if_missing(conn, "trades",      "exit_catch_up", "INTEGER DEFAULT 0")
+        # R241 a (2026-12-24): what would have sold a trade its company's report holds, and when; it is sold for it when its time is out.
+        _add_column_if_missing(conn, "trades",      "exit_due", "TEXT")
+        _add_column_if_missing(conn, "trades",      "exit_due_at", "TEXT")
         # S23 (2026-12-23): a name bought once more at or under its entry is a trade of its own; this is the id of the first.
         _add_column_if_missing(conn, "trades",      "added_to", "INTEGER")
         _add_column_if_missing(conn, "live_trades", "peak_price", "REAL")
@@ -1084,6 +1106,54 @@ def set_trade_exits_checked(trade_id: int, at: str) -> None:
     try:
         conn.execute("UPDATE trades SET exits_checked_at = ? WHERE id = ?", (at, trade_id))
         conn.commit()
+    finally:
+        conn.close()
+
+
+def set_trade_exit_due(trade_id: int, reason: str, at: str) -> None:
+    """The first of a held trade's own exits that has come (wallet.check_exits, R241 a); a later one does not move it."""
+    conn = get_db()
+    try:
+        conn.execute("UPDATE trades SET exit_due = ?, exit_due_at = ? WHERE id = ? AND exit_due IS NULL", (reason, at, trade_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def insert_company_report(ticker: str, received_at: str, answered_on: str, source: str) -> bool:
+    """One report; False when it was stored already."""
+    conn = get_db()
+    try:
+        cur = conn.execute("INSERT OR IGNORE INTO company_reports (ticker, received_at, answered_on, source, seen_at) VALUES (?, ?, ?, ?, ?)",
+                           (ticker, received_at, answered_on, source, datetime.now(timezone.utc).isoformat()))
+        conn.commit()
+        return cur.rowcount == 1
+    finally:
+        conn.close()
+
+
+def stamp_report_ask(ticker: str, error: str | None = None) -> None:
+    conn = get_db()
+    try:
+        conn.execute("INSERT INTO company_report_asks (ticker, asked_at, error) VALUES (?, ?, ?) "
+                     "ON CONFLICT (ticker) DO UPDATE SET asked_at = excluded.asked_at, error = excluded.error",
+                     (ticker, datetime.now(timezone.utc).isoformat(), error))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def reports_answered(tickers: list[str]) -> dict[str, list[str]]:
+    """{ticker: the sessions that answered its reports, in order}; a name with none is not there."""
+    if not tickers:
+        return {}
+    conn = get_db()
+    try:
+        out: dict[str, list[str]] = {}
+        for r in conn.execute(f"SELECT DISTINCT ticker, answered_on FROM company_reports WHERE ticker IN ({', '.join('?' * len(tickers))}) "
+                              f"ORDER BY answered_on", tickers):
+            out.setdefault(r["ticker"], []).append(r["answered_on"])
+        return out
     finally:
         conn.close()
 

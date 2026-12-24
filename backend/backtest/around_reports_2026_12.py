@@ -29,10 +29,15 @@ from backend.backtest import halt_2026_12 as ht
 from backend.backtest import index_as_it_was_2026_12 as ia
 from backend.backtest import odds_2026_12 as od
 from backend.backtest import wider_history_2026_12 as wh
+from backend.data.company_reports import (  # the running system's own (R241 a)
+    FILINGS,
+    WHO,
+    apart,
+    reaction,
+    results,
+)
 
 WHY = "raw/notes/2026-12/2026-12-23-apex-s3-the-days-around-a-report-as-trades-preregistration.md"
-FILINGS = "https://data.sec.gov/submissions/{}"
-WHO = {"User-Agent": "apex-research-probe/1.0"}   # generic; data.sec.gov answers it (measured 2026-11-23)
 SINCE = "2015-01-01"
 LAST = "2026-10-16"                          # the last day the trades reach
 FROM = "2016-01-04"                          # the first day a report of the year before is known
@@ -41,18 +46,11 @@ BEFORE = [3, 14]                             # days ahead of the report, the ear
 COVERED = 400                                # days back within which a name must have reported to be compared at all
 AFTER = [1, 10]                              # sessions behind the reaction day
 MOVED = 0.03                                 # past SPY's move that day
-APART = 7                                    # days: a second filing this soon belongs to the first
 LOOKS = 3                                    # before, after a rise, after a fall
 PAUSE = 0.25                                 # seconds between two questions
-CLOSES = 960                                 # minutes into the day in New York: four in the afternoon
 
 
 # ── the reports ───────────────────────────────────────────────────────────────
-
-def results(page: dict) -> list[str]:
-    """When each 8-K with item 2.02 was received, from one page of a company's filings."""
-    return [t for form, items, t in zip(page["form"], page["items"], page["acceptanceDateTime"]) if form == "8-K" and "2.02" in (items or "").split(",")]
-
 
 def ask(url: str) -> dict:
     import requests
@@ -81,23 +79,6 @@ def fetch(folder: Path, numbers: dict[str, int], get, pause: float, log) -> int:
             log(f"{ticker}: {n} companies")
         time.sleep(pause)
     return n
-
-
-def reaction(received: str, days: list[str]) -> str | None:
-    """The first session that could answer a filing: that day's before the close, the next one's after it."""
-    t = pd.Timestamp(received).tz_convert("America/New_York")
-    day, late = t.date().isoformat(), t.hour * 60 + t.minute >= CLOSES
-    k = bisect_right(days, day) if late else bisect_left(days, day)
-    return days[k] if k < len(days) else None
-
-
-def apart(found: list[str]) -> list[str]:
-    """The reaction days, a second one within APART days of the first left out."""
-    out: list[str] = []
-    for d in sorted(set(found)):
-        if not out or (pd.Timestamp(d) - pd.Timestamp(out[-1])).days > APART:
-            out.append(d)
-    return out
 
 
 def events_of(folder: Path, days: list[str]) -> dict[str, list[str]]:

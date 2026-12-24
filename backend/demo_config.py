@@ -59,6 +59,7 @@ _KEYS = [
     "l1_eligibility_market_trend_size",
     "sectors_opened",
     "names_added_count",
+    "report_hold_days",
 ]
 
 

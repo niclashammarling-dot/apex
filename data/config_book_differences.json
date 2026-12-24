@@ -202,6 +202,19 @@
       "out": "the count set back a step when the prices do not come; or demo's own way out"
     },
     {
+      "in": "2027-01-12",
+      "key": "report_hold_days",
+      "demo": 20,
+      "why": "R241 a (Niclas 2026-12-24: \"241: a\", \"ja lägg till detta\"): a trade that stood open at its company's report is held at least 20 sessions after the session that answers it, the stop loss alone in force. Ruled for Monday 2027-01-11 as a change of its own; the second lot of names goes in that day, so it goes in on the Tuesday",
+      "test": "raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md § Result of part 2",
+      "commit": "4e8989b",
+      "answer": "probable",
+      "odds": "99 of 100 at an equal swing on the index as it was, 97 after three looks; 90 on our own list; 99 on real five-minute prices",
+      "risk": "gains in hand given back after a report the share rose on; the worst fall 0.2 points less on the index and 0.5 more on our own list; 2020 and 2025 behind",
+      "counts": "trades with exit_due set, and what they were sold for against the price when it came",
+      "out": "twenty such trades that together were sold for less than when their own exit came, or a name nobody could ask about for a week"
+    },
+    {
       "in": "2027-01-19",
       "key": "names_added_count",
       "demo": 234,
