@@ -1,8 +1,8 @@
-"""M4: the two stops that are left for live: the cap on a day's loss, and the rule that reads the mean after forty trades.
+"""M4: the stops: the cap on a day's loss, the rule that reads the mean after forty trades, and the last one, that a person has to lift.
 
     F=venv/bin/python -u -m backend.backtest.stops_2026_12
     $F OUTDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR --plateau PLATEAUDIR [--workers 3]      # demo's form on both lists, live's on our own
-    $F OUTDIR --read                                                                               # stops.json
+    $F OUTDIR --read [--falls S41DIR]                                                              # stops.json; with S41's books the last stop too
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-
 preregistration.md. The books are saturday_2026_12's and falls_2026_12's live's. A cap is a book run once more without a purchase on the
@@ -43,6 +43,11 @@ ONE_IN = 20                                  # healthy runs that fall under the 
 WORSE = [0.0, 0.005, 0.010]                  # what each trade earns less
 CHEAP = -0.002                               # a cap may cost this a year
 OFF = 0.02                                   # and must take this off the worst window's fall
+LAST = [0.20, 0.25]                          # under the start or the highest, the stop a person has to lift
+WITHIN_YEARS = [1, 3]
+SELDOM = 0.05                                # of the starts, what a form that works may meet it from in three years
+ROUND = 120                                  # past this many trades the newest so many are read
+FAR = 240                                    # and so far it is followed
 # where each book's own rule stands, 2026-12-24: the bound its frozen reference gives, that reference (trades, mean), the trades left to its
 # fortieth and what each of them must earn for the mean to stand at the bound there (live 29 at -0.24 %, demo 15 at -2.00 %)
 LIVES_NOW = [0.0074, 34, 0.0185, 11, 0.0330]
@@ -149,6 +154,42 @@ def answer_a(live: dict) -> str:
     return f"put to him: {found}" if found else "5 % stays: a guard against a fault in the data or an order, and not against the market"
 
 
+# ── C, the last stop ──────────────────────────────────────────────────────────
+
+def last_stop(books: list[dict]) -> dict:
+    """How often an account falls so far under where it began, and under the highest it has had, from every 21st session; and the deepest."""
+    out: dict = {"books": len(books), "the deepest fall from the highest": 0.0}
+    met: dict[str, list[bool]] = {}
+    for r in books:
+        e = np.r_[1.0, np.cumprod(1 + np.asarray(r["returns"], float))]
+        out["the deepest fall from the highest"] = max(out["the deepest fall from the highest"], float((1 - e / np.maximum.accumulate(e)).max()))
+        for y in WITHIN_YEARS:
+            n = y * od.YEAR
+            for k in range(0, len(e) - n, rb.STEP):
+                x = e[k:k + n + 1]
+                start, high = 1 - float(x.min()) / x[0], float((1 - x / np.maximum.accumulate(x)).max())
+                for v in LAST:
+                    met.setdefault(f"{v:.0%} under the start, within {y} years", []).append(start >= v)
+                    met.setdefault(f"{v:.0%} under the highest, within {y} years", []).append(high >= v)
+    return {**out, "met, of the starts": {k: float(np.mean(v)) for k, v in met.items()}, "starts within three years": len(met.get(f"{LAST[0]:.0%} under the start, within {WITHIN_YEARS[-1]} years", []))}
+
+
+def answer_c(lists: dict[str, dict]) -> str:
+    for v in LAST:
+        if all(x["met, of the starts"][f"{v:.0%} under the highest, within {WITHIN_YEARS[-1]} years"] <= SELDOM for x in lists.values()):
+            return f"{v:.0%} under the highest is recommended"
+    return "neither is seldom enough"
+
+
+def read_c(falls: Path) -> dict:
+    """Demo's form with its halt lifted after five sessions, and live's, from S41's stored books."""
+    arm, lists = fa.halting(fa.FIVE, fa.LEVELS[0]), {}
+    for k, w in sa.WINDOWS.items():
+        lists[f"{DEMOS}, {k}"] = last_stop([r for rows in sa.stored_books(falls, "falls", w)[0].values() for r in rows if r["arm"] == arm])
+    lists[f"{LIVES}, {sa.OURS}"] = last_stop([r for rows in sa.stored_books(falls, "live", tuple(wh.RUNS))[0].values() for r in rows if r["arm"] == "never halted"])
+    return {"the answer": answer_c(lists), **lists}
+
+
 # ── B, the rule after forty trades ────────────────────────────────────────────
 
 def starts(closed: list[list], sessions: int, longest: int) -> list[int]:
@@ -178,6 +219,21 @@ def halted(means: np.ndarray, bound: np.ndarray, less: float, at: list[int]) -> 
     return {str(n): float(under[:, read < n].any(axis=1).mean()) for n in READS}
 
 
+def on_the_newest(rows: list[dict], bound: np.ndarray) -> dict:
+    """The rule followed to the FAR-th trade: past ROUND the mean of the newest ROUND is held against the bound at ROUND."""
+    halted_by, n = [], 0
+    for r in rows:
+        x = np.array([v for _, v in r["closed"]], float)
+        for s in starts(r["closed"], len(r["days"]), FAR):
+            since = np.r_[0.0, np.cumsum(x[s + REFERENCE:s + REFERENCE + FAR])]
+            k = np.arange(FIRST_READ, FAR + 1)
+            m = (since[k] - since[np.maximum(k - ROUND, 0)]) / np.minimum(k, ROUND)
+            under = m < bound[np.minimum(k, ROUND) - 1]
+            halted_by.append(int(k[under.argmax()]) if under.any() else FAR + 1)
+            n += 1
+    return {"runs": n, "halted by": {str(t): float(np.mean([h <= t for h in halted_by])) for t in range(ROUND, FAR + 1, FIRST_READ)}}
+
+
 def rule_b(runs: dict[str, list[dict]], now: list[float]) -> dict:
     bound, many, earned, left, needed = now
     by = {w: runs_of([r for r in rows if r["arm"] == NO_CAP]) for w, rows in runs.items()}
@@ -198,7 +254,8 @@ def rule_b(runs: dict[str, list[dict]], now: list[float]) -> dict:
     def in_a_row(n: int, mean: float) -> float:
         return float((np.concatenate([np.convolve(b, np.ones(n) / n, "valid") for b in books]) >= mean).mean())
     return {"runs": len(means), "a trade": float(x.mean()), "its swing": float(x.std(ddof=1)), "trades a year": float(np.mean([len(r["closed"]) / len(r["days"]) for rows in runs.values() for r in rows if r["arm"] == NO_CAP]) * od.YEAR),
-            "the bound by the tests at": {str(n): float(healthy[n - 1]) for n in READS}, "the bound as it is, the middle one": float(np.median(refs)), "halted": table,
+            "the bound by the tests at": {str(n): float(healthy[n - 1]) for n in range(FIRST_READ, READS[-1] + 1, 10)},
+            "a form that works, on the newest 120 past the 120th": on_the_newest([r for rows in runs.values() for r in rows if r["arm"] == NO_CAP], healthy), "the bound as it is, the middle one": float(np.median(refs)), "halted": table,
             "beside: the trades left to the fortieth earn what they must": {"trades": int(left), "each": needed, "of all so many in a row": in_a_row(int(left), needed)},
             "beside: so many in a row earn as its reference": {"trades": int(many), "each": earned, "of all so many in a row": in_a_row(int(many), earned)}}
 
@@ -208,14 +265,15 @@ def answer_b(b: dict) -> str:
     return "another reference is put to him" if now > 1 / 5 else "it stays as ruled in November"
 
 
-def read(outdir: Path) -> dict:
+def read(outdir: Path, falls: Path | None = None) -> dict:
     demo, a = sa.stored_books(outdir, "demo", sa.WINDOWS[sa.OURS])
     live, b = sa.stored_books(outdir, "live", tuple(wh.RUNS))
     if a != b:
         raise ValueError(f"demo's books were run at {a}, live's at {b}")
     table = {k: {"without a cap, a year": wd.growth(r, NO_CAP), "its own days": own_days(r), **{capped(c): against(r, capped(c)) for c in CAPS}} for k, r in ((LIVES, live), (DEMOS, demo))}
     rule = {k: rule_b(r, now) for k, r, now in ((LIVES, live, LIVES_NOW), (DEMOS, demo, DEMOS_NOW))}
-    return {"run at commit": a, "A, the answer": answer_a(table[LIVES]), "B, the answer": answer_b(rule[LIVES]), "A, the cap on a day's loss": table, "B, the rule after forty trades": rule}
+    return {"run at commit": a, "A, the answer": answer_a(table[LIVES]), "B, the answer": answer_b(rule[LIVES]), "A, the cap on a day's loss": table, "B, the rule after forty trades": rule,
+            **({"C, the last stop": read_c(falls)} if falls else {})}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -226,6 +284,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.add_argument(f"--{name}", type=Path)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--read", action="store_true")
+    ap.add_argument("--falls", type=Path, help="S41's folder: the last stop is read on its books")
     a = ap.parse_args(argv)
     if not a.read and not all(getattr(a, n) for n in needs):
         ap.error(f"a run needs {', '.join('--' + n for n in needs)}")
@@ -235,7 +294,7 @@ def main(argv: list[str] | None = None) -> int:
     def log(text: str) -> None:
         print(f"[{timedelta(seconds=round(time.time() - t0))}] {text}", flush=True)
     if a.read:
-        archive.write(a.outdir / "stops.json", read(a.outdir), why=WHY)
+        archive.write(a.outdir / "stops.json", read(a.outdir, a.falls), why=WHY)
         log("stops.json written")
     else:
         run_all(a.outdir, a.high, a.s30, a.index, a.plateau, a.workers, log)

@@ -53,6 +53,26 @@ def test_a_lucky_reference_halts_a_form_that_works_and_the_tests_own_bound_does_
     assert st.answer_b({"halted": {"the form as it is": {st.AS_IT_IS: {"120": 0.21}}}}).startswith("another") and st.answer_b({"halted": {"the form as it is": {st.AS_IT_IS: {"120": 0.2}}}}).startswith("it stays")
 
 
+def test_past_the_120th_trade_the_newest_120_are_read():
+    fine = {"days": [None] * 2000, "closed": [[4 * k, 0.01] for k in range(400)]}
+    late = {"days": [None] * 2000, "closed": [[4 * k, 0.01 if k < 34 + 140 else -0.01] for k in range(400)]}
+    bound = np.zeros(120)
+    r = st.on_the_newest([{**late, "days": [None] * 21}], bound)                                       # one start: good for 140 trades, bad after them
+    assert r["runs"] == 1 and r["halted by"] == {"120": 0.0, "160": 0.0, "200": 0.0, "240": 1.0}                    # at 200 half of the newest 120 are good
+    assert st.on_the_newest([fine], bound)["halted by"]["240"] == 0.0
+
+
+def test_the_last_stop_is_counted_from_the_start_and_from_the_highest():
+    up, down = [0.001] * 400, [-0.002] * 130
+    b = [{"returns": up + down + [0.0] * 400}]
+    r = st.last_stop(b)
+    assert r["the deepest fall from the highest"] == pytest.approx(1 - 0.998 ** 130) and r["starts within three years"] == len(range(0, 931 - 756, 21))
+    m = r["met, of the starts"]
+    assert m["20% under the highest, within 3 years"] == 1.0 and m["20% under the start, within 3 years"] == 0.0 and m["25% under the highest, within 3 years"] == 0.0
+    seldom = {"met, of the starts": {"20% under the highest, within 3 years": 0.05, "25% under the highest, within 3 years": 0.0}}
+    assert st.answer_c({"a": seldom}) == "20% under the highest is recommended" and st.answer_c({"a": r}) == "25% under the highest is recommended"
+
+
 def test_a_run_is_halted_from_the_first_read_it_stands_under():
     means = np.full((2, 120), 0.01)
     means[0, 60:70] = -0.01                                                                            # under for a while, between two of the three reads
@@ -84,6 +104,12 @@ def test_the_read_tells_each_cap_and_the_answer(tmp_path, monkeypatch):
     assert r["run at commit"] == "c" and live[st.capped(0.02)]["odds of 100 a year is better"] == 100 and live[st.capped(0.05)]["gain a year"] == 0
     assert live["its own days"]["one in a hundred"] == pytest.approx(-0.0228, abs=0.002) and live["its own days"]["days in ten years"]["5%"] == 0
     assert live[st.capped(0.02)]["days closed in ten years"] == pytest.approx(30 / 1499 * 2520) and r["A, the answer"].startswith(("5 % stays", "put to him"))
+    assert set(r["B, the rule after forty trades"][st.LIVES]["the bound by the tests at"]) == {str(n) for n in range(40, 121, 10)} and "C, the last stop" not in r
+    long = [{"arm": a, "draw": 1, "returns": [0.0005] * 900} for a in (st.fa.halting(st.fa.FIVE, 0.16), "never halted")]
+    monkeypatch.setattr(st.sa, "stored_books", lambda d, name, w: ({x: long for x in w}, "c"))
+    c = st.read_c(tmp_path)
+    assert c["the answer"] == "20% under the highest is recommended" and len(c) == 4 and c[f"{st.LIVES}, {st.sa.OURS}"]["books"] == 6
+    monkeypatch.setattr(st, "read", lambda outdir, falls: {})
     monkeypatch.setattr(st.archive, "write", lambda path, r, why: None)
     assert st.main([str(tmp_path), "--read"]) == 0
     with pytest.raises(SystemExit):
