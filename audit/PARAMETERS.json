@@ -5023,6 +5023,55 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: and so far it is followed. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/cash_and_shares_2026_12.py::QUARTER": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s52-cash-and-bought-back-shares-on-other-companies-and-what-they-can-be-used-for-preregistration.md: sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/cash_and_shares_2026_12.py::COST": {
+      "value": 0.0005,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s52-cash-and-bought-back-shares-on-other-companies-and-what-they-can-be-used-for-preregistration.md: of what is bought or sold (estimated). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/cash_and_shares_2026_12.py::SURE": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s52-cash-and-bought-back-shares-on-other-companies-and-what-they-can-be-used-for-preregistration.md: odds of 100. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/cash_and_shares_2026_12.py::STRUCK": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s52-cash-and-bought-back-shares-on-other-companies-and-what-they-can-be-used-for-preregistration.md: under this the two were what looking left. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/cash_and_shares_2026_12.py::DEEPER": {
+      "value": 0.02,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s52-cash-and-bought-back-shares-on-other-companies-and-what-they-can-be-used-for-preregistration.md: points the worst window's fall may grow. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/cash_and_shares_2026_12.py::TRIES": {
+      "value": 4,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s52-cash-and-bought-back-shares-on-other-companies-and-what-they-can-be-used-for-preregistration.md: companies of nearly the same name that are asked for their symbols. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/cash_and_shares_2026_12.py::FIFTH": {
+      "value": 0.2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s52-cash-and-bought-back-shares-on-other-companies-and-what-they-can-be-used-for-preregistration.md: of the companies, what the book of its own holds. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
