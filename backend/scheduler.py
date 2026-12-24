@@ -1028,6 +1028,7 @@ PRUNE_MAX_AGE_H = 20
 CATCHUP_FOR = {
     "eod_regime":    "_check_missed_eod_regime",   # 08:30 ET, before the open
     "prune_signals": "_check_missed_prune",        # 02:00 ET daily
+    "company_reports": "ask_company_reports",      # 09:25 ET: a start after the open asks at once
 }
 
 

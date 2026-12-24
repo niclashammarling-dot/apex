@@ -55,7 +55,7 @@ describe("the arithmetic", () => {
   it("names demo's experiments and never offers them to live", () => {
     expect([...NOT_PROMOTED].every(k => CONFIG_LABELS[k])).toBe(true);
     expect([...NOT_PROMOTED].sort()).toEqual(["l1_eligibility_market_trend_size", "l1_eligibility_position_open_count", "l1_eligibility_regime_on", "l3_score_threshold_on",
-      "l5_positioning_leading_price", "names_added_count", "sectors_opened"]);
+      "l5_positioning_leading_price", "names_added_count", "report_hold_days", "sectors_opened"]);
   });
 });
 
