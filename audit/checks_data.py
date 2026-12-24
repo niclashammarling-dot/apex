@@ -1723,3 +1723,4 @@ def run() -> None:
     check95()
     check99()
     check114()
+    check115()

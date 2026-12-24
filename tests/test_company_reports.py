@@ -44,6 +44,44 @@ def test_a_report_is_answered_the_same_day_before_the_close_and_the_next_session
     assert cr.reaction("2026-11-25T22:00:00Z", cr._sessions(date(2026, 11, 25))) == "2026-11-27"          # Thanksgiving lies between
 
 
+def test_the_sec_is_asked_by_number_and_yahoo_by_symbol(monkeypatch):
+    import requests
+    import yfinance as yf
+    asked = []
+
+    class Answer:
+        def raise_for_status(self):
+            asked.append("looked at its status")
+
+        def json(self):
+            return {"filings": {"recent": {"form": ["8-K", "8-K", "10-Q"], "items": ["2.02", "5.02", ""], "acceptanceDateTime": ["a", "b", "c"]}}}
+    monkeypatch.setattr(requests, "get", lambda url, headers, timeout: asked.append((url, headers)) or Answer())
+    assert cr._of_the_sec(320193) == ["a"] and asked == [("https://data.sec.gov/submissions/CIK0000320193.json", cr.WHO), "looked at its status"]
+    assert "@" not in cr.WHO["User-Agent"]                                                                # no address is given to a service that asks for none
+    days = pd.DataFrame({"x": [1]}, index=pd.DatetimeIndex(["2026-11-18 07:00"], tz="America/New_York"))
+    monkeypatch.setattr(yf, "Ticker", lambda t: type("T", (), {"get_earnings_dates": lambda self, limit: days if t == "ASML" else None})())
+    assert cr._of_yahoo("ASML") == ["2026-11-18T12:00:00+00:00"]
+    with pytest.raises(ValueError, match="Yahoo gave no days"):
+        cr._of_yahoo("NIL")
+
+
+def test_the_numbers_are_written_only_when_every_name_has_one(tmp_path, monkeypatch, capsys):
+    import requests
+
+    from scripts import company_numbers as cn
+    page = {"form": ["8-K"], "items": ["2.02"], "acceptanceDateTime": ["x"]}
+    said = {1: {"tickers": ["ONE"], "filings": {"recent": page}}, 2: {"name": "Two", "tickers": ["TWO"], "filings": {"recent": page}}}
+    monkeypatch.setattr(requests, "get", lambda url, headers, timeout: type("R", (), {"raise_for_status": lambda self: None, "json": lambda self: said[int(url[-15:-5])]})())
+    monkeypatch.setattr(cn, "names", lambda: ["ONE", "TWO"])
+    monkeypatch.setattr(cn, "PAUSE", 0)
+    monkeypatch.setattr(cn, "ROOT", tmp_path)
+    monkeypatch.setattr(cn, "OUT", tmp_path / "numbers.json")
+    (tmp_path / "current.csv").write_text("Symbol,CIK\nONE,1\n")
+    assert cn.main([str(tmp_path / "current.csv"), "--write"]) == 1 and not cn.OUT.exists() and "no number given" in capsys.readouterr().out
+    assert cn.main([str(tmp_path / "current.csv"), "TWO=2"]) == 0 and not cn.OUT.exists()
+    assert cn.main([str(tmp_path / "current.csv"), "TWO=2", "--write"]) == 0 and json.loads(cn.OUT.read_text())["numbers"] == {"ONE": 1, "TWO": 2}
+
+
 @pytest.fixture
 def fresh_db(tmp_path, monkeypatch):
     from backend import db
@@ -80,7 +118,10 @@ def test_the_scheduler_asks_for_the_names_demo_holds_at_the_start_and_before_the
     monkeypatch.setattr(scheduler, "is_session_today", lambda what: True)
     monkeypatch.setattr("backend.db.get_open_tickers", set)
     scheduler.ask_company_reports()
-    assert asked == [["A", "B"]] and "ask_company_reports" in scheduler.STARTUP_CATCHUPS
+    assert asked == [["A", "B"]] and "_check_missed_company_reports" in scheduler.STARTUP_CATCHUPS
+    monkeypatch.setattr(scheduler, "ask_company_reports", lambda: asked.append("at the start"))
+    scheduler._check_missed_company_reports()
+    assert asked[-1] == "at the start"
     src = Path(scheduler.__file__).read_text(encoding="utf-8")
     job = src[src.index("        ask_company_reports,\n"):]
     assert "hour=9," in job[:200] and "minute=25," in job[:200]

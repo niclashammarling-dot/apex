@@ -124,6 +124,11 @@ def ask_company_reports() -> None:
         company_reports.ask(held)
 
 
+def _check_missed_company_reports() -> None:
+    """At every start: what came the evening before, and on a start after the open what the 09:25 job would have asked."""
+    ask_company_reports()
+
+
 def is_market_open() -> bool:
     now = datetime.now(NY)
     if now.weekday() >= 5:
@@ -1028,7 +1033,7 @@ PRUNE_MAX_AGE_H = 20
 CATCHUP_FOR = {
     "eod_regime":    "_check_missed_eod_regime",   # 08:30 ET, before the open
     "prune_signals": "_check_missed_prune",        # 02:00 ET daily
-    "company_reports": "ask_company_reports",      # 09:25 ET: a start after the open asks at once
+    "company_reports": "_check_missed_company_reports",      # 09:25 ET: a start after the open asks at once
 }
 
 
@@ -1043,7 +1048,7 @@ STARTUP_CATCHUPS = (
     "_check_missed_pcr_collect",
     "_check_missed_audit_publish",
     "_check_missed_prune",
-    "ask_company_reports",
+    "_check_missed_company_reports",
 )
 
 
