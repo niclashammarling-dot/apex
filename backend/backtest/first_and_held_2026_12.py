@@ -197,7 +197,13 @@ def of_arm(runs: dict[str, list[dict]], arm: str) -> dict:
     o = od.of_books(runs, arm, sa.TODAY)
     keep = ("odds of 100 a year is better", "the same at an equal swing", "gain a year", "gain a year at an equal swing", "lower end a year", "windows ahead", "windows", "swing, with and without")
     return {"a year": wd.growth(runs, arm), "a year as on Saturday": wd.growth(runs, sa.TODAY), **{k: o[k] for k in keep}, "after the looks": max(0.0, 100 - LOOKS * (100 - o["the same at an equal swing"])),
-            "worst window's fall": worst(arm), "deeper by": worst(arm) - worst(sa.TODAY), "invested": [mean(a, "invested") for a in (arm, sa.TODAY)], "sessions held": [mean(a, "sessions held") for a in (arm, sa.TODAY)], "trades": [mean(a, "trades") for a in (arm, sa.TODAY)]}
+            "worst window's fall": worst(arm), "deeper by": worst(arm) - worst(sa.TODAY), "invested": [mean(a, "invested") for a in (arm, sa.TODAY)], "sessions held": [mean(a, "sessions held") for a in (arm, sa.TODAY)], "trades": [mean(a, "trades") for a in (arm, sa.TODAY)], "by year": by_year(runs, arm)}
+
+
+def by_year(runs: dict[str, list[dict]], arm: str) -> dict[str, float]:
+    """The arm's lead each calendar year, the mean of its draws."""
+    d = od._daily_lead(runs, arm, sa.TODAY)
+    return {str(y): float(np.expm1(v)) for y, v in d.groupby(d["date"].str[:4])["lead"].sum().items()}
 
 
 def answer(index: dict, ours: dict) -> str:

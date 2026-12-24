@@ -4968,6 +4968,20 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: demo's rule as it stands 2026-12-24, the same five. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/past_reports_2026_12.py::HALF": {
+      "value": 0.003,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: a trade: half of what the daily model gave, asked of the real prices. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/past_reports_2026_12.py::SURE": {
+      "value": 80,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: odds of 100 there. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }

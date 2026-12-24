@@ -63,6 +63,26 @@ def test_the_sessions_past_an_exit_are_set_beside_those_of_trades_without_a_repo
     assert b["trades without one"] == len(alone) and b["after a report"] == pytest.approx(0.003, abs=0.0015) and abs(b["without one"]) < 0.0015 and b["odds of 100 the report's is more"] >= 99
 
 
+def test_the_find_is_asked_of_the_trades_real_prices_ended():
+    up, down = _world(0.003), _world(-0.003)
+    r = pr.on_real_prices({pr.INDEX: up, pr.OURS: up}, DAYS)
+    k = "both lists, at least 20 sessions after"
+    assert r["the answer"] == "put to him for demo" and r[k]["n"] == 2 * len(up[0]) and r[k]["odds of 100"] == 100 and r[pr.OURS]["trades"] == len(up[0])
+    assert pr.on_real_prices({pr.INDEX: down, pr.OURS: down}, DAYS)["the answer"].startswith("the find was the model's")
+    assert pr.on_real_prices({pr.INDEX: up, pr.OURS: _world(-0.0005)}, DAYS)["the answer"] == "asked of the unread quarter"          # over nought together and under it on one of them
+
+
+def test_the_real_ends_are_read_from_the_stored_bars(tmp_path):
+    from backend.backtest import target_path_2026_12 as tp
+    real = tp.sessions()
+    pd.DataFrame({"ticker": ["A", "B"], "date": [real[10]] * 2, "sector": "S", "list": [pr.OURS, pr.INDEX]}).to_parquet(tmp_path / "picks.parquet", index=False)
+    pd.DataFrame({"trade": [0, 1], "form": "x", "pnl": 0.0, "reason": ["TP", "END"], "hold": 3}).to_parquet(tmp_path / "model.parquet", index=False)
+    rows = [(n, f"{real[10 + k]} {9 + (5 * b + 30) // 60:02d}:{(5 * b + 30) % 60:02d}", *[100 * 1.01 ** k] * 4) for n in range(2) for k in range(26) for b in range(78)]
+    pd.DataFrame(rows, columns=["trade", "at", "open", "high", "low", "close"]).to_parquet(tmp_path / "bars_000.parquet", index=False)
+    e = pr.real_trades(tmp_path)
+    assert e["ticker"].tolist() == ["A"] and e["reason"].tolist() == ["TP"] and e["hold"].tolist() == [6] and e["pnl"].iloc[0] == pytest.approx(1.01 ** 6 - 1)
+
+
 def test_both_lists_are_read_and_written(tmp_path, monkeypatch):
     e, close = _world(0.0)
     long = close.stack().rename("Close").reset_index().set_axis(["date", "ticker", "Close"], axis=1)
@@ -82,3 +102,5 @@ def test_both_lists_are_read_and_written(tmp_path, monkeypatch):
     assert pr.main([str(tmp_path), *(x for k in ("ours", "index", "reports", "filings") for x in (f"--{k}", str(tmp_path)))]) == 0
     r, why = got["past_reports.json"]
     assert why == pr.WHY and r[pr.OURS]["trades"] == r[pr.INDEX]["trades"] == len(e)
+    monkeypatch.setattr(pr, "real_trades", lambda paths: pd.concat([e.assign(list=k) for k in (pr.OURS, pr.INDEX)]))
+    assert pr.main([str(tmp_path), *(x for k in ("ours", "index", "reports", "filings", "paths") for x in (f"--{k}", str(tmp_path)))]) == 0 and got["past_reports_real.json"][0]["trades followed"] == 2 * len(e)

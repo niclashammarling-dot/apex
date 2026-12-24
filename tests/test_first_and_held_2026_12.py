@@ -109,6 +109,7 @@ def test_an_arm_is_put_to_him_only_when_both_lists_say_so(tmp_path, monkeypatch)
             (tmp_path / f"first_and_held_{w}.json").write_text(json.dumps({"producer": {"commit": "c"}, "books": rows(0.0003 if k == fh.sa.INDEX else 0.0002)}))
     r = fh.read(tmp_path)
     assert r["the answers"][fh.held(10)] == "put to him" and r["the answers"][fh.NEWLY] == "no use in a book" and r[fh.sa.OURS][fh.held(10)]["windows"] == 2 and r[fh.sa.OURS][fh.NEWLY]["windows"] == 6
+    assert set(r[fh.sa.INDEX][fh.held(10)]["by year"]) == {"2017", "2018", "2019", "2020", "2021"} and r[fh.sa.INDEX][fh.held(10)]["by year"]["2018"] > 0.1
     assert fh.answer({"after the looks": 95, "deeper by": 0.03}, {"the same at an equal swing": 90, "deeper by": 0.0}) == "no use in a book"
     monkeypatch.setattr(fh.archive, "write", lambda path, r, why: None)
     assert fh.main([str(tmp_path), "--read"]) == 0
