@@ -5072,6 +5072,100 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s52-cash-and-bought-back-shares-on-other-companies-and-what-they-can-be-used-for-preregistration.md: of the companies, what the book of its own holds. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::PAUSE": {
+      "value": 1.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: seconds between two questions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::AT_LEAST": {
+      "value": 10000,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: dollars a person puts in on a day. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::KEPT": {
+      "value": 30,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: days a purchase is counted. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::TOLD": {
+      "value": 365,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: days since a company's last form of any kind that its purchases are known: every one files each year. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::A_YEAR": {
+      "value": 1.5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: purchases a name and year in the runs by chance (estimated). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::PEOPLE": {
+      "value": 8,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: and the people of a company they fall on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::WORKERS": {
+      "value": 4,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: processes the runs by chance are shared on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::HOLD": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: sessions, the median hold of demo's trades on the index. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::QUARTER": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: sessions, a quarter ahead. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::SURE": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: odds of 100, after two looks. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::SAME_WAY": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: odds of 100 the years before have to show the same way. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::SEES": {
+      "value": 2.487,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: what a cell sees is this many of its standard errors (wider_history_2026_12). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/insiders_2026_12.py::PERSONS": {
+      "value": [
+        1,
+        2
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: who have to have bought, by look. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
