@@ -98,9 +98,9 @@ def test_trades_closed_after_the_reset_fold_in_from_its_equity():
 
 def test_an_expectancy_halt_survives_a_drawdown_reset():
     """R174 a as an assertion: the reset moves rule 1 only."""
-    losers = [_t(-10.0, AFTER) for _ in range(L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT)]
+    losers = [_t(-20.0, AFTER) for _ in range(L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT)]
     rows = [_t(LOSS)] + losers
-    reset = {"id": 1, "reset_at": "2026-12-07T15:00:00+00:00", "equity": LEFT - 10.0 * len(losers)}
+    reset = {"id": 1, "reset_at": "2026-12-07T15:00:00+00:00", "equity": LEFT - 20.0 * len(losers)}
     without, with_reset = l0.evaluate(ACCT, rows, 10_000.0), l0.evaluate(ACCT, rows, 10_000.0, l0.LIVE, reset)
     assert without["reason"] == l0.HALT_DRAWDOWN and with_reset["reason"] == l0.HALT_EXPECTANCY
     assert with_reset["expectancy"] == without["expectancy"] and with_reset["expectancy"]["breached"]
@@ -131,6 +131,78 @@ def test_the_demo_book_resets_through_its_own_window(client):
         assert [x["book"] for x in live] == ["demo"]                        # the live book has no reset
 
 
+# ── A halt that lifts itself (Niclas 2026-12-24: "Kan vi ställa in så den öppnar sig efter max 5 dagar då") ─────────────
+
+BEGAN = "2026-11-23T15:40:00+00:00"                             # a Monday in New York; the fifth session after it is Tuesday 2026-12-01
+
+
+def test_a_halt_nobody_lifts_is_lifted_after_five_sessions_and_not_before(fresh_db):
+    from datetime import date
+    rows = [_t(LOSS, BEGAN)]
+    with _live(rows):
+        now = l0.rule1_now("live")
+        assert now["failed"] and now["failed_since"] == BEGAN and now["lifts_itself_on"] == "2026-12-01"          # Thanksgiving is no session
+        for day in (date(2026, 11, 23), date(2026, 11, 29), date(2026, 11, 30)):                              # five sessions it stands, the day it began the first
+            assert l0.lift_if_due("live", day) is None
+        assert l0.evaluate_live(ACCT, 10_000.0)["reason"] == l0.HALT_DRAWDOWN
+        rec = l0.lift_if_due("live", date(2026, 12, 1))
+        assert (rec["book"], rec["equity"], rec["peak"], rec["reason"]) == ("live", LEFT, 10_000.0, l0.LIFTED_ITSELF) and "nobody had lifted it" in rec["reason"]
+        after = l0.evaluate_live(ACCT, 10_000.0)
+        assert after["reason"] is None and after["drawdown"]["peak"] == LEFT and after["reset"]["id"] == rec["id"]
+        assert l0.lift_if_due("live", date(2026, 12, 2)) is None and len(fresh_db.list_m4_resets()) == 1      # once
+
+
+def test_the_time_is_counted_from_the_exit_that_began_the_halt_that_stands():
+    past = LOSS - 100.0
+    rows = [_t(past, "2026-11-02T15:00:00+00:00"), _t(200.0, "2026-11-03T15:00:00+00:00"), _t(-150.0, BEGAN), _t(-50.0, "2026-11-25T15:00:00+00:00")]
+    limit = LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX
+    assert l0.failed_since(rows, 10_000.0, limit) == BEGAN                       # the halt of 11-02 had cleared by a gain the day after
+    assert l0.failed_since(rows[:2], 10_000.0, limit) is None
+    reset = {"id": 1, "reset_at": "2026-11-24T15:00:00+00:00", "equity": LEFT}
+    assert l0.failed_since(rows, 10_000.0, limit, reset) is None                 # lifted in between: 50 under the new count's start is no halt
+
+
+def test_when_it_cannot_be_told_the_halt_stands_and_the_log_says_so(fresh_db, monkeypatch):
+    from loguru import logger
+    said = []
+    sink = logger.add(lambda m: said.append(str(m)), level="ERROR")
+    try:
+        monkeypatch.setattr(l0, "lifts_itself_on", lambda since: (_ for _ in ()).throw(OSError("no calendar")))
+        with _live([_t(LOSS, "2026-10-01T15:00:00+00:00")]):
+            assert l0.lift_if_due("live") is None and l0.evaluate_live(ACCT, 10_000.0)["reason"] == l0.HALT_DRAWDOWN
+    finally:
+        logger.remove(sink)
+    assert any("so it stands" in x and "no calendar" in x for x in said) and fresh_db.list_m4_resets() == []
+
+
+def test_both_runners_lift_it_before_they_read_the_rules_and_live_mails(monkeypatch):
+    from backend import alerts
+    from backend.gate import gate_runner, gate_runner_live
+    from backend.gate.cycle import GateCycle
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent / "backend/gate"
+    for f, book in (("gate_runner.py", "demo"), ("gate_runner_live.py", "live")):
+        s = (root / f).read_text()
+        assert s.index(f'l0_portfolio.lift_if_due("{book}")') < s.index(f"l0_portfolio.evaluate_{book}(")
+    order, sent = [], []
+    monkeypatch.setattr(alerts, "_dispatch", lambda title, body, *a, **k: sent.append((title, body)) or True)
+    row = {"id": 7, "book": "live", "equity": LEFT, "peak": 10_000.0, "drawdown": 0.16, "reason": l0.LIFTED_ITSELF}
+    monkeypatch.setattr(l0, "lift_if_due", lambda book: order.append(f"lift {book}") or row)
+    monkeypatch.setattr(l0, "evaluate_live", lambda *a: order.append("evaluate") or {"reason": l0.HALT_LOSS_CAP, "l0_portfolio_loss_cap_max": 500.0, "day_loss": 600.0, "drawdown": {"drawdown": 0.0, "peak": 1.0, "equity": 1.0}, "expectancy": {}})
+    with ExitStack() as s:
+        s.enter_context(patch("backend.gate.gate_runner_live.LIVE_ENABLED", True))
+        s.enter_context(patch("backend.gate.gate_runner_live.get_unreconciled_live_trades", return_value=[]))
+        s.enter_context(patch("backend.brokers.alpaca.get_account", return_value={"trading_blocked": False, "account_blocked": False, "day_pnl": 0.0, "equity": 10_000.0}))
+        s.enter_context(patch("backend.brokers.alpaca.get_positions", return_value=[]))
+        s.enter_context(patch("backend.gate.gate_runner_live._compute_apex_day_pnl", return_value=(0.0, [], {})))
+        s.enter_context(patch("backend.live_config.get_live_config", return_value=live_cfg({"l0_portfolio_loss_cap_max": 500.0, "starting_balance": 10_000.0})))
+        s.enter_context(patch("backend.db.get_ticker_thresholds", return_value={}))
+        s.enter_context(patch("backend.gate.gate_runner_live.set_alert_latch", return_value=False))
+        assert gate_runner_live.run(GateCycle.unrecorded()) == []
+    assert order == ["lift live", "evaluate"] and [t for t, _ in sent] == ["[APEX LIVE] The halt has lifted itself"] and "Nobody had lifted it" in sent[0][1]
+    assert gate_runner is not None
+
+
 def test_the_settings_tab_and_the_test_card_read_the_routes():
     """No frontend test runner (frontend/package.json): the convention is a read of the JSX (tests/test_lock_text.py)."""
     from pathlib import Path
@@ -139,5 +211,6 @@ def test_the_settings_tab_and_the_test_card_read_the_routes():
     assert 'fetch("/api/ops/m4-reset", { method: "POST"' in tab and "disabled={!reason.trim()}" in tab
     assert "{b.failed && !confirm && (" in tab and "Confirm reset" in tab        # only while rule 1 fails; two steps
     assert 'fetch("/api/ops/m4-resets")' in card and "method:" not in card       # the card only reads
+    assert "Lifts itself on {b.lifts_itself_on}" in tab and "LIFTS ITSELF {b.lifts_itself_on}" in card
     assert 'activeTab === "m4reset"' in (src / "App.jsx").read_text()
     assert "<M4ResetPanel />" in (src / "components/ApexTerminal.jsx").read_text()

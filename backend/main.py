@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from loguru import logger
 
-from backend.code_identity import identity_line, read_code_identity
+from backend.code_identity import identity_line, serving
 from backend.db import init_db
 from backend.routers.live_router import router as live_router
 from backend.routers.real_router import router as real_router
@@ -66,7 +66,7 @@ SCHEDULER_LOCK = Path(__file__).parent.parent / "data" / "scheduler.lock"
 
 # Read once, at import: the code this process loaded, not what the checkout
 # says later (backend/code_identity.py).
-CODE_IDENTITY = read_code_identity()
+CODE_IDENTITY = serving()
 
 
 def _acquire_scheduler_lock():

@@ -438,6 +438,10 @@ def _run(cycle: GateCycle) -> list[dict]:
     # snapshot artifact. The daily cap is a share of current equity; downstream readers (L5's
     # risk_limits) see the effective dollar cap through cfg.
     from backend.gate import l0_portfolio
+    lifted = l0_portfolio.lift_if_due("live")                          # a halt nobody has lifted in its five sessions
+    if lifted:
+        from backend.alerts import alert_halt_lifted
+        alert_halt_lifted("live", lifted)
     l0 = l0_portfolio.evaluate_live(acct, cfg["starting_balance"])     # with the newest M4 reset (R174 a)
     cfg["l0_portfolio_loss_cap_max"] = l0["l0_portfolio_loss_cap_max"]
     if l0["reason"]:
@@ -451,9 +455,12 @@ def _run(cycle: GateCycle) -> list[dict]:
                 alert_daily_loss_cap(l0["day_loss"], l0["l0_portfolio_loss_cap_max"])
             else:
                 from backend.alerts import alert_gate_blocked
+                until = l0_portfolio.rule1_now("live")["lifts_itself_on"] if l0["reason"] == l0_portfolio.HALT_DRAWDOWN else None
                 alert_gate_blocked(f"L0 {l0['reason']}: realised drawdown {l0['drawdown']['drawdown']:.2%} "
                                    f"(peak ${l0['drawdown']['peak']:,.2f}, now ${l0['drawdown']['equity']:,.2f}); "
-                                   f"expectancy {l0['expectancy']}")
+                                   f"expectancy {l0['expectancy']}. "
+                                   + (f"It lifts itself on {until} unless somebody does it before, in Settings, M4 reset: look first at whether "
+                                      f"the data and the orders are right." if until else "It does not lift itself."))
         cycle.reason = l0["reason"]
         return []
     l0_states: dict[str, str] = {}

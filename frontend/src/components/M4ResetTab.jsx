@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 
 // Settings → M4 reset (R174 a, built 2026-12-07; vault raw/notes/2026-12/2026-12-03-apex-m4-reset-button-prep.md).
-// Resets M4 rule 1 (the realised drawdown) in one book, only while it stands failed; a reason is required. The
+// Resets M4 rule 1 (the realised drawdown) in one book, only while it stands failed; a reason is required. A halt nobody
+// has lifted after five sessions lifts itself (Niclas 2026-12-24), and the page says on which day. The
 // backend computes the equity, peak and drawdown the record holds; the confirmation step shows them before the write.
 // Rules 2 (daily loss cap) and 3 (expectancy) are not reset, and the 20 % drawdown guard is not lifted: its room is
 // shown, so a reset that cannot reopen entries says so before it is made.
@@ -15,9 +16,10 @@ const sthlm = ts => new Date(ts).toLocaleString("sv-SE", { timeZone: "Europe/Sto
 function WhatAHaltHasCost() {
   return (
     <div style={{ color: "var(--text-2)", fontSize: 12, marginTop: 8, maxWidth: 720 }} data-testid="halt-cost">
-      In the tests (demo's form, a halt at 16 %, 2001–2026) no rule for starting again beat a book that is never halted.
-      Started again after 25 sessions it cost 0.1 % a year; left halted, 0.9 %. A reset begins the count anew, so the worst
-      fall ended about two points deeper. Every halt came within a quarter of SPY's low.
+      Look at whether the data and the orders are right; if they are, start again at once. In the tests (demo's form, a halt at
+      16 %, 2000–2026) starting again within five sessions cost nothing that can be seen. Waiting until SPY stands over its
+      average cost 0.2 % a year: SPY had then risen 3.9 % since the halt. Every halt came within a quarter of SPY's low. A reset
+      begins the count anew from where the account stands.
     </div>
   );
 }
@@ -50,6 +52,11 @@ function BookReset({ b, onDone }) {
         drawdown {pct(dd.drawdown)} of max {pct(b.max)} · peak {usd(dd.peak)} · equity {usd(dd.equity)} (realised)
         {b.reset && <> · window since reset {sthlm(b.reset.reset_at)}</>}
       </div>
+      {b.lifts_itself_on && (
+        <div style={{ color: "var(--text-1)", fontSize: 12, marginTop: 4 }} data-testid="lifts-itself">
+          Halted since {sthlm(b.failed_since)}. Lifts itself on {b.lifts_itself_on} unless somebody does it before.
+        </div>
+      )}
       <div style={{ color: guardBinds ? "var(--red)" : "var(--text-3)", fontSize: 12, marginTop: 4 }}>
         20 % guard: {pct(b.guard.drawdown)} of {pct(b.guard.max)}, room {pct(b.guard.room)} ({b.guard.basis})
         {guardBinds && " — the guard binds: a reset here will not reopen entries"}

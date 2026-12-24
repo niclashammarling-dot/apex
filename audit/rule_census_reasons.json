@@ -15,7 +15,7 @@
     "live:L6_REVIEW_BROKER_UNKNOWN": {"why": "no unknown broker outcome at submission since the rule was registered", "read": "2026-12-18"},
     "demo:L0_PORTFOLIO_HALT_M4_DRAWDOWN": {"why": "M4 rule 1 in demo since 2026-11-23: the realised drawdown has not reached its limit; no fail row", "read": "2026-12-18"},
     "demo:L0_PORTFOLIO_LOSS_CAP": {"why": "M4 rule 2 in demo since 2026-11-23: the daily cap (a share of equity, R111 a) not reached; no fail row", "read": "2026-12-18"},
-    "demo:L0_PORTFOLIO_HALT_M4_EXPECTANCY": {"why": "no_data by design until 40 in-session trades close after demo's frozen reference (DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF); no_data on all 4,125 rows since 2026-11-24", "read": "2026-12-18"},
+    "demo:L0_PORTFOLIO_HALT_M4_EXPECTANCY": {"why": "no_data by design until 40 trades bought from 2026-12-28 on have closed (DEMO_L0_PORTFOLIO_EXPECTANCY_SINCE_ENTRY, R239 b); no_data on all 4,125 rows 2026-11-24 to 12-18, under the reference of its old form", "read": "2026-12-18"},
     "demo:L1_ELIGIBILITY_NOTIONAL_TOO_SMALL": {"why": "the simulator's sizing has never fallen below the minimum notional", "read": "2026-12-18"},
     "demo:L1_ELIGIBILITY_PRICE_MISSING": {"why": "no candidate without a price since its placement", "read": "2026-12-18"},
     "demo:L2_RISK_EARNINGS": {"why": "shadow mode since 2026-11-14 (config.L2_RISK_EARNINGS_SHADOW True)", "read": "2026-12-18"},

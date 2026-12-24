@@ -5212,6 +5212,110 @@
       "tier": "ops",
       "source": "Live's L0 halt when the October card was read (R238 c made live's own 0.16); held here so that the card's archived result can be made again. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/config.py::LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_FLOOR": {
+      "value": [
+        [
+          40,
+          -0.0184
+        ],
+        [
+          50,
+          -0.0137
+        ],
+        [
+          60,
+          -0.0111
+        ],
+        [
+          70,
+          -0.0103
+        ],
+        [
+          80,
+          -0.0085
+        ],
+        [
+          90,
+          -0.0084
+        ],
+        [
+          100,
+          -0.0072
+        ],
+        [
+          110,
+          -0.0069
+        ],
+        [
+          120,
+          -0.0065
+        ]
+      ],
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-24",
+      "commit": "57bef60",
+      "sample": "1,067 runs of 120 trades in thirty books of live's form, 2000 to 2026",
+      "engine": "engine_fast through stops_2026_12",
+      "source": "R239 b (Niclas 2026-12-24: \"239: b\"): [trades, what one healthy run in twenty falls under], per trade on notional; the mean of the book's trades may not lie under it from the fortieth on. Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md § Result B and Part C."
+    },
+    "backend/config.py::DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_FLOOR": {
+      "value": [
+        [
+          40,
+          -0.028
+        ],
+        [
+          50,
+          -0.0246
+        ],
+        [
+          60,
+          -0.0224
+        ],
+        [
+          70,
+          -0.0185
+        ],
+        [
+          80,
+          -0.0166
+        ],
+        [
+          90,
+          -0.015
+        ],
+        [
+          100,
+          -0.0132
+        ],
+        [
+          110,
+          -0.0126
+        ],
+        [
+          120,
+          -0.0117
+        ]
+      ],
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-24",
+      "commit": "57bef60",
+      "sample": "1,396 runs of 120 trades in thirty books of demo's form of 2026-12-26, 2000 to 2026",
+      "engine": "engine_fast through stops_2026_12",
+      "source": "R239 b (Niclas 2026-12-24: \"239: b\"): [trades, what one healthy run in twenty falls under], per trade on notional; the mean of the book's trades may not lie under it from the fortieth on. Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md § Result B and Part C."
+    },
+    "backend/config.py::L0_PORTFOLIO_HALT_M4_DRAWDOWN_DAYS": {
+      "value": 5,
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-24",
+      "commit": "4edc1c2",
+      "sample": "six windows 2000-2026 and the index as it was 2017-2026, fifteen books halted at 16 % and lifted after five sessions",
+      "engine": "engine_fast through falls_2026_12",
+      "source": "Sessions a halt by the drawdown stands before the system lifts it if nobody has (Niclas 2026-12-24: \"Kan vi ställa in så den öppnar sig efter max 5 dagar då\"). -0.05 % a year on our own list and +0.04 on the index against never halted. Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md § Result."
     }
   }
 }

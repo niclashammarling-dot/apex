@@ -12,57 +12,67 @@ answer is the same for every ticker, so they stop the cycle instead of filtering
      DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX since R225 a)  → "halt_m4_drawdown".
   2. Daily loss cap as a share of current equity (L0_PORTFOLIO_LOSS_CAP_MAX × broker equity); replaces
      the fixed-dollar cap  → "loss_cap" (the reason the dashboard and CHECKs already read).
-  3. Expectancy: once L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT in-session trades have closed after the
-     reference was frozen, their mean return on notional below the reference's one-sided 95 % lower bound
-     → "halt_m4_expectancy".
+  3. Expectancy: once L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT trades have closed since the book's count began, their mean
+     return on notional below what one run in twenty of the book's own form falls under at that number of trades, read in
+     26 years of tests (R239 b, 2026-12-24; *_EXPECTANCY_FLOOR)  → "halt_m4_expectancy".
 
-Both books (R067 a, 2026-11-14; demo since 2026-11-21): the shares and the count are live's; demo reads its own
-window and frozen reference (DEMO_L0_PORTFOLIO_M4_SINCE, DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF; R127 a). Intended
-differences, from what each book can measure: live's equity and day P&L are the broker's (marked to market, net of
+Both books (R067 a, 2026-11-14; demo since 2026-11-21): the loss-cap share and the count are live's; each has its own
+limit, floor and beginning of its count. Intended differences, from what each book can measure: live's equity and day P&L are the broker's (marked to market, net of
 gains); demo's equity is its realised equity (positions at cost) and its day loss today's realised losses
 (wallet._daily_realized_loss, the measure demo's cap read before). Live's expectancy counts in-session trades only;
 demo has no signal_class, so every closed demo trade counts. A live halt mails; a demo halt does not, and the Friday
 bundle names a week in which demo stood halted.
 
-A halt holds until the condition clears (rules 1 and 3 do not clear on their own: realised equity
-and closed trades only change by trading) — resetting is a human decision, by design.
+A halt holds until the condition clears; realised equity and closed trades only change by trading, so rules 1 and 3 do not
+clear by waiting.
 
-Reset (R174 a, built 2026-12-07; vault raw/notes/2026-12/2026-12-03-apex-m4-reset-button-prep.md): a human resets
-rule 1 only, per book, through POST /api/ops/m4-reset, while rule 1 stands failed. The book's newest m4_resets row
-is the drawdown's window start: its computed equity is the new peak and only trades closed after it fold in. Rules 2
-and 3 read the same rows as without a reset; an expectancy halt clears only through a new frozen reference with its
-own ruling. The 20 % drawdown guard (chain.py, from the starting balance) is not lifted by a reset.
+Lifted (R174 a, built 2026-12-07; vault raw/notes/2026-12/2026-12-03-apex-m4-reset-button-prep.md): rule 1 only, per book,
+while it stands failed: by a person through POST /api/ops/m4-reset, or by lift_if_due after
+L0_PORTFOLIO_HALT_M4_DRAWDOWN_DAYS sessions if nobody has (Niclas 2026-12-24: "Kan vi ställa in så den öppnar sig efter max
+5 dagar då"). Either way it is one m4_resets row, and the book's newest is the drawdown's window start: its computed equity
+is the new peak and only trades closed after it fold in. Rules 2 and 3 read the same rows as without it; an expectancy halt
+clears only through a ruling. The 20 % drawdown guard (chain.py, from the starting balance) is lifted by neither.
 """
 from __future__ import annotations
 
-import math
+from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import date, datetime
+from itertools import pairwise
+
+from loguru import logger
 
 from backend.config import (
+    DEMO_L0_PORTFOLIO_EXPECTANCY_SINCE_ENTRY,
     DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX,
-    DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF,
-    L0_PORTFOLIO_LOSS_CAP_MAX,
-    LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX,
+    DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_FLOOR,
+    L0_PORTFOLIO_HALT_M4_DRAWDOWN_DAYS,
     L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT,
-    LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF,
+    L0_PORTFOLIO_LOSS_CAP_MAX,
+    LIVE_L0_PORTFOLIO_EXPECTANCY_SINCE_EXIT,
+    LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX,
+    LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_FLOOR,
 )
 
 HALT_DRAWDOWN = "halt_m4_drawdown"
 HALT_LOSS_CAP = "loss_cap"
 HALT_EXPECTANCY = "halt_m4_expectancy"
 REASONS = (HALT_DRAWDOWN, HALT_LOSS_CAP, HALT_EXPECTANCY)
+LIFTED_ITSELF = f"lifted by the system: {L0_PORTFOLIO_HALT_M4_DRAWDOWN_DAYS} sessions had passed and nobody had lifted it"
 
 
 @dataclass(frozen=True)
 class Book:
     name: str
-    expectancy_ref: dict          # the frozen reference rule 3 compares against
+    expectancy_floor: list        # rule 3: [trades, what the mean may not lie under], by number of trades
+    counts: str                   # and the time of a trade that says whether it counts: when it closed, or when it was bought
+    since: str                    # after this
     in_session_only: bool         # rule 3 counts only signal_class == "in_session" rows
     drawdown_max: float           # rule 1's limit
 
 
-LIVE = Book("live", LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF, True, LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX)
-DEMO = Book("demo", DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF, False, DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX)
+LIVE = Book("live", LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_FLOOR, "exited_at", LIVE_L0_PORTFOLIO_EXPECTANCY_SINCE_EXIT, True, LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX)
+DEMO = Book("demo", DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_FLOOR, "timestamp", DEMO_L0_PORTFOLIO_EXPECTANCY_SINCE_ENTRY, False, DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX)
 BOOKS = {b.name: b for b in (LIVE, DEMO)}
 
 
@@ -71,37 +81,68 @@ def _closed(rows: list[dict]) -> list[dict]:
                   key=lambda r: r["exited_at"])
 
 
+def _fold(rows: list[dict], starting_balance: float, reset: dict | None) -> Iterator[tuple[str | None, float, float]]:
+    """(when, realised equity, its peak) from the window's start and after every trade closed in it, in exit order."""
+    eq = peak = float(reset["equity"] if reset else starting_balance)
+    yield None, eq, peak
+    for r in _closed(rows):
+        if reset is None or r["exited_at"] > reset["reset_at"]:
+            eq += float(r.get("pnl") or 0.0)
+            peak = max(peak, eq)
+            yield r["exited_at"], eq, peak
+
+
+def _fall(eq: float, peak: float) -> float:
+    return (peak - eq) / peak if peak > 0 else 0.0
+
+
 def realised_drawdown(rows: list[dict], starting_balance: float, reset: dict | None = None) -> dict:
     """Peak-to-current drawdown of realised equity (closed trades in exit order). With `reset` (an m4_resets row)
     the fold starts at its equity as the peak and reads only trades closed after its reset_at."""
-    closed = _closed(rows)
-    if reset:
-        eq = peak = float(reset["equity"])
-        closed = [r for r in closed if r["exited_at"] > reset["reset_at"]]
-    else:
-        eq = peak = float(starting_balance)
-    for r in closed:
-        eq += float(r.get("pnl") or 0.0)
-        peak = max(peak, eq)
-    dd = (peak - eq) / peak if peak > 0 else 0.0
-    return {"equity": round(eq, 2), "peak": round(peak, 2), "drawdown": dd}
+    *_, (_, eq, peak) = _fold(rows, starting_balance, reset)
+    return {"equity": round(eq, 2), "peak": round(peak, 2), "drawdown": _fall(eq, peak)}
+
+
+def failed_since(rows: list[dict], starting_balance: float, limit: float, reset: dict | None = None) -> str | None:
+    """The exit that began the time rule 1 has now stood failed without a break; None while it passes."""
+    since = None
+    for at, eq, peak in _fold(rows, starting_balance, reset):
+        since = (since or at) if _fall(eq, peak) >= limit else None
+    return since
+
+
+def lifts_itself_on(since: str) -> date:
+    """The New York day a halt that began with the exit at `since` is lifted by the system: L0_PORTFOLIO_HALT_M4_DRAWDOWN_DAYS sessions
+    have then passed without a purchase, the day of the exit the first of them."""
+    from backend.market_calendar import NY, session_after
+    return session_after(datetime.fromisoformat(since).astimezone(NY).date(), L0_PORTFOLIO_HALT_M4_DRAWDOWN_DAYS)
 
 
 def l0_portfolio_loss_cap_max(equity: float) -> float:
     return float(equity) * L0_PORTFOLIO_LOSS_CAP_MAX
 
 
+def floor_at(floor: list, n: int) -> float:
+    """What the mean of `n` trades may not lie under: the straight line between the two numbers of trades it was read at; the first row's
+    before them and the last row's after."""
+    if n <= floor[0][0]:
+        return floor[0][1]
+    for (a, x), (b, y) in pairwise(floor):
+        if n <= b:
+            return x + (y - x) * (n - a) / (b - a)
+    return floor[-1][1]
+
+
 def expectancy(rows: list[dict], book: Book = LIVE) -> dict:
-    """Trades closed after the book's frozen reference (live: in-session only), their mean return on notional,
-    and the bound."""
-    ref = book.expectancy_ref
-    after = [r for r in _closed(rows) if (not book.in_session_only or r.get("signal_class") == "in_session")
-             and r["exited_at"] > ref["frozen_after_exit"] and r.get("notional")]
-    x = [float(r["pnl"] or 0.0) / float(r["notional"]) for r in after]
-    bound = ref["mean"] - 1.645 * ref["sd"] / math.sqrt(ref["n"])
+    """The trades closed since the book's count began (live: in-session only), the newest of them up to as many as the floor was read on:
+    their mean return on notional, and the floor at that number."""
+    counted = [r for r in _closed(rows) if (not book.in_session_only or r.get("signal_class") == "in_session")
+               and str(r.get(book.counts) or "") > book.since and r.get("notional")]
+    x = [float(r["pnl"] or 0.0) / float(r["notional"]) for r in counted][-book.expectancy_floor[-1][0]:]
+    bound = floor_at(book.expectancy_floor, len(x))
     mean = sum(x) / len(x) if x else None
     n_min = L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT
-    return {"n": len(x), "needed": n_min, "mean": mean, "lower_bound": bound,
+    return {"n": len(counted), "needed": n_min, "mean": mean, "lower_bound": bound,
             "breached": len(x) >= n_min and mean is not None and mean < bound}
 
 
@@ -156,9 +197,30 @@ def rule_verdicts(v: dict) -> dict[str, str]:
     }
 
 
+def lift_if_due(book: str, today: date | None = None) -> dict | None:
+    """A halt by rule 1 that nobody has lifted is lifted when its time is out, as the button does it: one m4_resets row, whose reason says
+    that no person did it. Each book's runner calls it before it reads the rules. Returns the row, None when nothing was due. When it
+    cannot be told (no calendar, no book's file) the halt stands and the log says so."""
+    from backend.code_identity import serving
+    from backend.db import insert_m4_reset
+    from backend.market_calendar import NY
+    try:
+        now = rule1_now(book)
+    except Exception as e:  # noqa: BLE001 — a halt that stands is safe, a gate that falls here is not
+        logger.error(f"M4 ({book}): whether a halt is to be lifted could not be told, so it stands — {type(e).__name__}: {e}")
+        return None
+    if not now["failed"] or (today or datetime.now(NY).date()) < date.fromisoformat(now["lifts_itself_on"]):
+        return None
+    dd, ident = now["drawdown"], serving()
+    rec = insert_m4_reset(book, now["rule"], dd["equity"], dd["peak"], dd["drawdown"], LIFTED_ITSELF, ident["commit"] or "unknown", bool(ident["dirty"]))
+    logger.warning(f"M4 ({book}): the halt that began {now['failed_since']} is lifted by itself; rule 1 restarts at equity ${dd['equity']:,.2f} "
+                   f"(peak was ${dd['peak']:,.2f}, drawdown {dd['drawdown']:.2%})")
+    return rec
+
+
 def rule1_now(book: str) -> dict:
-    """Rule 1 for `book` as the gate would read it now, with its newest reset, and the 20 % guard's room. No broker
-    call: rule 1 reads realised rows and the starting balance only. Read by the M4 reset routes (R174 a)."""
+    """Rule 1 for `book` as the gate would read it now, with its newest reset, when a halt lifts itself, and the 20 % guard's room. No
+    broker call: rule 1 reads realised rows and the starting balance only. Read by the M4 reset routes (R174 a) and lift_if_due."""
     from backend.db import demo_m4_rows, latest_m4_reset, live_sample_rows
     if book == "live":
         from backend.live_config import get_live_config
@@ -179,7 +241,9 @@ def rule1_now(book: str) -> dict:
     guard_max = float(cfg["l0_portfolio_drawdown_guard_max"])
     guard_dd = (base - dd["equity"]) / base if base > 0 else 0.0
     limit = BOOKS[book].drawdown_max
+    since = failed_since(rows, start, limit, reset)
     return {"book": book, "rule": HALT_DRAWDOWN, "drawdown": dd, "max": limit,
-            "failed": dd["drawdown"] >= limit, "reset": reset,
+            "failed": dd["drawdown"] >= limit, "reset": reset, "failed_since": since,
+            "lifts_itself_on": lifts_itself_on(since).isoformat() if since else None,
             "guard": {"max": guard_max, "drawdown": round(guard_dd, 4), "room": round(guard_max - guard_dd, 4),
                       "basis": "realised equity against the starting balance (the gate reads the wallet balance)"}}

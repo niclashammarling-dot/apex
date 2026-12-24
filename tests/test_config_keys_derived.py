@@ -131,20 +131,21 @@ def test_every_rule_key_has_its_constant_shared_or_by_book_and_both_files_give_i
 
 def test_the_l0_rules_without_a_config_key_name_their_constants_by_rule_and_book():
     # Since 2026-11-21 both books run M4 (R067 a): the cap's share and the count transfer, so one shared constant each;
-    # the frozen expectancy reference is each book's own (R127 a), and so is the drawdown's limit (R225 a, 2026-12-23).
+    # the expectancy's floor is each book's own (R127 a, R239 b), and so is the drawdown's limit (R225 a, 2026-12-23); the sessions
+    # a halt stands before it lifts itself are the same in both (2026-12-24).
     from backend import config
     from backend.gate import l0_portfolio
     from backend.gate.lock_codes import constant_name
     names = {constant_name(0, "loss_cap", "max"): 0.05,
-             constant_name(0, "halt_m4_expectancy", "count"): 40}
-    assert names == {"L0_PORTFOLIO_LOSS_CAP_MAX": 0.05, "L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT": 40}
+             constant_name(0, "halt_m4_expectancy", "count"): 40, constant_name(0, "halt_m4_drawdown", "days"): 5}
+    assert names == {"L0_PORTFOLIO_LOSS_CAP_MAX": 0.05, "L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT": 40, "L0_PORTFOLIO_HALT_M4_DRAWDOWN_DAYS": 5}
     for n, v in names.items():
         assert getattr(config, n) == v and getattr(l0_portfolio, n) == v
         assert not hasattr(config, "LIVE_" + n) and not hasattr(config, "DEMO_" + n), n    # shared, never both
-    for book, n in (("live", 34), ("demo", 72)):
-        ref = constant_name(0, "halt_m4_expectancy", "ref", book)
-        assert getattr(config, ref)["n"] == n and getattr(l0_portfolio, ref) is getattr(config, ref)
-    assert not hasattr(config, constant_name(0, "halt_m4_expectancy", "ref"))
+    for book, b in (("live", l0_portfolio.LIVE), ("demo", l0_portfolio.DEMO)):
+        floor = constant_name(0, "halt_m4_expectancy", "floor", book)
+        assert b.expectancy_floor is getattr(config, floor) and not hasattr(config, constant_name(0, "halt_m4_expectancy", "ref", book))
+    assert not hasattr(config, constant_name(0, "halt_m4_expectancy", "floor"))
     for book, b in (("live", l0_portfolio.LIVE), ("demo", l0_portfolio.DEMO)):
         assert b.drawdown_max == getattr(config, constant_name(0, "halt_m4_drawdown", "max", book))
     assert (config.LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX, config.DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX) == (0.16, 0.16)
