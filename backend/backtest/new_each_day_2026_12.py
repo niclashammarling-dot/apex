@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from backend.backtest import archive
+from backend.backtest import archive, unread
 from backend.backtest import around_reports_2026_12 as ar
 from backend.backtest import company_price_2026_12 as cp
 from backend.backtest import direction_2026_12 as dr
@@ -335,6 +335,7 @@ def main(argv: list[str] | None = None) -> int:
     a.outdir.mkdir(parents=True, exist_ok=True)
     if a.analysts:
         import yfinance as yf
+        unread.refuse(cp.LAST, "S53's changes and results")
         fetch(a.outdir / "yahoo", asked_for(a.index, a.high), yf.Ticker, PAUSE, lambda m: print(time.strftime("%H:%M:%S"), m, flush=True))
         return 0
     archive.write(a.outdir / "new_each_day.json", read(a.outdir, a.index, a.high, a.s50, a.releases), why=WHY)
