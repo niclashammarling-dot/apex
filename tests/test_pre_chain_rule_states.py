@@ -35,7 +35,7 @@ def test_m4_verdicts_per_rule_and_expectancy_is_no_data_below_its_sample():
          "expectancy": {"n": 1, "needed": 40, "breached": False}}
     assert l0_portfolio.rule_verdicts(v) == {l0_portfolio.HALT_DRAWDOWN: PASS, l0_portfolio.HALT_LOSS_CAP: PASS,
                                              l0_portfolio.HALT_EXPECTANCY: NO_DATA}
-    v = {"book": "live", "drawdown": {"drawdown": 0.07}, "day_loss": 600.0, "l0_portfolio_loss_cap_max": 500.0,
+    v = {"book": "live", "drawdown": {"drawdown": l0_portfolio.LIVE.drawdown_max}, "day_loss": 600.0, "l0_portfolio_loss_cap_max": 500.0,
          "expectancy": {"n": 40, "needed": 40, "breached": True}}
     states = {}
     for ident, verdict in l0_portfolio.rule_verdicts(v).items():
@@ -47,7 +47,7 @@ def test_m4_verdicts_per_rule_and_expectancy_is_no_data_below_its_sample():
 
 def test_m4_verdicts_agree_with_the_halt_evaluate_names():
     # One rule fails at a time: rule_verdicts and evaluate name the same rule.
-    for dd, loss, breached, reason in ((0.07, 0.0, False, l0_portfolio.HALT_DRAWDOWN),
+    for dd, loss, breached, reason in ((l0_portfolio.LIVE.drawdown_max, 0.0, False, l0_portfolio.HALT_DRAWDOWN),
                                        (0.0, 600.0, False, l0_portfolio.HALT_LOSS_CAP),
                                        (0.0, 0.0, True, l0_portfolio.HALT_EXPECTANCY)):
         v = {"book": "live", "drawdown": {"drawdown": dd}, "day_loss": loss, "l0_portfolio_loss_cap_max": 500.0,
