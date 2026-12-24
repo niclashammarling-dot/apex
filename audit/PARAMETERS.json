@@ -4852,6 +4852,20 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s48-what-a-day-held-gives-where-it-comes-from-and-the-money-that-lies-still-preregistration.md: points the worst window's fall may grow. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/stops_2026_12.py::LIVES_MEAN": {
+      "value": 0.0185,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: live's frozen reference, L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/stops_2026_12.py::LIVES_BOUND": {
+      "value": 0.0074,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: and the bound it gives. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }

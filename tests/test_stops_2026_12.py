@@ -46,8 +46,9 @@ def test_a_lucky_reference_halts_a_form_that_works_and_the_tests_own_bound_does_
     assert b["a trade"] == pytest.approx(0.005, abs=0.001) and b["runs"] > 1000
     assert fine[st.AS_IT_IS]["40"] <= fine[st.AS_IT_IS]["80"] <= fine[st.AS_IT_IS]["120"] and fine[st.THREE_TIMES]["40"] == pytest.approx(0.05, abs=0.01)
     assert worse[st.BY_TESTS]["120"] > 2 * fine[st.BY_TESTS]["120"] and fine[st.THREE_TIMES]["120"] <= fine[st.BY_TESTS]["120"]
-    assert set(fine) == {st.AS_IT_IS, st.BY_TESTS, st.THREE_TIMES, f"beside: {st.BY_TESTS}, the bound made of the other windows"}
-    assert 0 <= b["beside: eleven trades in a row that earn 3.3 % each"] < 0.2
+    assert set(fine) == {st.AS_IT_IS, st.BY_TESTS, st.THREE_TIMES, f"beside: {st.BY_TESTS}, the bound made of the other windows", "beside: with the bound live has"}
+    assert 0 <= b["beside: eleven trades in a row that earn 3.3 % each"] < 0.2 and b["beside: 34 in a row that earn live's reference, 1.85 %"] < 0.1
+    assert fine["beside: with the bound live has"]["40"] > 0.5                                         # a bound over what the form earns halts it more often than not
     assert st.answer_b({"halted": {"the form as it is": {st.AS_IT_IS: {"120": 0.21}}}}).startswith("another") and st.answer_b({"halted": {"the form as it is": {st.AS_IT_IS: {"120": 0.2}}}}).startswith("it stays")
 
 
