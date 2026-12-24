@@ -6196,6 +6196,156 @@
       "tier": "ops",
       "from": "data/live_config.json:l0_portfolio_drawdown_guard_max",
       "source": "The key's constant by the naming scheme (tests/test_config_keys_derived.py); no code reads it, each book runs its file's value (R242 c, 2026-12-24)."
+    },
+    "backend/backtest/releases_2026_12.py::A_SECOND": {
+      "value": 7,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: questions to the SEC, whose own bound is ten. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/releases_2026_12.py::THREADS": {
+      "value": 4,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: processes the companies are shared on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/releases_2026_12.py::MOST": {
+      "value": 8000000,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: characters of a filing that are looked through for the release. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/releases_2026_12.py::SHORTEST": {
+      "value": 200,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: words a release has at least. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/releases_2026_12.py::NEAR": {
+      "value": 8,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: words at most between a verb of guidance and its noun. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/releases_2026_12.py::A_YEAR": {
+      "value": [
+        300,
+        430
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: days back the release of the same quarter was told. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/releases_2026_12.py::FOUR": {
+      "value": 4,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: releases before it that a tone is held against. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/releases_2026_12.py::TRIES": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: times a question that falls is asked. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::KEPT": {
+      "value": 30,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: days an analyst's change is counted. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::FRESH": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: sessions a report is. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::AT_LEAST": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: targets changed before a share of them is told. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::MONTH": {
+      "value": 21,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: sessions the share's own move is taken over. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::TOLD": {
+      "value": 365,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: days since the last change of any kind that a name's analysts are known. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::WILD": {
+      "value": 3.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: a target moved to more than so many times what it was, or less than one part in it, is a split and not a view. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::PAUSE": {
+      "value": 0.8,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: seconds between two questions to Yahoo. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::REPORTS_BACK": {
+      "value": 100,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: reports of a company asked for. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::IN_A_ROW": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: names that may fall before the run stops. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::ENOUGH": {
+      "value": 0.95,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: of the names have to be stored before they are read. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::SURE": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: odds of 100. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::SAME_WAY": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: the years before. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/new_each_day_2026_12.py::WITHOUT_PRICE": {
+      "value": 80,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: with price's own looks taken out. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }

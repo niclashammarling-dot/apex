@@ -43,7 +43,8 @@ def scan(root: Path) -> dict[str, bool]:
 
 
 # Writes JSON that is no result: the book's own list, which the backend and the config guards read as it stands.
-NOT_A_RESULT = {"scripts/ask_l6_again.py": "the model's answers a line at a time, the material its own --compare reads",
+NOT_A_RESULT = {"backend/backtest/releases_2026_12.py": "the companies' own releases as they are fetched; what is read from them goes through the writer (new_each_day_2026_12)",
+                "scripts/ask_l6_again.py": "the model's answers a line at a time, the material its own --compare reads",
                 "scripts/demo_apply.py": "data/config_book_differences.json, what demo differs on and is about to get",
                 "scripts/index_names.py": "data/index_names.json, the index's members outside the roster, which a widened book may buy",
                 "backend/backtest/market_fear_2026_12.py": "the exchange's own sessions as they are fetched, a line a session; what is read from them goes through the writer (falls_2026_12, option_forms_2026_12)"}
