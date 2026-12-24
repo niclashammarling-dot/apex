@@ -49,6 +49,34 @@ def longer(e: pd.DataFrame, v: np.ndarray, j: np.ndarray, h: int) -> tuple[np.nd
     return pnl, hold, held
 
 
+def a_day_more(pnl: np.ndarray, was: np.ndarray, hold: np.ndarray, lasted: np.ndarray, held: np.ndarray) -> pd.DataFrame:
+    """What the sessions past a trade's own exit earned, and how many they were."""
+    return pd.DataFrame({"earned": (pnl - was)[held], "sessions": (hold - lasted)[held]})
+
+
+def beside_the_others(after: pd.DataFrame, others: pd.DataFrame) -> dict:
+    """What a session past the exit earns after a report and without one, whole months drawn; `month` in both."""
+    codes = np.unique(np.r_[after["month"], others["month"]], return_inverse=True)[1]
+    W, n = wh.month_draws(codes)[1], len(after)
+    k = W.shape[1]
+
+    def rate(d: pd.DataFrame, c: np.ndarray, w: np.ndarray) -> np.ndarray:
+        return (w @ np.bincount(c, d["earned"], k)) / np.maximum(w @ np.bincount(c, d["sessions"], k), 1)
+    one = np.ones((1, k))
+    drawn = rate(after, codes[:n], W) - rate(others, codes[n:], W)
+    return {"after a report": float(rate(after, codes[:n], one)[0]), "without one": float(rate(others, codes[n:], one)[0]), "trades without one": len(others),
+            "odds of 100 the report's is more": round(100 * float((drawn > 0).mean())), "ci95": [float(v) for v in np.percentile(drawn, [2.5, 97.5])]}
+
+
+def without_a_report(d: pd.DataFrame, v: np.ndarray, col: dict[str, int], more: int) -> pd.DataFrame:
+    """The trades with no report from the purchase to `more` sessions past their own exit, held those sessions longer the same way."""
+    end = d["k"] + d["hold"]
+    e = d[(d["reason"] != "END") & (d["next"].isna() | (d["next"] > end + more)) & d["ticker"].isin(col)].reset_index(drop=True)
+    e = e.assign(next=(e["k"] + e["hold"]).astype(float))
+    pnl, hold, held = longer(e, v, e["ticker"].map(col).to_numpy(int), more)
+    return a_day_more(pnl, e["pnl"].to_numpy(float), hold, e["hold"].to_numpy(int), held).assign(month=e["date"].str[:7].to_numpy()[held])
+
+
 def of_list(d: pd.DataFrame, close: pd.DataFrame, days: list[str]) -> dict:
     c = close.reindex(days).ffill()
     col = {t: n for n, t in enumerate(c.columns)}
@@ -58,8 +86,11 @@ def of_list(d: pd.DataFrame, close: pd.DataFrame, days: list[str]) -> dict:
     for h in AT_LEAST:
         pnl, hold, held = longer(e, v, j, h)
         f = pd.Series(pnl - was).groupby(e["date"]).mean()
+        after = a_day_more(pnl, was, hold, lasted, held).assign(month=e["date"].str[:7].to_numpy()[held])
+        more = max(1, round(float(after["sessions"].mean()))) if len(after) else 1
         out[f"at least {h} sessions after"] = {**en.cell(f, len(AT_LEAST)), "held longer, of all": float(held.mean()), "a trade": float(pnl.mean()), "sessions held": float(hold.mean()), "a day held": float(pnl.sum() / hold.sum()),
-                                               "of those held longer, more a trade": float((pnl - was)[held].mean()) if held.any() else None, "worst twentieth": od.tail(pnl)["worst twentieth"]}
+                                               "of those held longer, more a trade": float((pnl - was)[held].mean()) if held.any() else None, "worst twentieth": od.tail(pnl)["worst twentieth"],
+                                               f"beside: a session past the exit, against {more} more of trades without a report": beside_the_others(after, without_a_report(d, v, col, more)) if len(after) else None}
     return out
 
 
