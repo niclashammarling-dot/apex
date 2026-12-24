@@ -59,6 +59,14 @@ def sessions_after(start: date, through: date) -> int:
         return max(0, len(pd.bdate_range(start, through)) - 1)
 
 
+def session_after(start: date, n: int) -> date:
+    """The n:th NYSE session strictly after `start` (sessions_after's other way round)."""
+    if n < 1:
+        raise ValueError(f"n must be 1 or more, not {n}")
+    ahead = [d for y in (start.year, start.year + 1) for d in _nyse_year(y) if d > start]
+    return ahead[n - 1]
+
+
 @lru_cache(maxsize=64)
 def _nyse_year(year: int) -> tuple[date, ...]:
     """Every NYSE session of `year`, in order. Raises if the calendar cannot be read."""

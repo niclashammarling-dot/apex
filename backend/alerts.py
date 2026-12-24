@@ -407,6 +407,14 @@ def alert_gate_blocked(reason: str) -> None:
     _dispatch(title, body)
 
 
+def alert_halt_lifted(book: str, row: dict) -> bool:
+    """A halt by the drawdown that nobody lifted has lifted itself (l0_portfolio.lift_if_due): the book buys again from this cycle."""
+    title = f"[APEX {book.upper()}] The halt has lifted itself"
+    body  = (f"Nobody had lifted it, so {book} buys again. The account stands at ${row['equity']:,.2f}, {row['drawdown']:.2%} under its highest "
+             f"${row['peak']:,.2f}; the count begins anew from there. Settings, M4 reset, holds the record.")
+    return _dispatch(title, body)
+
+
 def alert_gate_unknown(book: str, rows: list[dict]) -> bool:
     """A gate cycle wrote FILTERED_UNKNOWN rows: outcomes no registered rule covers (lock labels phase 2; Niclas
     2026-10-28: "om ett fel inte täcks av nuvarande regler och markörer så får vi ha en 'unknown', som direkt
@@ -451,6 +459,7 @@ ALERT_CLASSES = {
     "backend/alerts.py:alert_cycle_watch_unreadable":  "ledger",   # gate freshness unknown (6b, 2026-12-07)
     "backend/alerts.py:alert_gate_cycle_raised":       "event",    # first raise per book and day; CHECK 105 is the ledger item
     "backend/alerts.py:alert_gate_blocked":            "ledger",
+    "backend/alerts.py:alert_halt_lifted":             "event",    # the rule did what it was asked to (Niclas 2026-12-24)
     "backend/alerts.py:alert_gate_unknown":            "ledger",   # FILTERED_UNKNOWN: no rule covers the outcome
     "backend/live_trades_tracker.py:_protection_first_cycle": "ledger",   # a live position without its stop
     "audit/publish_state.py:check_watcher_ran":        "ledger",   # the session heartbeat watcher did not run

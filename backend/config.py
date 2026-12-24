@@ -150,10 +150,8 @@ LIVE_MAX_POSITION_SIZE           = float(os.getenv("LIVE_MAX_POSITION_SIZE", "0.
 # Drawdown on realised equity: Niclas 2026-10-24 "6 %" ("i överkant men det är värdefullt att veta", live's to 2026-12-27),
 # "m4: realiserat". Daily loss cap as a share of current equity: ruled as a share ("5% av aktuellt
 # kapital kan skala upp och ner"), level 4 % or 6 % open until the 2026-11-21 review; 5 % is the
-# interim, equal to the $500 fixed cap it replaces at the $10,000 starting balance. Expectancy: after
-# 40 in-session trades (Niclas "sätt den på 40"), below the frozen in-session reference's one-sided
-# 95 % lower bound; reference = the 34 in-session trades closed by 2026-10-23 13:58 UTC, return on
-# notional mean 1.85 %, sd 3.95 % (measured 2026-10-24 from db.live_sample_rows).
+# interim, equal to the $500 fixed cap it replaces at the $10,000 starting balance. No day in 26 years has cost
+# live's form or demo's 5 % (worst -3.8 and -4.5 %, S41's books, vault 2026-12-24 M4 § Result A): it guards against a fault.
 # The loss cap is this share of equity in both books (demo since 2026-11-21, R067 a). l0_portfolio_loss_cap_max is
 # no config key: it is L0's dollar product, put on each runner's cfg every cycle for L6 REVIEW's risk_limits.
 # One per book since 2026-12-23, both 0.16 from 2026-12-28. Demo's: its first session without the regime layer (R225 a with
@@ -163,19 +161,29 @@ LIVE_MAX_POSITION_SIZE           = float(os.getenv("LIVE_MAX_POSITION_SIZE", "0.
 # question: it is set with G7's thresholds (audit/QUESTIONS.md).
 LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX = 0.16
 DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX = 0.16
+# Sessions a halt by the drawdown stands before the system lifts it, if nobody has (both books; Niclas 2026-12-24: "Kan vi ställa in
+# så den öppnar sig efter max 5 dagar då"). Lifted after five sessions a halt at 16 % costs -0.05 % a year on our own list and +0.04 on
+# the index against never halted (S41); waiting for SPY to stand over its average costs 0.2.
+L0_PORTFOLIO_HALT_M4_DRAWDOWN_DAYS = 5
 L0_PORTFOLIO_LOSS_CAP_MAX             = 0.05
+# Expectancy (R239 b, Niclas 2026-12-24: "239: b"): from the fortieth trade on (Niclas 2026-10-24: "sätt den på 40") the mean return on
+# notional may not lie under what one run in twenty of the book's own form falls under at that number of trades: [trades, per trade], read
+# in 26 years of the form (backend/backtest/stops_2026_12.py at 57bef60, vault 2026-12-24 M4 § Result B and Part C). Past the last row the
+# newest so many trades are read. Until 2026-12-27 the bound was the one-sided 95 % of a frozen sample, live's 34 trades at 1.85 %: 0.74 %
+# a trade, over the 0.58 the form earns, so it halted 75 of 100 runs that work within 120 trades and 98 that have lost a point a trade;
+# this one halts 16 and 51. Live counts its in-session trades closed since 2026-10-23, as before.
 L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT = 40
-LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF   = {"mean": 0.0185, "sd": 0.0395, "n": 34,
-                                              "frozen_after_exit": "2026-10-23T13:58:48.412222+00:00"}
+LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_FLOOR = [[40, -0.0184], [50, -0.0137], [60, -0.0111], [70, -0.0103], [80, -0.0085], [90, -0.0084], [100, -0.0072], [110, -0.0069], [120, -0.0065]]
+LIVE_L0_PORTFOLIO_EXPECTANCY_SINCE_EXIT = "2026-10-23T13:58:48.412222+00:00"
 # The demo book runs the same three rules (R067 a, 2026-11-14: "Demo finns för att spegla live"; built 2026-11-21).
-# The drawdown share, the loss-cap share and the count are the shared constants above (one source: they transfer).
-# Demo's own window and frozen reference (R127 a, Niclas 2026-11-21): demo trades entered since live's 2026-07-07
-# reset, for the drawdown and the reference alike ("olika fönster för drawdown och förväntan i samma spärr blandar
-# två system"); reference = the 72 such trades closed by 2026-11-20 20:36 UTC, return on amount mean 0.71 %, sd
-# 6.05 % (measured 2026-11-21 from the trades table). Demo has no signal_class: every closed demo trade counts.
+# The loss-cap share and the count are the shared constants above (one source: they transfer). Demo's drawdown is read over the trades
+# entered since live's 2026-07-07 reset (R127 a, Niclas 2026-11-21).
 DEMO_L0_PORTFOLIO_M4_SINCE                 = "2026-07-07"
-DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF   = {"mean": 0.0071, "sd": 0.0605, "n": 72,
-                                              "frozen_after_exit": "2026-11-20T20:36:00.645500+00:00"}
+# Its expectancy has its own form's floor and counts the trades bought from the form's first day (R239 b): the 15 closed since 2026-11-20
+# at -2.00 % were another book's, with the regime layer. Its trades are bought and sold more at the same time than live's, so the floor
+# lies lower. Demo has no signal_class: every closed trade counts.
+DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_FLOOR = [[40, -0.0280], [50, -0.0246], [60, -0.0224], [70, -0.0185], [80, -0.0166], [90, -0.0150], [100, -0.0132], [110, -0.0126], [120, -0.0117]]
+DEMO_L0_PORTFOLIO_EXPECTANCY_SINCE_ENTRY = "2026-12-28"
 LIVE_TAKE_PROFIT_PCT     = float(os.getenv("LIVE_TAKE_PROFIT_PCT", "0.12"))
 LIVE_STOP_LOSS_PCT       = float(os.getenv("LIVE_STOP_LOSS_PCT", "0.04"))
 # A daily-loss-cap trip where broker-reported day P&L and APEX's own

@@ -23,7 +23,7 @@ GATE_TABLE = {"demo": "demo_gate_history", "live": "live_gate_history"}
 WORDS = {
     (0, "halt_m4_drawdown"): "the book is halted: it has fallen too far from its peak",
     (0, "loss_cap"): "the book is halted: today's loss reached its cap",
-    (0, "halt_m4_expectancy"): "the book is halted: its trades earn less than the reference",
+    (0, "halt_m4_expectancy"): "the book is halted: its trades earn less than its form does in nineteen of twenty",
     (0, "drawdown_guard"): "the account is too far under its start",
     (1, "blocklist"): "on the blocklist",
     (1, "position_open"): "already held",

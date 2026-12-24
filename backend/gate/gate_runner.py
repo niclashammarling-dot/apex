@@ -178,6 +178,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     # L6 REVIEW's risk_limits read the effective dollar cap through cfg. A demo halt mails no one: the Friday bundle
     # names a week in which demo stood halted (Niclas 2026-11-21: "Ett stoppat demo slutar ge jämförelsedata").
     from backend.gate import l0_portfolio
+    l0_portfolio.lift_if_due("demo")            # a halt nobody has lifted in its five sessions; the row and the log say so, nobody is mailed
     l0 = l0_portfolio.evaluate_demo(cfg["starting_balance"])
     cfg["l0_portfolio_loss_cap_max"] = l0["l0_portfolio_loss_cap_max"]
     if l0["reason"]:

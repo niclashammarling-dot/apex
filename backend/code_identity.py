@@ -11,6 +11,7 @@ runtime-edited tracked config (live_config.json, demo_config.json), which would
 make every Settings save read as dirty code.
 """
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parent.parent
@@ -28,6 +29,13 @@ def read_code_identity(repo: Path = _REPO) -> dict:
         return {"commit": sha, "dirty": bool(changed), "dirty_files": len(changed)}
     except Exception:
         return {"commit": None, "dirty": None, "dirty_files": None}
+
+
+@lru_cache(maxsize=1)
+def serving() -> dict:
+    """What this process loaded: read once, the first time anybody asks, which is backend.main at its import. For code that writes a record
+    outside a request (a halt that lifts itself) and cannot import backend.main."""
+    return read_code_identity()
 
 
 def identity_line(ident: dict) -> str:
