@@ -4901,6 +4901,75 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: and on our own list. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/all_known_2026_12.py::TICKERS": {
+      "value": 40,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s50-all-that-is-known-together-over-a-quarter-on-years-nobody-has-looked-at-preregistration.md: asked for at a time. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/all_known_2026_12.py::QUARTER": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s50-all-that-is-known-together-over-a-quarter-on-years-nobody-has-looked-at-preregistration.md: sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/all_known_2026_12.py::FRESH": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s50-all-that-is-known-together-over-a-quarter-on-years-nobody-has-looked-at-preregistration.md: sessions the market's answer to a report is kept. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/all_known_2026_12.py::AT_LEAST": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s50-all-that-is-known-together-over-a-quarter-on-years-nobody-has-looked-at-preregistration.md: of the nine. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/all_known_2026_12.py::ENOUGH": {
+      "value": 0.005,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s50-all-that-is-known-together-over-a-quarter-on-years-nobody-has-looked-at-preregistration.md: a quarter. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/all_known_2026_12.py::SURE": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s50-all-that-is-known-together-over-a-quarter-on-years-nobody-has-looked-at-preregistration.md: odds of 100. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/all_known_2026_12.py::NEAR_BACK": {
+      "value": [
+        126,
+        21
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s50-all-that-is-known-together-over-a-quarter-on-years-nobody-has-looked-at-preregistration.md: sessions back, from and to: two to six months. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/all_known_2026_12.py::FAR_BACK": {
+      "value": [
+        252,
+        126
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s50-all-that-is-known-together-over-a-quarter-on-years-nobody-has-looked-at-preregistration.md: seven to twelve. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/all_known_2026_12.py::PERHAPS": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s50-all-that-is-known-together-over-a-quarter-on-years-nobody-has-looked-at-preregistration.md: over this the unread quarter is asked too. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
