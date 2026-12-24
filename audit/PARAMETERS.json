@@ -4368,6 +4368,44 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md § Result of part 3: the target they had; another is refused unless told why. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/quarter_2026_12.py::QUARTER": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s46-what-pays-over-a-quarter-on-names-nobody-picked-preregistration.md: sessions held. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quarter_2026_12.py::BESIDE": {
+      "value": [
+        21,
+        126
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s46-what-pays-over-a-quarter-on-names-nobody-picked-preregistration.md: sessions the whole is read over too. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quarter_2026_12.py::FRESH": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s46-what-pays-over-a-quarter-on-names-nobody-picked-preregistration.md: sessions the market's answer to a report is kept. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quarter_2026_12.py::AT_LEAST": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s46-what-pays-over-a-quarter-on-names-nobody-picked-preregistration.md: of the five looks. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/quarter_2026_12.py::LOOKS": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s46-what-pays-over-a-quarter-on-names-nobody-picked-preregistration.md: the looks by themselves. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
