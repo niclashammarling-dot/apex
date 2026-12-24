@@ -1,0 +1,73 @@
+"""S45 part 2 (backend/backtest/past_reports_2026_12.py; vault 2026-12-24-apex-s45-… § Part 2): a trade held past its own exit after a report."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from backend.backtest import past_reports_2026_12 as pr
+
+DAYS = [d.date().isoformat() for d in pd.bdate_range("2017-01-04", periods=400)]
+
+
+def _trade(**kw):
+    return {"ticker": "A", "date": DAYS[10], "k": 10, "hold": 5, "next": 13.0, "pnl": 0.06, "reason": "TP", "early": 0.02, **kw}
+
+
+def test_a_trade_is_held_to_so_many_sessions_after_the_answer_unless_it_falls_through_the_stop():
+    close = np.full((60, 1), 100.0)
+    close[15:, 0] = 107.0
+    close[18, 0] = 110.0
+    e = pd.DataFrame([_trade(), _trade(reason="SL", pnl=-0.08), _trade(hold=20, reason="TIME", pnl=0.03), _trade(next=57.0, hold=48)])
+    pnl, hold, held = pr.longer(e, close, np.zeros(4, int), 5)
+    assert held.tolist() == [True, False, False, False] and pnl.tolist() == pytest.approx([0.10, -0.08, 0.03, 0.06]) and hold.tolist() == [8, 5, 20, 48]
+    close[16, 0] = 91.9                                                                                # the stop loss is still in force
+    assert pr.longer(e, close, np.zeros(4, int), 5)[0][0] == pytest.approx(-0.081) and pr.longer(e, close, np.zeros(4, int), 5)[1][0] == 6
+    close[15:, 0] = np.nan
+    assert pr.longer(e, close, np.zeros(4, int), 5)[2].tolist() == [False] * 4                       # no price: as it went
+
+
+def _world(drift):
+    """Names that rise `drift` a session for twenty sessions after each report, whose trades end the day after the answer."""
+    rows, moves = [], rng_moves(3)
+    for n in range(40):
+        for r in range(20 + n % 5, 360, 60):
+            moves.iloc[r + 1:r + 21, n] += drift
+            for k in (r - 3, r - 2, r - 1):
+                rows.append({"ticker": f"N{n:02d}", "date": DAYS[k], "k": k, "hold": r + 1 - k, "next": float(r), "pnl": 0.0, "reason": "TP", "early": 0.0})
+    close = 100 * (1 + moves).cumprod()
+    e = pd.DataFrame(rows)
+    e["pnl"] = [close.iloc[k + h][t] / close.iloc[k][t] - 1 for k, h, t in zip(e["k"], e["hold"], e["ticker"])]
+    return e, close
+
+
+def rng_moves(seed):
+    return pd.DataFrame(np.random.default_rng(seed).normal(0, 0.005, (400, 40)), index=DAYS, columns=[f"N{n:02d}" for n in range(40)])
+
+
+def test_a_planted_rise_after_reports_is_found_and_nothing_is_not():
+    up = pr.of_list(*_world(0.003), DAYS)
+    ten = up["at least 10 sessions after"]
+    assert ten["mean"] == pytest.approx(0.027, abs=0.01) and ten["odds of 100"] == 100 and ten["held longer, of all"] == 1.0 and ten["sessions held"] > up["as they went"]["sessions held"]
+    assert pr.answer(up, up) == "the exits are held back [5, 10, 20] sessions after a report, in a book of its own"
+    none = pr.of_list(*_world(-0.001), DAYS)
+    assert pr.answer(none, up).startswith("the trade's own exit decides") and pr.answer(up, none).startswith("the trade's own exit decides")
+
+
+def test_both_lists_are_read_and_written(tmp_path, monkeypatch):
+    e, close = _world(0.0)
+    long = close.stack().rename("Close").reset_index().set_axis(["date", "ticker", "Close"], axis=1)
+    long.to_parquet(tmp_path / "bars.parquet", index=False)
+    for w in pr.wh.RUNS:
+        close.pct_change().to_parquet(tmp_path / f"moves_{w}.parquet")
+    monkeypatch.setattr(pr.ar, "sessions", lambda: DAYS)
+    monkeypatch.setattr(pr.ht, "spy_closes", lambda o: pd.Series(1.0, index=DAYS))
+    monkeypatch.setattr(pr.ar, "events_of", lambda f, d: {})
+    monkeypatch.setattr(pr.ar, "ours_of", lambda f, d: {})
+    monkeypatch.setattr(pr.ar, "around", lambda t, ev, d: t)
+    monkeypatch.setattr(pr.ar, "with_reactions", lambda t, c, s, d: t)
+    monkeypatch.setattr(pr.ia, "table", lambda *a: (e, {}))
+    monkeypatch.setattr(pr.dr, "table", lambda *a: (e, {}))
+    got = {}
+    monkeypatch.setattr(pr.archive, "write", lambda path, r, why: got.update({path.name: (r, why)}))
+    assert pr.main([str(tmp_path), *(x for k in ("ours", "index", "reports", "filings") for x in (f"--{k}", str(tmp_path)))]) == 0
+    r, why = got["past_reports.json"]
+    assert why == pr.WHY and r[pr.OURS]["trades"] == r[pr.INDEX]["trades"] == len(e)

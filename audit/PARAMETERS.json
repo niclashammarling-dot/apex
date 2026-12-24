@@ -4663,6 +4663,195 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: its form from 2026-12-26: target, stop, lock, sessions. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/sign_dial_2026_12.py::PARTS_ON": {
+      "value": [
+        0.3333333,
+        0.5,
+        0.6666666
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s47-the-signs-as-a-dial-chosen-on-some-falls-and-asked-on-others-preregistration.md: of the signs known that day. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/sign_dial_2026_12.py::IN_A_ROW": {
+      "value": [
+        1,
+        3,
+        5
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s47-the-signs-as-a-dial-chosen-on-some-falls-and-asked-on-others-preregistration.md: sessions it is on before the money goes out. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/sign_dial_2026_12.py::OFF_FOR": {
+      "value": [
+        1,
+        5,
+        10
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s47-the-signs-as-a-dial-chosen-on-some-falls-and-asked-on-others-preregistration.md: and off before it comes back. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/sign_dial_2026_12.py::LEFT_IN": {
+      "value": [
+        0.0,
+        0.5
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s47-the-signs-as-a-dial-chosen-on-some-falls-and-asked-on-others-preregistration.md: of the book. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/sign_dial_2026_12.py::COST": {
+      "value": 0.001,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s47-the-signs-as-a-dial-chosen-on-some-falls-and-asked-on-others-preregistration.md: of what is moved. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/sign_dial_2026_12.py::DEAREST": {
+      "value": 0.005,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s47-the-signs-as-a-dial-chosen-on-some-falls-and-asked-on-others-preregistration.md: a year, what the careful choice may cost where it is made. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/sign_dial_2026_12.py::OFF_WORST": {
+      "value": 0.03,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s47-the-signs-as-a-dial-chosen-on-some-falls-and-asked-on-others-preregistration.md: and must take off the worst window's fall where it is asked. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/sign_dial_2026_12.py::SURE": {
+      "value": 80,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s47-the-signs-as-a-dial-chosen-on-some-falls-and-asked-on-others-preregistration.md: odds of 100. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/fund_depth_2026_12.py::AVERAGE": {
+      "value": 50,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-part-2-how-long-and-how-deep-the-sectors-fund-has-fallen-preregistration.md: closes, the market lock's own. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/fund_depth_2026_12.py::YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-part-2-how-long-and-how-deep-the-sectors-fund-has-fallen-preregistration.md: sessions the highest close is looked for in. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/fund_depth_2026_12.py::NEAR": {
+      "value": 0.05,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-part-2-how-long-and-how-deep-the-sectors-fund-has-fallen-preregistration.md: within this of its highest the fund has not fallen. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/fund_depth_2026_12.py::UNDER_FOR": {
+      "value": {
+        "1 to 5 sessions": [
+          1,
+          5
+        ],
+        "6 to 20 sessions": [
+          6,
+          20
+        ],
+        "21 to 60 sessions": [
+          21,
+          60
+        ],
+        "more than 60 sessions": [
+          61,
+          10000
+        ]
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-part-2-how-long-and-how-deep-the-sectors-fund-has-fallen-preregistration.md: sessions in a row the fund has stood under its average. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/fund_depth_2026_12.py::DEEP": {
+      "value": {
+        "5 to 10 % under its highest": [
+          0.05,
+          0.1
+        ],
+        "10 to 20 % under": [
+          0.1,
+          0.2
+        ],
+        "more than 20 % under": [
+          0.2,
+          1.0
+        ]
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-part-2-how-long-and-how-deep-the-sectors-fund-has-fallen-preregistration.md: how far under its highest close of the year. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/fund_depth_2026_12.py::LOOKS": {
+      "value": 7,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s42-part-2-how-long-and-how-deep-the-sectors-fund-has-fallen-preregistration.md: the seven looks. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/past_reports_2026_12.py::AT_LEAST": {
+      "value": [
+        5,
+        10,
+        20
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: sessions after the day the market answers. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/past_reports_2026_12.py::STOP": {
+      "value": 0.08,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: demo's stop loss. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/day_held_2026_12.py::HELD": {
+      "value": 12,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s48-what-a-day-held-gives-where-it-comes-from-and-the-money-that-lies-still-preregistration.md: sessions, the trades' own mean. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/day_held_2026_12.py::COST_SPY": {
+      "value": 0.0002,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s48-what-a-day-held-gives-where-it-comes-from-and-the-money-that-lies-still-preregistration.md: of what is moved into or out of SPY (estimated). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/day_held_2026_12.py::SURE": {
+      "value": 80,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s48-what-a-day-held-gives-where-it-comes-from-and-the-money-that-lies-still-preregistration.md: odds of 100. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/day_held_2026_12.py::DEEPER": {
+      "value": 0.02,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s48-what-a-day-held-gives-where-it-comes-from-and-the-money-that-lies-still-preregistration.md: points the worst window's fall may grow. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
