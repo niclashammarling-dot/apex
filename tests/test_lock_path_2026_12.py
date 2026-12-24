@@ -203,3 +203,25 @@ def test_read_joins_the_real_path_and_a_trade_that_never_armed(tmp_path, monkeyp
     assert cell["no lock less lock 4/1, as live model"]["mean"] == pytest.approx(0.018) and r["2000-2026, as live model"]["mean"] == pytest.approx(0.018)
     assert cell["lock 4/1, sold by the lock"]["same_day"] == 1.0
     assert cell["verdict"] == "R222's premise stands"
+
+
+def test_the_model_refuses_a_target_it_was_not_measured_on_unless_told_why():
+    """2026-12-24: 10 % by 20 sessions read +1.7 % a year at 100 of 100 by the model and nothing on real five-minute prices (M2 part 3)."""
+    P, pre = _daily_trade([(100, 100, 100, 100), (100, 105, 100, 104.8), (105, 112, 104.5, 111), (111, 112, 110, 111)])
+    from backend.backtest.excluded_sectors_2026_12 import polled_peak
+    with polled_peak() as ld, lp.sells_the_same_day():
+        assert ld._simulate(P, pre, 0, 0, CFG)["reason"] in ("TP", "TSL")
+        for other in ({"tp": 0.10}, {"tp": wh_none()}, {"pl": [0.05, 0.01]}):
+            with pytest.raises(ValueError, match="measured on a target of 6%"):
+                ld._simulate(P, pre, 0, 0, {**CFG, **other})
+        with lp.beyond_the_measured("a test"):
+            assert ld._simulate(P, pre, 0, 0, {**CFG, "tp": 0.10})["pnl"] <= 0.10
+        with pytest.raises(ValueError, match="measured on a target"):
+            ld._simulate(P, pre, 0, 0, {**CFG, "tp": 0.10})
+    with polled_peak() as ld, lp.sells_the_same_day(proved_only=True):
+        assert ld._simulate(P, pre, 0, 0, {**CFG, "tp": 0.10})["reason"]                             # only what the bar proves: nothing was measured for it
+
+
+def wh_none():
+    from backend.backtest import wider_history_2026_12 as wh
+    return wh.NONE

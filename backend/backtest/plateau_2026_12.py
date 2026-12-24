@@ -30,6 +30,7 @@ from backend.backtest import demo_start_2026_12 as ds
 from backend.backtest import direction_2026_12 as dr
 from backend.backtest import halt_2026_12 as ht
 from backend.backtest import index_as_it_was_2026_12 as ia
+from backend.backtest import lock_path_2026_12 as lp
 from backend.backtest import odds_2026_12 as od
 from backend.backtest import package_2026_12 as pk
 from backend.backtest import real_book_2026_12 as rb
@@ -116,7 +117,8 @@ def book(arm: str, draw: int) -> dict:
         cfg = {**cfg, KEYS[number]: value}
     closed = s["closed"][value if number == "the average's length" else STEPS["the average's length"][0]]
     scale = {d: value / rb.HALF if d in closed else 1.0 for d in s["days"]} if number == "size under the average" else None
-    with only_open(*opened), names, without(s["blocked"]) if number == QUIET else nullcontext():
+    outside = lp.beyond_the_measured("M2 moves the number") if number in ("target", "lock begins at") else nullcontext()
+    with only_open(*opened), names, without(s["blocked"]) if number == QUIET else nullcontext(), outside:
         return rb.one_run(s["pre"], closed, cfg, (regime, True, way), chance, draw, begin=ht.ACCOUNT, add="down", scale=scale, start=s["start"], engine={"l2_risk_overflow_step": math.inf})
 
 

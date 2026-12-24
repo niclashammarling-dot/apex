@@ -4354,6 +4354,20 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md § Part 3: of a session's 78. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/lock_path_2026_12.py::MEASURED_TRIGGER": {
+      "value": 0.04,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md § Result of part 3: where the lock began on the trades its model was measured on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/lock_path_2026_12.py::MEASURED_TARGET": {
+      "value": 0.06,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md § Result of part 3: the target they had; another is refused unless told why. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }

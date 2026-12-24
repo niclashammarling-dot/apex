@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from backend.backtest import archive
+from backend.backtest import lock_path_2026_12 as lp
 from backend.backtest import odds_2026_12 as od
 from backend.backtest import real_book_2026_12 as rb
 from backend.backtest import saturday_2026_12 as sa
@@ -38,7 +39,8 @@ PICKED = "the form picked"
 
 def _job(job: tuple[tuple[float, int], int]) -> dict:
     (target, hold), draw = job
-    return {"arm": FORMS[target, hold], "draw": draw, **sa.kept(sa.book(draw, {"take_profit_pct": target, "max_hold_days": hold}))}
+    with lp.beyond_the_measured("the grid's targets, asked on real prices in part 3"):
+        return {"arm": FORMS[target, hold], "draw": draw, **sa.kept(sa.book(draw, {"take_profit_pct": target, "max_hold_days": hold}))}
 
 
 def run_all(outdir: Path, high: Path, s30: Path, index: Path, plateau: Path, workers: int, log) -> None:

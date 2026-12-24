@@ -134,7 +134,7 @@ def run_model(outdir: Path, index: Path, log) -> None:
             P = ld.panels(pre)
         di, dj = {d: i for i, d in enumerate(P["days"])}, {t: j for j, t in enumerate(P["tickers"])}
         mine = picks[picks["date"].between(a, b)]
-        with polled_peak(), lp.sells_the_same_day():
+        with polled_peak(), lp.sells_the_same_day(), lp.beyond_the_measured("held against the real prices of the same trades"):
             for r in mine.itertuples():
                 if r.date in di and r.ticker in dj:
                     for name, (target, hold) in FORMS.items():

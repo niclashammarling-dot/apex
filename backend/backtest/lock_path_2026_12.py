@@ -50,14 +50,30 @@ SOLD_BY_CLOSE = [[0.0, 0.88], [0.25, 0.91], [0.50, 0.58], [0.75, 0.42], [1.0, 0.
 SOLD_BEFORE_TARGET = {"opened over": 0.06, "opened under": 0.23}
 SOLD_ON_THE_WAY = 0.0094
 MEASURED_TRAIL = 0.01                                                  # the trail those three were measured on
+MEASURED_TRIGGER = 0.04                                                # and where the lock began
+MEASURED_TARGET = 0.06                                                 # and the target
 PART = 200                                                             # trades a saved part holds: what a stopped fetch loses
 CALLS_A_MINUTE = 185                                                   # Alpaca's free limit is 200
 NY = ZoneInfo("America/New_York")
 
 _SHARED: dict = {}
+_BEYOND: list[str] = []                                                # why the model is asked outside what it was measured on, while it is
 
 
 # ── the entries and the daily models ──────────────────────────────────────────
+
+@contextmanager
+def beyond_the_measured(why: str):
+    """Lets `sells_the_same_day` answer for another target or another beginning than it was measured on, for this block. It is too kind to
+    a target further off: of the trades it lets reach 6 % some 76 of 100 do on real five-minute prices, of 10 % 54, of 12 % 46 (measured
+    2026-12-24 on 5,912 trades, target_path_2026_12). A lead found this way is asked on real prices before anybody hears of it: 10 % by 20
+    sessions read +1.7 % a year at 100 of 100 by the model, on names and years it was not chosen on, and nothing on real prices."""
+    _BEYOND.append(why)
+    try:
+        yield
+    finally:
+        _BEYOND.pop()
+
 
 def _polled_stop(trade: dict, trigger: float, trail: float) -> float | None:
     """The stop resting under the trade's polled peak, as a share of the entry; None before the lock has armed."""
@@ -105,6 +121,9 @@ def sells_the_same_day(proved_only: bool = False):
             return closed
         if not proved_only and trail != MEASURED_TRAIL:
             raise ValueError(f"the chances are measured on a trail of {MEASURED_TRAIL:.0%}, not {trail:.0%}")
+        if not proved_only and not _BEYOND and (abs(tp - MEASURED_TARGET) > 1e-9 or abs(trigger - MEASURED_TRIGGER) > 1e-9):
+            raise ValueError(f"the chances are measured on a target of {MEASURED_TARGET:.0%} and a lock from {MEASURED_TRIGGER:.0%}, not {tp:.0%} and {trigger:.0%}: "
+                             f"beyond_the_measured says why, and what it finds is asked on real prices (target_path_2026_12)")
         calendar, bars = kw.get("session_calendar", True), kw.get("ohlc_cache") or {}
         gone = {id(c["_trade"]) for c in closed}
         for n, c in enumerate(closed):
