@@ -4302,6 +4302,58 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s44-what-the-short-sellers-find-can-be-used-for-preregistration.md § Part 2: the worst window at most two points deeper. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/target_path_2026_12.py::TOP": {
+      "value": 15,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md § Part 3: the day's first names. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/target_path_2026_12.py::TRADES": {
+      "value": 3000,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md § Part 3: drawn from each list. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/target_path_2026_12.py::LONGEST": {
+      "value": 25,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md § Part 3: sessions a form can hold. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/target_path_2026_12.py::STOP": {
+      "value": 0.08,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md § Part 3: demo's stop. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/target_path_2026_12.py::LOCK": {
+      "value": [
+        0.04,
+        0.01
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md § Part 3: demo's lock. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/target_path_2026_12.py::PART": {
+      "value": 200,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md § Part 3: trades a stored file holds. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/target_path_2026_12.py::FEW_BARS": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-2-target-and-hold-together-chosen-where-it-is-not-asked-preregistration.md § Part 3: of a session's 78. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
