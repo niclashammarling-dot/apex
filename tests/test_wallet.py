@@ -101,9 +101,10 @@ def test_daily_realized_loss_sums_todays_losses_only():
 
 
 def test_equity_curve_starts_at_the_configured_balance_and_adds_closed_pnl():
-    for pnl, outcome, reason in [(200.0, "WIN", "TP"), (-100.0, "LOSS", "SL")]:
+    # The two closes carry times of their own: this host's clock steps back half a second at a time, and the curve is in the order of time.
+    for pnl, outcome, reason, at in [(200.0, "WIN", "TP", "2026-12-21T15:00:00+00:00"), (-100.0, "LOSS", "SL", "2026-12-21T16:00:00+00:00")]:
         tid = _open("EQ")
-        close_trade(tid, 100.0, pnl, outcome, reason, _now())
+        close_trade(tid, 100.0, pnl, outcome, reason, at)
     curve = get_equity_curve()
     start = starting_balance()
     booked = [p for p in curve if not p.get("mtm")]          # the last point is the mark-to-market one
