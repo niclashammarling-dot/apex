@@ -122,7 +122,7 @@ def test_the_wallet_books_the_add_beside_the_first_and_keeps_both_under_the_cap(
     assert got and got["amount"] == pytest.approx(0.15 * 2000 - 200.0)               # 100 dollars: the two at 15 % of the account
     states = res["rule_states"]
     assert [v for k, v in states.items() if k.endswith("POSITION_OPEN")] == [PASS] and not [k for k in states if "OVERFLOW" in k or "MAX_POSITIONS" in k]
-    rows = db.get_open_trades()
+    rows = sorted(db.get_open_trades(), key=lambda t: t["id"])                        # not by time: this host's clock steps back a second now and then
     assert [(t["price"], t["added_to"]) for t in rows] == [(100.0, None), (95.0, first)] and db.get_added_to() == {first: 1}
     assert db.get_portfolio_summary()["open_position_count"] == 1 and db.get_open_tickers() == {"NVDA"}   # places are names
     res = _gate_result("NVDA", "Technology", 95.0)
