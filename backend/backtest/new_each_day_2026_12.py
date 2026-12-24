@@ -235,13 +235,13 @@ def leads(look: np.ndarray, value: np.ndarray, sides: bool) -> float:
     return float(np.mean((v * good).sum(axis=1)[read] / k[read] - (v * bad).sum(axis=1)[read] / m[read])) if read.any() else float("nan")
 
 
-def by_lot(e: pd.DataFrame, value: str) -> dict:
+def by_lot(e: pd.DataFrame, value: str, looks: tuple[str, ...] = SEVEN) -> dict:
     """Each look's lead beside LOTS where every name got another's changes and reports: what a name is, year in and year out, goes along
     with the look, and the draws of months and quarters do not see it (found 2026-12-24: of 21 reads over a quarter on names mixed by
     lot, eight said 95 or more, or 5 or less)."""
     v = e.pivot(index="date", columns="ticker", values=value)
     rng, out = np.random.default_rng(LOTS), {}
-    for k in SEVEN:
+    for k in looks:
         x = e.pivot(index="date", columns="ticker", values=k).reindex(index=v.index, columns=v.columns).to_numpy(float)
         told = np.flatnonzero(~np.isnan(x).all(axis=0))
         found = leads(x[:, told], v.to_numpy(float)[:, told], k in SIDES)
@@ -250,7 +250,7 @@ def by_lot(e: pd.DataFrame, value: str) -> dict:
             continue
         other = np.array([leads(x[:, rng.permutation(told)], v.to_numpy(float)[:, told], k in SIDES) for _ in range(LOTS)])
         odds = 100 * float(np.mean(other < found))
-        out[k] = {"lots": LOTS, "gain": found, "odds of 100": round(odds, 1), "of the looks taken together": round(max(0.0, 100 - len(SEVEN) * (100 - odds)), 1), "a lot swings": float(np.nanstd(other))}
+        out[k] = {"lots": LOTS, "gain": found, "odds of 100": round(odds, 1), "of the looks taken together": round(max(0.0, 100 - len(looks) * (100 - odds)), 1), "a lot swings": float(np.nanstd(other))}
     return out
 
 
