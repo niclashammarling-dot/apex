@@ -1,7 +1,8 @@
 """S42 part 2 and S45 part 2 as whole books: the names of a falling sector put first, and a trade held back past a company's report.
 
     venv/bin/python -u -m backend.backtest.first_and_held_2026_12 OUTDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR --plateau PLATEAUDIR --reports REPORTS.json --filings FILINGS [--workers 3]
-    venv/bin/python -m backend.backtest.first_and_held_2026_12 OUTDIR --read                                                 # first_and_held.json
+    … --risen                                                                                                                # the fourth look alone, beside its plain form
+    venv/bin/python -m backend.backtest.first_and_held_2026_12 OUTDIR --read [--risen]                                       # first_and_held.json, risen.json
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-24-apex-s42-part-2-… § The book and 2026-12-24-apex-s45-…
 § Part 2, The book. The books are saturday_2026_12's. The reports begin in 2015, so the trades held back are read over the windows from then.
@@ -50,6 +51,8 @@ def held(h: int) -> str:
 
 
 HELD = {held(h): h for h in pr.AT_LEAST}
+PLAIN = held(pr.AT_LEAST[-1])
+RISEN = f"{PLAIN} it rose on"
 FIRST = (NEWLY, LONG, BOTH)
 WITH_REPORTS = {sa.OURS: ("OOS", "IS"), sa.INDEX: sa.WINDOWS[sa.INDEX]}
 
@@ -143,6 +146,12 @@ def held_back(events: dict[str, list[str]], h: int, days: list[str]):
         ef._check_exits_fast = plain
 
 
+def rose_on(events: dict[str, list[str]], close: pd.DataFrame) -> dict[str, list[str]]:
+    """Of each name's reports, those its own share rose on the day the market answered."""
+    up = close.ffill().pct_change(fill_method=None) > 0
+    return {t: [d for d in es if d in up.index and bool(up.at[d, t])] if t in up else [] for t, es in events.items()}
+
+
 # ── the books ─────────────────────────────────────────────────────────────────
 
 def _job(job: tuple[str, int]) -> dict:
@@ -152,6 +161,8 @@ def _job(job: tuple[str, int]) -> dict:
         way = ahead(s["first"][arm])
     elif arm in HELD:
         way = held_back(s["events"], HELD[arm], days)
+    elif arm == RISEN:
+        way = held_back(s["risen"], HELD[PLAIN], days)
     else:
         way = nullcontext()
     if arm == NEVER_MET:
@@ -163,7 +174,7 @@ def _job(job: tuple[str, int]) -> dict:
     return {"arm": arm, "draw": draw, **sa.kept(got), "sessions held": float(np.mean([h for *_, h in got["log"]]))}
 
 
-def run_all(outdir: Path, high: Path, s30: Path, index: Path, plateau: Path, reports: Path, filings: Path, workers: int, log) -> None:
+def run_all(outdir: Path, high: Path, s30: Path, index: Path, plateau: Path, reports: Path, filings: Path, workers: int, log, risen: bool = False) -> None:
     global _SHARED
     from backend.backtest.excluded_sectors_2026_12 import _map
     started, days = archive.producer(WHY), ar.sessions()
@@ -173,16 +184,23 @@ def run_all(outdir: Path, high: Path, s30: Path, index: Path, plateau: Path, rep
     every = ar.events_of(filings, days)
     events = {sa.OURS: ar.ours_of(reports, days), sa.INDEX: every | {t.replace(".", "-"): e for t, e in every.items()}}          # the index writes BRK.B, our own list BRK-B
     log("; ".join(f"{a}: {len(x)} sectors and days" for a, x in first.items()))
-    for w in sa.each_window(outdir, high, s30, index, lambda w: (outdir / f"first_and_held_{w}.json").exists()):
+    name, up = "risen" if risen else "first_and_held", {}
+    if risen:
+        bars = pd.read_parquet(index / "bars.parquet", columns=["ticker", "date", "Close"]).pivot(index="date", columns="ticker", values="Close")
+        own = ar.closes_of(dr.one_series([pd.read_parquet(high / "s30" / f"moves_{w}.parquet") for w in wh.RUNS]))
+        # the index as it was holds our own list's names too: their reports are the SEC's, their closes our own table's
+        up = {sa.OURS: rose_on(events[sa.OURS], own), sa.INDEX: rose_on(events[sa.INDEX], bars.join(own[[t for t in own if t not in bars]], how="outer"))}
+        log("; ".join(f"{k}: {sum(map(len, up[k].values()))} of {sum(map(len, events[k].values()))} reports rose" for k in up))
+    for w in sa.each_window(outdir, high, s30, index, lambda w: (outdir / f"{name}_{w}.json").exists() or risen and w not in {x for ws in WITH_REPORTS.values() for x in ws}):
         k = sa.INDEX if w.startswith(sa.ht.INDEX) else sa.OURS
-        _SHARED = {"first": first, "events": events[k]}
-        arms = (sa.TODAY, *FIRST, *(HELD if w in WITH_REPORTS[k] else ()))
+        _SHARED = {"first": first, "events": events[k], "risen": up.get(k)}
+        arms = (sa.TODAY, PLAIN, RISEN) if risen else (sa.TODAY, *FIRST, *(HELD if w in WITH_REPORTS[k] else ()))
         rows = list(_map(_job, [(a, n) for a in arms for n in sa.draws(w)] + [(NEVER_MET, 1)], workers))
         same = sa.as_m2s(rows, plateau, w)
         one, told = (next(r["returns"] for r in rows if r["arm"] == a and r["draw"] == 1) for a in (sa.TODAY, NEVER_MET))
         if one != told:
             raise RuntimeError(f"{w}: with nobody put first and nobody held back the book is not the reference")
-        (outdir / f"first_and_held_{w}.json").write_text(json.dumps({"producer": started, "books": [r for r in rows if r["arm"] != NEVER_MET]}))
+        (outdir / f"{name}_{w}.json").write_text(json.dumps({"producer": started, "books": [r for r in rows if r["arm"] != NEVER_MET]}))
         log(f"{w}: {len(rows)} books, the reference is M2's in {same} draws, the control holds")
 
 
@@ -210,6 +228,16 @@ def answer(index: dict, ours: dict) -> str:
     return "put to him" if index["after the looks"] >= SURE and ours["the same at an equal swing"] >= SEEN and max(index["deeper by"], ours["deeper by"]) <= DEEPER else "no use in a book"
 
 
+def read_risen(outdir: Path) -> dict:
+    """The fourth look: the plain form and the one after a rise, each against the reference, and the one against the other."""
+    books = {k: sa.stored_books(outdir, "risen", w) for k, w in WITH_REPORTS.items()}
+    if len({c for _, c in books.values()}) != 1:
+        raise ValueError("the two lists were run on different commits")
+    out = {k: {a: of_arm(runs, a) for a in (PLAIN, RISEN)} | {"the second less the first": od.of_books(runs, RISEN, PLAIN)} for k, (runs, _) in books.items()}
+    better = all(x[RISEN]["gain a year at an equal swing"] > x[PLAIN]["gain a year at an equal swing"] for x in out.values())
+    return {"run at commit": next(iter(books.values()))[1], "the form put to him": RISEN if better else PLAIN, **out}
+
+
 def read(outdir: Path) -> dict:
     books = {k: sa.stored_books(outdir, "first_and_held", w) for k, w in sa.WINDOWS.items()}
     commits = {c for _, c in books.values()}
@@ -227,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.add_argument(f"--{name}", type=Path)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--read", action="store_true")
+    ap.add_argument("--risen", action="store_true", help="the fourth look: held only after a rise")
     a = ap.parse_args(argv)
     if not a.read and not all(getattr(a, n) for n in needs):
         ap.error(f"a run needs {', '.join('--' + n for n in needs)}")
@@ -236,10 +265,11 @@ def main(argv: list[str] | None = None) -> int:
     def log(text: str) -> None:
         print(f"[{timedelta(seconds=round(time.time() - t0))}] {text}", flush=True)
     if a.read:
-        archive.write(a.outdir / "first_and_held.json", read(a.outdir), why=WHY)
-        log("first_and_held.json written")
+        name, got = ("risen.json", read_risen) if a.risen else ("first_and_held.json", read)
+        archive.write(a.outdir / name, got(a.outdir), why=WHY)
+        log(f"{name} written")
     else:
-        run_all(a.outdir, a.high, a.s30, a.index, a.plateau, a.reports, a.filings, a.workers, log)
+        run_all(a.outdir, a.high, a.s30, a.index, a.plateau, a.reports, a.filings, a.workers, log, a.risen)
     return 0
 
 

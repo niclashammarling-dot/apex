@@ -97,6 +97,50 @@ def test_each_window_is_run_with_its_arms_and_a_control_that_differs_stops_it(tm
         fh.run_all(*a, 1, lambda m: None)
 
 
+def test_only_the_reports_a_share_rose_on_hold_it_and_the_better_form_is_the_one_put_to_him(tmp_path, monkeypatch):
+    close = pd.DataFrame({"A": [100, 101, 102, 101, 103.0], "B": [100, 99, 98, 99, 98.0]}, index=DAYS[:5])
+    assert fh.rose_on({"A": [DAYS[2], DAYS[3]], "B": [DAYS[3], DAYS[4]], "Z": [DAYS[1]]}, close) == {"A": [DAYS[2]], "B": [DAYS[3]], "Z": []}
+    long = close.stack().rename("Close").reset_index().set_axis(["date", "ticker", "Close"], axis=1)
+    long.to_parquet(tmp_path / "bars.parquet", index=False)
+    (tmp_path / "s30").mkdir()
+    close.rename(columns={"B": "OWN"}).pct_change().to_parquet(tmp_path / "s30" / "moves_IS.parquet")
+    pd.DataFrame({"XLE": [0.0] * 5}, index=DAYS[:5]).to_parquet(tmp_path / "moves_IS.parquet")
+    (tmp_path / "runs_IS.json").write_text(json.dumps({"sector_etf": {"Energy": "XLE"}}))
+    monkeypatch.setattr(fh.wh, "RUNS", {"IS": ("2019-01-02", "2026-10-16")})
+    monkeypatch.setattr(fh.ar, "ours_of", lambda *a: {"A": [DAYS[2], DAYS[3]]})
+    monkeypatch.setattr(fh.ar, "events_of", lambda *a: {"A": [DAYS[3]], "OWN": [DAYS[3]]})
+    monkeypatch.setattr(fh.archive, "producer", lambda why: {"commit": "c"})
+    monkeypatch.setattr(fh.sa, "as_m2s", lambda rows, plateau, w: 1)
+    seen, days = [], [d.date().isoformat() for d in pd.bdate_range("2017-01-03", periods=900)]
+
+    def windows(outdir, high, s30, index, stored):
+        for w in ("OLD1", "OOS", "IS", "index_OOS", "index_IS"):
+            if not stored(w):
+                monkeypatch.setattr(fh.sa, "_SHARED", {"window": w, "order": None, "pre": {"trading_days": [date.fromisoformat(d) for d in DAYS], "ticker_sector": {}}})
+                yield w
+    monkeypatch.setattr(fh.sa, "each_window", windows)
+    gain = {"risen": 0.0004, "events": 0.0002}
+
+    def held_back(events, h, d):
+        return fh.nullcontext(seen.append(events) or gain.update(now=0.0 if not events else gain["risen"] if events == fh._SHARED["risen"] else gain["events"]))
+    monkeypatch.setattr(fh, "held_back", held_back)
+
+    def book(draw):
+        x = np.random.default_rng(draw).normal(0.0004, 0.01, 899) + gain.pop("now", 0.0)
+        return {"days": days, "returns": x.tolist(), "trades": 1, "closed_fall": 0.0, "book": pd.DataFrame({"invested": [0.5]}), "log": [(1, 2, 3, 9)]}
+    monkeypatch.setattr(fh.sa, "book", book)
+    fh.run_all(*[tmp_path] * 7, 1, lambda m: None, risen=True)
+    assert not (tmp_path / "risen_OLD1.json").exists() and {r["arm"] for r in json.loads((tmp_path / "risen_IS.json").read_text())["books"]} == {fh.sa.TODAY, fh.PLAIN, fh.RISEN}
+    assert fh._SHARED["risen"] == {"A": [], "OWN": [DAYS[3]]}                                         # our own names' closes stand beside the index's
+    r = fh.read_risen(tmp_path)
+    assert r["the form put to him"] == fh.RISEN and r[fh.sa.INDEX]["the second less the first"]["odds of 100 a year is better"] == 100
+    gain.update(risen=0.0001)
+    for f in tmp_path.glob("risen_*"):
+        f.unlink()
+    fh.run_all(*[tmp_path] * 7, 1, lambda m: None, risen=True)
+    assert fh.read_risen(tmp_path)["the form put to him"] == fh.PLAIN
+
+
 def test_an_arm_is_put_to_him_only_when_both_lists_say_so(tmp_path, monkeypatch):
     rng = np.random.default_rng(1)
     days = [d.date().isoformat() for d in pd.bdate_range("2017-01-03", periods=1200)]
