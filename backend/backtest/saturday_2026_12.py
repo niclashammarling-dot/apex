@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+from bisect import bisect_right
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
@@ -33,6 +34,7 @@ TODAY = "as on Saturday"
 OURS, INDEX = "our own list", "the index as it was"
 WINDOWS = {OURS: tuple(wh.RUNS), INDEX: tuple(f"{ht.INDEX}_{w}" for w in wd.WINDOWS)}
 SOLD = "SOLD_OUT"                            # the exit's name when a day sells everything
+FAR = 9.0                                    # a target nobody reaches
 
 _SHARED: dict = {}
 
@@ -71,9 +73,58 @@ def sold_out(days: set[str]):
         ef._check_exits_fast = plain
 
 
-def book(draw: int, keys: dict | None = None, scale: dict[str, float] | None = None, sold: set[str] | None = None) -> dict:
+@contextmanager
+def held_back(events: dict[str, list[str]], h: int, days: list[str]):
+    """engine_fast's exits with a trade that stood open at a report kept until `h` sessions after the market's answer, for this block: what
+    would have sold it in between sells it at that session's close, and the stop loss alone is in force until then. Demo's own from
+    2027-01-12 (R241 a, wallet.check_exits)."""
+    from backend.backtest import engine_fast as ef
+    plain, at = ef._check_exits_fast, {d: k for k, d in enumerate(days)}
+    answers = {t: [at[d] for d in es if d in at] for t, es in events.items()}
+
+    def until(t: dict, k: int) -> int | None:
+        e = answers.get(t["ticker"], ())
+        n = bisect_right(e, k) - 1
+        return e[n] + h if n >= 0 and e[n] > at[t["entry_date"]] and k <= e[n] + h else None
+
+    def checked(open_trades, price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw):
+        k, free, out = at[today_str], [], []
+        for t in open_trades:
+            end = until(t, k)
+            if end is None:
+                free.append(t)
+                continue
+            copy = dict(t)
+            if t.get("due"):                                                 # its own exit has come: the stop loss alone, from the day after
+                copy.update(tp=FAR, pl_trig=None, pl_trail=None)
+                hit = plain([copy], price_cache, today, today_str, FAR, sl, math.inf, None, None, None, **kw)
+            else:
+                hit = plain([copy], price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw)
+            if hit and hit[0]["record"]["exit_reason"] == "SL":
+                out.append({"_trade": t, "record": hit[0]["record"]})
+                continue
+            if hit:
+                t["due"] = hit[0]["record"]["exit_reason"]
+            elif "peak_price" in copy:
+                t["peak_price"] = copy["peak_price"]
+            now = price_cache.get((t["ticker"], today_str))
+            if k == end and t.get("due") and now:
+                pnl = now / t["entry_price"] - 1
+                out.append({"_trade": t, "record": ef.TradeRecord(ticker=t["ticker"], sector=t["sector"], entry_date=t["entry_date"], exit_date=today_str, entry_price=t["entry_price"], exit_price=round(now, 4),
+                                                                 shares=t["shares"], amount=t["amount"], pnl=round(t["amount"] * pnl, 2), pnl_pct=round(pnl, 4), outcome="WIN" if pnl >= 0 else "LOSS", exit_reason=t["due"],
+                                                                 signal_score=t["signal_score"], days_held=ef._trading_days_count(t["entry_date"], today_str, kw.get("session_calendar", True)))})
+        return out + (plain(free, price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw) if free else [])
+    ef._check_exits_fast = checked
+    try:
+        yield
+    finally:
+        ef._check_exits_fast = plain
+
+
+def book(draw: int, keys: dict | None = None, scale: dict[str, float] | None = None, sold: set[str] | None = None, reports: tuple[dict[str, list[str]], int] | None = None) -> dict:
     """The form on the list and window _SHARED holds. `keys`: values in demo's file. `scale`: a day's share of a position, 0 for no purchase.
-    `sold`: days that begin with everything held being sold."""
+    `sold`: days that begin with everything held being sold. `reports`: (each name's answering sessions, how many sessions a trade that stood
+    open at one is held after it), demo's own from 2027-01-12 (R241 a)."""
     from backend.backtest.excluded_sectors_2026_12 import only_open
     s = _SHARED
     _, regime, way, opened = ds.ARMS[ds.MONDAY]
@@ -83,7 +134,8 @@ def book(draw: int, keys: dict | None = None, scale: dict[str, float] | None = N
         _, parts, _, chance = df.ARMS[df.NEW]
         cfg = pk.values(parts, s["window"], s["demo"])
         names = pk.ordered_by(s["order"], cfg) if s["order"] is not None else nullcontext()
-    with only_open(*opened), names, sold_out(sold) if sold else nullcontext():
+    back = held_back(reports[0], reports[1], [d.isoformat() for d in s["pre"]["trading_days"]]) if reports else nullcontext()
+    with only_open(*opened), names, sold_out(sold) if sold else nullcontext(), back:
         return rb.one_run(s["pre"], s["closed"], {**cfg, **(keys or {})}, (regime, True, way), chance, draw, begin=ht.ACCOUNT, add="down", scale=scale, start=s["start"],
                           engine={"l2_risk_overflow_step": math.inf})
 

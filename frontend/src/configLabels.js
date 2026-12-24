@@ -14,7 +14,7 @@ export const CONFIG_LABELS = {
   l1_eligibility_regime_on: "Regime Layer", l1_eligibility_market_trend_size: "Size Under SPY's Average",
   sectors_opened: "Closed Sectors Opened", l1_eligibility_position_open_count: "Trades a Name",
   l3_score_threshold_on: "Score Bar", l5_positioning_leading_price: "L5's Price Checks",
-  names_added_count: "Names Added",
+  names_added_count: "Names Added", report_hold_days: "Held After a Report",
 };
 
 // Shares of the account or of a price read as percent; counts, hours, scores and names as they are.

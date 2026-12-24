@@ -32,5 +32,6 @@
   "l1_eligibility_market_trend_size": 0,
   "sectors_opened": [],
   "names_added_count": 0,
-  "live_account_since": "2026-07-07"
+  "live_account_since": "2026-07-07",
+  "report_hold_days": 0
 }

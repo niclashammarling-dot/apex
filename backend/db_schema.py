@@ -501,6 +501,25 @@ def init_db(allow_production: bool = False) -> None:
             CREATE TRIGGER IF NOT EXISTS m4_resets_no_delete BEFORE DELETE ON m4_resets
             BEGIN SELECT RAISE(ABORT, 'm4_resets is append-only'); END;
 
+            -- Companies' reports (R241 a, 2026-12-24; backend/data/company_reports.py): when the SEC received it (Yahoo's hour for a
+            -- company that files no 8-K) and the session that answers it. Demo's exits read it; asked for the names demo holds.
+            CREATE TABLE IF NOT EXISTS company_reports (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticker      TEXT NOT NULL,
+                received_at TEXT NOT NULL,       -- UTC ISO
+                answered_on TEXT NOT NULL,       -- the NYSE session, YYYY-MM-DD
+                source      TEXT NOT NULL CHECK (source IN ('sec', 'yahoo')),
+                seen_at     TEXT NOT NULL,
+                UNIQUE (ticker, received_at)
+            );
+
+            -- When each name was last asked about, and the fault if it could not be (CHECK 120).
+            CREATE TABLE IF NOT EXISTS company_report_asks (
+                ticker   TEXT PRIMARY KEY,
+                asked_at TEXT NOT NULL,
+                error    TEXT
+            );
+
             -- l5_token_usage: no writer since 2026-10-10 (no reader after CHECK 52's retirement);
             -- history kept.
             CREATE TABLE IF NOT EXISTS l5_token_usage (
@@ -588,6 +607,9 @@ def init_db(allow_production: bool = False) -> None:
         # A close the catch-up made from the 5-minute bars of a missed interval (R157 b, 2026-11-29): its own column,
         # so exit_reason keeps the values the win cooloff reads (exit_reason IN ('TP', 'TSL'), get_recently_exited_tickers).
         _add_column_if_missing(conn, "trades",      "exit_catch_up", "INTEGER DEFAULT 0")
+        # R241 a (2026-12-24): what would have sold a trade its company's report holds, and when; it is sold for it when its time is out.
+        _add_column_if_missing(conn, "trades",      "exit_due", "TEXT")
+        _add_column_if_missing(conn, "trades",      "exit_due_at", "TEXT")
         # S23 (2026-12-23): a name bought once more at or under its entry is a trade of its own; this is the id of the first.
         _add_column_if_missing(conn, "trades",      "added_to", "INTEGER")
         _add_column_if_missing(conn, "live_trades", "peak_price", "REAL")

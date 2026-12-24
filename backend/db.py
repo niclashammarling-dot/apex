@@ -169,6 +169,54 @@ def set_trade_exits_checked(trade_id: int, at: str) -> None:
         conn.close()
 
 
+def set_trade_exit_due(trade_id: int, reason: str, at: str) -> None:
+    """The first of a held trade's own exits that has come (wallet.check_exits, R241 a); a later one does not move it."""
+    conn = get_db()
+    try:
+        conn.execute("UPDATE trades SET exit_due = ?, exit_due_at = ? WHERE id = ? AND exit_due IS NULL", (reason, at, trade_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def insert_company_report(ticker: str, received_at: str, answered_on: str, source: str) -> bool:
+    """One report; False when it was stored already."""
+    conn = get_db()
+    try:
+        cur = conn.execute("INSERT OR IGNORE INTO company_reports (ticker, received_at, answered_on, source, seen_at) VALUES (?, ?, ?, ?, ?)",
+                           (ticker, received_at, answered_on, source, datetime.now(timezone.utc).isoformat()))
+        conn.commit()
+        return cur.rowcount == 1
+    finally:
+        conn.close()
+
+
+def stamp_report_ask(ticker: str, error: str | None = None) -> None:
+    conn = get_db()
+    try:
+        conn.execute("INSERT INTO company_report_asks (ticker, asked_at, error) VALUES (?, ?, ?) "
+                     "ON CONFLICT (ticker) DO UPDATE SET asked_at = excluded.asked_at, error = excluded.error",
+                     (ticker, datetime.now(timezone.utc).isoformat(), error))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def reports_answered(tickers: list[str]) -> dict[str, list[str]]:
+    """{ticker: the sessions that answered its reports, in order}; a name with none is not there."""
+    if not tickers:
+        return {}
+    conn = get_db()
+    try:
+        out: dict[str, list[str]] = {}
+        for r in conn.execute(f"SELECT DISTINCT ticker, answered_on FROM company_reports WHERE ticker IN ({', '.join('?' * len(tickers))}) "
+                              f"ORDER BY answered_on", tickers):
+            out.setdefault(r["ticker"], []).append(r["answered_on"])
+        return out
+    finally:
+        conn.close()
+
+
 def update_live_trade_peak_price(trade_id: int, peak_price: float) -> None:
     conn = get_db()
     try:
