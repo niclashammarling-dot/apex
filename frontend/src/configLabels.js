@@ -2,7 +2,7 @@
 export const CONFIG_LABELS = {
   l3_score_threshold_min: "Fallback Threshold", l4_sentiment_grok_min: "Sentiment Min",
   l6_review_claude_min: "Confidence Min",
-  l0_portfolio_drawdown_guard_max: "Max Drawdown Guard", take_profit_pct: "Take Profit %", stop_loss_pct: "Stop Loss %",
+  l0_portfolio_drawdown_guard_max: "Last Stop, Under Highest", take_profit_pct: "Take Profit %", stop_loss_pct: "Stop Loss %",
   profit_lock_trigger_pct: "Profit-Lock Trigger %",
   profit_lock_trail_pct: "Profit-Lock Trail %", l2_risk_max_positions_count: "Max Positions",
   l2_risk_overflow_step: "Overflow Quant Step", max_position_size: "Max Position Size",

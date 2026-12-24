@@ -1358,9 +1358,10 @@ class M4ResetIn(BaseModel):
 @router.post("/ops/m4-reset")
 def post_m4_reset(body: M4ResetIn, request: Request):
     """Reset M4 rule 1 (the drawdown) in one book (R174 a, built 2026-12-07; vault
-    raw/notes/2026-12/2026-12-03-apex-m4-reset-button-prep.md). Refused unless the rule stands failed now (409); the
+    raw/notes/2026-12/2026-12-03-apex-m4-reset-button-prep.md), or lift its last stop, which only a person does (R242 c): the row is
+    the last stop's when that stands, and begins both counts anew. Refused unless one of them stands failed now (409); the
     reason is required (422). The record's equity, peak and drawdown are computed here, never sent by the client, and
-    its host commit is the serving process's. Rules 2 and 3 are untouched; the 20 % guard is not lifted. The client
+    its host commit is the serving process's. Rules 2 and 3 are untouched. The client
     header guard (main.require_client_header) covers this route like every mutating /api route."""
     from backend.db import insert_m4_reset
     from backend.gate import l0_portfolio
@@ -1372,21 +1373,22 @@ def post_m4_reset(body: M4ResetIn, request: Request):
     if not ident or not ident.get("commit"):
         raise HTTPException(status_code=503, detail="the serving code's identity is unknown; no reset recorded")
     now = l0_portfolio.rule1_now(body.book)
-    if not now["failed"]:
+    guard = now["guard"]
+    if not now["failed"] and not guard["failed"]:
         raise HTTPException(status_code=409, detail=(
             f"M4 rule 1 does not stand failed in {body.book}: drawdown {now['drawdown']['drawdown']:.2%} "
-            f"< {now['max']:.0%}; nothing to reset"))
-    dd = now["drawdown"]
-    rec = insert_m4_reset(body.book, now["rule"], dd["equity"], dd["peak"], dd["drawdown"], body.reason.strip(),
+            f"< {now['max']:.0%}, nor does the last stop: {guard['drawdown']:.2%} < {guard['max']:.0%}; nothing to reset"))
+    dd, rule = (guard, l0_portfolio.HALT_GUARD) if guard["failed"] else (now["drawdown"], now["rule"])
+    rec = insert_m4_reset(body.book, rule, dd["equity"], dd["peak"], dd["drawdown"], body.reason.strip(),
                           ident["commit"], bool(ident.get("dirty")))
-    logger.warning(f"M4 reset ({body.book}): rule 1 window restarts at equity ${dd['equity']:,.2f} "
+    logger.warning(f"M4 reset ({body.book}, {rule}): the window restarts at equity ${dd['equity']:,.2f} "
                    f"(peak was ${dd['peak']:,.2f}, drawdown {dd['drawdown']:.2%}); reason: {rec['reason']}")
     return rec
 
 
 @router.get("/ops/m4-resets")
 def get_m4_resets():
-    """Per book: M4 rule 1 now (drawdown, peak, equity, verdict, the newest reset) and the 20 % guard's room; and every
+    """Per book: M4 rule 1 now (drawdown, peak, equity, verdict, the newest reset) and the last stop's room; and every
     reset record. The Settings tab's M4 reset and the Test tab's card read it."""
     from datetime import UTC, datetime
 

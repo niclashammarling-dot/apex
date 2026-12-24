@@ -2,7 +2,7 @@
 Gate Runner (demo) — runs the gate for all signal candidates.
 
 Before the chain: L1's skips (an open position, gate cooloff, exit cooloff) and affordability. Then the chain
-(gate/chain.py: the five module locks, L1 ELIGIBILITY .. L5 POSITIONING, the ETF re-test and the guard), then
+(gate/chain.py: the five module locks, L1 ELIGIBILITY .. L5 POSITIONING, and the ETF re-test), then
 the serial execution phase: L2 overflow, L6 REVIEW (Claude) for a candidate with a slot, and wallet.py.
 Every row records the rules that ran (rule_states) and is stored under the code lock_codes derives from them
 (lock labels phase 2); an outcome no rule covers is FILTERED_UNKNOWN and is mailed once per cycle.
@@ -179,12 +179,12 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
     # names a week in which demo stood halted (Niclas 2026-11-21: "Ett stoppat demo slutar ge jämförelsedata").
     from backend.gate import l0_portfolio
     l0_portfolio.lift_if_due("demo")            # a halt nobody has lifted in its five sessions; the row and the log say so, nobody is mailed
-    l0 = l0_portfolio.evaluate_demo(cfg["starting_balance"])
+    l0 = l0_portfolio.evaluate_demo(cfg["starting_balance"], cfg["l0_portfolio_drawdown_guard_max"])
     cfg["l0_portfolio_loss_cap_max"] = l0["l0_portfolio_loss_cap_max"]
     if l0["reason"]:
         logger.warning(f"Gate runner: L0 halt {l0['reason']} — day loss ${l0['day_loss']:.2f} / cap "
                        f"${l0['l0_portfolio_loss_cap_max']:.2f}; realised drawdown {l0['drawdown']['drawdown']:.2%}; "
-                       f"expectancy {l0['expectancy']}")
+                       f"under the highest {l0['guard']['drawdown']:.2%}; expectancy {l0['expectancy']}")
         cycle.reason = l0["reason"]
         return []
     l0_states: dict[str, str] = {}
@@ -580,7 +580,6 @@ def _evaluate(signal: dict, wallet_ctx: dict, cfg: dict,
 
     context = build_base_context(
         signal, wallet_ctx, cfg,
-        starting_balance=wallet_ctx["starting_balance"],
         gate_history_fn=get_ticker_gate_fails,
         sector_regime=sector_regime,
         rotation_scores=rotation_scores,
@@ -654,7 +653,7 @@ def _chain_to_gate_result(signal: dict, chain: ChainResult) -> dict:
     (lock_codes.codes_for, lock_codes.flags). Phase 3 part a renames the columns to the chain (l3_score_pass …;
     ruling 2026-10-28, eighth round).
     """
-    lr = chain.lock_results           # keyed by chain lock (the drawdown guard's under 0, read through exit_reason)
+    lr = chain.lock_results           # keyed by chain lock
     l1 = lr.get(1)   # L1 ELIGIBILITY
     l2 = lr.get(2)   # L2 RISK's earnings step (phase 4a M2; before it these fields were in L1's data)
     l3 = lr.get(3)   # L3 SCORE      → DB l3_score_pass

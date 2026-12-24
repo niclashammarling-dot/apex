@@ -13,6 +13,7 @@ from backend.gate import l0_portfolio as l0
 from tests.book_cfg import demo_cfg, live_cfg
 
 ACCT = {"equity": 10_000.0, "day_pnl": 0.0}
+GUARD = 0.2                                                     # the last stop, as both files hold it (tests/test_last_stop.py)
 LOSS = -(LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000)           # exactly the threshold: rule 1 fails
 LEFT = 10_000.0 + LOSS                                              # what stands in the book then
 AFTER = "2026-11-01T15:00:00+00:00"                             # after live's frozen expectancy reference
@@ -51,7 +52,7 @@ def test_a_drawdown_halt_is_reset_once_and_the_next_cycle_passes_rule_1(client):
     c, hdr, app = client
     rows = [_t(LOSS)]
     with _live(rows):
-        before = l0.evaluate_live(ACCT, 10_000.0)
+        before = l0.evaluate_live(ACCT, 10_000.0, GUARD)
         assert before["reason"] == l0.HALT_DRAWDOWN
         assert c.post("/api/ops/m4-reset", json={"book": "live", "reason": "x"}).status_code == 403
         assert c.post("/api/ops/m4-reset", json={"book": "live", "reason": "   "}, headers=hdr).status_code == 422
@@ -61,7 +62,7 @@ def test_a_drawdown_halt_is_reset_once_and_the_next_cycle_passes_rule_1(client):
         assert (rec["book"], rec["rule"], rec["equity"], rec["peak"]) == ("live", l0.HALT_DRAWDOWN, LEFT, 10_000.0)
         assert abs(rec["drawdown"] - LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX) < 1e-12
         assert rec["host_commit"] == app.state.code_identity["commit"] and rec["reason"] == "drawdown reviewed 12-07"
-        after = l0.evaluate_live(ACCT, 10_000.0)
+        after = l0.evaluate_live(ACCT, 10_000.0, GUARD)
         assert after["reason"] is None and after["drawdown"]["drawdown"] == 0.0
         assert after["drawdown"]["peak"] == LEFT and after["reset"]["id"] == rec["id"]
         assert after["expectancy"] == before["expectancy"]                    # rule 3 reads the same rows
@@ -91,7 +92,7 @@ def test_trades_closed_after_the_reset_fold_in_from_its_equity():
     reset = {"id": 1, "reset_at": "2026-12-07T15:00:00+00:00", "equity": LEFT}
     past = LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX + 0.01
     rows = [_t(LOSS), _t(-past * LEFT, "2026-12-08T15:00:00+00:00")]
-    v = l0.evaluate(ACCT, rows, 10_000.0, l0.LIVE, reset)
+    v = l0.evaluate(ACCT, rows, 10_000.0, l0.LIVE, reset, guard_max=1.0)       # rule 1 alone: the last stop has its own tests
     assert v["reason"] == l0.HALT_DRAWDOWN and v["drawdown"]["peak"] == LEFT
     assert abs(v["drawdown"]["drawdown"] - past) < 1e-9
 
@@ -101,7 +102,7 @@ def test_an_expectancy_halt_survives_a_drawdown_reset():
     losers = [_t(-20.0, AFTER) for _ in range(L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT)]
     rows = [_t(LOSS)] + losers
     reset = {"id": 1, "reset_at": "2026-12-07T15:00:00+00:00", "equity": LEFT - 20.0 * len(losers)}
-    without, with_reset = l0.evaluate(ACCT, rows, 10_000.0), l0.evaluate(ACCT, rows, 10_000.0, l0.LIVE, reset)
+    without, with_reset = (l0.evaluate(ACCT, rows, 10_000.0, l0.LIVE, r, guard_max=1.0) for r in (None, reset))                    # as above
     assert without["reason"] == l0.HALT_DRAWDOWN and with_reset["reason"] == l0.HALT_EXPECTANCY
     assert with_reset["expectancy"] == without["expectancy"] and with_reset["expectancy"]["breached"]
 
@@ -123,10 +124,10 @@ def test_the_demo_book_resets_through_its_own_window(client):
         s.enter_context(patch("backend.wallet._daily_realized_loss", return_value=0.0))
         s.enter_context(patch("backend.demo_config.get_demo_config", return_value=demo_cfg(
             {"starting_balance": 2_000.0, "l0_portfolio_drawdown_guard_max": 0.2})))
-        assert l0.evaluate_demo(2_000.0)["reason"] == l0.HALT_DRAWDOWN
+        assert l0.evaluate_demo(2_000.0, GUARD)["reason"] == l0.HALT_DRAWDOWN
         r = c.post("/api/ops/m4-reset", json={"book": "demo", "reason": "demo drawdown reviewed"}, headers=hdr)
         assert r.status_code == 200 and r.json()["equity"] == 2_000.0 + fall
-        assert l0.evaluate_demo(2_000.0)["reason"] is None
+        assert l0.evaluate_demo(2_000.0, GUARD)["reason"] is None
         live = c.get("/api/ops/m4-resets").json()["records"]
         assert [x["book"] for x in live] == ["demo"]                        # the live book has no reset
 
@@ -144,10 +145,10 @@ def test_a_halt_nobody_lifts_is_lifted_after_five_sessions_and_not_before(fresh_
         assert now["failed"] and now["failed_since"] == BEGAN and now["lifts_itself_on"] == "2026-12-01"          # Thanksgiving is no session
         for day in (date(2026, 11, 23), date(2026, 11, 29), date(2026, 11, 30)):                              # five sessions it stands, the day it began the first
             assert l0.lift_if_due("live", day) is None
-        assert l0.evaluate_live(ACCT, 10_000.0)["reason"] == l0.HALT_DRAWDOWN
+        assert l0.evaluate_live(ACCT, 10_000.0, GUARD)["reason"] == l0.HALT_DRAWDOWN
         rec = l0.lift_if_due("live", date(2026, 12, 1))
         assert (rec["book"], rec["equity"], rec["peak"], rec["reason"]) == ("live", LEFT, 10_000.0, l0.LIFTED_ITSELF) and "nobody had lifted it" in rec["reason"]
-        after = l0.evaluate_live(ACCT, 10_000.0)
+        after = l0.evaluate_live(ACCT, 10_000.0, GUARD)
         assert after["reason"] is None and after["drawdown"]["peak"] == LEFT and after["reset"]["id"] == rec["id"]
         assert l0.lift_if_due("live", date(2026, 12, 2)) is None and len(fresh_db.list_m4_resets()) == 1      # once
 
@@ -169,7 +170,7 @@ def test_when_it_cannot_be_told_the_halt_stands_and_the_log_says_so(fresh_db, mo
     try:
         monkeypatch.setattr(l0, "lifts_itself_on", lambda since: (_ for _ in ()).throw(OSError("no calendar")))
         with _live([_t(LOSS, "2026-10-01T15:00:00+00:00")]):
-            assert l0.lift_if_due("live") is None and l0.evaluate_live(ACCT, 10_000.0)["reason"] == l0.HALT_DRAWDOWN
+            assert l0.lift_if_due("live") is None and l0.evaluate_live(ACCT, 10_000.0, GUARD)["reason"] == l0.HALT_DRAWDOWN
     finally:
         logger.remove(sink)
     assert any("so it stands" in x and "no calendar" in x for x in said) and fresh_db.list_m4_resets() == []
@@ -188,7 +189,7 @@ def test_both_runners_lift_it_before_they_read_the_rules_and_live_mails(monkeypa
     monkeypatch.setattr(alerts, "_dispatch", lambda title, body, *a, **k: sent.append((title, body)) or True)
     row = {"id": 7, "book": "live", "equity": LEFT, "peak": 10_000.0, "drawdown": 0.16, "reason": l0.LIFTED_ITSELF}
     monkeypatch.setattr(l0, "lift_if_due", lambda book: order.append(f"lift {book}") or row)
-    monkeypatch.setattr(l0, "evaluate_live", lambda *a: order.append("evaluate") or {"reason": l0.HALT_LOSS_CAP, "l0_portfolio_loss_cap_max": 500.0, "day_loss": 600.0, "drawdown": {"drawdown": 0.0, "peak": 1.0, "equity": 1.0}, "expectancy": {}})
+    monkeypatch.setattr(l0, "evaluate_live", lambda *a: order.append("evaluate") or {"reason": l0.HALT_LOSS_CAP, "l0_portfolio_loss_cap_max": 500.0, "day_loss": 600.0, "drawdown": {"drawdown": 0.0, "peak": 1.0, "equity": 1.0}, "guard": {"drawdown": 0.0}, "expectancy": {}})
     with ExitStack() as s:
         s.enter_context(patch("backend.gate.gate_runner_live.LIVE_ENABLED", True))
         s.enter_context(patch("backend.gate.gate_runner_live.get_unreconciled_live_trades", return_value=[]))
@@ -209,7 +210,7 @@ def test_the_settings_tab_and_the_test_card_read_the_routes():
     src = Path(__file__).resolve().parent.parent / "frontend/src"
     tab, card = (src / "components/M4ResetTab.jsx").read_text(), (src / "components/M4ResetPanel.jsx").read_text()
     assert 'fetch("/api/ops/m4-reset", { method: "POST"' in tab and "disabled={!reason.trim()}" in tab
-    assert "{b.failed && !confirm && (" in tab and "Confirm reset" in tab        # only while rule 1 fails; two steps
+    assert "halted = b.failed || last" in tab and "{halted && !confirm && (" in tab and "Confirm reset" in tab        # only while one of them stands; two steps
     assert 'fetch("/api/ops/m4-resets")' in card and "method:" not in card       # the card only reads
     assert "Lifts itself on {b.lifts_itself_on}" in tab and "LIFTS ITSELF {b.lifts_itself_on}" in card
     assert 'activeTab === "m4reset"' in (src / "App.jsx").read_text()

@@ -141,10 +141,10 @@ def test_both_gate_history_rows_carry_the_score_threshold_under_its_key(monkeypa
         assert rows[0]["l3_score_threshold_min"] == 0.61 and "l1_threshold" not in rows[0]
 
 LIVE_PASSED = {K(o, r): PASS for o, r in (
-    (0, "halt_m4_drawdown"), (0, "loss_cap"), (0, "halt_m4_expectancy"), (1, "blocklist"), (1, "position_open"),
+    (0, "drawdown_guard"), (0, "halt_m4_drawdown"), (0, "loss_cap"), (0, "halt_m4_expectancy"), (1, "blocklist"), (1, "position_open"),
     (1, "cooloff"), (1, "exit_cooloff"), (1, "exit_cooloff_win"), (1, "notional_too_small"), (1, "price_missing"), (1, "regime"),
     (1, "vix"), (1, "market_trend"), (1, "macro_event"), (2, "earnings"), (3, "threshold"), (1, "macro_pre_event"),
-    (2, "earnings_near"), (4, "grok"), (5, "leading"), (2, "etf"), (0, "drawdown_guard"), (2, "overflow"),
+    (2, "earnings_near"), (4, "grok"), (5, "leading"), (2, "etf"), (2, "overflow"),
     (6, "claude"), (2, "sector_cap"))}
 
 
@@ -167,11 +167,12 @@ def test_a_stopped_row_has_one_fail_in_its_owners_column():
     # Ruling 2026-10-28: one ✗ per stopped row, in its owner's column.
     ran = {K(2, "earnings"), K(2, "earnings_near")}                   # L2's rules that run before L4
     states = {k: v for k, v in LIVE_PASSED.items() if parse(k)[0] in (0, 1, 3) or k in ran} | {K(4, "grok"): FAIL}
-    states = {k: v for k, v in states.items() if k != K(0, "drawdown_guard")}
     marks = lock_codes.lock_marks(states, "live")
     assert marks.count("fail") == 1 and marks[4] == "fail"
     assert marks[3] == "pass" and marks[5] is None and marks[6] is None
-    assert marks[0] == "partial"                      # M4 passed, the guard (after L5) did not run yet
+    assert marks[0] == "pass"                         # the last stop and M4's rules, once for the cycle
+    before = {k: v for k, v in states.items() if k != K(0, "drawdown_guard")}
+    assert lock_codes.lock_marks(before, "live")[0] == "partial"           # a row of before 2026-12-28: the chain's guard stood after L5
     assert marks[2] == "partial"                      # earnings passed; etf, overflow, sector cap did not run
 
 

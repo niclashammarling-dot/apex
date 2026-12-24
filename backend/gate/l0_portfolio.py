@@ -16,6 +16,11 @@ answer is the same for every ticker, so they stop the cycle instead of filtering
      return on notional below what one run in twenty of the book's own form falls under at that number of trades, read in
      26 years of tests (R239 b, 2026-12-24; *_EXPECTANCY_FLOOR)  → "halt_m4_expectancy".
 
+And the last stop, read before them (R242 c, Niclas 2026-12-24: "242: c tar vi"): realised equity has fallen the book's
+l0_portfolio_drawdown_guard_max (20 %) or more from the highest the account has had  → "drawdown_guard". No automatic lift moves
+that highest; a person's does. Until 2026-12-27 it was counted from the starting balance, for each name in the chain, after L5: it
+stood still while the account grew. It moved here with its new measure, which is phase 4b's M1 (R191 a).
+
 Both books (R067 a, 2026-11-14; demo since 2026-11-21): the loss-cap share and the count are live's; each has its own
 limit, floor and beginning of its count. Intended differences, from what each book can measure: live's equity and day P&L are the broker's (marked to market, net of
 gains); demo's equity is its realised equity (positions at cost) and its day loss today's realised losses
@@ -31,7 +36,8 @@ while it stands failed: by a person through POST /api/ops/m4-reset, or by lift_i
 L0_PORTFOLIO_HALT_M4_DRAWDOWN_DAYS sessions if nobody has (Niclas 2026-12-24: "Kan vi ställa in så den öppnar sig efter max
 5 dagar då"). Either way it is one m4_resets row, and the book's newest is the drawdown's window start: its computed equity
 is the new peak and only trades closed after it fold in. Rules 2 and 3 read the same rows as without it; an expectancy halt
-clears only through a ruling. The 20 % drawdown guard (chain.py, from the starting balance) is lifted by neither.
+clears only through a ruling. While the last stop stands nothing lifts itself: a person's row, whose rule is then "drawdown_guard",
+begins both counts anew.
 """
 from __future__ import annotations
 
@@ -54,10 +60,11 @@ from backend.config import (
     LIVE_L0_PORTFOLIO_HALT_M4_EXPECTANCY_FLOOR,
 )
 
+HALT_GUARD = "drawdown_guard"
 HALT_DRAWDOWN = "halt_m4_drawdown"
 HALT_LOSS_CAP = "loss_cap"
 HALT_EXPECTANCY = "halt_m4_expectancy"
-REASONS = (HALT_DRAWDOWN, HALT_LOSS_CAP, HALT_EXPECTANCY)
+REASONS = (HALT_GUARD, HALT_DRAWDOWN, HALT_LOSS_CAP, HALT_EXPECTANCY)
 LIFTED_ITSELF = f"lifted by the system: {L0_PORTFOLIO_HALT_M4_DRAWDOWN_DAYS} sessions had passed and nobody had lifted it"
 
 
@@ -101,6 +108,13 @@ def realised_drawdown(rows: list[dict], starting_balance: float, reset: dict | N
     the fold starts at its equity as the peak and reads only trades closed after its reset_at."""
     *_, (_, eq, peak) = _fold(rows, starting_balance, reset)
     return {"equity": round(eq, 2), "peak": round(peak, 2), "drawdown": _fall(eq, peak)}
+
+
+def last_stop(rows: list[dict], starting_balance: float, limit: float, lifted: dict | None = None) -> dict:
+    """How far realised equity stands under the highest the account has had, and whether that is the last stop. `lifted`: the newest
+    m4_resets row a person lifted it with, from which the highest is counted anew; no other row moves it (R242 c)."""
+    dd = realised_drawdown(rows, starting_balance, lifted)
+    return {**dd, "max": limit, "failed": dd["drawdown"] >= limit}
 
 
 def failed_since(rows: list[dict], starting_balance: float, limit: float, reset: dict | None = None) -> str | None:
@@ -147,41 +161,44 @@ def expectancy(rows: list[dict], book: Book = LIVE) -> dict:
 
 
 def evaluate(acct: dict, rows: list[dict], starting_balance: float, book: Book = LIVE,
-             reset: dict | None = None) -> dict:
+             reset: dict | None = None, *, guard_max: float, guard_lifted: dict | None = None) -> dict:
     """The L0 verdict for one cycle: reason (None = pass), the effective dollar cap, and the evidence. `reset`
-    moves rule 1's window only (R174 a)."""
+    moves rule 1's window only (R174 a); `guard_max` is the book's own last stop, `guard_lifted` the newest row a person lifted it with."""
+    guard = last_stop(rows, starting_balance, guard_max, guard_lifted)
     dd = realised_drawdown(rows, starting_balance, reset)
     cap = l0_portfolio_loss_cap_max(acct["equity"])
     day_loss = abs(min(float(acct["day_pnl"]), 0.0))
     exp = expectancy(rows, book)
     reason = None
-    if dd["drawdown"] >= book.drawdown_max:
+    if guard["failed"]:
+        reason = HALT_GUARD
+    elif dd["drawdown"] >= book.drawdown_max:
         reason = HALT_DRAWDOWN
     elif day_loss >= cap:
         reason = HALT_LOSS_CAP
     elif exp["breached"]:
         reason = HALT_EXPECTANCY
     return {"reason": reason, "l0_portfolio_loss_cap_max": round(cap, 2), "day_loss": round(day_loss, 2),
-            "drawdown": dd, "expectancy": exp, "book": book.name,
+            "guard": guard, "drawdown": dd, "expectancy": exp, "book": book.name,
             "reset": {"id": reset["id"], "reset_at": reset["reset_at"]} if reset else None}
 
 
-def evaluate_live(acct: dict, starting_balance: float) -> dict:
+def evaluate_live(acct: dict, starting_balance: float, guard_max: float) -> dict:
     """The live verdict with the newest live reset: the one call the live gate and the dashboard both make, so they
     cannot disagree after a reset."""
-    from backend.db import latest_m4_reset, live_sample_rows
-    return evaluate(acct, live_sample_rows(), starting_balance, LIVE, latest_m4_reset("live"))
+    from backend.db import latest_guard_lift, latest_m4_reset, live_sample_rows
+    return evaluate(acct, live_sample_rows(), starting_balance, LIVE, latest_m4_reset("live"), guard_max=guard_max, guard_lifted=latest_guard_lift("live"))
 
 
-def evaluate_demo(starting_balance: float) -> dict:
+def evaluate_demo(starting_balance: float, guard_max: float) -> dict:
     """The demo book's verdict: realised equity as equity, today's realised losses as the day loss, and the window
     from DEMO_L0_PORTFOLIO_M4_SINCE for the drawdown (starting from the equity the window opened at) and rule 3."""
     from backend.config import DEMO_L0_PORTFOLIO_M4_SINCE
-    from backend.db import demo_m4_rows, latest_m4_reset
+    from backend.db import demo_m4_rows, latest_guard_lift, latest_m4_reset
     from backend.wallet import _daily_realized_loss
     rows, pnl_before, pnl_all = demo_m4_rows(DEMO_L0_PORTFOLIO_M4_SINCE)
     acct = {"equity": float(starting_balance) + pnl_all, "day_pnl": -_daily_realized_loss()}
-    return evaluate(acct, rows, float(starting_balance) + pnl_before, DEMO, latest_m4_reset("demo"))
+    return evaluate(acct, rows, float(starting_balance) + pnl_before, DEMO, latest_m4_reset("demo"), guard_max=guard_max, guard_lifted=latest_guard_lift("demo"))
 
 
 def rule_verdicts(v: dict) -> dict[str, str]:
@@ -191,6 +208,7 @@ def rule_verdicts(v: dict) -> dict[str, str]:
     from backend.gate.lock_codes import FAIL, NO_DATA, PASS
     exp = v["expectancy"]
     return {
+        HALT_GUARD:      FAIL if v["guard"]["failed"] else PASS,
         HALT_DRAWDOWN:   FAIL if v["drawdown"]["drawdown"] >= BOOKS[v["book"]].drawdown_max else PASS,
         HALT_LOSS_CAP:   FAIL if v["day_loss"] >= v["l0_portfolio_loss_cap_max"] else PASS,
         HALT_EXPECTANCY: FAIL if exp["breached"] else NO_DATA if exp["n"] < exp["needed"] else PASS,
@@ -209,8 +227,8 @@ def lift_if_due(book: str, today: date | None = None) -> dict | None:
     except Exception as e:  # noqa: BLE001 — a halt that stands is safe, a gate that falls here is not
         logger.error(f"M4 ({book}): whether a halt is to be lifted could not be told, so it stands — {type(e).__name__}: {e}")
         return None
-    if not now["failed"] or (today or datetime.now(NY).date()) < date.fromisoformat(now["lifts_itself_on"]):
-        return None
+    if now["lifts_itself_on"] is None or (today or datetime.now(NY).date()) < date.fromisoformat(now["lifts_itself_on"]):
+        return None                                                  # nothing stands, its time is not out, or the last stop stands
     dd, ident = now["drawdown"], serving()
     rec = insert_m4_reset(book, now["rule"], dd["equity"], dd["peak"], dd["drawdown"], LIFTED_ITSELF, ident["commit"] or "unknown", bool(ident["dirty"]))
     logger.warning(f"M4 ({book}): the halt that began {now['failed_since']} is lifted by itself; rule 1 restarts at equity ${dd['equity']:,.2f} "
@@ -219,31 +237,27 @@ def lift_if_due(book: str, today: date | None = None) -> dict | None:
 
 
 def rule1_now(book: str) -> dict:
-    """Rule 1 for `book` as the gate would read it now, with its newest reset, when a halt lifts itself, and the 20 % guard's room. No
-    broker call: rule 1 reads realised rows and the starting balance only. Read by the M4 reset routes (R174 a) and lift_if_due."""
-    from backend.db import demo_m4_rows, latest_m4_reset, live_sample_rows
+    """Rule 1 and the last stop for `book` as the gate would read them now, with the newest reset, and the day a halt lifts itself. No
+    broker call: both read realised rows and the starting balance only. Read by the M4 reset routes (R174 a) and lift_if_due."""
+    from backend.db import demo_m4_rows, latest_guard_lift, latest_m4_reset, live_sample_rows
     if book == "live":
         from backend.live_config import get_live_config
         cfg = get_live_config()
         rows, start = live_sample_rows(), float(cfg["starting_balance"])
-        base = start
     elif book == "demo":
         from backend.config import DEMO_L0_PORTFOLIO_M4_SINCE
         from backend.demo_config import get_demo_config
         cfg = get_demo_config()
         rows, pnl_before, _ = demo_m4_rows(DEMO_L0_PORTFOLIO_M4_SINCE)
-        base = float(cfg["starting_balance"])
-        start = base + pnl_before
+        start = float(cfg["starting_balance"]) + pnl_before
     else:
         raise ValueError(f"unknown book {book!r}")
     reset = latest_m4_reset(book)
     dd = realised_drawdown(rows, start, reset)
-    guard_max = float(cfg["l0_portfolio_drawdown_guard_max"])
-    guard_dd = (base - dd["equity"]) / base if base > 0 else 0.0
+    guard = last_stop(rows, start, float(cfg["l0_portfolio_drawdown_guard_max"]), latest_guard_lift(book))
     limit = BOOKS[book].drawdown_max
     since = failed_since(rows, start, limit, reset)
     return {"book": book, "rule": HALT_DRAWDOWN, "drawdown": dd, "max": limit,
             "failed": dd["drawdown"] >= limit, "reset": reset, "failed_since": since,
-            "lifts_itself_on": lifts_itself_on(since).isoformat() if since else None,
-            "guard": {"max": guard_max, "drawdown": round(guard_dd, 4), "room": round(guard_max - guard_dd, 4),
-                      "basis": "realised equity against the starting balance (the gate reads the wallet balance)"}}
+            "lifts_itself_on": lifts_itself_on(since).isoformat() if since and not guard["failed"] else None,
+            "guard": {**guard, "room": guard["max"] - guard["drawdown"], "basis": "realised equity against the highest the account has had"}}

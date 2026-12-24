@@ -442,13 +442,13 @@ def _run(cycle: GateCycle) -> list[dict]:
     if lifted:
         from backend.alerts import alert_halt_lifted
         alert_halt_lifted("live", lifted)
-    l0 = l0_portfolio.evaluate_live(acct, cfg["starting_balance"])     # with the newest M4 reset (R174 a)
+    l0 = l0_portfolio.evaluate_live(acct, cfg["starting_balance"], cfg["l0_portfolio_drawdown_guard_max"])     # with the newest M4 reset (R174 a)
     cfg["l0_portfolio_loss_cap_max"] = l0["l0_portfolio_loss_cap_max"]
     if l0["reason"]:
         today = _ny_today()
         logger.warning(f"Live gate: L0 halt {l0['reason']} — day loss ${l0['day_loss']:.2f} / cap "
                        f"${l0['l0_portfolio_loss_cap_max']:.2f}; realised drawdown {l0['drawdown']['drawdown']:.2%}; "
-                       f"expectancy {l0['expectancy']}")
+                       f"under the highest {l0['guard']['drawdown']:.2%}; expectancy {l0['expectancy']}")
         if set_alert_latch(f"{l0['reason']}:{today}"):
             if l0["reason"] == l0_portfolio.HALT_LOSS_CAP:
                 from backend.alerts import alert_daily_loss_cap
@@ -456,11 +456,13 @@ def _run(cycle: GateCycle) -> list[dict]:
             else:
                 from backend.alerts import alert_gate_blocked
                 until = l0_portfolio.rule1_now("live")["lifts_itself_on"] if l0["reason"] == l0_portfolio.HALT_DRAWDOWN else None
-                alert_gate_blocked(f"L0 {l0['reason']}: realised drawdown {l0['drawdown']['drawdown']:.2%} "
-                                   f"(peak ${l0['drawdown']['peak']:,.2f}, now ${l0['drawdown']['equity']:,.2f}); "
+                fall = l0["guard"] if l0["reason"] == l0_portfolio.HALT_GUARD else l0["drawdown"]
+                alert_gate_blocked(f"L0 {l0['reason']}: realised drawdown {fall['drawdown']:.2%} "
+                                   f"(peak ${fall['peak']:,.2f}, now ${fall['equity']:,.2f}); "
                                    f"expectancy {l0['expectancy']}. "
                                    + (f"It lifts itself on {until} unless somebody does it before, in Settings, M4 reset: look first at whether "
-                                      f"the data and the orders are right." if until else "It does not lift itself."))
+                                      f"the data and the orders are right." if until else "It does not lift itself: "
+                                      + ("somebody has to, in Settings, M4 reset." if l0["reason"] == l0_portfolio.HALT_GUARD else "that is a ruling.")))
         cycle.reason = l0["reason"]
         return []
     l0_states: dict[str, str] = {}
@@ -953,7 +955,6 @@ def _evaluate(signal: dict, wallet_ctx: dict, cfg: dict,
 
     context = build_base_context(
         signal, wallet_ctx, cfg,
-        starting_balance=wallet_ctx["starting_balance"],
         gate_history_fn=get_live_ticker_gate_fails,
         sector_regime=sector_regime,
         rotation_scores=rotation_scores,

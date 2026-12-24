@@ -24,7 +24,7 @@ WORDS = {
     (0, "halt_m4_drawdown"): "the book is halted: it has fallen too far from its peak",
     (0, "loss_cap"): "the book is halted: today's loss reached its cap",
     (0, "halt_m4_expectancy"): "the book is halted: its trades earn less than its form does in nineteen of twenty",
-    (0, "drawdown_guard"): "the account is too far under its start",
+    (0, "drawdown_guard"): "the book is halted: the account is too far under its highest, and somebody has to lift it",
     (1, "blocklist"): "on the blocklist",
     (1, "position_open"): "already held",
     (1, "cooloff"): "stopped by the sentiment or the review within hours",
@@ -97,11 +97,11 @@ def risk(book: str) -> dict:
         from backend.live_config import get_live_config
         cfg, rows, logged = get_live_config(), db.get_open_live_trades(), db.stop_ratchet_summary()[1]
     halt = rule1_now(book)
-    dd = halt["drawdown"]
+    dd, last = halt["drawdown"], halt["guard"]
     return {"positions": [{**levels(t, book, cfg, logged.get(t["id"])),
                            "sessions_left": cfg["max_hold_days"] - trading_days_since(t["timestamp"])} for t in rows],
             "halt": {"max": halt["max"], "drawdown": dd["drawdown"], "peak": dd["peak"], "equity": dd["equity"],
-                     "room": dd["equity"] - dd["peak"] * (1 - halt["max"]), "halted": halt["failed"],
+                     "room": min(d["equity"] - d["peak"] * (1 - d["max"]) for d in ({**dd, "max": halt["max"]}, last)), "halted": halt["failed"] or last["failed"],
                      "lifts_itself_on": halt["lifts_itself_on"]}}
 
 

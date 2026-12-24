@@ -192,9 +192,9 @@ def test_each_book_halts_at_its_own_drawdown():
     rows = [{"exit_price": 1.0, "exited_at": "2026-12-28", "pnl": -200.0}]                         # 10 % under a start of 2,000
     acct = {"equity": 1800.0, "day_pnl": 0.0}
     with patch.dict(l0_portfolio.BOOKS, demo=demo, live=live):
-        v = l0_portfolio.evaluate(acct, rows, 2000.0, demo)
+        v = l0_portfolio.evaluate(acct, rows, 2000.0, demo, guard_max=0.2)
         assert v["reason"] is None and l0_portfolio.rule_verdicts(v)[l0_portfolio.HALT_DRAWDOWN] == PASS
-        v = l0_portfolio.evaluate(acct, rows, 2000.0, live)
+        v = l0_portfolio.evaluate(acct, rows, 2000.0, live, guard_max=0.2)
         assert v["reason"] == l0_portfolio.HALT_DRAWDOWN and l0_portfolio.rule_verdicts(v)[l0_portfolio.HALT_DRAWDOWN] == FAIL
 
 
@@ -204,7 +204,7 @@ def test_claude_is_told_nothing_of_a_layer_that_did_not_act():
     for word in ("regime_bayes", "Bayesian", "allocation", "dynamic", "market_leader", "rotation"):
         assert word in full and word not in without, word
     assert "every open sector may enter" in without and "halves your size while SPY is under its 50-day average" in without
-    for kept in ("Reject if drawdown exceeds risk_limits.max_drawdown_pct", "Reject if at or near risk_limits.sector_cap", "Return ONLY valid JSON"):
+    for kept in ("L0 portfolio stops the\nwhole book on it", "Reject if at or near risk_limits.sector_cap", "Return ONLY valid JSON"):
         assert kept in full and kept in without
 
 

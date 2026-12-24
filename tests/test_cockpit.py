@@ -56,7 +56,7 @@ def test_the_endpoint_gives_each_book_its_own_open_trades_and_its_room_before_th
     monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: CFG)
     monkeypatch.setattr(live_config, "get_live_config", lambda: live_cfg(max_hold_days=25))
     monkeypatch.setattr(l0_portfolio, "rule1_now", lambda book: {"max": 0.06, "failed": book == "live", "lifts_itself_on": "2027-01-05" if book == "live" else None,
-                        "drawdown": {"equity": 950.0, "peak": 1000.0, "drawdown": 0.05}})
+                        "drawdown": {"equity": 950.0, "peak": 1000.0, "drawdown": 0.05}, "guard": {"equity": 950.0, "peak": 1100.0, "max": 0.2, "failed": False}})
     monkeypatch.setattr(db, "stop_ratchet_summary", lambda: (None, {7: 212.5}))
     _row("trades", timestamp="2026-12-14T18:17:03+00:00", ticker="GD", sector="Defense", action="BUY", price=100.0, shares=2.0,
          amount=200.0, signal_score=0.7, outcome="OPEN", peak_price=101.0)

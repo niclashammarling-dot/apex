@@ -103,14 +103,11 @@ def check_context_parity() -> list[str]:
     demo_cfg  = {**get_demo_config(), "l0_portfolio_loss_cap_max": l0_portfolio_loss_cap_max(2000)}
     live_cfg  = get_live_config()
     live_cfg  = {**live_cfg, "l0_portfolio_loss_cap_max": l0_portfolio_loss_cap_max(live_cfg["starting_balance"])}
-    demo_wallet = {"balance": 2000, "open_positions": 0, "sector_exposure": {}}
-    live_wallet = {**demo_wallet, "starting_balance": live_cfg["starting_balance"]}
+    wallet = {"sector_exposure": {}}
 
-    demo_ctx = build_base_context(signal, demo_wallet, demo_cfg,
-                                  starting_balance=demo_cfg["starting_balance"],
+    demo_ctx = build_base_context(signal, wallet, demo_cfg,
                                   gate_history_fn=get_ticker_gate_fails)
-    live_ctx = build_base_context(signal, live_wallet, live_cfg,
-                                  starting_balance=live_wallet["starting_balance"],
+    live_ctx = build_base_context(signal, wallet, live_cfg,
                                   gate_history_fn=get_live_ticker_gate_fails,
                                   mode_label="LIVE — real money")
 

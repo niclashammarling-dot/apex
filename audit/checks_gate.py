@@ -2069,7 +2069,8 @@ _C90_CHANGES = (
     # share rises by about that much by construction; a rise beyond it, or larger sizes, is the model and not the rule.
     ("2026-12-23", "2027-01-06", "the position count out of the prompt and the context (R177 a); the share rises by the "
      "rejections that rested on it, 4 of 5 since 10-19. In demo also, from its first session without the regime layer, the "
-     "sentences on the allocation, which does not act there (R225 a)", "Niclas 2026-12-03, two weeks after its first session"),
+     "sentences on the allocation, which does not act there (R225 a). From 12-28 also how far the account has fallen, which is L0's last "
+     "stop (R242 c): neither book had asked Claude since 12-14, so no judgement lies between them", "Niclas 2026-12-03, two weeks after its first session"),
 )
 _C90_PRIOR_DAYS = 28         # at most four weeks before the change
 # (book, its gate table, its trades, the column an entry's size stands in)

@@ -143,7 +143,7 @@ def test_the_register_declares_each_difference():
 
 def test_both_books_write_m4():
     # The founding defect (R067 a): M4 in live only from 10-24 to 11-21.
-    m4 = {"halt_m4_drawdown", "loss_cap", "halt_m4_expectancy"}
+    m4 = {"drawdown_guard", "halt_m4_drawdown", "loss_cap", "halt_m4_expectancy"}
     assert m4 <= written("demo") and m4 <= written("live")
 
 

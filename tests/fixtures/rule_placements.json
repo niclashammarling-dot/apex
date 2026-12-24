@@ -53,6 +53,12 @@
     "since": "",
     "split_from": "",
     "initial": true
+   },
+   {
+    "owner": 0,
+    "source": "l0_portfolio.HALT_GUARD: realised equity off the highest the account has had, lifted by a person alone (both books, cycle level)",
+    "since": "2026-12-28",
+    "split_from": ""
    }
   ],
   "blocklist": [

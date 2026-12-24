@@ -665,8 +665,8 @@ def demo_halt_items(now: datetime, db: Path | None = None) -> list[dict]:
     return [_item(f"book:demo_halt:{week}", "book", "WARNING", "data/apex.db:gate_cycles",
                   f"demo stood halted in {halted} of {total} gate cycles this week: {detail} — no comparison data "
                   f"while it stands",
-                  scope="read the halt's evidence in the demo gate log (Gate runner: L0 halt …); a drawdown halt lifts itself "
-                        "after five sessions, an expectancy halt does not: that is a decision (l0_portfolio docstring)")]
+                  scope="read the halt's evidence in the demo gate log (Gate runner: L0 halt …); a halt at 16 % lifts itself "
+                        "after five sessions; the last stop and an expectancy halt do not: somebody decides (l0_portfolio docstring)")]
 
 
 def catch_up_items(now: datetime, db: Path | None = None) -> list[dict]:

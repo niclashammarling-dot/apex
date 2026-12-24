@@ -211,8 +211,7 @@ def test_the_chain_asks_l5_as_the_book_says_and_claude_is_told():
     from backend.gate.types import LockResult
     for on in (True, False):
         cfg = {**demo_cfg(**{PRICE: on}), "l0_portfolio_loss_cap_max": 100.0}
-        ctx = chain.build_base_context({"ticker": "NVDA", "sector": "Technology"}, {"balance": 2000.0, "sector_exposure": {}}, cfg,
-                                       starting_balance=2000.0, gate_history_fn=lambda t, limit: [])
+        ctx = chain.build_base_context({"ticker": "NVDA", "sector": "Technology"}, {"sector_exposure": {}}, cfg, gate_history_fn=lambda t, limit: [])
         assert (ctx.get("price_group") == "off") is (not on)
         assert ("judge nothing in this book" in l6_review.instruction(ctx)) is (not on)
         ok = LockResult.pass_(lock_id=1, score=1.0, reason="", data={"rule_states": {}})

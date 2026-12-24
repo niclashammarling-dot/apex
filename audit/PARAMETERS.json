@@ -5316,6 +5316,33 @@
       "sample": "six windows 2000-2026 and the index as it was 2017-2026, fifteen books halted at 16 % and lifted after five sessions",
       "engine": "engine_fast through falls_2026_12",
       "source": "Sessions a halt by the drawdown stands before the system lifts it if nobody has (Niclas 2026-12-24: \"Kan vi ställa in så den öppnar sig efter max 5 dagar då\"). -0.05 % a year on our own list and +0.04 on the index against never halted. Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md § Result."
+    },
+    "data/demo_config.json:l0_portfolio_drawdown_guard_max": {
+      "value": 0.2,
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-24",
+      "commit": "57bef60",
+      "sample": "books of demo's form with its halt at 16 % lifted after five sessions, the account marked each evening: 505 starts on our own list, 580 on the index as it was",
+      "engine": "engine_fast through stops_2026_12",
+      "source": "R242 c (Niclas 2026-12-24, 15:54: \"242: c tar vi\"; my position was 25 %): how far realised equity may stand under the highest the account has had before the book buys nothing until a person lifts it; no automatic lift moves that highest. From 2026-12-28; before it the same number was counted from the starting balance (R191 a). Met within three years by demo's form with its halt at 16 % from 7.5 starts of 100 on our own list and from none on the index. Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md § Part C."
+    },
+    "data/live_config.json:l0_portfolio_drawdown_guard_max": {
+      "value": 0.2,
+      "kind": "measured",
+      "tier": "money",
+      "date": "2026-12-24",
+      "commit": "57bef60",
+      "sample": "books of live's form with its halt at 16 % lifted after five sessions, the account marked each evening: 505 starts on our own list",
+      "engine": "engine_fast through stops_2026_12",
+      "source": "R242 c (Niclas 2026-12-24, 15:54: \"242: c tar vi\"; my position was 25 %): how far realised equity may stand under the highest the account has had before the book buys nothing until a person lifts it; no automatic lift moves that highest. From 2026-12-28; before it the same number was counted from the starting balance (R191 a). Met within three years by live's form from no start. Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md § Part C."
+    },
+    "backend/config.py::L0_PORTFOLIO_DRAWDOWN_GUARD_MAX": {
+      "value": 0.2,
+      "kind": "derived",
+      "tier": "ops",
+      "from": "data/live_config.json:l0_portfolio_drawdown_guard_max",
+      "source": "The key's constant by the naming scheme (tests/test_config_keys_derived.py); no code reads it, each book runs its file's value (R242 c, 2026-12-24)."
     }
   }
 }

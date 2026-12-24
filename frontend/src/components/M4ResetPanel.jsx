@@ -33,8 +33,8 @@ export default function M4ResetPanel() {
         if (b.error) return <div key={k} style={{ color: "var(--t-red)" }}>{k.toUpperCase()} · could not read ({b.error})</div>;
         return (
           <div key={k}>
-            {k.toUpperCase()} · {b.failed ? <span style={{ color: "var(--t-red)" }}>RULE 1 FAILED, LIFTS ITSELF {b.lifts_itself_on}</span> : <span className="t-pos">RULE 1 PASSES</span>}
-            <span className="t-meta"> · drawdown {pct(b.drawdown.drawdown)} / {pct(b.max)} · guard room {pct(b.guard.room)}
+            {k.toUpperCase()} · {b.guard.failed ? <span style={{ color: "var(--t-red)" }}>LAST STOP, SOMEBODY HAS TO LIFT IT</span> : b.failed ? <span style={{ color: "var(--t-red)" }}>RULE 1 FAILED, LIFTS ITSELF {b.lifts_itself_on}</span> : <span className="t-pos">RULE 1 PASSES</span>}
+            <span className="t-meta"> · drawdown {pct(b.drawdown.drawdown)} / {pct(b.max)} · last stop {pct(b.guard.drawdown)} / {pct(b.guard.max)}
               {b.reset ? ` · window since ${sthlm(b.reset.reset_at)}` : " · no reset"}</span>
           </div>
         );

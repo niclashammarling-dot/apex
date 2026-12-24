@@ -7,7 +7,7 @@ approved by Niclas 2026-10-24: "Kedjan ser bra ut. Godkänd."):
     L0 PORTFOLIO → L1 ELIGIBILITY → L2 RISK → L3 SCORE → L4 SENTIMENT → L5 POSITIONING → L6 REVIEW
 
 What each lock owns is the approved chain's table, amended 2026-10-26 ("flytta makro till l1": the macro
-calendar is market state like VIX): L0 the portfolio (M4, the drawdown guard), L1 market and sector state, VIX,
+calendar is market state like VIX): L0 the portfolio (M4, the last stop), L1 market and sector state, VIX,
 the macro calendar and whether the candidate can be bought at all (the skips, affordability), L2 ETF, earnings
 and concentration (overflow, max positions, the sector cap), L3 the score, L4 what is said, L5 what is done with
 money, L6 the review and the order it releases.
@@ -20,9 +20,8 @@ rule in chain order (`stop_of`). The stored codes are derived from that by `code
 FILTERED_UNKNOWN is the one outcome without an owner: no registered rule failed. It is mailed when written.
 
 Until phases 4b and 4c a lock's rules run in several places: L2's earnings rules are its own step right after L1 (phase
-4a M2, 2026-11-28), but its ETF re-test runs after L5 (4c), overflow and the sector cap at execution (4b); the guard
-after L5 (4b). So a code names the owner, and how far
-the row got is the pass flags (FLAG_RULES; NULL where the lock did not run, ruling D) and `rule_states`.
+4a M2, 2026-11-28), but its ETF re-test runs after L5 (4c), overflow and the sector cap at execution (4b). So a code
+names the owner, and how far the row got is the pass flags (FLAG_RULES; NULL where the lock did not run, ruling D) and `rule_states`.
 
 One numbering since phase 3: "L0".."L6" and the names here are the chain, and every module, LockResult.lock_id
 and lock_results key carries it (the module numbers, chain.py's exit_lock and MODULE_TO_CHAIN retired 2026-11-01).
@@ -37,7 +36,7 @@ from dataclasses import dataclass
 
 # The approved chain: number → (name, what it reads, the modules that run its rules today).
 LOCKS: dict[int, tuple[str, str, str]] = {
-    0: ("PORTFOLIO",   "portfolio stop rules (M4), cycle level",         "backend/gate/l0_portfolio.py, chain.py"),
+    0: ("PORTFOLIO",   "portfolio stop rules (M4), cycle level",         "backend/gate/l0_portfolio.py"),
     1: ("ELIGIBILITY", "market and sector state, macro calendar",         "backend/gate/l1_eligibility.py, chain.py, gate_runner*.py"),
     2: ("RISK",        "ETF, earnings, concentration, overflow",          "backend/gate/l2_risk.py, gate_runner*.py"),
     3: ("SCORE",       "price and volume score",                          "backend/gate/l3_score.py"),
@@ -108,11 +107,16 @@ class Rule:
 # `unavailable` is a source that did not answer, failing closed; `_inferred` exists only in history (ruling F).
 # Cooloff keeps the set db.py selected before phase 2 ({FILTERED_L2, FILTERED_L3}, ruling 6 2026-10-24):
 # every L4 and L6 decision and the drawdown guard, which shared FILTERED_L3; not a broker error (TRADE_FAILED).
-# Within a lock the rules are listed in the order they run, which stop_of reads when two fail on one row: M4's
-# drawdown before its loss cap and expectancy (l0_portfolio.evaluate), the chain's guard after them; position open
+# Within a lock the rules are listed in the order they run, which stop_of reads when two fail on one row: the last
+# stop, then M4's drawdown before its loss cap and expectancy (l0_portfolio.evaluate); position open
 # before cooloff (the runners' skip label), gate cooloff before exit cooloff (ruling 2026-10-29), and exit cooloff
 # before its win window.
 RULES: tuple[Rule, ...] = (
+    # The last stop (R242 c, Niclas 2026-12-24), first since its measure is the highest the account has had and the whole cycle's. Rows of
+    # before 2026-12-28 carry it as the chain's stop of one name, after L5, from the starting balance (the reason ends
+    # '(mechanical pre-L5 guard)'); no row holds it with another of L0's failed, so its place in this list changes no stop in history.
+    Rule(0, "drawdown_guard", ("drawdown_guard",), ("l0_portfolio_drawdown_guard_max",), cooloff=True, since="2026-12-28",
+         source="l0_portfolio.HALT_GUARD: realised equity off the highest the account has had, lifted by a person alone (both books, cycle level)"),
     # since 2026-11-23: M4 entered the demo book (R067 a, built 2026-11-21); live's stops are unchanged since 10-24.
     Rule(0, "halt_m4_drawdown", ("halt_m4_drawdown",), since="2026-11-23",
          source="M4 rule 1, l0_portfolio.HALT_DRAWDOWN: realised equity off its peak (both books, cycle level)"),
@@ -125,8 +129,6 @@ RULES: tuple[Rule, ...] = (
          source="M4 rule 2, l0_portfolio.HALT_LOSS_CAP: day loss against a share of equity (both books, cycle level)"),
     Rule(0, "halt_m4_expectancy", ("halt_m4_expectancy",), since="2026-11-23",
          source="M4 rule 3, l0_portfolio.HALT_EXPECTANCY: the trailing sample's expectancy (both books, cycle level)"),
-    Rule(0, "drawdown_guard", config_keys=("l0_portfolio_drawdown_guard_max",), cooloff=True,
-         source="chain.py mechanical pre-L5 guard (reason ends '(mechanical pre-L5 guard)')"),
     Rule(1, "blocklist", ("blocklist",), books=("live",),
          source="gate_runner_live: the live blocklist, before the chain; the verdict from l1_eligibility.pre_chain_states since phase 4a M4 (i), 2026-11-28"),
     # count: the open trades a name may hold. Over 1 (demo only, S23) a name held since an earlier day passes at or under what was paid.

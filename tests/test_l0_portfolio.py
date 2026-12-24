@@ -14,6 +14,7 @@ from backend.gate import l0_portfolio as l0
 from tests.book_cfg import live_cfg
 
 ACCT = {"equity": 10_000.0, "day_pnl": 0.0}
+GUARD = 0.2                                                         # the last stop, as both files hold it (tests/test_last_stop.py)
 AFTER = "2026-11-01T15:00:00+00:00"
 
 
@@ -37,16 +38,16 @@ def test_open_trades_do_not_count():
 def test_drawdown_rule_fires_at_its_threshold_and_not_below():
     below = [_t(-(LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000) + 1)]
     at = [_t(-(LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000))]
-    assert l0.evaluate(ACCT, below, 10_000)["reason"] is None
-    assert l0.evaluate(ACCT, at, 10_000)["reason"] == l0.HALT_DRAWDOWN
+    assert l0.evaluate(ACCT, below, 10_000, guard_max=GUARD)["reason"] is None
+    assert l0.evaluate(ACCT, at, 10_000, guard_max=GUARD)["reason"] == l0.HALT_DRAWDOWN
 
 
 def test_daily_cap_is_a_share_of_current_equity():
     cap = L0_PORTFOLIO_LOSS_CAP_MAX * 20_000
-    assert l0.evaluate({"equity": 20_000, "day_pnl": -(cap - 1)}, [], 10_000)["reason"] is None
-    v = l0.evaluate({"equity": 20_000, "day_pnl": -cap}, [], 10_000)
+    assert l0.evaluate({"equity": 20_000, "day_pnl": -(cap - 1)}, [], 10_000, guard_max=GUARD)["reason"] is None
+    v = l0.evaluate({"equity": 20_000, "day_pnl": -cap}, [], 10_000, guard_max=GUARD)
     assert v["reason"] == l0.HALT_LOSS_CAP and v["l0_portfolio_loss_cap_max"] == cap
-    assert l0.evaluate({"equity": 20_000, "day_pnl": +5_000}, [], 10_000)["reason"] is None
+    assert l0.evaluate({"equity": 20_000, "day_pnl": +5_000}, [], 10_000, guard_max=GUARD)["reason"] is None
 
 
 def test_expectancy_waits_for_n_trades_after_its_count_began_then_compares_to_the_floor():
@@ -86,7 +87,7 @@ def test_lives_count_goes_on_with_the_trades_it_had_and_they_do_not_halt_it():
 
 def test_drawdown_takes_precedence_over_the_daily_cap():
     rows = [_t(-(LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000))]
-    v = l0.evaluate({"equity": 9_000, "day_pnl": -10_000}, rows, 10_000)
+    v = l0.evaluate({"equity": 9_000, "day_pnl": -10_000}, rows, 10_000, guard_max=GUARD)
     assert v["reason"] == l0.HALT_DRAWDOWN
 
 
@@ -134,7 +135,7 @@ def test_evaluate_demo_opens_the_window_at_its_equity_and_takes_the_share_of_rea
     rows = [_t(160, "2026-08-01", cls=None), _t(-100, "2026-08-02", cls=None)]
     with patch("backend.db.demo_m4_rows", return_value=(rows, 23.46, 109.19)) as m, \
          patch("backend.wallet._daily_realized_loss", return_value=30.0):
-        v = l0.evaluate_demo(2000.0)
+        v = l0.evaluate_demo(2000.0, GUARD)
     assert m.call_args.args == ("2026-07-07",)
     # window opens at 2,023.46; peak 2,183.46; now 2,083.46 (4.6 % off, under the 6 % halt)
     assert v["drawdown"]["peak"] == 2183.46 and v["drawdown"]["equity"] == 2083.46
@@ -145,7 +146,7 @@ def test_evaluate_demo_opens_the_window_at_its_equity_and_takes_the_share_of_rea
 def test_evaluate_demo_halts_on_the_cap_from_todays_realised_losses():
     with patch("backend.db.demo_m4_rows", return_value=([], 0.0, 0.0)), \
          patch("backend.wallet._daily_realized_loss", return_value=2000.0 * L0_PORTFOLIO_LOSS_CAP_MAX):
-        assert l0.evaluate_demo(2000.0)["reason"] == l0.HALT_LOSS_CAP
+        assert l0.evaluate_demo(2000.0, GUARD)["reason"] == l0.HALT_LOSS_CAP
 
 
 def test_demo_m4_rows_maps_the_trades_table_and_splits_the_window():
@@ -175,7 +176,7 @@ def test_demo_runner_stops_before_l1_on_an_l0_halt_and_mails_no_one():
     from backend.gate.cycle import GateCycle
     from tests.test_gate_runners import _demo_patches, _signal
     halt = {"reason": l0.HALT_DRAWDOWN, "l0_portfolio_loss_cap_max": 100.0, "day_loss": 0.0,
-            "drawdown": {"drawdown": 0.07, "peak": 2160.0, "equity": 2008.0}, "expectancy": {}, "book": "demo"}
+            "drawdown": {"drawdown": 0.07, "peak": 2160.0, "equity": 2008.0}, "guard": {"drawdown": 0.07}, "expectancy": {}, "book": "demo"}
     cycle = GateCycle.unrecorded()
     with ExitStack() as st:
         mocks = [st.enter_context(p) for p in _demo_patches(candidates=[_signal()])]
