@@ -101,7 +101,8 @@ def risk(book: str) -> dict:
     return {"positions": [{**levels(t, book, cfg, logged.get(t["id"])),
                            "sessions_left": cfg["max_hold_days"] - trading_days_since(t["timestamp"])} for t in rows],
             "halt": {"max": halt["max"], "drawdown": dd["drawdown"], "peak": dd["peak"], "equity": dd["equity"],
-                     "room": dd["equity"] - dd["peak"] * (1 - halt["max"]), "halted": halt["failed"]}}
+                     "room": dd["equity"] - dd["peak"] * (1 - halt["max"]), "halted": halt["failed"],
+                     "lifts_itself_on": halt["lifts_itself_on"]}}
 
 
 # ── why nothing was bought ────────────────────────────────────────────────────

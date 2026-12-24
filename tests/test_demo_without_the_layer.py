@@ -5,6 +5,7 @@ and live never moves with demo."""
 import json
 import sqlite3
 from contextlib import ExitStack
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -186,8 +187,8 @@ def test_lives_regime_exit_reads_the_same_switch_and_a_gone_file_stops_no_exit(m
 
 
 def test_each_book_halts_at_its_own_drawdown():
-    demo = l0_portfolio.Book("demo", l0_portfolio.DEMO.expectancy_ref, False, 0.16)
-    live = l0_portfolio.Book("live", l0_portfolio.LIVE.expectancy_ref, True, 0.06)                 # two limits; the books' own agree since R238 c
+    demo = replace(l0_portfolio.DEMO, drawdown_max=0.16)
+    live = replace(l0_portfolio.LIVE, drawdown_max=0.06)                 # two limits; the books' own agree since R238 c
     rows = [{"exit_price": 1.0, "exited_at": "2026-12-28", "pnl": -200.0}]                         # 10 % under a start of 2,000
     acct = {"equity": 1800.0, "day_pnl": 0.0}
     with patch.dict(l0_portfolio.BOOKS, demo=demo, live=live):

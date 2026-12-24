@@ -154,7 +154,7 @@ def test_a_rule_added_to_one_runner_only_is_caught(monkeypatch):
     def without_demo_m4(self, *a, **k):
         text = real(self, *a, **k)
         if self.name == "gate_runner.py" and self.parent.name == "gate":
-            text = text.replace("l0_portfolio.rule_verdicts(l0)", "{}").replace("l0_portfolio.evaluate_demo(", "dict(")
+            text = text.replace("l0_portfolio.rule_verdicts(l0)", "{}").replace("l0_portfolio.evaluate_demo(", "dict(").replace('l0_portfolio.lift_if_due("demo")', "None")
         return text
     monkeypatch.setattr(Path, "read_text", without_demo_m4)
     demo, live = written("demo"), written("live")

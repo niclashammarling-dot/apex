@@ -8,7 +8,8 @@ import M4ResetTab from "../components/M4ResetTab.jsx";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const book = (name, failed) => ({ book: name, rule: 1, failed, max: 0.16, drawdown: { drawdown: failed ? 0.17 : 0.02, peak: 10000, equity: failed ? 8300 : 9800 },
-                                  guard: { drawdown: 0.05, max: 0.2, room: 0.15, basis: "account" }, reset: null });
+                                  guard: { drawdown: 0.05, max: 0.2, room: 0.15, basis: "account" }, reset: null,
+                                  failed_since: failed ? "2026-12-28T15:40:00+00:00" : null, lifts_itself_on: failed ? "2027-01-05" : null });
 const serve = (live, demo) => vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ books: { live: book("live", live), demo: book("demo", demo) }, records: [] }) })));
 
 describe("M4 reset", () => {
@@ -16,7 +17,8 @@ describe("M4 reset", () => {
     serve(false, true);
     render(<M4ResetTab />);
     expect((await screen.findAllByTestId("halt-cost")).map(e => e.textContent)).toHaveLength(1);
-    expect(screen.getByTestId("halt-cost").textContent).toMatch(/0\.1 % a year; left halted, 0\.9 %/);
+    expect(screen.getByTestId("halt-cost").textContent).toMatch(/within five sessions cost nothing that can be seen/);
+    expect(screen.getAllByTestId("lifts-itself").map(e => e.textContent)).toEqual([expect.stringMatching(/Halted since 2026-12-28 .*Lifts itself on 2027-01-05 unless somebody does it before/)]);
     expect(screen.getByText("Reset rule 1…").disabled).toBe(true);
   });
   it("says nothing of it while neither book is halted", async () => {
