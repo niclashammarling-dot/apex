@@ -41,6 +41,7 @@ DEEPER = 0.02                                # points the worst window's fall ma
 SPY, ANY, NAME, DEMO = "1, SPY", "2, any name of the list", "3, the names demo's order puts first", "4, the same with demo's exits"
 STEPS = {"what the list gives": (ANY, SPY), "what the order gives": (NAME, ANY), "what the exits give": (DEMO, NAME)}
 IN_BILLS, IN_SPY = "the rest in bills", "the rest in SPY over its average, else in bills"
+MARKET = "SPY and bills, swinging as the book"
 
 
 # ── A, where a day's earnings come from ───────────────────────────────────────
@@ -127,6 +128,23 @@ def put_to_work(runs: dict[str, list[dict]], rate: pd.Series, spy: pd.Series, un
     return table
 
 
+def against_the_market(runs: dict[str, list[dict]], rate: pd.Series, spy: pd.Series) -> dict:
+    """Beside: the book with its rest in bills against so much SPY, the rest in bills, that both swing as much over all the days."""
+    plain, moved, earned = [], {}, {}
+    for w, rows in runs.items():
+        mine, days = [r for r in rows if r["arm"] == st.NO_CAP], rows[0]["days"]
+        moved[w] = spy.reindex(days).ffill().pct_change().fillna(0.0).to_numpy(float)[1:]
+        earned[w] = rate.reindex(sorted({*rate.index, *days})).ffill().reindex(days).fillna(0.0).to_numpy(float)[:-1]
+        plain.append(np.mean([with_the_rest(r, rate, spy, set(), False) for r in mine], axis=0))
+    part = float(np.concatenate(plain).std() / np.concatenate(list(moved.values())).std())
+    both = {w: [{**r, "arm": a, "returns": with_the_rest(r, rate, spy, set(), False) if a == IN_BILLS else (part * moved[w] + (1 - part) * earned[w]).tolist()} for r in rows if r["arm"] == st.NO_CAP for a in (IN_BILLS, MARKET)]
+            for w, rows in runs.items()}
+    o = od.of_books(both, IN_BILLS, MARKET)
+    return {"of SPY": part, "the book, a year": wd.growth(both, IN_BILLS), "SPY and bills, a year": wd.growth(both, MARKET), "SPY alone, a year": float(np.expm1(np.log1p(np.concatenate(list(moved.values()))).mean() * od.YEAR)),
+            **{k: o[k] for k in ("odds of 100 a year is better", "gain a year", "lower end a year", "windows ahead", "windows", "swing, with and without")},
+            "worst window's fall, the book and SPY with bills": [max(float(np.mean([rb.figures(r, rb.FALLS)["fall"] for r in rows if r["arm"] == a])) for rows in both.values()) for a in (IN_BILLS, MARKET)]}
+
+
 # ── the answers ───────────────────────────────────────────────────────────────
 
 def answer(a: dict, b: dict) -> dict[str, str]:
@@ -169,7 +187,8 @@ def main(argv: list[str] | None = None) -> int:
     books = {k: sa.stored_books(a.books, "demo", w) for k, w in sa.WINDOWS.items()}
     if len({c for _, c in books.values()}) != 1:
         raise ValueError("the two lists' books were run on different commits")
-    second = {k: put_to_work(r, bills(a.outdir), spy, under) for k, (r, _) in books.items()}
+    rate = bills(a.outdir)
+    second = {k: {**put_to_work(r, rate, spy, under), "beside: the book against the market at the same swing": against_the_market(r, rate, spy)} for k, (r, _) in books.items()}
     archive.write(a.outdir / "day_held.json", {"the answers": answer(first, second), "A, where a day's earnings come from": first, "B, the money that lies still": second}, why=WHY)
     print("day_held.json written")
     return 0

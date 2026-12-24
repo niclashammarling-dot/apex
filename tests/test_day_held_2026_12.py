@@ -86,6 +86,15 @@ def _bars(trade, sessions=26):
     return pd.DataFrame(out, columns=["trade", "at", "open", "high", "low", "close"])
 
 
+def test_the_book_is_set_beside_so_much_of_the_market_that_both_swing_alike():
+    runs = _books({"OOS": ("2017-01-03", "2018-12-31"), "IS": ("2019-01-02", "2021-12-31")})
+    days = sorted({d for rows in runs.values() for d in rows[0]["days"]})
+    spy = pd.Series(100 * np.cumprod(1 + np.random.default_rng(3).normal(0.0012, 0.02, len(days))), index=days)
+    r = dh.against_the_market(runs, pd.Series([0.0], index=[days[0]]), spy)
+    a, b = r["swing, with and without"]
+    assert a == pytest.approx(b, rel=0.01) and 0.3 < r["of SPY"] < 0.5 and r["SPY and bills, a year"] < r["SPY alone, a year"] and r["windows"] == 2
+
+
 def test_part_threes_trades_are_followed_under_saturdays_form(tmp_path):
     pd.DataFrame({"ticker": ["A", "B"], "date": [dh.tp.sessions()[10]] * 2, "sector": "S", "list": [dh.tp.OURS, dh.tp.INDEX]}).to_parquet(tmp_path / "picks.parquet", index=False)
     pd.DataFrame({"trade": [0, 1], "form": "x", "pnl": 0.0, "reason": ["TP", "END"], "hold": 3}).to_parquet(tmp_path / "model.parquet", index=False)
