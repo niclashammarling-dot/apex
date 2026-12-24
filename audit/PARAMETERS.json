@@ -2592,11 +2592,11 @@
       "date": "2026-12-23"
     },
     "backend/config.py::LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX": {
-      "value": 0.06,
+      "value": 0.16,
       "kind": "chosen",
       "tier": "money",
-      "source": "M4 stop rule, ruled by Niclas 2026-10-24 (vault INDEX go-criterion line; apex audit/QUESTIONS.md G7/M4); run in live's L0 Portfolio from 2026-10-24 (Niclas: \"m4: då sätter vi de tre reglerna i L0 som hindrar L1 att ens starta. Kör på live redan nu\"). Drawdown on realised equity from its peak: \"6 %\" (\"i överkant men det är värdefullt att veta\"), \"m4: realiserat\". The engine at live sizing reaches 11.6-14.9 % (F15), live 2.69 % since 07-07 (measured 2026-10-24).",
-      "date": "2026-10-24",
+      "source": "R238 c, Niclas 2026-12-24: \"238: 16%\", from live's session of 2026-12-28; my position was 10 %. Measured the night before (vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md § E): live's own form meets 6 % within a year from 57 of 100 starts, 10 % from 12, 16 % from 0.5; a halt lifted within a week costs nothing and takes nothing off the worst fall. Until then 0.06: M4 stop rule, ruled by Niclas 2026-10-24 (vault INDEX go-criterion line; apex audit/QUESTIONS.md G7/M4); run in live's L0 Portfolio from 2026-10-24 (Niclas: \"m4: då sätter vi de tre reglerna i L0 som hindrar L1 att ens starta. Kör på live redan nu\"). Drawdown on realised equity from its peak: \"6 %\" (\"i överkant men det är värdefullt att veta\"), \"m4: realiserat\". The engine at live sizing reaches 11.6-14.9 % (F15), live 2.69 % since 07-07 (measured 2026-10-24).",
+      "date": "2026-12-24",
       "review": "INDEX \"APEX money parameter reviews (R132)\""
     },
     "backend/config.py::DEMO_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX": {
@@ -6078,6 +6078,13 @@
       "tier": "ops",
       "source": "5d352df: characters of news given to the sentiment for one name, a cap on each call's cost. Hand-set.",
       "date": "2026-06-01"
+    },
+    "backend/backtest/exits_l3_m4_2026_10.py::M4_DD": {
+      "value": 0.06,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Live's L0 halt when the October card was read (R238 c made live's own 0.16); held here so that the card's archived result can be made again. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }

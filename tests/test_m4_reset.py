@@ -14,6 +14,7 @@ from tests.book_cfg import demo_cfg, live_cfg
 
 ACCT = {"equity": 10_000.0, "day_pnl": 0.0}
 LOSS = -(LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX * 10_000)           # exactly the threshold: rule 1 fails
+LEFT = 10_000.0 + LOSS                                              # what stands in the book then
 AFTER = "2026-11-01T15:00:00+00:00"                             # after live's frozen expectancy reference
 
 
@@ -57,22 +58,22 @@ def test_a_drawdown_halt_is_reset_once_and_the_next_cycle_passes_rule_1(client):
         r = c.post("/api/ops/m4-reset", json={"book": "live", "reason": "drawdown reviewed 12-07"}, headers=hdr)
         assert r.status_code == 200, r.text
         rec = r.json()
-        assert (rec["book"], rec["rule"], rec["equity"], rec["peak"]) == ("live", l0.HALT_DRAWDOWN, 9_400.0, 10_000.0)
+        assert (rec["book"], rec["rule"], rec["equity"], rec["peak"]) == ("live", l0.HALT_DRAWDOWN, LEFT, 10_000.0)
         assert abs(rec["drawdown"] - LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX) < 1e-12
         assert rec["host_commit"] == app.state.code_identity["commit"] and rec["reason"] == "drawdown reviewed 12-07"
         after = l0.evaluate_live(ACCT, 10_000.0)
         assert after["reason"] is None and after["drawdown"]["drawdown"] == 0.0
-        assert after["drawdown"]["peak"] == 9_400.0 and after["reset"]["id"] == rec["id"]
+        assert after["drawdown"]["peak"] == LEFT and after["reset"]["id"] == rec["id"]
         assert after["expectancy"] == before["expectancy"]                    # rule 3 reads the same rows
         again = c.post("/api/ops/m4-reset", json={"book": "live", "reason": "again"}, headers=hdr)
         assert again.status_code == 409 and "does not stand failed" in again.json()["detail"]
         view = c.get("/api/ops/m4-resets").json()
         assert view["books"]["live"]["failed"] is False and [x["id"] for x in view["records"]] == [rec["id"]]
-        assert abs(view["books"]["live"]["guard"]["room"] - (0.2 - 0.06)) < 1e-9
+        assert abs(view["books"]["live"]["guard"]["room"] - (0.2 - LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX)) < 1e-9
 
 
 def test_the_record_is_append_only(fresh_db):
-    rec = fresh_db.insert_m4_reset("live", l0.HALT_DRAWDOWN, 9_400.0, 10_000.0, 0.06, "r", "abc", False)
+    rec = fresh_db.insert_m4_reset("live", l0.HALT_DRAWDOWN, LEFT, 10_000.0, LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX, "r", "abc", False)
     conn = fresh_db.get_db()
     try:
         with pytest.raises(sqlite3.DatabaseError, match="append-only"):
@@ -87,18 +88,19 @@ def test_the_record_is_append_only(fresh_db):
 
 
 def test_trades_closed_after_the_reset_fold_in_from_its_equity():
-    reset = {"id": 1, "reset_at": "2026-12-07T15:00:00+00:00", "equity": 9_400.0}
-    rows = [_t(LOSS), _t(-0.07 * 9_400, "2026-12-08T15:00:00+00:00")]
+    reset = {"id": 1, "reset_at": "2026-12-07T15:00:00+00:00", "equity": LEFT}
+    past = LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX + 0.01
+    rows = [_t(LOSS), _t(-past * LEFT, "2026-12-08T15:00:00+00:00")]
     v = l0.evaluate(ACCT, rows, 10_000.0, l0.LIVE, reset)
-    assert v["reason"] == l0.HALT_DRAWDOWN and v["drawdown"]["peak"] == 9_400.0
-    assert abs(v["drawdown"]["drawdown"] - 0.07) < 1e-9
+    assert v["reason"] == l0.HALT_DRAWDOWN and v["drawdown"]["peak"] == LEFT
+    assert abs(v["drawdown"]["drawdown"] - past) < 1e-9
 
 
 def test_an_expectancy_halt_survives_a_drawdown_reset():
     """R174 a as an assertion: the reset moves rule 1 only."""
     losers = [_t(-10.0, AFTER) for _ in range(L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT)]
     rows = [_t(LOSS)] + losers
-    reset = {"id": 1, "reset_at": "2026-12-07T15:00:00+00:00", "equity": 9_400.0 - 10.0 * len(losers)}
+    reset = {"id": 1, "reset_at": "2026-12-07T15:00:00+00:00", "equity": LEFT - 10.0 * len(losers)}
     without, with_reset = l0.evaluate(ACCT, rows, 10_000.0), l0.evaluate(ACCT, rows, 10_000.0, l0.LIVE, reset)
     assert without["reason"] == l0.HALT_DRAWDOWN and with_reset["reason"] == l0.HALT_EXPECTANCY
     assert with_reset["expectancy"] == without["expectancy"] and with_reset["expectancy"]["breached"]
