@@ -53,6 +53,15 @@ def test_what_the_days_under_earn_decides():
     assert good["from high to low"][0][ma.WHOLE] == pytest.approx(np.mean([np.prod(1 + np.array(x["returns"][10:40])) - 1 for x in _runs(0.002)[0]["w"] if x["arm"] == r["arm"]]))
 
 
+def test_a_fall_is_followed_from_one_window_into_the_next():
+    """Found at the first read 2026-12-24: the falls of 2000 and 2007, each over two windows, were left out, and they were asked for."""
+    def w(days, r):
+        return [{"arm": a, "draw": 1, "days": days, "returns": [r] * (len(days) - 1)} for a in ma.DEMO]
+    runs = {"b": w(DAYS[10:21], -0.02), "a": w(DAYS[:11], -0.01)}
+    got = ma.in_the_falls(runs, [{"high": DAYS[5], "low": DAYS[15], "depth": 0.3}])
+    assert got[0][ma.NONE] == pytest.approx(0.99 ** 5 * 0.98 ** 5 - 1)
+
+
 def test_trades_bought_under_it_are_held_against_those_bought_over_it():
     rng = np.random.default_rng(3)
     under = _runs(0.0)[1]

@@ -107,13 +107,17 @@ def pair(runs: dict[str, list[dict]], arm: str, base: str) -> dict:
 
 
 def in_the_falls(runs: dict[str, list[dict]], found: list[dict]) -> list[dict]:
-    """What each book made from a fall's high to its low, the mean of the draws; falls the books' days do not hold whole are left out."""
-    out = []
+    """What each book made from a fall's high to its low, the mean of the draws. A fall that runs over from one window into the next is
+    followed through both, the book of the second opened empty; one that began before the first window is left out."""
+    windows = sorted(runs.values(), key=lambda rows: rows[0]["days"][0])
+    first, last, out = windows[0][0]["days"][0], windows[-1][0]["days"][-1], []
     for f in found:
-        rows = [r for w in runs.values() if w[0]["days"][0] <= f["high"] and f["low"] <= w[0]["days"][-1] for r in w]
-        if rows:
-            made = {a: [float(np.prod([1 + v for d, v in zip(r["days"][1:], r["returns"]) if f["high"] < d <= f["low"]])) - 1 for r in rows if r["arm"] == a] for a in DEMO}
-            out.append({"high": f["high"], "low": f["low"], "SPY fell": f["depth"], **{a: float(np.mean(x)) for a, x in made.items()}})
+        if first <= f["high"] and f["low"] <= last:
+            made: dict[str, dict[int, float]] = {a: {} for a in DEMO}
+            for r in (r for rows in windows for r in rows):
+                x = [1 + v for d, v in zip(r["days"][1:], r["returns"]) if f["high"] < d <= f["low"]]
+                made[r["arm"]][r["draw"]] = made[r["arm"]].get(r["draw"], 1.0) * float(np.prod(x))
+            out.append({"high": f["high"], "low": f["low"], "SPY fell": f["depth"], **{a: float(np.mean(list(x.values()))) - 1 for a, x in made.items()}})
     return out
 
 
