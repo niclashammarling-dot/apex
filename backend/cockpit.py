@@ -116,7 +116,7 @@ def risk(book: str) -> dict:
     dd, last = halt["drawdown"], halt["guard"]
     return {"positions": [{**levels(t, book, cfg, logged.get(t["id"])),
                            "sessions_left": cfg["max_hold_days"] - trading_days_since(t["timestamp"]),
-                           "held_to": held.get(t["id"]), "exit_due": t.get("exit_due")} for t in rows],
+                           "held_to": held.get(t["id"]), "exit_due": t.get("exit_due"), "exit_due_at": t.get("exit_due_at")} for t in rows],
             "halt": {"max": halt["max"], "drawdown": dd["drawdown"], "peak": dd["peak"], "equity": dd["equity"],
                      "room": min(d["equity"] - d["peak"] * (1 - d["max"]) for d in ({**dd, "max": halt["max"]}, last)), "halted": halt["failed"] or last["failed"],
                      "lifts_itself_on": halt["lifts_itself_on"]}}

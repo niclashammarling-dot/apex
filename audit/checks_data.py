@@ -1862,3 +1862,4 @@ def run() -> None:
     check114()
     check118()
     check119()
+    check120()
