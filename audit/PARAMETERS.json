@@ -5166,6 +5166,45 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s51-the-insiders-own-purchases-preregistration.md: who have to have bought, by look. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/market_average_2026_12.py::OF_HALF": {
+      "value": [
+        0.0,
+        1.0,
+        2.0
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m15-is-the-rule-about-spys-average-worth-having-preregistration.md: of the half position demo's form buys under the average. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/market_average_2026_12.py::LOOKS": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m15-is-the-rule-about-spys-average-worth-having-preregistration.md: arms read against the stop, whose odds are counted together. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/market_average_2026_12.py::SURE": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m15-is-the-rule-about-spys-average-worth-having-preregistration.md: odds of 100. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/market_average_2026_12.py::SAME_WAY": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m15-is-the-rule-about-spys-average-worth-having-preregistration.md: odds of 100 the other books have to show the same way. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/market_average_2026_12.py::DEEPER": {
+      "value": 0.02,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m15-is-the-rule-about-spys-average-worth-having-preregistration.md: points the worst window's fall may grow. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
