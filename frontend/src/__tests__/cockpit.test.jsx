@@ -93,8 +93,8 @@ describe("the risk card", () => {
   });
   it("says that a halted book buys nothing", () => {
     const b = book();
-    b.risk.halt = { ...b.risk.halt, halted: true };
-    expect(card(b)).toContain("no new purchases until M4 is reset");
+    b.risk.halt = { ...b.risk.halt, halted: true, lifts_itself_on: "2027-01-05" };
+    expect(card(b)).toContain("no new purchases until M4 is reset, by hand or by itself on 2027-01-05");
   });
   it("says why it could not be read", () => {
     expect(card(book({ risk: { error: "DemoConfigUnavailable: gone" } }))).toContain("DemoConfigUnavailable: gone");
