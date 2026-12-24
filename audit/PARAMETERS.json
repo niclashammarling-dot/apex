@@ -4507,6 +4507,162 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: and the mean they need to stand at the bound there. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/exit_grid_2026_12.py::TARGETS": {
+      "value": [
+        0.05,
+        0.06,
+        0.07,
+        0.08,
+        0.1
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: the targets, and none. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/exit_grid_2026_12.py::STOPS": {
+      "value": [
+        0.05,
+        0.06,
+        0.08,
+        0.1,
+        0.12
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: under what was paid. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/exit_grid_2026_12.py::FROM": {
+      "value": [
+        0.03,
+        0.04,
+        0.05,
+        0.06
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: the profit the lock begins at. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/exit_grid_2026_12.py::UNDER": {
+      "value": [
+        0.005,
+        0.01,
+        0.015,
+        0.02,
+        0.03
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: and how far under the highest it sells. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/exit_grid_2026_12.py::HOLDS": {
+      "value": [
+        5,
+        10,
+        15,
+        20,
+        25
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/exit_grid_2026_12.py::COST": {
+      "value": 0.0005,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: of a position, a trade (estimated). Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/exit_grid_2026_12.py::CHANGE": {
+      "value": 1,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: sessions the money waits between two trades. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/exit_grid_2026_12.py::AHEAD": {
+      "value": 80,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: odds of 100. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/exit_grid_2026_12.py::OF_FOUR": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: of the four ways it must be ahead in. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/company_price_2026_12.py::TOGETHER": {
+      "value": 50,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s49-what-we-have-not-asked-of-a-company-its-price-its-shares-and-its-growth-preregistration.md: names a question for closes holds. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/company_price_2026_12.py::YEAR": {
+      "value": 365,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s49-what-we-have-not-asked-of-a-company-its-price-its-shares-and-its-growth-preregistration.md: days between a figure and the same a year before. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/company_price_2026_12.py::SAME": {
+      "value": 15,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s49-what-we-have-not-asked-of-a-company-its-price-its-shares-and-its-growth-preregistration.md: days two spans may differ and be the same kind of period. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/company_price_2026_12.py::A_UNIT": {
+      "value": 1.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s49-what-we-have-not-asked-of-a-company-its-price-its-shares-and-its-growth-preregistration.md: a year's earnings over the whole price: more than this is a count told in another unit. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/company_price_2026_12.py::AT_LEAST": {
+      "value": 4,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s49-what-we-have-not-asked-of-a-company-its-price-its-shares-and-its-growth-preregistration.md: of the six. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/company_price_2026_12.py::LOOKS": {
+      "value": 4,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s49-what-we-have-not-asked-of-a-company-its-price-its-shares-and-its-growth-preregistration.md: the four looks by themselves. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/company_price_2026_12.py::QUARTER": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s49-what-we-have-not-asked-of-a-company-its-price-its-shares-and-its-growth-preregistration.md: sessions of the name's own move. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/exit_grid_2026_12.py::DEMOS": {
+      "value": [
+        0.06,
+        0.08,
+        [
+          0.04,
+          0.01
+        ],
+        25
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: its form from 2026-12-26: target, stop, lock, sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
