@@ -187,12 +187,13 @@ def test_lives_regime_exit_reads_the_same_switch_and_a_gone_file_stops_no_exit(m
 
 def test_each_book_halts_at_its_own_drawdown():
     demo = l0_portfolio.Book("demo", l0_portfolio.DEMO.expectancy_ref, False, 0.16)
+    live = l0_portfolio.Book("live", l0_portfolio.LIVE.expectancy_ref, True, 0.06)                 # two limits; the books' own agree since R238 c
     rows = [{"exit_price": 1.0, "exited_at": "2026-12-28", "pnl": -200.0}]                         # 10 % under a start of 2,000
     acct = {"equity": 1800.0, "day_pnl": 0.0}
-    with patch.dict(l0_portfolio.BOOKS, demo=demo):
+    with patch.dict(l0_portfolio.BOOKS, demo=demo, live=live):
         v = l0_portfolio.evaluate(acct, rows, 2000.0, demo)
         assert v["reason"] is None and l0_portfolio.rule_verdicts(v)[l0_portfolio.HALT_DRAWDOWN] == PASS
-        v = l0_portfolio.evaluate(acct, rows, 2000.0, l0_portfolio.LIVE)
+        v = l0_portfolio.evaluate(acct, rows, 2000.0, live)
         assert v["reason"] == l0_portfolio.HALT_DRAWDOWN and l0_portfolio.rule_verdicts(v)[l0_portfolio.HALT_DRAWDOWN] == FAIL
 
 
