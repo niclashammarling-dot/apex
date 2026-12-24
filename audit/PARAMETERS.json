@@ -5507,6 +5507,20 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s53-changed-forecasts-and-s54-what-a-report-says-preregistration.md: times every name is handed another's. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/by_lot_2026_12.py::SURE": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-the-order-and-the-short-sellers-held-against-names-mixed-by-lot-preregistration.md: odds of 100 by lot. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/by_lot_2026_12.py::PERHAPS": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-the-order-and-the-short-sellers-held-against-names-mixed-by-lot-preregistration.md: under this the order is put to him before Monday. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
     }
   }
 }
