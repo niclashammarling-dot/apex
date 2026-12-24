@@ -57,7 +57,8 @@ def test_the_review_does_not_judge_how_far_the_account_has_fallen():
     from backend.gate import l6_review
     for text in l6_review._INSTRUCTIONS.values():
         assert "not yours to judge and are not given to you. How far the account has fallen: L0 portfolio stops the" in text
-        for gone in ("max_drawdown_pct", "starting_balance", "wallet_balance", "high drawdown", "compute drawdown", "Reject if drawdown"):
+        assert "wallet_balance" not in text
+        for gone in ("max_drawdown_pct", "starting_balance", "high drawdown", "compute drawdown", "Reject if drawdown"):
             assert gone not in text, gone
     ctx = _ctx({"Technology": 0.45})
     assert "wallet_balance" not in ctx and not {"starting_balance", "max_drawdown_pct", "drawdown"} & set(ctx["risk_limits"])
