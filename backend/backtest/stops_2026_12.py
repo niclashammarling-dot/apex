@@ -43,10 +43,10 @@ ONE_IN = 20                                  # healthy runs that fall under the 
 WORSE = [0.0, 0.005, 0.010]                  # what each trade earns less
 CHEAP = -0.002                               # a cap may cost this a year
 OFF = 0.02                                   # and must take this off the worst window's fall
-LEFT = 11                                    # trades to live's fortieth, 2026-12-24
-NEEDED = 0.0330                              # and the mean they need to stand at the bound there
-LIVES_MEAN = 0.0185                          # live's frozen reference, L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF
-LIVES_BOUND = 0.0074                         # and the bound it gives
+# where each book's own rule stands, 2026-12-24: the bound its frozen reference gives, that reference (trades, mean), the trades left to its
+# fortieth and what each of them must earn for the mean to stand at the bound there (live 29 at -0.24 %, demo 15 at -2.00 %)
+LIVES_NOW = [0.0074, 34, 0.0185, 11, 0.0330]
+DEMOS_NOW = [-0.0046, 72, 0.0071, 25, 0.0046]
 NO_CAP = "no cap"
 DEMOS, LIVES = "demo's form", "live's form"
 AS_IT_IS, BY_TESTS, THREE_TIMES = "as it is", "by the tests", "by the tests, read at 40, 80 and 120"
@@ -178,7 +178,8 @@ def halted(means: np.ndarray, bound: np.ndarray, less: float, at: list[int]) -> 
     return {str(n): float(under[:, read < n].any(axis=1).mean()) for n in READS}
 
 
-def rule_b(runs: dict[str, list[dict]]) -> dict:
+def rule_b(runs: dict[str, list[dict]], now: list[float]) -> dict:
+    bound, many, earned, left, needed = now
     by = {w: runs_of([r for r in rows if r["arm"] == NO_CAP]) for w, rows in runs.items()}
     refs, means = np.concatenate([b for b, _ in by.values() if len(b)]), np.concatenate([m for _, m in by.values() if len(m)])
     every, three = list(range(FIRST_READ, READS[-1] + 1)), READS
@@ -190,7 +191,7 @@ def rule_b(runs: dict[str, list[dict]]) -> dict:
         parts = [(len(by[w][1]), halted(by[w][1], b, less, at)) for w, b in others.items()]
         return {n: float(sum(k * h[n] for k, h in parts) / sum(k for k, _ in parts)) for n in map(str, READS)}
     table = {f"each trade earns {less:.1%} less" if less else "the form as it is": {AS_IT_IS: halted(means, refs[:, None], less, every), BY_TESTS: halted(means, healthy, less, every), THREE_TIMES: halted(means, healthy, less, three),
-             f"beside: {BY_TESTS}, the bound made of the other windows": elsewhere(less, every), "beside: with the bound live has": halted(means, np.full((len(means), 1), LIVES_BOUND), less, every)} for less in WORSE}
+             f"beside: {BY_TESTS}, the bound made of the other windows": elsewhere(less, every), "beside: with the bound it has today": halted(means, np.full((len(means), 1), bound), less, every)} for less in WORSE}
     books = [np.array([v for _, v in r["closed"]], float) for rows in runs.values() for r in rows if r["arm"] == NO_CAP]
     x = np.concatenate(books)
 
@@ -198,7 +199,8 @@ def rule_b(runs: dict[str, list[dict]]) -> dict:
         return float((np.concatenate([np.convolve(b, np.ones(n) / n, "valid") for b in books]) >= mean).mean())
     return {"runs": len(means), "a trade": float(x.mean()), "its swing": float(x.std(ddof=1)), "trades a year": float(np.mean([len(r["closed"]) / len(r["days"]) for rows in runs.values() for r in rows if r["arm"] == NO_CAP]) * od.YEAR),
             "the bound by the tests at": {str(n): float(healthy[n - 1]) for n in READS}, "the bound as it is, the middle one": float(np.median(refs)), "halted": table,
-            "beside: eleven trades in a row that earn 3.3 % each": in_a_row(LEFT, NEEDED), "beside: 34 in a row that earn live's reference, 1.85 %": in_a_row(REFERENCE, LIVES_MEAN)}
+            "beside: the trades left to the fortieth earn what they must": {"trades": int(left), "each": needed, "of all so many in a row": in_a_row(int(left), needed)},
+            "beside: so many in a row earn as its reference": {"trades": int(many), "each": earned, "of all so many in a row": in_a_row(int(many), earned)}}
 
 
 def answer_b(b: dict) -> str:
@@ -212,7 +214,7 @@ def read(outdir: Path) -> dict:
     if a != b:
         raise ValueError(f"demo's books were run at {a}, live's at {b}")
     table = {k: {"without a cap, a year": wd.growth(r, NO_CAP), "its own days": own_days(r), **{capped(c): against(r, capped(c)) for c in CAPS}} for k, r in ((LIVES, live), (DEMOS, demo))}
-    rule = {k: rule_b(r) for k, r in ((LIVES, live), (DEMOS, demo))}
+    rule = {k: rule_b(r, now) for k, r, now in ((LIVES, live, LIVES_NOW), (DEMOS, demo, DEMOS_NOW))}
     return {"run at commit": a, "A, the answer": answer_a(table[LIVES]), "B, the answer": answer_b(rule[LIVES]), "A, the cap on a day's loss": table, "B, the rule after forty trades": rule}
 
 

@@ -4494,20 +4494,6 @@
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: and must take this off the worst window's fall. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
     },
-    "backend/backtest/stops_2026_12.py::LEFT": {
-      "value": 11,
-      "kind": "structural",
-      "tier": "ops",
-      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: trades to live's fortieth, 2026-12-24. Research script, no live gate, size or exit reads it.",
-      "date": "2026-12-24"
-    },
-    "backend/backtest/stops_2026_12.py::NEEDED": {
-      "value": 0.033,
-      "kind": "structural",
-      "tier": "ops",
-      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: and the mean they need to stand at the bound there. Research script, no live gate, size or exit reads it.",
-      "date": "2026-12-24"
-    },
     "backend/backtest/exit_grid_2026_12.py::TARGETS": {
       "value": [
         0.05,
@@ -4853,20 +4839,6 @@
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s48-what-a-day-held-gives-where-it-comes-from-and-the-money-that-lies-still-preregistration.md: points the worst window's fall may grow. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
     },
-    "backend/backtest/stops_2026_12.py::LIVES_MEAN": {
-      "value": 0.0185,
-      "kind": "structural",
-      "tier": "ops",
-      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: live's frozen reference, L0_PORTFOLIO_HALT_M4_EXPECTANCY_REF. Research script, no live gate, size or exit reads it.",
-      "date": "2026-12-24"
-    },
-    "backend/backtest/stops_2026_12.py::LIVES_BOUND": {
-      "value": 0.0074,
-      "kind": "structural",
-      "tier": "ops",
-      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: and the bound it gives. Research script, no live gate, size or exit reads it.",
-      "date": "2026-12-24"
-    },
     "backend/backtest/first_and_held_2026_12.py::LOOKS": {
       "value": 3,
       "kind": "structural",
@@ -4969,6 +4941,32 @@
       "kind": "structural",
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s50-all-that-is-known-together-over-a-quarter-on-years-nobody-has-looked-at-preregistration.md: over this the unread quarter is asked too. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/stops_2026_12.py::LIVES_NOW": {
+      "value": [
+        0.0074,
+        34,
+        0.0185,
+        11,
+        0.033
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: live's rule as it stands 2026-12-24: bound, reference's trades and mean, trades left to the fortieth, what each must earn. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-24"
+    },
+    "backend/backtest/stops_2026_12.py::DEMOS_NOW": {
+      "value": [
+        -0.0046,
+        72,
+        0.0071,
+        25,
+        0.0046
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md: demo's rule as it stands 2026-12-24, the same five. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
     }
   }
