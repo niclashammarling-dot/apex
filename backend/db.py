@@ -450,7 +450,8 @@ def init_db(allow_production: bool = False) -> None:
 
             -- M4 drawdown resets (R174 a, built 2026-12-07; vault raw/notes/2026-12/2026-12-03-apex-m4-reset-button-prep.md).
             -- One row per lift of M4 rule 1 (the drawdown) in one book: by a person, or by the system after five sessions
-            -- (l0_portfolio.lift_if_due, since 2026-12-28; its reason says so). The values are computed at the moment of the
+            -- (l0_portfolio.lift_if_due, since 2026-12-28; its reason says so). A row whose rule is drawdown_guard is a person's lift
+            -- of the last stop (R242 c), and the only kind that moves the highest it counts from. The values are computed at the moment of the
             -- lift, never typed; the reason is required. The newest row is the drawdown's window
             -- start: its equity is the new peak and only trades closed after reset_at fold in. Rules 2 and 3 never
             -- read it (an expectancy halt clears only through a ruling). host_commit
@@ -2288,6 +2289,17 @@ def latest_m4_reset(book: str) -> dict | None:
     try:
         r = conn.execute("SELECT * FROM m4_resets WHERE book = ? ORDER BY reset_at DESC, id DESC LIMIT 1",
                          (book,)).fetchone()
+        return dict(r) if r else None
+    finally:
+        conn.close()
+
+
+def latest_guard_lift(book: str) -> dict | None:
+    """The newest row a person lifted the book's last stop with (R242 c), from which the highest is counted anew; None before the first.
+    A row of rule 1's own, a person's or the system's, never moves it."""
+    conn = get_db()
+    try:
+        r = conn.execute("SELECT * FROM m4_resets WHERE book = ? AND rule = 'drawdown_guard' ORDER BY reset_at DESC, id DESC LIMIT 1", (book,)).fetchone()
         return dict(r) if r else None
     finally:
         conn.close()

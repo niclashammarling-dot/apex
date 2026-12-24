@@ -444,8 +444,8 @@ const SETTINGS_FIELDS = [
     hint: "Minimum Grok sentiment score to pass. 0.0 = neutral or better." },
   { key: "l6_review_claude_min", label: "Confidence Min", step: 0.01, min: 0, max: 1,
     hint: "Minimum Claude confidence score to pass. At 0.7 Claude must be fairly certain." },
-  { key: "l0_portfolio_drawdown_guard_max",     label: "Max Drawdown Guard",        step: 0.01, min: 0.01, max: 1,
-    hint: "Mechanical guard before the review: once the balance is this far below the starting balance every candidate is rejected. Also passed to Claude. Recorded as a review rejection until lock labels phase 2 re-codes it to the Portfolio lock; the check moves before Eligibility in phase 4. Not M4's 6 % realised-drawdown halt, which the Portfolio lock runs separately." },
+  { key: "l0_portfolio_drawdown_guard_max",     label: "Last Stop, Under Highest",  step: 0.01, min: 0.01, max: 1,
+    hint: "The last stop: when closed trades have taken the account this far under the highest it has had, the book buys nothing until somebody lifts it in M4 reset. M4's own halt at 16 % lifts itself after five sessions and does not move the highest (R242)." },
   { key: "take_profit_pct",      label: "Take Profit %",         step: 0.01, min: 0.01, max: 1, nullable: false,
     hint: "At 15% only 28% of trades hit target — 6–8% hits 55%+",
     warnAbove: 0.08, warnMsg: () => "Above 8% — most trades won't reach target" },
@@ -697,7 +697,7 @@ function SettingsModal({ settings, tickers, locks, onSave, onTickerAdd, onTicker
         )}
         {activeTab === "m4reset" && (
           <>
-            <div className="modal-sub" style={{ marginBottom: 16 }}>Resets M4 rule 1 (the realised drawdown) in one book, only while it stands failed. The expectancy rule, the daily cap and the 20 % guard are not reset (R174 a).</div>
+            <div className="modal-sub" style={{ marginBottom: 16 }}>Resets M4 rule 1 (the realised drawdown) in one book, or lifts its last stop, only while it stands failed. The expectancy rule and the daily cap are not reset (R174 a, R242).</div>
             <M4ResetTab />
           </>
         )}

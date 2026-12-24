@@ -41,16 +41,26 @@ def test_the_claims_hold_in_code():
 
 def test_the_review_does_not_judge_the_position_count():
     """R177 a (Niclas 2026-12-03, directions 12-04): no reject rule on the count, no smaller size near the limit, no old
-    rejection carried forward on it, and Claude is not shown the number. The drawdown half of the rule stands verbatim."""
+    rejection carried forward on it, and Claude is not shown the number."""
     for gone in ("open_positions", "max_positions", "Reject if positions", "near position limit"):
         assert gone not in SYSTEM_PROMPT
-    assert ("compute drawdown as (risk_limits.starting_balance - wallet_balance) / risk_limits.starting_balance. "
-            "Reject if drawdown exceeds risk_limits.max_drawdown_pct.") in SYSTEM_PROMPT
-    assert "not yours to judge and is not given to you: L2 risk decided it before you were asked" in SYSTEM_PROMPT
-    assert "gives the number of open positions as its reason, which is no longer judged at this stage" in SYSTEM_PROMPT
+    assert "The number of open positions: L2 risk decided it before you were asked" in SYSTEM_PROMPT
+    assert "gives the number of open positions or the account's drawdown as its reason, which are no longer judged at this stage" in SYSTEM_PROMPT
     ctx = _ctx({"Technology": 0.45})
-    assert "open_positions" not in ctx and "max_positions" not in ctx["risk_limits"]
-    assert {"wallet_balance", "sector_exposure"} <= set(ctx) and ctx["risk_limits"]["max_drawdown_pct"]
+    assert "open_positions" not in ctx and "max_positions" not in ctx["risk_limits"] and "sector_exposure" in ctx
+
+
+def test_the_review_does_not_judge_how_far_the_account_has_fallen():
+    """R242 c (Niclas 2026-12-24), as his word of 12-23 on 4b-2 ("Claude gör en samlad bedömning, inte upprepad"): the last stop is
+    L0's, before any name is asked about. Told to count it from the starting balance, Claude would go on refusing every name after a
+    person had lifted it. So there is no rule, no smaller size, and no number to reason from, in any book's instruction."""
+    from backend.gate import l6_review
+    for text in l6_review._INSTRUCTIONS.values():
+        assert "not yours to judge and are not given to you. How far the account has fallen: L0 portfolio stops the" in text
+        for gone in ("max_drawdown_pct", "starting_balance", "wallet_balance", "high drawdown", "compute drawdown", "Reject if drawdown"):
+            assert gone not in text, gone
+    ctx = _ctx({"Technology": 0.45})
+    assert "wallet_balance" not in ctx and not {"starting_balance", "max_drawdown_pct", "drawdown"} & set(ctx["risk_limits"])
 
 
 def test_the_count_is_decided_before_the_review_in_both_runners():
@@ -69,8 +79,7 @@ def _ctx(dynamic_caps):
               "dynamic_caps": dynamic_caps}
     cfg = live_cfg({"l2_risk_max_positions_count": 9, "l2_risk_sector_cap_max": 0.30, "max_position_size": 0.15,
                     "l0_portfolio_loss_cap_max": 500})
-    return build_base_context({"ticker": "AAPL", "sector": "Technology"}, wallet, cfg,
-                              starting_balance=10_000.0, gate_history_fn=lambda t, limit: [])
+    return build_base_context({"ticker": "AAPL", "sector": "Technology"}, wallet, cfg, gate_history_fn=lambda t, limit: [])
 
 
 def test_lock5_is_given_the_cap_execution_enforces():
@@ -117,16 +126,15 @@ def test_gate_history_labels_in_the_prompt_are_the_ones_the_reader_writes():
     import inspect
 
     from backend import db
-    from backend.gate import chain, lock_codes
+    from backend.gate import lock_codes
     from backend.gate.types import L5_UNAVAILABLE_PREFIX
     labels = {lock_codes.lock_label(n) for n in lock_codes.LOCKS} | {"Executed"}
     for named in ("L4 · Sentiment", "L5 · Positioning", "L6 · Review", "Executed"):
         assert named in SYSTEM_PROMPT and named in labels
     assert "lock_label(owner)" in inspect.getsource(db._ticker_gate_fails)     # the reader writes these labels
-    # Before lock labels phase 2 FILTERED_L3 also carried the guard and fail-closed rows, and the prompt names both
-    # by their detail text. From phase 2 the guard's rows read L0 · Portfolio and a fail-closed row is L6's
-    # `unavailable` with the same detail; the prompt's clause is kept as approved 2026-10-26 (review 2026-11-07).
-    assert "mechanical pre-L5 guard" in inspect.getsource(chain) and "mechanical drawdown guard" in SYSTEM_PROMPT
+    # A fail-closed row is L6's `unavailable`, named by its detail text. The old guard's rows read L0 · Portfolio since lock labels
+    # phase 2, so the clause that excepted them from Claude's own rejections left with the guard (R242 c, 2026-12-24).
+    assert "guard" not in SYSTEM_PROMPT and lock_codes.lock_label(0) == "L0 · Portfolio"
     assert L5_UNAVAILABLE_PREFIX.startswith("anthropic_unavailable") and "anthropic_unavailable" in SYSTEM_PROMPT
 
 

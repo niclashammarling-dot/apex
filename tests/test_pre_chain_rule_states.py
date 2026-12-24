@@ -15,7 +15,7 @@ from backend.gate.lock_codes import rule_key as K
 
 SKIPS = {"blocklist": K(1, "blocklist"), "position_open": K(1, "position_open"),
          "cooloff": K(1, "cooloff"), "exit_cooloff": K(1, "exit_cooloff")}
-M4 = {K(0, "halt_m4_drawdown"), K(0, "loss_cap"), K(0, "halt_m4_expectancy")}
+M4 = {K(0, "drawdown_guard"), K(0, "halt_m4_drawdown"), K(0, "loss_cap"), K(0, "halt_m4_expectancy")}
 
 
 def test_each_pre_chain_check_gives_its_own_verdict():
@@ -31,26 +31,28 @@ def test_each_pre_chain_check_gives_its_own_verdict():
 
 
 def test_m4_verdicts_per_rule_and_expectancy_is_no_data_below_its_sample():
-    v = {"book": "live", "drawdown": {"drawdown": 0.0}, "day_loss": 0.0, "l0_portfolio_loss_cap_max": 500.0,
+    v = {"book": "live", "guard": {"failed": False}, "drawdown": {"drawdown": 0.0}, "day_loss": 0.0, "l0_portfolio_loss_cap_max": 500.0,
          "expectancy": {"n": 1, "needed": 40, "breached": False}}
-    assert l0_portfolio.rule_verdicts(v) == {l0_portfolio.HALT_DRAWDOWN: PASS, l0_portfolio.HALT_LOSS_CAP: PASS,
+    assert l0_portfolio.rule_verdicts(v) == {l0_portfolio.HALT_GUARD: PASS, l0_portfolio.HALT_DRAWDOWN: PASS, l0_portfolio.HALT_LOSS_CAP: PASS,
                                              l0_portfolio.HALT_EXPECTANCY: NO_DATA}
-    v = {"book": "live", "drawdown": {"drawdown": l0_portfolio.LIVE.drawdown_max}, "day_loss": 600.0, "l0_portfolio_loss_cap_max": 500.0,
+    v = {"book": "live", "guard": {"failed": True}, "drawdown": {"drawdown": l0_portfolio.LIVE.drawdown_max}, "day_loss": 600.0, "l0_portfolio_loss_cap_max": 500.0,
          "expectancy": {"n": 40, "needed": 40, "breached": True}}
     states = {}
     for ident, verdict in l0_portfolio.rule_verdicts(v).items():
         lock_codes.put(states, ident, verdict)
     assert set(states.values()) == {FAIL}
-    # All three fail: the drawdown halt first, as l0_portfolio.evaluate names it.
-    assert lock_codes.stop_of(states) == (0, "halt_m4_drawdown")
+    # All four fail: the last stop first, then the drawdown's halt, as l0_portfolio.evaluate names them.
+    assert lock_codes.stop_of(states) == (0, "drawdown_guard")
+    assert lock_codes.stop_of({**states, K(0, "drawdown_guard"): PASS}) == (0, "halt_m4_drawdown")
 
 
 def test_m4_verdicts_agree_with_the_halt_evaluate_names():
     # One rule fails at a time: rule_verdicts and evaluate name the same rule.
-    for dd, loss, breached, reason in ((l0_portfolio.LIVE.drawdown_max, 0.0, False, l0_portfolio.HALT_DRAWDOWN),
-                                       (0.0, 600.0, False, l0_portfolio.HALT_LOSS_CAP),
-                                       (0.0, 0.0, True, l0_portfolio.HALT_EXPECTANCY)):
-        v = {"book": "live", "drawdown": {"drawdown": dd}, "day_loss": loss, "l0_portfolio_loss_cap_max": 500.0,
+    for last, dd, loss, breached, reason in ((True, 0.0, 0.0, False, l0_portfolio.HALT_GUARD),
+                                             (False, l0_portfolio.LIVE.drawdown_max, 0.0, False, l0_portfolio.HALT_DRAWDOWN),
+                                             (False, 0.0, 600.0, False, l0_portfolio.HALT_LOSS_CAP),
+                                             (False, 0.0, 0.0, True, l0_portfolio.HALT_EXPECTANCY)):
+        v = {"book": "live", "guard": {"failed": last}, "drawdown": {"drawdown": dd}, "day_loss": loss, "l0_portfolio_loss_cap_max": 500.0,
              "expectancy": {"n": 40, "needed": 40, "breached": breached}}
         assert [i for i, x in l0_portfolio.rule_verdicts(v).items() if x == FAIL] == [reason]
 

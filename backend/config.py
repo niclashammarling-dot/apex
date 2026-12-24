@@ -126,8 +126,8 @@ LIVE_L5_POSITIONING_LEADING_MODE = "pooled_scalar"
 # is self-limiting.
 L2_RISK_OVERFLOW_STEP = 0.05
 
-# --- L0 PORTFOLIO drawdown guard (shown to L6 REVIEW in risk_limits) ---
-L0_PORTFOLIO_DRAWDOWN_GUARD_MAX = 0.20  # drawdown threshold passed to Claude in context
+# --- L0 PORTFOLIO, the last stop (l0_portfolio.last_stop; R242 c) ---
+L0_PORTFOLIO_DRAWDOWN_GUARD_MAX = 0.20  # under the highest the account has had; what a book runs is its file's
 
 # --- P(win) base rate (decoupled from signal score) ---
 BASE_WIN_RATE        = 0.55

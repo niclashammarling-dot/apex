@@ -96,7 +96,7 @@ export function RiskCard({ cockpit, mode, positions, balance }) {
         <div style={{ width: `${used * 100}%`, height: "100%", background: tight ? "var(--t-amber)" : "var(--t-text-2)" }} />
       </div>
       <div style={{ ...mono, marginTop: 8, lineHeight: 1.5, color: tight ? "var(--t-amber)" : "var(--t-text-2)" }}>
-        {h.halted ? `The book is halted: no new purchases until M4 is reset, by hand or by itself on ${h.lifts_itself_on}.`
+        {h.halted ? `The book is halted: no new purchases until M4 is reset, ${h.lifts_itself_on ? `by hand or by itself on ${h.lifts_itself_on}` : "which somebody has to do: it stands at its last stop"}.`
           : `${money(h.room)} more in realised losses halts the book.`}
         {halts && " The open stops alone would do it."}
       </div>

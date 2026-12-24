@@ -4,7 +4,7 @@
     "live:L0_PORTFOLIO_HALT_M4_DRAWDOWN": {"why": "M4 rule 1 at its place since 2026-11-23: the realised drawdown has not reached its limit; no fail row and no halted cycle in gate_cycles (measured 2026-12-18)", "read": "2026-12-18"},
     "live:L0_PORTFOLIO_LOSS_CAP": {"why": "M4 rule 2 since 2026-11-23: the daily realised loss has not reached its cap; no fail row (measured 2026-12-18)", "read": "2026-12-18"},
     "live:L0_PORTFOLIO_HALT_M4_EXPECTANCY": {"why": "no_data by design until L0_PORTFOLIO_HALT_M4_EXPECTANCY_COUNT (40) in-session trades close after the frozen reference (l0_portfolio.py:144, :151); no_data on all 10,134 rows since 2026-11-02", "read": "2026-12-18"},
-    "live:L0_PORTFOLIO_DRAWDOWN_GUARD": {"why": "the 20 % drawdown guard (l0_portfolio_drawdown_guard_max 0.2) has not been reached in live; demo's fired 21 times in July", "read": "2026-12-18"},
+    "live:L0_PORTFOLIO_DRAWDOWN_GUARD": {"why": "the last stop, 20 % under the highest the account has had since R242 c (2026-12-28; before it 20 % under the starting balance): live's realised equity stood 1.54 % under its highest, 10,716.89 dollars, and its deepest fall is 2.69 % (measured 2026-12-24); demo's fired 21 times in July, by the old measure", "read": "2026-12-24"},
     "live:L1_ELIGIBILITY_BLOCKLIST": {"why": "live_config.json holds no blocklist entry (read 2026-12-18), so the rule has nothing to stop", "read": "2026-12-18"},
     "live:L1_ELIGIBILITY_PRICE_MISSING": {"why": "no candidate without a price since its placement; the rule fails closed when one appears", "read": "2026-12-18"},
     "live:L1_ELIGIBILITY_BROKER_HOLDS": {"why": "since 2026-11-30 the broker has held no position the gate did not know (optional rule, live only)", "read": "2026-12-18"},

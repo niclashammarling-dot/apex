@@ -18,9 +18,9 @@ carries its chain lock as lock_id, and lock_results is keyed by it):
     → L3 SCORE, where those penalties bite (its own threshold stops at the candidate query since phase 4b M6)
     → L4 SENTIMENT → L5 POSITIONING
     → ETF penalty re-test of the score (L2 RISK, rule etf; l2_risk.check_etf)
-    → drawdown guard (L0 PORTFOLIO, rule drawdown_guard; here until phase 4b moves it, M1)
     → L6 REVIEW (Claude)
-Both runners pass defer_l6_review=True: the chain returns l6_review_pending after the guard, and the runner's
+(The drawdown guard stood between them until 2026-12-27; it is L0's last stop now, read once a cycle: l0_portfolio, R242 c.)
+Both runners pass defer_l6_review=True: the chain returns l6_review_pending after the re-test, and the runner's
 serial execution phase checks overflow (L2 RISK) before it runs L6 REVIEW for a candidate with a slot.
 
 Each lock receives typed arguments. If any lock fails, the chain
@@ -65,7 +65,7 @@ class ChainResult:
         ticker        — ticker symbol
         sector        — apex sector
         approved      — True if every lock passed
-        lock_results  — {chain lock: LockResult} for every evaluated lock (the guard's under 0)
+        lock_results  — {chain lock: LockResult} for every evaluated lock
         final_score   — score of the last evaluated lock
         summary       — human-readable chain outcome
         rule_states   — {rule_key: PASS | FAIL | NO_DATA} for every rule that ran (lock_codes); the stop
@@ -201,27 +201,6 @@ def evaluate_chain(
     if etf_fail:
         return _chain_fail(ticker, sector, lock_results, l5, reason=etf_fail, states=states)
 
-    # ── Mechanical risk guards (before L6 REVIEW) ────────────────────────────
-    # These enforce hard limits that L6 REVIEW is instructed to check but can misstate
-    # in its JSON decision field (reasoning ≠ decision is a real failure mode).
-    # Required inputs (2026-11-28, vault raw/notes/2026-11/2026-11-28-apex-required-input-defaults-money-path-scope.md):
-    # build_base_context sets risk_limits and wallet_balance for both books, so a missing one is a defect and raises
-    # here. Until then a context without risk_limits skipped this guard, and the defaults (start 0, wallet = start,
-    # max 1.0) could only ever pass it.
-    _rl = context["risk_limits"]
-    _start_bal   = _rl["starting_balance"]
-    _wallet_bal  = context["wallet_balance"]
-    _max_dd      = _rl["max_drawdown_pct"]
-    _drawdown    = (_start_bal - _wallet_bal) / _start_bal if _start_bal > 0 else 0.0
-    states[lock_codes.rule_key(0, "drawdown_guard")] = FAIL if _drawdown > _max_dd else PASS
-    if _drawdown > _max_dd:
-        _dd_result = LockResult.fail(
-            lock_id=0,
-            reason=f"drawdown {_drawdown:.1%} > max {_max_dd:.1%} (mechanical pre-L5 guard)",
-        )
-        lock_results[0] = _dd_result
-        return _chain_fail(ticker, sector, lock_results, _dd_result, states=states)
-
     # Deferred L6 REVIEW — the runners stop here so the serial executor runs L6 REVIEW
     # only for candidates that actually have a slot, avoiding wasted Claude API calls.
     if defer_l6_review:
@@ -324,7 +303,6 @@ def build_base_context(
     signal:              dict,
     wallet_ctx:          dict,
     cfg:                 dict,
-    starting_balance:    float,
     gate_history_fn:     Callable,
     sector_regime:       dict | None = None,
     rotation_scores:     dict | None = None,
@@ -335,7 +313,6 @@ def build_base_context(
     Build the context dict passed to evaluate_chain() and ultimately L6 REVIEW (Claude).
 
     Injectable differences between demo and live:
-        starting_balance  — cfg["starting_balance"] (demo) vs wallet_ctx["starting_balance"] (live)
         gate_history_fn   — get_ticker_gate_fails (demo) vs get_live_ticker_gate_fails (live)
         mode_label        — None (demo) vs "LIVE — real money" (live)
     """
@@ -346,19 +323,17 @@ def build_base_context(
     _layer      = cfg["l1_eligibility_regime_on"]
     ctx: dict[str, Any] = {
         # Not the number of open positions, nor its limit (R177 a, Niclas 2026-12-04: "En modell som får se en siffra
-        # kommer att resonera om den"): L2's overflow decides the count, and the runners read it from wallet_ctx.
-        "wallet_balance":  wallet_ctx["balance"],
+        # kommer att resonera om den"): L2's overflow decides the count, and the runners read it from wallet_ctx. Nor what the
+        # account began with, holds or may lose: how far it has fallen is L0's, for the whole book (R242 c, 2026-12-24).
         "sector_exposure": wallet_ctx["sector_exposure"],
         # Claude's context keeps its own names (the prompt reads risk_limits.sector_cap …); a rename there
         # is a prompt change for CHECK 90, not a key rename.
         "risk_limits": {
-            "starting_balance":    starting_balance,
             "sector_cap":          _caps.get(_sector, cfg["l2_risk_sector_cap_max"]),
             "sector_cap_source":   "flat" if not _layer else "dynamic" if _sector in _caps else "flat_fallback",
             "max_sector_exposure": cfg["l2_risk_sector_cap_max"],
             "max_position_size":   cfg["max_position_size"],
             "daily_loss_cap":      cfg["l0_portfolio_loss_cap_max"],
-            "max_drawdown_pct":    cfg["l0_portfolio_drawdown_guard_max"],
         },
     }
     if mode_label is not None:
