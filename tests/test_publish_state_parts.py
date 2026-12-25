@@ -123,7 +123,7 @@ def merged(monkeypatch, tmp_path):
 
 
 def test_the_hosts_state_is_taken_for_what_ci_could_not_ask(merged):
-    now = datetime.now(UTC)
+    now = datetime.now(UTC) - timedelta(minutes=1)                                       # a minute's room: this computer's clock steps back
     good = {"generated_at": now.isoformat(), "evaluated": [65], "alert_channel": {"ok": True}, "findings": [[65, "x", "WARNING", "w", "t"], [3, "x", "WARNING", "w", "t"]]}
     assert merged(good) == ([(65, "WARNING")], [17])                                     # 3 is CI's own to say, 17 nobody evaluated
     assert merged({**good, "alert_channel": {"ok": False, "detail": "535"}})[0][0] == (73, "CRITICAL")

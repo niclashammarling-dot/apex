@@ -3,7 +3,7 @@ moved by no automatic lift and lifted by a person alone. Until then it was count
 The trades are planted (synthetic)."""
 import json
 from contextlib import ExitStack
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -80,7 +80,7 @@ def test_nothing_lifts_it_but_a_person_and_the_button_says_whose_the_row_is(clie
 
 
 def test_a_row_of_the_halts_own_is_not_a_lift_of_the_last_stop(fresh_db):  # noqa: F811
-    now = datetime.now(UTC).isoformat()
+    now = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()                          # a minute's room: this computer's clock steps back
     fresh_db.insert_m4_reset("live", l0.HALT_DRAWDOWN, 8_400.0, 10_000.0, 0.16, l0.LIFTED_ITSELF, "abc", False)
     assert fresh_db.latest_guard_lift("live") is None and fresh_db.latest_m4_reset("live")["reset_at"] >= now
     with _live([_t(-1_600.0, "2026-10-01T15:00:00+00:00"), _t(-400.0, "2099-01-01T15:00:00+00:00")]):
