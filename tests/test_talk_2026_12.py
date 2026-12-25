@@ -110,6 +110,10 @@ def test_now_is_held_against_the_weeks_before_and_the_day_itself_is_not_known():
     assert seen[days[405], "A"] == pytest.approx(np.log(4)) and seen[days[404], "A"] < np.log(4)              # that day's readers are counted when it is over
     x.loc[days[430]:, "B"] = 200.0
     assert tk.against_a_year_ago(x, 0.0).loc[days[470], "B"] == pytest.approx(np.log(2)) and tk.against_a_year_ago(x, 0.0).loc[days[300]].isna().all()
+    moved = pd.DataFrame({"A": np.where(np.arange(500) < 400, 2.0, 800.0), "B": np.where(np.arange(500) < 400, 800.0, 2.0), "C": 800.0, "D": np.where((np.arange(500) >= 400) & (np.arange(500) < 405), 80000.0, 800.0)}, index=days)
+    known = tk.its_own_title(moved)                                                                      # A's article got its title on day 400, B's lost its, C is read as ever
+    assert not known.loc[days[405], "A"] and known.loc[days[440], "A"] and known.loc[days[399], "B"] and not known.loc[days[410], "B"] and known["C"].iloc[60:].all() and known.loc[days[404], "D"]
+    assert not tk.its_own_title(moved, tk.A_YEAR).loc[days[450], "A"] and tk.its_own_title(moved, tk.A_YEAR).loc[days[450], "C"]
     n = pd.DataFrame(2.0, index=days, columns=["A"])
     tone = pd.DataFrame({"A": np.where(np.arange(500) // 5 % 2, 1.0, -1.0)}, index=days)
     tone.loc[days[450:455], "A"] = 5.0

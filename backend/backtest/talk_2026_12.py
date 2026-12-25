@@ -63,7 +63,7 @@ TRIES = 6
 NOW = 5                                      # days that are now
 USUAL = {"readers": [56, 40], "written": [40, 28]}           # eight weeks before them, and how many of its days have to be known: every day, or the week's five
 MONTH, A_YEAR = 28, 364
-FIFTH, TENTH = 0.2, 0.1
+FIFTH, TENTH, BUSY = 0.2, 0.1, 0.9
 SURE, SAME_WAY, WITHOUT_PRICE = 90, 60, 80   # odds of 100: after the looks, on our own list, with price taken out
 LOOKED = 7                                   # looks, both sources together
 HALVES = {"2017 to 2021": ("2017", "2021"), "2022 to 2026": ("2022", "2026")}
@@ -326,6 +326,15 @@ def against_a_year_ago(x: pd.DataFrame, least: float) -> pd.DataFrame:
     return np.log((m + least) / (m.shift(A_YEAR) + least))
 
 
+def its_own_title(x: pd.DataFrame, back: int = 0) -> pd.DataFrame:
+    """Where a name's readers, in the last days and in those they are held against (`back` days earlier, or the eight weeks), are not under a
+    tenth of what its busy days have: an article that had another title then, one the index's list never led to, is not a name nobody read."""
+    floor, (usual, enough) = x.quantile(BUSY) * TENTH, USUAL["readers"]
+    now = x.rolling(NOW, min_periods=NOW - 1).mean() if not back else x.rolling(MONTH, min_periods=MONTH - NOW).mean()
+    then = x.shift(NOW).rolling(usual, min_periods=enough).median() if not back else now.shift(back)
+    return (now >= floor) & (then >= floor)
+
+
 def better_words(n: pd.DataFrame, tone: pd.DataFrame, usual: list[int]) -> pd.DataFrame:
     """The last NOW days' tone, each article counted, less that of the eight weeks before, in the name's own swings from one such week to
     another."""
@@ -348,7 +357,7 @@ def in_the_top(e: pd.DataFrame, look: str) -> pd.Series:
 
 def with_readers(e: pd.DataFrame, folder: Path, sessions: list[str], spy5: pd.Series) -> pd.DataFrame:
     x = read_each_day(folder)
-    for k, v in ((MORE, against_usual(x, 10.0, USUAL["readers"])), (YEAR, against_a_year_ago(x, 10.0))):
+    for k, v in ((MORE, against_usual(x, 10.0, USUAL["readers"]).where(its_own_title(x))), (YEAR, against_a_year_ago(x, 10.0).where(its_own_title(x, A_YEAR)))):
         e = e.merge(the_day_before(v, sessions, k), on=["date", "symbol"], how="left")
     beyond = e["last 5"] - e["date"].map(spy5)
     return e.assign(**{MOVE: np.sign(beyond).where(in_the_top(e, MORE), 0.0).where(e[MORE].notna() & beyond.notna())})
