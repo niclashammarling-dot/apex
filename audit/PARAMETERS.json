@@ -5695,6 +5695,389 @@
       "commit": "6b87628",
       "date": "2026-12-24",
       "sample": "5,912 trades; whole books beside: 690 on our own list, 460 on the index (e0128cb)"
+    },
+    "audit/checks_gate.py::_C81_EVENT_DAYS": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "ba12aa2: the audit reads after the close, so a failure of today or yesterday is the event CHECK 81 mails; older ones are its tally.",
+      "date": "2026-09-18"
+    },
+    "audit/checks_gate.py::_C81_TALLY_DAYS": {
+      "value": 30,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "ba12aa2: a month, the length of the standing count CHECK 81 prints beside the event. No reason on record for a month rather than another length; it changes no severity.",
+      "date": "2026-09-18"
+    },
+    "audit/checks_gate.py::_C82_SESSIONS": {
+      "value": 4,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "3e34b93: the sessions CHECK 82 reads back, today's included from the open, so that a window lost on a Thursday still stands after the weekend.",
+      "date": "2026-10-03"
+    },
+    "audit/checks_gate.py::_C83_DAYS": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "d1c385f: the days CHECK 83 reads back for two schedulers on one book: over a weekend it still sees a session. No measurement.",
+      "date": "2026-09-21"
+    },
+    "audit/checks_gate.py::_C83_MIN_GAP": {
+      "value": 15,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "d1c385f: two cycle starts closer than 15 minutes cannot come from one scheduler that asks every 20 (config.GATE_INTERVAL).",
+      "date": "2026-09-21"
+    },
+    "audit/checks_sector.py::DEPRESSED_RATIO": {
+      "value": 0.75,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "4a9f90a: a sector's composite is called depressed under three quarters of its own peak, so that a fall of the whole market is not read as the dilution by an added name (CHECKS 63, 67 to 69). Hand-set, no measurement.",
+      "date": "2026-09-11"
+    },
+    "audit/checks_sector.py::PEAK_WINDOW_DAYS": {
+      "value": 60,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "4a9f90a: the days that peak is looked for in (DEPRESSED_RATIO). Hand-set, no measurement.",
+      "date": "2026-09-11"
+    },
+    "audit/mechanical_checks.py::STATE_MAX_AGE_HOURS": {
+      "value": 36,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "c758e10: a published state older than 36 hours has missed a day's run; it holds a night and a late start. Read by the merge in CI (CHECK 73).",
+      "date": "2026-09-11"
+    },
+    "audit/mechanical_checks.py::_ALL_CHECKS_LEGACY": {
+      "value": [
+        3,
+        4,
+        5,
+        6,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        21,
+        22,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        45,
+        57,
+        74
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "4478bd2: the checks that stood in the registry before each run() named its own (2026-09-11): a record, no threshold.",
+      "date": "2026-09-11"
+    },
+    "backend/config.py::EXIT_CHECK_INTERVAL": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "0660e4a, the first commit: minutes between two looks at an open position, no reason on record. What the lock sells at five-minute looks is measured (cell P, vault raw/notes/2026-12/2026-12-22-apex-improvement-and-noise-defined-five-cells-preregistration.md); another pace is not.",
+      "date": "2026-03-25"
+    },
+    "backend/config.py::GATE_INTERVAL": {
+      "value": 20,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "0660e4a, the first commit: minutes between two gate cycles, no reason on record. About twenty cycles a session; how soon a name must be asked is unmeasured.",
+      "date": "2026-03-25"
+    },
+    "backend/config.py::GROK_CACHE_TTL": {
+      "value": 60,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "0660e4a, the first commit: minutes an answer from the sentiment's search is kept, no reason on record; every call costs. How fast its noes turn is measured beside l1_eligibility_cooloff_hours (27 % within the session).",
+      "date": "2026-03-25"
+    },
+    "backend/config.py::POLL_INTERVAL_SECTORS": {
+      "value": 15,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "0660e4a, the first commit: minutes between two polls of prices and scores, no reason on record; it lies under GATE_INTERVAL, so each cycle has a poll of its own.",
+      "date": "2026-03-25"
+    },
+    "backend/gate/gate_runner.py::_MAX_WORKERS": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "c1374b0: names asked at the same time, held low for the sources' rate limits. Not measured.",
+      "date": "2026-05-05"
+    },
+    "backend/gate/gate_runner_live.py::_MAX_WORKERS": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "c1374b0: as demo's (gate_runner._MAX_WORKERS).",
+      "date": "2026-05-05"
+    },
+    "backend/gate/l1_eligibility.py::LOCK_ID": {
+      "value": 1,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "L1 ELIGIBILITY's number in the lock chain (backend/gate/lock_codes.LOCKS), 4c721b8: a name, not a tuned value.",
+      "date": "2026-04-13"
+    },
+    "backend/gate/l3_score.py::LOCK_ID": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "L3 SCORE's number in the lock chain (backend/gate/lock_codes.LOCKS), 72cc045: a name, not a tuned value.",
+      "date": "2026-11-01"
+    },
+    "backend/gate/l4_sentiment.py::LOCK_ID": {
+      "value": 4,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "L4 SENTIMENT's number in the lock chain (backend/gate/lock_codes.LOCKS), 72cc045: a name, not a tuned value.",
+      "date": "2026-11-01"
+    },
+    "backend/gate/l5_positioning.py::LOCK_ID": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "L5 POSITIONING's number in the lock chain (backend/gate/lock_codes.LOCKS), 72cc045: a name, not a tuned value.",
+      "date": "2026-11-01"
+    },
+    "backend/gate/l6_review.py::LOCK_ID": {
+      "value": 6,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "L6 REVIEW's number in the lock chain (backend/gate/lock_codes.LOCKS), 72cc045: a name, not a tuned value.",
+      "date": "2026-11-01"
+    },
+    "backend/gate/l1_eligibility.py::_VIX_TTL": {
+      "value": 1800,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "4c721b8: the VIX is read anew after 30 minutes, between one and two gate cycles. No reason on record.",
+      "date": "2026-04-13"
+    },
+    "backend/gate/l2_risk.py::_EARNINGS_TTL": {
+      "value": 21600,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "b759ddb: a report's date is read anew after six hours; it changes by days. No reason on record for six.",
+      "date": "2026-10-31"
+    },
+    "backend/gate/l4_sentiment.py::MAX_ATTEMPTS": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "98f65e5: three tries at the sentiment's service before the name goes without. Hand-set.",
+      "date": "2026-05-25"
+    },
+    "backend/gate/l4_sentiment.py::RETRY_WAITS": {
+      "value": [
+        5,
+        15
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "98f65e5: seconds between those tries, one fewer than MAX_ATTEMPTS by its own line; 5 and 15 are hand-set.",
+      "date": "2026-05-25"
+    },
+    "backend/gate/l4_sentiment.py::_CB_COOLDOWN": {
+      "value": 1500,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "1b08f5a: seconds the service is left alone after it has failed _CB_THRESHOLD times. It has to outlast a gate cycle (20 minutes): at 300 seconds, until 2026-05-23, every cycle tried it again.",
+      "date": "2026-05-23"
+    },
+    "backend/gate/l4_sentiment.py::_CB_THRESHOLD": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "4c721b8: failures in a row before the service is left alone. Hand-set, no reason on record.",
+      "date": "2026-04-13"
+    },
+    "backend/gate/l5_positioning.py::_YF_CALL_TIMEOUT_S": {
+      "value": 15,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "d0ffee9: seconds one options call may take before the name goes without, after a call that never came back froze a gate cycle (2026-06-23). The length is hand-set.",
+      "date": "2026-06-23"
+    },
+    "backend/gate/l5_positioning.py::_YF_SEMAPHORE_TIMEOUT_S": {
+      "value": 20,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "d0ffee9: seconds to wait for a free place among the options calls: longer than one call may take (_YF_CALL_TIMEOUT_S), so that a place taken by a slow one is waited out.",
+      "date": "2026-06-23"
+    },
+    "backend/live_trades_tracker.py::EXIT_IN_PROGRESS_MAX_AGE_HOURS": {
+      "value": 24.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "6ba5dd2: how long an exit may be on its way before the position is called unreconciled: several cycles of ordinary lag, and still a stall of the same day. Not measured.",
+      "date": "2026-09-10"
+    },
+    "backend/regime/ipo_sentiment.py::EDGAR_MAX_RETRIES": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "f3ef09c: tries when EDGAR's search answers with a server error; past them the run is marked failed and nothing is kept (audit/exception_register.json). Hand-set.",
+      "date": "2026-06-08"
+    },
+    "backend/regime/ipo_sentiment.py::EDGAR_RETRY_BACKOFF": {
+      "value": 2.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "f3ef09c: seconds between those tries, times the try's number. Hand-set.",
+      "date": "2026-06-08"
+    },
+    "backend/regime/ipo_sentiment.py::REQUEST_DELAY_SEC": {
+      "value": 0.15,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "ad1b134: EDGAR allows ten questions a second; 0.15 seconds apart is under seven.",
+      "date": "2026-04-06"
+    },
+    "backend/scheduler.py::EOD_CATCHUP_MAX_DAYS": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "c33723e: the oldest missed evening a start still reckons the regime for. Hand-set.",
+      "date": "2026-09-16"
+    },
+    "backend/scheduler.py::PRUNE_MAX_AGE_H": {
+      "value": 20,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "76493ab: the pruning is asked once a day; 20 hours since the last lets each day's start do it and a second start the same day pass.",
+      "date": "2026-10-07"
+    },
+    "backend/sector_transitions.py::_CACHE_TTL": {
+      "value": 3600,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "818e0b4: the sector rotation's table is reckoned anew each hour. No reason on record; its inputs are daily.",
+      "date": "2026-03-28"
+    },
+    "backend/sentiment/sentiment_prefetch.py::REQUEST_DELAY": {
+      "value": 0.2,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "5d352df: seconds between two news requests, \"polite crawling\". Hand-set.",
+      "date": "2026-06-01"
+    },
+    "backend/sentiment/sentiment_prefetch.py::REQUEST_TIMEOUT": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "5d352df: seconds a news feed may take. 163 of them ran past it on the five sessions 2026-12-18 to 12-24 and the feed was left out (audit/exception_register.json); a longer wait is not measured.",
+      "date": "2026-06-01"
+    },
+    "backend/weekly_report.py::COMMENTARY_MIN_N": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "c6db6dc: under ten trades or names the commentary may tell a count and not call it a finding. Set by hand (Niclas 2026-10-07) until the noise floor can size findings.",
+      "date": "2026-10-07"
+    },
+    "audit/checks_gate.py::_C85_PARTIAL": {
+      "value": 0.9,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "1c2a365: a session with under nine of ten of its cycles is flagged partial; the first one flagged had 8 of 19. Hand-set.",
+      "date": "2026-10-03"
+    },
+    "audit/checks_gate.py::_C85_SESSIONS": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "1c2a365: the sessions CHECK 85 reads back, a trading week.",
+      "date": "2026-10-03"
+    },
+    "backend/data/fetcher_yahoo.py::_HISTORY_FAIL_THRESHOLD": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "1ce2b04: polls in a row without a name's history before it is told by mail, after BLD had been delisted unseen (July 2026). Three polls are 45 minutes. Hand-set.",
+      "date": "2026-07-16"
+    },
+    "backend/data/l5_positioning_pcr_collector.py::VIX_DISLOCATION_THRESHOLD": {
+      "value": 30.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "db0754f: a day at a VIX of 30 or over is marked in the stored put/call ratios; the level is the gate's own (l1_eligibility_vix_max), over which neither book buys.",
+      "date": "2026-05-14"
+    },
+    "backend/db.py::SECTOR_SCORE_MAX_SESSIONS": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "376f99b: two sessions, so that a read before the day's first poll still sees the session before, and one whole session without a poll drops the sector.",
+      "date": "2026-09-26"
+    },
+    "backend/gate/l1_eligibility.py::_VIX_SANITY_CEILING": {
+      "value": 100.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "ad57c68: a VIX over 100 is a fault of the source and not a market (the highest close is 82.7, March 2020); on 2026-06-04 a read of 332.9 shut a whole session.",
+      "date": "2026-06-11"
+    },
+    "backend/regime/ipo_sentiment.py::HISTORY_MAX_DAYS": {
+      "value": 14,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "aa42aa4: the days kept for CHECK 55, which looks for three in a row at nought. Hand-set.",
+      "date": "2026-06-15"
+    },
+    "backend/regime/ipo_sentiment.py::MAX_FILINGS": {
+      "value": 300,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "0a8d7d2: filings read in a run, a cap on its cost and no limit of EDGAR's; raised from 100 on 2026-06-24 when the true count had passed it. No decision reads the term (regime_bayes.IPO_LR_NEUTRAL).",
+      "date": "2026-06-24"
+    },
+    "backend/regime/ipo_sentiment.py::PRICE_HISTORY_DAYS": {
+      "value": 35,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "ad1b134: days of prices asked for to find a listing's first day: IPO_WINDOW_DAYS (30) and a week's margin.",
+      "date": "2026-04-06"
+    },
+    "backend/sentiment/sentiment_prefetch.py::MAX_RSS_CHARS": {
+      "value": 3000,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "5d352df: characters taken of one news feed. Hand-set.",
+      "date": "2026-06-01"
+    },
+    "backend/sentiment/sentiment_prefetch.py::MAX_TOTAL_CHARS": {
+      "value": 15000,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "5d352df: characters of news given to the sentiment for one name, a cap on each call's cost. Hand-set.",
+      "date": "2026-06-01"
     }
   }
 }

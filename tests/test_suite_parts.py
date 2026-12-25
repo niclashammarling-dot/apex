@@ -46,6 +46,13 @@ def test_the_tests_files_lie_in_memory_where_there_is_room_and_nothing_is_left(s
     assert "apex_parts_" in str(where) and not where.exists() and str(where).startswith(parts.workplace() or "/")
 
 
+def test_a_stopped_runs_folder_is_swept_and_a_running_ones_is_left(tmp_path):
+    for name in (f"apex_parts_{os.getpid()}_a", "apex_parts_4194999_b", "apex_parts_old", "other"):
+        (tmp_path / name).mkdir()
+    assert sorted(parts.sweep(tmp_path)) == ["apex_parts_4194999_b", "apex_parts_old"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == [f"apex_parts_{os.getpid()}_a", "other"]
+
+
 def test_the_times_are_read_by_file_and_the_slowest_are_told(tmp_path, monkeypatch):
     took = {"tests/a.py::one": 30.0, "tests/a.py::two": 10.0, "tests/b.py::one": 10.0}
     assert parts.by_file(took) == {"tests/a.py": 40.0, "tests/b.py": 10.0} == parts.by_file({"tests/a.py": 40.0, "tests/b.py": 10.0})

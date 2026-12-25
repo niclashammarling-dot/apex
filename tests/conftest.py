@@ -9,7 +9,10 @@ DB_PATH at module level during collection, both of which must see the
 temp path rather than the production data/apex.db.
 """
 import os
+import shutil
+import sqlite3
 import tempfile
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -182,6 +185,10 @@ def pytest_configure(config):
     # (CREATE IF NOT EXISTS; ADD COLUMN failures swallowed), so the per-file
     # calls that remain are harmless.
     db_module.init_db()
+    # The database as every test file finds it (_each_file_its_own_runtime_files, 2026-12-25).
+    with closing(sqlite3.connect(db_module.DB_PATH)) as conn:
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    shutil.copy(db_module.DB_PATH, Path(tmp) / _PRISTINE)
     # No test may own the scheduler. TestClient(app) enters the lifespan; only
     # a process with APEX_SERVE=1 (the launcher scripts) may schedule, so make
     # sure no inherited environment turns a test into the trader. Found
@@ -234,6 +241,29 @@ def pytest_configure(config):
     # The roster's last good copy (R176 a, 2026-12-07): every valid read of the tracked data/tickers.json refreshes it.
     import backend.ticker_config as ticker_config_module
     ticker_config_module._LAST_GOOD_PATH = Path(tmp) / "tickers.last_good.json"
+
+
+_PRISTINE = "pristine.db"
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _each_file_its_own_runtime_files():
+    """
+    Every test file begins with the same empty database and with no runtime file another one left (2026-12-25).
+
+    Until then all files of a run shared one database, so what a test read depended on the files before it. The suite then began to run
+    in parts dealt by the files' times (tests/coverage/parts.py), which gives a file other neighbours whenever the times change, and
+    GitHub's first run in parts fell on it (589): test_rejections_endpoint_round_trip reads the newest day of the gate's rows, and a
+    file before it had left a later one.
+    """
+    home = Path(_APEX_TMP)
+    for p in home.iterdir():
+        if p.is_dir() and p.name != "logs":
+            shutil.rmtree(p)
+        elif p.is_file() and p.name != _PRISTINE:
+            p.unlink()
+    shutil.copy(home / _PRISTINE, home / "apex_test.db")
+    yield
 
 
 @pytest.fixture(autouse=True, scope="session")

@@ -1,7 +1,6 @@
 # Known-unexercised functions (tests/coverage/ratchet.py). Only shrinks: test one, drop its line.
 audit/alert_criticals.py::parse_criticals	money
 audit/alert_criticals.py::send_alert	money
-audit/bundle.py::_state_history_last	money
 audit/bundle.py::config_snapshot	money
 audit/bundle.py::findings_items	money
 audit/checks_code.py::_check76_trade_key	money
@@ -369,13 +368,11 @@ backend/routers/signals_router.py::sectors_rotation_leaderboard	money
 backend/routers/signals_router.py::wallet_equity	money
 backend/scheduler.py::_check_missed_live_exits	money
 backend/scheduler.py::_check_missed_sentiment_prefetch	money
-backend/scheduler.py::_check_missed_weekly_report	money
 backend/scheduler.py::check_exit_conditions	money
 backend/scheduler.py::recalibrate_thresholds	money
 backend/scheduler.py::run_optimizer	money
 backend/scheduler.py::run_sentiment_prefetch	money
 backend/scheduler.py::run_weekend_sweep	money
-backend/scheduler.py::send_weekly_report	money
 backend/sentiment/sentiment_prefetch.py::_ensure_cache_table	money
 backend/sentiment/sentiment_prefetch.py::_fetch_all_rss	money
 backend/sentiment/sentiment_prefetch.py::_fetch_rss_feed	money

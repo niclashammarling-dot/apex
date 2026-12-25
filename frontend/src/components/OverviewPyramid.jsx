@@ -38,6 +38,11 @@ function countsLine(counts) {
   return Object.entries(by).map(([kind, xs]) => `${kind} ${xs.join(" · ")}`).join("  |  ");
 }
 
+// A number by its own name, a book's value by its book: "PARAM PRUNE_MAX_AGE_H", "live stop_loss_pct".
+export function refName(ref) {
+  return ref.replace(/^PARAM:data\/(live|demo)_config\.json:/, "$1 ").replace(/^PARAM:.*::/, "PARAM ");
+}
+
 function Row({ label, children }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 12, padding: "5px 0", borderTop: "1px solid var(--t-border)" }}>
@@ -54,7 +59,7 @@ function Rows({ q }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px" }}>
         {q.rows.map((r) => (
           <span key={r.ref} style={{ color: r.answered ? "var(--t-accent)" : "var(--t-text-2)" }}>
-            {r.ref.replace(/^PARAM:.*::/, "PARAM ")} <span style={{ color: "var(--t-text-3)" }}>{r.state}</span>
+            {refName(r.ref)} <span style={{ color: "var(--t-text-3)" }}>{r.state}</span>
           </span>
         ))}
       </div>

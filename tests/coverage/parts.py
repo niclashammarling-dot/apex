@@ -80,6 +80,14 @@ def workplace(memory: Path = Path("/dev/shm"), room: int = 2 * 1024 ** 3) -> str
         return None
 
 
+def sweep(place: Path) -> list[str]:
+    """Take away the folders of runs that were stopped before they could: in memory they would stay until the machine starts anew."""
+    gone = [p for p in place.glob("apex_parts_*") if not Path(f"/proc/{p.name.split('_')[2]}").exists()]
+    for p in gone:
+        shutil.rmtree(p, ignore_errors=True)
+    return [p.name for p in gone]
+
+
 def deal(ids: list[str], n: int, took: dict[str, float]) -> list[list[str]]:
     """The ids in n hands, a file's ids together: the longest file first, to the hand with least to do. A file nobody has timed counts
     as an ordinary one (the middle of those that have been)."""
@@ -137,7 +145,9 @@ def main(argv: list[str]) -> int:
     whole = not ids
     ids = ids or sorted(str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("test_*.py"))
     hands, began = deal(ids, n, times()), time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="apex_parts_", dir=workplace(), ignore_cleanup_errors=True) as tmp:
+    place = workplace() or tempfile.gettempdir()
+    sweep(Path(place))
+    with tempfile.TemporaryDirectory(prefix=f"apex_parts_{os.getpid()}_", dir=place, ignore_cleanup_errors=True) as tmp:
         runs = []
         for k, hand in enumerate(hands):
             Path(f"{tmp}/t{k}").mkdir()
