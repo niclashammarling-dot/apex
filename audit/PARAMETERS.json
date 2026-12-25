@@ -6392,6 +6392,13 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-the-order-and-the-short-sellers-held-against-names-mixed-by-lot-preregistration.md: under this the order is put to him before Monday. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "audit/bundle.py::AHEAD_DAYS": {
+      "value": 8,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "The suite three weeks ahead runs on Saturdays (.github/workflows/tests-ahead.yml): a week and a day, so a run GitHub delivers late the same day is no miss and a Saturday without one is told in that week's bundle."
     }
   }
 }

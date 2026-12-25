@@ -413,8 +413,6 @@ scripts/finding1_snapshot_test.py::main	money
 scripts/fixture_provenance.py::_modules	money
 scripts/fixture_provenance.py::main	money
 scripts/flag_live_signal_class.py::main	money
-scripts/heartbeat_watch.py::main	money
-scripts/heartbeat_watch.py::read_heartbeat	money
 scripts/heartbeat_watch.py::send_mail	money
 scripts/heartbeat_watch.py::session_status	money
 scripts/identity_replay.py::_cand	other

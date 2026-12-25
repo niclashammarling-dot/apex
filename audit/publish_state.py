@@ -154,16 +154,14 @@ def route_criticals(now: datetime | None = None) -> None:
 WATCH_BRANCH = "heartbeat-watch"
 
 
-def watcher_gap(today: str, is_session: bool | None, record: dict | None) -> str | None:
-    """The alert text if the off-host heartbeat watcher did not act on today's
-    session, else None. None-session (calendar lookup failed) is checked as a session."""
-    if is_session is False:
-        return None
+def watcher_gap(due: str, record: dict | None) -> str | None:
+    """The alert text if the off-host heartbeat watcher has not judged `due`, the session before today's, else None. Today's is
+    not asked for: GitHub runs the watcher four to fourteen hours after its slot, so it may come after this does."""
     if record is None:
         return f"no watch record on origin/{WATCH_BRANCH} at all — the watcher has never recorded a run"
-    if record.get("checked_date") != today:
+    if str(record.get("checked_date") or "") < due:
         return (f"the watcher's last recorded run is for {record.get('checked_date')} "
-                f"({record.get('run', '?')}), not today's session {today}")
+                f"({record.get('run', '?')}), not the session {due}")
     return None
 
 
@@ -171,9 +169,10 @@ WATCHER_RECORD = REPO / "audit" / "state" / "watcher.json"
 
 # Off by decision (Niclas, 2026-09-29). GitHub delivers this repo's scheduled
 # runs 6-7 h late (09-28: 15:49 and 16:13 ET for the 08:45 slots). The watcher
-# then takes skip-window and records nothing, so this mail would fire every
-# session night: an alert that fires every night becomes wallpaper. The check
-# still runs and records to watcher.json (/api/ops/window W column). Paper
+# then took skip-window and recorded nothing, so this mail would have fired every
+# session night: an alert that fires every night becomes wallpaper. Since 2026-12-25
+# the watcher judges whenever GitHub runs it, so a gap here is a gap. The check
+# runs and records to watcher.json (/api/ops/window W column). Paper
 # stakes: a missed day is not fatal, and Niclas checks the backend by eye after
 # work (15-17 CEST). Re-enable together with the dead-man's switch (external
 # ping service), [deferred: until real money goes into Alpaca].
@@ -198,33 +197,31 @@ def check_watcher_ran() -> None:
 
     The heartbeat watcher is itself a check that can go silent: GitHub drops
     delayed scheduled runs and disables scheduled workflows in a public repo
-    after 60 days without activity. Each acting run writes watch.json to
-    origin/heartbeat-watch; this reads it at 16:33 ET and alerts on a session
-    day it is missing. Mutual, not total: a day the backend AND the watcher
+    after 60 days without activity. Each run that judged a session writes watch.json
+    to origin/heartbeat-watch; this reads it at 16:33 ET and tells when the session
+    before today's is not in it. Mutual, not total: a day the backend AND the watcher
     both fail is silent (this runs inside the backend's scheduler).
     """
     import json
-    from zoneinfo import ZoneInfo
-    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    from audit._audit_core import last_due_session
     try:
-        import pandas_market_calendars as mcal
-        is_session = len(mcal.get_calendar("NYSE").schedule(start_date=today, end_date=today)) > 0
-    except Exception:
-        is_session = None
+        due = last_due_session("1633", 1).isoformat()
+    except Exception as e:  # no calendar, or no session in a month: said, never a guess
+        _record_watcher("", "error", f"the session before today's could not be told: {type(e).__name__}: {e}")
+        print(f"Heartbeat watcher: not checked, {type(e).__name__}: {e}", file=sys.stderr)
+        return
     _git("fetch", "-q", "origin", f"+refs/heads/{WATCH_BRANCH}:refs/remotes/origin/{WATCH_BRANCH}", check=False)
     raw = _git("show", f"refs/remotes/origin/{WATCH_BRANCH}:watch.json", check=False)
     try:
         record = json.loads(raw) if raw else None
     except ValueError:
         record = {"checked_date": f"unparseable watch.json: {raw[:80]}"}
-    gap = watcher_gap(today, is_session, record)
+    gap = watcher_gap(due, record)
     if gap is None:
-        ran = is_session is not False
-        _record_watcher(today, "ran" if ran else "not_session", "")
-        print(f"Heartbeat watcher: ran for {today}" if ran
-              else "Heartbeat watcher: not a session, not checked")
+        _record_watcher(due, "ran", f"judged {record.get('action', '?')}, {record.get('at_utc', '?')}")
+        print(f"Heartbeat watcher: judged {due}")
         return
-    _record_watcher(today, "gap", gap)
+    _record_watcher(due, "gap", gap)
     print(f"HEARTBEAT WATCHER GAP: {gap}", file=sys.stderr)
     if not WATCHER_GAP_ALERT:
         print("(watcher-gap mail off by decision — recorded in watcher.json only)", file=sys.stderr)
@@ -232,7 +229,7 @@ def check_watcher_ran() -> None:
     try:
         sys.path.insert(0, str(REPO))
         from backend.alerts import _dispatch
-        _dispatch("[APEX] Session heartbeat watcher did not run today",
+        _dispatch("[APEX] Session heartbeat watcher did not judge the last session",
                   gap + "\n\nThe 08:45 ET check (.github/workflows/session-heartbeat.yml) "
                   "is the only thing that notices a backend that never started. Check the "
                   "Actions page: a dropped scheduled run, or the workflow disabled "

@@ -474,6 +474,54 @@ def _snapshot_stored(week: str) -> bool | None:
         return None
 
 
+# ── what GitHub runs on a schedule ───────────────────────────────────────────
+
+AHEAD_DAYS = 8                     # the suite three weeks ahead runs on Saturdays; a day's lateness is GitHub's own
+_AHEAD = "https://api.github.com/repos/niclashammarling-dot/apex/actions/workflows/tests-ahead.yml/runs?event=schedule&per_page=1"
+AHEAD_SINCE = "2026-12-26"         # its first Saturday
+
+
+def _newest_scheduled_run() -> dict | None:
+    """The last scheduled run of the suite three weeks ahead, as GitHub tells it to anyone (the repository is public)."""
+    from urllib.request import urlopen
+    with urlopen(_AHEAD, timeout=10) as r:
+        runs = json.load(r)["workflow_runs"]
+    return runs[0] if runs else None
+
+
+def outside_items(now: datetime, newest=None) -> list[dict]:
+    """The two jobs GitHub runs on a schedule (audit/CHECKS.md § Scheduled runners). It mails a run that fails and says nothing of one that
+    did not come, and what the host records of the heartbeat's watch is mailed to nobody by decision (publish_state.WATCHER_GAP_ALERT);
+    this reads both once a week."""
+    out, where = [], ".github/workflows/tests-ahead.yml"
+    if now.date().isoformat() > AHEAD_SINCE:
+        try:
+            run = (newest or _newest_scheduled_run)()
+        except Exception as e:  # noqa: BLE001 — unread is said, never clean
+            out.append(_item("findings:tests_ahead:unread", "findings", "WARNING", where, f"the suite three weeks ahead: GitHub's runs could not be read ({type(e).__name__}: {str(e)[:80]})",
+                             scope="Ask the address in audit/bundle.py by hand; a week that was not read is no clean week."))
+        else:
+            at = datetime.fromisoformat(run["created_at"].replace("Z", "+00:00")) if run else None
+            if at is None or now - at > timedelta(days=AHEAD_DAYS):
+                out.append(_item("findings:tests_ahead:missing", "findings", "WARNING", where,
+                                 f"the suite three weeks ahead: last scheduled run {at.date().isoformat() if at else 'never'}, one is due every Saturday",
+                                 scope="The workflow's page says whether it is switched off (sixty days without a commit) or GitHub dropped the slot; a push to "
+                                       "ci-verify/tests-ahead-<day> runs it now."))
+            elif run.get("conclusion") not in ("success", None):
+                out.append(_item("findings:tests_ahead:red", "findings", "WARNING", where,
+                                 f"the suite three weeks ahead ended {run['conclusion']} on {at.date().isoformat()}: a test will age within three weeks ({run.get('html_url', '')})",
+                                 scope="Read which tests fell and give each a clock of its own; when its day comes it turns every push red."))
+    try:
+        w = json.loads((STATE / "watcher.json").read_text())
+    except (OSError, ValueError) as e:
+        w = {"status": "unread", "detail": f"{type(e).__name__}"}
+    if w.get("status") != "ran":
+        out.append(_item("findings:heartbeat_watch", "findings", "WARNING", ".github/workflows/session-heartbeat.yml",
+                         f"the off-host watch of the backend's start: {w.get('status')} for {w.get('date') or 'no day'}: {w.get('detail', '')}",
+                         scope="origin/heartbeat-watch says which day it judged last, the workflow's page when it ran."))
+    return out
+
+
 def regime_window_items(now: datetime, logs: Path | None = None) -> list[dict]:
     """The regime layer closed or reopened this week: one line pointing at protocol v1 and its producer (2026-11-23,
     riktning, Niclas: "en rad i fredagsbundlen hellre än en ny CHECK … En stängning är sällsynt och syns ändå";
@@ -974,7 +1022,7 @@ def build(write: bool = False, now: datetime | None = None, db: Path | None = No
     first_seen = {i["key"]: i["first_seen"] for i in prev.get("items", []) if "first_seen" in i}
 
     snap = config_snapshot()
-    items = (act_items() + findings_items() + todo_items() + parity_items(db) + config_items(prev.get("config"), snap, since=prev.get("generated_at"),
+    items = (act_items() + findings_items() + outside_items(now) + todo_items() + parity_items(db) + config_items(prev.get("config"), snap, since=prev.get("generated_at"),
                                                                             since_commit=prev.get("host_commit"))
              + weekly_items(now) + regime_window_items(now) + monthly_items(now) + demo_halt_items(now, db) + catch_up_items(now, db) + signal_items() + go_items()
              + retirement_items(today))

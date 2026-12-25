@@ -5,7 +5,7 @@ publish_audit_state logged stdout[-4:] and dropped stderr on rc 0.
 """
 import json
 import subprocess
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 from loguru import logger
@@ -33,7 +33,7 @@ def test_publish_logs_every_stdout_line_and_stderr_on_success(monkeypatch):
 def _run_watch(monkeypatch, tmp_path, gap):
     monkeypatch.setattr(ps, "WATCHER_RECORD", tmp_path / "watcher.json")
     monkeypatch.setattr(ps, "_git", lambda *a, **k: "")
-    monkeypatch.setattr(ps, "watcher_gap", lambda today, is_session, record: gap)
+    monkeypatch.setattr(ps, "watcher_gap", lambda due, record: gap)
     import backend.alerts as alerts
     monkeypatch.setattr(alerts, "_dispatch", lambda title, body: None)
     ps.check_watcher_ran()
@@ -46,8 +46,22 @@ def test_counter_watch_records_a_gap(monkeypatch, tmp_path):
 
 
 def test_counter_watch_records_a_run(monkeypatch, tmp_path):
-    rec = _run_watch(monkeypatch, tmp_path, None)
-    assert rec["status"] in ("ran", "not_session")
+    monkeypatch.setattr(ps, "WATCHER_RECORD", tmp_path / "watcher.json")
+    monkeypatch.setattr("audit._audit_core.last_due_session", lambda due_et, offset: date(2026, 12, 23))
+    monkeypatch.setattr(ps, "_git", lambda *a, **k: json.dumps({"checked_date": "2026-12-23", "action": "ok", "at_utc": "2026-12-23T19:20:00Z"}))
+    ps.check_watcher_ran()
+    rec = json.loads((tmp_path / "watcher.json").read_text())
+    assert (rec["date"], rec["status"], rec["detail"]) == ("2026-12-23", "ran", "judged ok, 2026-12-23T19:20:00Z")
+
+
+def test_counter_watch_without_a_calendar_says_so(monkeypatch, tmp_path):
+    def none(due_et, offset):
+        raise RuntimeError("no calendar")
+    monkeypatch.setattr(ps, "WATCHER_RECORD", tmp_path / "watcher.json")
+    monkeypatch.setattr("audit._audit_core.last_due_session", none)
+    ps.check_watcher_ran()
+    rec = json.loads((tmp_path / "watcher.json").read_text())
+    assert rec["status"] == "error" and "no calendar" in rec["detail"]
 
 
 def test_ops_window_surfaces_the_watcher_result(monkeypatch, tmp_path):
@@ -71,7 +85,7 @@ def test_gap_is_recorded_but_not_mailed_while_alert_is_off(monkeypatch, tmp_path
     sent = []
     monkeypatch.setattr(ps, "WATCHER_RECORD", tmp_path / "watcher.json")
     monkeypatch.setattr(ps, "_git", lambda *a, **k: "")
-    monkeypatch.setattr(ps, "watcher_gap", lambda today, is_session, record: "no watch record")
+    monkeypatch.setattr(ps, "watcher_gap", lambda due, record: "no watch record")
     monkeypatch.setattr(alerts, "_dispatch", lambda title, body: sent.append(title))
     ps.check_watcher_ran()
     assert sent == []
@@ -84,10 +98,10 @@ def test_gap_mails_when_alert_is_switched_back_on(monkeypatch, tmp_path):
     monkeypatch.setattr(ps, "WATCHER_GAP_ALERT", True)
     monkeypatch.setattr(ps, "WATCHER_RECORD", tmp_path / "watcher.json")
     monkeypatch.setattr(ps, "_git", lambda *a, **k: "")
-    monkeypatch.setattr(ps, "watcher_gap", lambda today, is_session, record: "no watch record")
+    monkeypatch.setattr(ps, "watcher_gap", lambda due, record: "no watch record")
     monkeypatch.setattr(alerts, "_dispatch", lambda title, body: sent.append(title))
     ps.check_watcher_ran()
-    assert sent == ["[APEX] Session heartbeat watcher did not run today"]
+    assert sent == ["[APEX] Session heartbeat watcher did not judge the last session"]
 
 
 def test_stderr_keeps_the_subprocess_log_level(monkeypatch):

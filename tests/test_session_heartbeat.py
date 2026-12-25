@@ -8,7 +8,7 @@ import os
 import socket
 import subprocess
 import sys
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -26,86 +26,125 @@ def _hb(d: str) -> dict:
             "pushed_at_et": "08:25:00", "host_commit": "abcdef1234"}
 
 
-# ── window gate: exactly one of the two crons acts, in both DST regimes ──────
+# ── which day a run judges, whenever GitHub runs it ─────────────────────────
 
-@pytest.mark.parametrize("utc_hm, acts", [
-    ((12, 45), True),    # EDT: 08:45 ET
-    ((13, 45), False),   # EDT: 09:45 ET
+HOLIDAYS = {date(2026, 11, 26), date(2026, 12, 25)}
+NY = hw.NY
+
+
+def _open(d):
+    return d.weekday() < 5 and d not in HOLIDAYS
+
+
+def _at(*a):
+    return datetime(*a, tzinfo=NY).astimezone(UTC)
+
+
+@pytest.mark.parametrize("at, day", [
+    ((2026, 12, 24, 14, 13), "2026-12-24"),      # the first run of 12-24, five and a half hours late
+    ((2026, 12, 11, 1, 8), "2026-12-10"),        # delivered after midnight: yesterday's
+    ((2026, 12, 12, 1, 7), "2026-12-11"),        # a Friday's slot delivered on Saturday
+    ((2026, 12, 24, 8, 45), "2026-12-24"),       # on time
+    ((2026, 12, 24, 8, 44), "2026-12-23"),       # not due yet
+    ((2026, 12, 25, 14, 0), "2026-12-24"),       # a holiday judges the session before it
+    ((2026, 12, 28, 7, 45), "2026-12-24"),       # Monday's early slot, over the long weekend
 ])
-def test_edt_window(utc_hm, acts):
-    now = datetime(2026, 9, 28, *utc_hm, tzinfo=UTC)          # Monday, EDT
-    action, _ = hw.evaluate(now, None, True)
-    assert (action != "skip-window") is acts
+def test_a_run_judges_the_newest_session_that_is_due(at, day):
+    """The runs GitHub delivered in December, at the times it delivered them: none was judged before 2026-12-25."""
+    action, _, judged = hw.evaluate(_at(*at), _hb(day), _open)
+    assert (action, judged.isoformat()) == ("ok", day)
 
 
-@pytest.mark.parametrize("utc_hm, acts", [
-    ((12, 45), False),   # EST: 07:45 ET
-    ((13, 45), True),    # EST: 08:45 ET
-])
-def test_est_window(utc_hm, acts):
-    now = datetime(2026, 11, 30, *utc_hm, tzinfo=UTC)         # Monday, EST
-    action, _ = hw.evaluate(now, None, True)
-    assert (action != "skip-window") is acts
+def test_a_session_is_judged_once_and_a_dropped_run_is_made_good_by_the_next():
+    late, later = _at(2026, 12, 24, 14, 13), _at(2026, 12, 24, 14, 39)
+    assert hw.evaluate(late, None, _open, judged="2026-12-23")[0] == "alert"
+    assert hw.evaluate(later, None, _open, judged="2026-12-24")[0] == "skip-judged"
+    assert hw.evaluate(_at(2026, 12, 28, 7, 45), _hb("2026-12-24"), _open, judged="2026-12-23")[0] == "ok"
 
 
-def test_forty_five_minutes_late_still_acts():
-    assert hw.evaluate(datetime(2026, 9, 28, 13, 30, tzinfo=UTC), None, True)[0] == "alert"
-
-
-def test_exactly_one_acting_cron_every_weekday_of_the_year():
-    d = date(2026, 1, 1)
-    while d.year == 2026:
-        if d.weekday() < 5:
-            acting = [h for h in (12, 13)
-                      if hw.evaluate(datetime(d.year, d.month, d.day, h, 45, tzinfo=UTC),
-                                     None, True)[0] != "skip-window"]
-            assert len(acting) == 1, d
-        d += timedelta(days=1)
-
-
-# ── decision inside the window ───────────────────────────────────────────────
-
-NOW = datetime(2026, 9, 28, 12, 45, tzinfo=UTC)
+NOW = _at(2026, 9, 28, 8, 45)
 
 
 def test_missing_heartbeat_alerts():
-    assert hw.evaluate(NOW, None, True)[0] == "alert"
+    assert hw.evaluate(NOW, None, _open)[0] == "alert"
 
 
 def test_stale_heartbeat_alerts():
-    action, detail = hw.evaluate(NOW, _hb("2026-09-25"), True)
+    action, detail, _ = hw.evaluate(NOW, _hb("2026-09-25"), _open)
     assert action == "alert" and "2026-09-25" in detail
 
 
-def test_matching_heartbeat_is_quiet():
-    assert hw.evaluate(NOW, _hb("2026-09-28"), True)[0] == "ok"
+def test_a_heartbeat_the_next_session_wrote_over_is_no_miss():
+    """Delivered between the next day's push, about 08:20, and its 08:45: yesterday's can no longer be told."""
+    assert hw.evaluate(_at(2026, 9, 29, 8, 30), _hb("2026-09-29"), _open)[0] == "skip-late"
 
 
-def test_holiday_is_quiet():
-    thanksgiving = datetime(2026, 11, 26, 13, 45, tzinfo=UTC)
-    assert hw.evaluate(thanksgiving, None, False)[0] == "skip-holiday"
+def test_no_session_for_ten_days_is_quiet():
+    assert hw.evaluate(NOW, None, lambda d: False) == ("skip-holiday", "no NYSE session in the last ten days", None)
 
 
 def test_calendar_failure_is_checked_as_a_session():
-    action, detail = hw.evaluate(NOW, None, None)
-    assert action == "alert" and "lookup failed" in detail
+    action, detail, day = hw.evaluate(NOW, None, lambda d: None)
+    assert action == "alert" and "lookup failed" in detail and day == date(2026, 9, 28)
 
 
-def test_forced_date_skips_the_window_gate():
-    saturday = datetime(2026, 9, 26, 18, 0, tzinfo=UTC)
-    assert hw.evaluate(saturday, None, True, date(2026, 9, 25))[0] == "alert"
-    assert hw.evaluate(saturday, _hb("2026-09-25"), True, date(2026, 9, 25))[0] == "ok"
+def test_forced_date_is_judged_whatever_was_judged_before():
+    saturday = _at(2026, 9, 26, 14, 0)
+    assert hw.evaluate(saturday, None, _open, date(2026, 9, 25), "2026-09-25")[0] == "alert"
+    assert hw.evaluate(saturday, _hb("2026-09-25"), _open, date(2026, 9, 25))[0] == "ok"
+    assert hw.evaluate(saturday, _hb("2026-09-25"), _open, date(2026, 11, 26))[0] == "skip-holiday"
+
+
+def _branch(repo, branch, name, text):
+    """`branch` in `repo` holds one file, as the launcher and the workflow write theirs."""
+    blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=repo, input=text, capture_output=True, text=True, check=True).stdout.strip()
+    tree = subprocess.run(["git", "mktree"], cwd=repo, input=f"100644 blob {blob}\t{name}\n", capture_output=True, text=True, check=True).stdout.strip()
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    commit = subprocess.run(["git", "commit-tree", tree, "-m", "x"], cwd=repo, capture_output=True, text=True, check=True, env=env).stdout.strip()
+    subprocess.run(["git", "update-ref", f"refs/heads/{branch}", commit], cwd=repo, check=True)
+
+
+def test_a_scheduled_run_reads_both_branches_and_says_which_day_it_judged(tmp_path, monkeypatch):
+    """main() as the workflow runs it, on a clone: the record on heartbeat-watch decides whether the day is judged again."""
+    bare, clone, out = tmp_path / "o.git", tmp_path / "c", tmp_path / "out"
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    _branch(bare, "heartbeat", "heartbeat.json", json.dumps(_hb("2026-12-24")))
+    subprocess.run(["git", "clone", "-q", str(bare), str(clone)], check=True, capture_output=True)
+    monkeypatch.chdir(clone)
+    monkeypatch.setattr(hw, "session_status", _open)
+    monkeypatch.setattr(sys, "argv", ["heartbeat_watch.py"])
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return _at(2026, 12, 24, 14, 13).astimezone(tz)
+    monkeypatch.setattr(hw, "datetime", Clock)
+
+    def said():
+        out.write_text("")
+        assert hw.main() == 0
+        return dict(x.split("=", 1) for x in out.read_text().splitlines())
+
+    assert (said()["action"], said()["day"]) == ("ok", "2026-12-24")                     # no record yet
+    _branch(bare, "heartbeat-watch", "watch.json", json.dumps({"checked_date": "2026-12-24"}))
+    assert said()["action"] == "skip-judged"
+    _branch(bare, "heartbeat-watch", "watch.json", "{no json")
+    assert said()["action"] == "ok"                                                      # judged again, never skipped
+    _branch(bare, "heartbeat", "heartbeat.json", json.dumps(_hb("2026-12-23")))
+    s = said()
+    assert s["action"] == "alert" and s["subject"].startswith("[APEX] No session heartbeat — 2026-12-24")
 
 
 # ── host counter-watch ───────────────────────────────────────────────────────
 
 def test_counter_watch():
-    today = "2026-09-28"
-    assert watcher_gap(today, True, None) is not None
-    assert watcher_gap(today, True, {"checked_date": "2026-09-25"}) is not None
-    assert watcher_gap(today, True, {"checked_date": today}) is None
-    assert watcher_gap(today, None, {"checked_date": "2026-09-25"}) is not None
-    assert watcher_gap(today, False, None) is None
+    due = "2026-12-23"                                      # asked at 16:33 on 12-24
+    assert "has never recorded a run" in watcher_gap(due, None)
+    assert "2026-12-22" in watcher_gap(due, {"checked_date": "2026-12-22"})
+    assert watcher_gap(due, {"checked_date": due}) is None
+    assert watcher_gap(due, {"checked_date": "2026-12-24"}) is None                      # today's run came before this did
 
 
 # ── push: orphan, one commit, one file, never grows ─────────────────────────

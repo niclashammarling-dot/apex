@@ -4,20 +4,22 @@ name: APEX Session Heartbeat
 # NYSE session — nothing more. A crash after the heartbeat is not covered here.
 # Scope, window gate and why this lives off-host: scripts/heartbeat_watch.py.
 #
-# Two crons, one acting run per day: 12:45 UTC is 08:45 ET in EDT, 13:45 UTC is
-# 08:45 ET in EST; the other run of each pair lands outside 08:30–09:30 ET and
-# exits quietly. Kept off :00 — GitHub's high-load (and dropped-job) slot.
+# A run judges the newest session whose 08:45 ET has passed, once: the record on
+# heartbeat-watch says which day was judged last. GitHub delivers these runs four
+# to fourteen hours after their slot (0 of 100 within the hour, 2026-10-19 to
+# 12-24), so nothing here may depend on when a run comes. Two crons a day because
+# one can be dropped. Kept off :00 — GitHub's high-load slot.
 #
 # Forced runs (positive control): push any commit to ci-verify/heartbeat-YYYY-MM-DD
 # (no token on the host, so no API dispatch), or use Run workflow with a date.
-# A forced run skips the window gate, evaluates that date, and sends a real mail
-# tagged [FORCED TEST RUN] when it would alert.
+# A forced run evaluates that date, judged or not, and sends a real mail tagged
+# [FORCED TEST RUN] when it would alert.
 #
 # 60-day rule: GitHub disables scheduled workflows in a PUBLIC repo after 60 days
 # without "repository activity" (undefined in the docs, checked 2026-09-26), and
 # the heartbeat's force-pushes to a non-default branch may not count. A disabled
 # watcher is silent — the host counter-watch (audit/publish_state.py
-# check_watcher_ran, 16:33 ET) alerts on any session day with no watch record.
+# check_watcher_ran, 16:33 ET) reads whether the session before is recorded.
 #
 # Failure notices for SCHEDULED runs go to the account that last modified the
 # cron lines; push/dispatch runs notify the actor. Commits before 2026-09-27 were
@@ -79,8 +81,9 @@ jobs:
         run: python scripts/heartbeat_watch.py --send "$SUBJECT" "${{ steps.eval.outputs.body_file }}"
 
       - name: Record watch
-        # Scheduled acting runs only: the counter-watch must not be satisfied by a test.
-        if: always() && steps.force.outputs.date == '' && (steps.eval.outputs.action == 'ok' || steps.eval.outputs.action == 'alert' || steps.eval.outputs.action == 'skip-holiday')
+        # Scheduled runs that judged a session only: the counter-watch must not be satisfied by a test, and the record
+        # says which day the next run need not judge.
+        if: always() && steps.force.outputs.date == '' && (steps.eval.outputs.action == 'ok' || steps.eval.outputs.action == 'alert')
         env:
           GIT_AUTHOR_NAME: heartbeat-watch
           GIT_AUTHOR_EMAIL: actions@users.noreply.github.com

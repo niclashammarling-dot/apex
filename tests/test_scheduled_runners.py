@@ -30,6 +30,15 @@ def test_every_windows_task_has_a_row_and_every_row_its_xml():
     assert named - xmls == set(), f"row(s) naming an XML that is gone: {sorted(named - xmls)}"
 
 
+def test_every_workflow_with_a_schedule_has_a_row_and_every_row_its_workflow():
+    """2026-12-25: the list held the host's tasks alone, and the one watch that runs outside the host had judged no day in three months."""
+    flows = {p.name for p in (REPO / ".github" / "workflows").glob("*.yml") if re.search(r"^\s*- cron:", p.read_text(encoding="utf-8"), re.M)}
+    rows = set(re.findall(r"\.github/workflows/([\w.-]+\.yml)", _section()))
+    assert {"session-heartbeat.yml", "tests-ahead.yml"} <= flows                         # control: the search finds a schedule
+    assert flows - rows == set(), f"scheduled workflow(s) with no row in CHECKS.md § Scheduled runners: {sorted(flows - rows)}"
+    assert {r for r in rows if not (REPO / ".github" / "workflows" / r).exists()} == set()
+
+
 def test_each_row_names_who_reads_a_missed_run():
     rows = [l for l in _section().splitlines() if l.startswith("| ") and not l.startswith("| Runner") ]
     assert rows

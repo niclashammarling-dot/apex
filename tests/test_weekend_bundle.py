@@ -83,6 +83,7 @@ class TestBuild:
         monkeypatch.setattr(bundle, "parity_items", lambda db=None: [])
         monkeypatch.setattr(bundle, "demo_halt_items", lambda now, db=None: [])   # CI has no apex.db
         monkeypatch.setattr(bundle, "catch_up_items", lambda now, db=None: [])    # the same (R157 b)
+        monkeypatch.setattr(bundle, "outside_items", lambda now: [])                   # it asks GitHub
         monkeypatch.setattr(bundle, "signal_items", lambda: [])
         monkeypatch.setattr(bundle, "go_items", lambda: [])                     # tests/test_bundle_go_progress.py
         monkeypatch.setattr(bundle, "retirement_items", lambda today: [])
@@ -321,6 +322,7 @@ class TestWeeklyRead:
         monkeypatch.setattr(bundle, "findings_items", lambda: [])
         monkeypatch.setattr(bundle, "todo_items", lambda: [])
         monkeypatch.setattr(bundle, "parity_items", lambda db=None: [])
+        monkeypatch.setattr(bundle, "outside_items", lambda now: [])                   # it asks GitHub
         monkeypatch.setattr(bundle, "signal_items", lambda: [])
         monkeypatch.setattr(bundle, "retirement_items", lambda today: [])
         monkeypatch.setattr(bundle, "demo_halt_items", lambda now, db=None: [])
@@ -518,3 +520,42 @@ def test_the_scan_knows_what_it_called_unused_and_was_not(tmp_path, monkeypatch)
     assert {k for k in keys if ":table:" not in k} == {"parity:route:GET /api/demo/unasked", "parity:component:frontend/src/Lonely.jsx",
                                                         "parity:function:scripts/plugin.py:left_over", "parity:column:trades.nobody_reads"}
 
+
+@pytest.mark.parametrize("run, key", [
+    ({"created_at": "2027-01-02T07:41:00Z", "conclusion": "success"}, None),
+    ({"created_at": "2027-01-02T07:41:00Z", "conclusion": None}, None),                     # still running
+    ({"created_at": "2027-01-02T07:41:00Z", "conclusion": "failure", "html_url": "u"}, "findings:tests_ahead:red"),
+    ({"created_at": "2026-12-26T07:41:00Z", "conclusion": "success"}, "findings:tests_ahead:missing"),
+    (None, "findings:tests_ahead:missing"), (OSError("no net"), "findings:tests_ahead:unread")])
+def test_a_scheduled_run_that_failed_or_did_not_come_is_in_the_bundle(tmp_path, monkeypatch, run, key):
+    """GitHub mails a red run, and nobody a run that never came."""
+    monkeypatch.setattr(bundle, "STATE", tmp_path)
+    (tmp_path / "watcher.json").write_text(json.dumps({"date": "2027-01-06", "status": "ran"}))
+
+    def newest():
+        if isinstance(run, Exception):
+            raise run
+        return run
+    out = bundle.outside_items(datetime(2027, 1, 7, 21, 33, tzinfo=timezone.utc), newest)
+    assert [i["key"] for i in out] == ([key] if key else [])
+    assert all(i["scope"] for i in out)
+
+
+def test_a_heartbeat_watch_that_judged_nothing_is_in_the_bundle(tmp_path, monkeypatch):
+    monkeypatch.setattr(bundle, "STATE", tmp_path)
+    before = datetime(2026, 12, 24, 21, 33, tzinfo=timezone.utc)                            # the suite ahead has had no Saturday yet
+    assert [i["key"] for i in bundle.outside_items(before)] == ["findings:heartbeat_watch"]           # no record at all
+    (tmp_path / "watcher.json").write_text(json.dumps({"date": "2026-12-23", "status": "gap", "detail": "no watch record"}))
+    assert "gap for 2026-12-23: no watch record" in bundle.outside_items(before)[0]["text"]
+    (tmp_path / "watcher.json").write_text(json.dumps({"date": "2026-12-23", "status": "ran"}))
+    assert bundle.outside_items(before) == []
+
+
+def test_the_newest_scheduled_run_is_read_from_githubs_answer(monkeypatch):
+    import io
+    import urllib.request
+    asked = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: asked.append(url) or io.StringIO(json.dumps({"workflow_runs": [{"created_at": "x"}]})))
+    assert bundle._newest_scheduled_run() == {"created_at": "x"} and "event=schedule" in asked[0]
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: io.StringIO('{"workflow_runs": []}'))
+    assert bundle._newest_scheduled_run() is None

@@ -109,6 +109,7 @@ def test_the_bundle_renders_the_section_and_its_info_lines_stay_out_of_throughpu
     for name in ("findings_items", "todo_items", "signal_items"):
         monkeypatch.setattr(bundle, name, lambda: [])
     monkeypatch.setattr(bundle, "act_items", lambda ledger_path=None: [])
+    monkeypatch.setattr(bundle, "outside_items", lambda now: [])
     monkeypatch.setattr(bundle, "parity_items", lambda db=None: [])
     monkeypatch.setattr(bundle, "demo_halt_items", lambda now, db=None: [])
     monkeypatch.setattr(bundle, "catch_up_items", lambda now, db=None: [])

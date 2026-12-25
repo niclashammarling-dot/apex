@@ -16,52 +16,71 @@ wsl.exe on the desk PC. A watcher on the same host shares every failure that
 stops the launch — task disabled, wsl.exe broken, PC off or asleep — and
 every in-process alert path dies with the process that did not start.
 
-Window gate instead of dedupe state: two crons (12:45 and 13:45 UTC) cover
-EDT and EST; a run acts only if ET now is inside 08:30–09:30, so exactly one
-run acts per day, up to 45 min of GitHub schedule lateness still lands inside,
-and "one alert per missing day" needs no stored state. GitHub documents that
-a delayed schedule run can be dropped entirely — the host counter-watch
-(audit/publish_state.py check_watcher_ran) reads the record this watcher
-writes to the `heartbeat-watch` branch and alerts on a session day it missed.
+When it judges (2026-12-25): whenever GitHub runs it. A run judges the newest
+session whose 08:45 ET has passed, once: what it judged stands on the
+`heartbeat-watch` branch, and a run that finds its session there is quiet.
+Until then a run acted only between 08:30 and 09:30 ET, on the premise that
+GitHub is up to 45 minutes late. It is four to fourteen hours late: of the 100
+runs of 2026-10-19 to 12-24 not one fell in that hour (the earliest 12:52 ET),
+so the watch had never judged a day. A miss is now told the same day or night,
+not before the open. The host counter-watch (audit/publish_state.py
+check_watcher_ran) reads the same record the evening after.
 
     python scripts/heartbeat_watch.py                      # scheduled
-    python scripts/heartbeat_watch.py --date 2026-09-25    # forced: no window gate
+    python scripts/heartbeat_watch.py --date 2026-09-25    # forced: that day, judged or not
 
-Writes GITHUB_OUTPUT: action=<skip-window|skip-holiday|ok|alert>, subject,
-body file. The workflow sends the mail and fails the job on alert.
+Writes GITHUB_OUTPUT: action=<skip-judged|skip-holiday|skip-late|ok|alert>,
+subject, body file. The workflow sends the mail and fails the job on alert.
 """
 import argparse
 import json
 import os
 import subprocess
 import sys
-from datetime import date, datetime, time, timezone
+from collections.abc import Callable
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 NY = ZoneInfo("America/New_York")
-WINDOW = (time(8, 30), time(9, 30))
+DUE = time(8, 45)            # a session's heartbeat is there by then (the launcher pushes it about 08:20)
+Status = Callable[[date], "bool | None"]
 
 
-def evaluate(now_utc: datetime, heartbeat: dict | None, is_session: bool | None,
-             force_date: date | None = None) -> tuple[str, str]:
-    """(action, detail). is_session None = calendar lookup failed → treated as a session."""
-    now_et = now_utc.astimezone(NY)
-    if force_date is None:
-        if not (WINDOW[0] <= now_et.time() <= WINDOW[1]):
-            return "skip-window", f"ET now {now_et:%H:%M} outside {WINDOW[0]:%H:%M}–{WINDOW[1]:%H:%M}"
-        day = now_et.date()
+def due_session(now_et: datetime, status: Status) -> tuple[date, bool | None] | None:
+    """The newest session whose 08:45 ET has passed, with what the calendar said of it (None: it could not be read, and the day is taken
+    for a session). None when ten days hold no session."""
+    newest = now_et.date() - timedelta(days=now_et.time() < DUE)
+    for back in range(10):
+        day = newest - timedelta(days=back)
+        if day.weekday() < 5 and (known := status(day)) is not False:
+            return day, known
+    return None
+
+
+def evaluate(now_utc: datetime, heartbeat: dict | None, status: Status, force_date: date | None = None,
+             judged: str | None = None) -> tuple[str, str, date | None]:
+    """(action, detail, the day judged). `judged`: the last day this watch has judged, from the heartbeat-watch branch."""
+    if force_date is not None:
+        day, known = force_date, status(force_date)
+        if known is False:
+            return "skip-holiday", f"{day} is not an NYSE session", day
     else:
-        day = force_date
-    if is_session is False:
-        return "skip-holiday", f"{day} is not an NYSE session"
-    cal = "" if is_session else " (NYSE calendar lookup failed — treated as a session)"
+        due = due_session(now_utc.astimezone(NY), status)
+        if due is None:
+            return "skip-holiday", "no NYSE session in the last ten days", None
+        day, known = due
+        if judged and judged >= day.isoformat():
+            return "skip-judged", f"{day} is judged already (the last one judged: {judged})", day
+    cal = "" if known else " (NYSE calendar lookup failed — treated as a session)"
     if heartbeat is None:
-        return "alert", f"no heartbeat branch/file found — nothing has ever been pushed, or it was deleted{cal}"
+        return "alert", f"no heartbeat branch/file found — nothing has ever been pushed, or it was deleted{cal}", day
     got = heartbeat.get("session_date")
+    if force_date is None and got and got > day.isoformat():
+        return "skip-late", f"the heartbeat is already {got}'s: {day}'s was written over before this run came", day
     if got != day.isoformat():
-        return "alert", f"heartbeat is for {got} (pushed {heartbeat.get('pushed_at_utc')}), not {day}{cal}"
+        return "alert", f"heartbeat is for {got} (pushed {heartbeat.get('pushed_at_utc')}), not {day}{cal}", day
     return "ok", (f"heartbeat {got} pushed {heartbeat.get('pushed_at_et')} ET, "
-                  f"commit {str(heartbeat.get('host_commit'))[:8]}")
+                  f"commit {str(heartbeat.get('host_commit'))[:8]}"), day
 
 
 def session_status(d: date) -> bool | None:
@@ -74,19 +93,29 @@ def session_status(d: date) -> bool | None:
         return None
 
 
-def read_heartbeat() -> dict | None:
-    f = subprocess.run(["git", "fetch", "-q", "--depth=1", "origin", "heartbeat"],
-                       capture_output=True, text=True)
+def _on_branch(branch: str, name: str) -> dict | None:
+    """What a one-file branch holds; None when the branch or the file is not there, {} when it cannot be read as JSON."""
+    f = subprocess.run(["git", "fetch", "-q", "--depth=1", "origin", branch], capture_output=True, text=True)
     if f.returncode != 0:
-        print(f"fetch heartbeat: {f.stderr.strip()}", file=sys.stderr)
+        print(f"fetch {branch}: {f.stderr.strip()}", file=sys.stderr)
         return None
-    s = subprocess.run(["git", "show", "FETCH_HEAD:heartbeat.json"], capture_output=True, text=True)
+    s = subprocess.run(["git", "show", f"FETCH_HEAD:{name}"], capture_output=True, text=True)
     if s.returncode != 0:
         return None
     try:
         return json.loads(s.stdout)
     except ValueError:
-        return {"session_date": None, "pushed_at_utc": "unparseable heartbeat.json"}
+        return {}
+
+
+def read_heartbeat() -> dict | None:
+    hb = _on_branch("heartbeat", "heartbeat.json")
+    return {"session_date": None, "pushed_at_utc": "unparseable heartbeat.json"} if hb == {} else hb
+
+
+def last_judged() -> str | None:
+    """The day the watch judged last; None before its first. An unreadable record judges the day again: one mail more, never one fewer."""
+    return (_on_branch("heartbeat-watch", "watch.json") or {}).get("checked_date")
 
 
 def send_mail(subject: str, body: str) -> None:
@@ -131,11 +160,7 @@ def main() -> int:
         return 0
     force = date.fromisoformat(a.date) if a.date else None
     now = datetime.now(timezone.utc)
-    day = force or now.astimezone(NY).date()
-
-    action, detail = evaluate(now, None, True, force)     # window gate first: no fetch outside it
-    if action != "skip-window":
-        action, detail = evaluate(now, read_heartbeat(), session_status(day), force)
+    action, detail, day = evaluate(now, read_heartbeat(), session_status, force, None if force else last_judged())
     print(f"{action}: {detail}")
 
     tag = " [FORCED TEST RUN]" if force else ""
