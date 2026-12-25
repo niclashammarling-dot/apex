@@ -22,6 +22,7 @@ def test_an_issuer_with_a_periodic_report_before_its_first_424b4_is_a_follow_on(
 def test_months_run_from_2015_through_the_bound():
     ms = list(inv.months((2016, 2)))
     assert ms[0] == (2015, 1) and ms[-1] == (2016, 2) and len(ms) == 14
+    assert next(inv.months((2016, 2), (2001, 1))) == (2001, 1)
 
 
 def _hit(adsh, cik, sic, d, seq=1, form="424B4"):
@@ -82,9 +83,11 @@ class _Resp:
 
 def test_get_backs_off_on_a_rate_limit_and_raises_after_the_last_try(monkeypatch):
     monkeypatch.setattr(inv.time, "sleep", lambda s: None)
-    seq = [_Resp(429), _Resp(200, {"ok": 1})]
-    monkeypatch.setattr(inv.requests, "get", lambda *a, **k: seq.pop(0))
+    monkeypatch.setenv("SEC_CONTACT", "somebody@example.com")
+    seq, sent = [_Resp(429), _Resp(200, {"ok": 1})], []
+    monkeypatch.setattr(inv.requests, "get", lambda *a, **k: sent.append(k["headers"]) or seq.pop(0))
     assert inv._get("u") == {"ok": 1}
+    assert sent[0]["User-Agent"] == "apex-research somebody@example.com"          # the address made for APEX and no other (R240 b)
     monkeypatch.setattr(inv.requests, "get", lambda *a, **k: _Resp(503))
     try:
         inv._get("u", tries=2)
@@ -112,8 +115,10 @@ def test_submissions_reads_older_pages_and_caches(tmp_path, monkeypatch):
 
 def test_main_refuses_without_an_outdir_and_writes_the_inventory(tmp_path, monkeypatch):
     assert inv.main([]) == 2
-    monkeypatch.setattr(inv, "build", lambda out, through: {
-        "producer": {"through": f"{through[0]}-{through[1]:02d}"}, "failed_months": [], "unresolved_issuers": [],
+    monkeypatch.setattr(inv, "build", lambda out, through, since: {
+        "producer": {"through": f"{through[0]}-{through[1]:02d}", "since": since}, "failed_months": [], "unresolved_issuers": [],
         "issuers": 0, "by_year": {}})
     assert inv.main([str(tmp_path), "--through", "2015-03"]) == 0
-    assert json.loads((tmp_path / "inventory.json").read_text())["producer"]["through"] == "2015-03"
+    assert json.loads((tmp_path / "inventory.json").read_text())["producer"] == {"through": "2015-03", "since": None}
+    assert inv.main([str(tmp_path), "--since", "2001-01", "--through", "2015-03"]) == 0
+    assert json.loads((tmp_path / "inventory.json").read_text())["producer"]["since"] == [2001, 1]

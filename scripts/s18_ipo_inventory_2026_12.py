@@ -16,8 +16,8 @@ asks). For history the final prospectus itself is the confirmation: a 424B4 mean
    IPO count and share, with the unclassifiable and unresolved counts beside them.
 
 Resumable: every month and every CIK is cached under OUTDIR/cache; a rerun fetches only what is missing. Network only to
-EDGAR, at most ~6.7 requests/s (live's REQUEST_DELAY_SEC). Usage:
-    venv/bin/python -u scripts/s18_ipo_inventory_2026_12.py OUTDIR [--through 2026-11]
+EDGAR, at most ~6.7 requests/s (live's REQUEST_DELAY_SEC), with the address made for APEX (SEC_CONTACT, R240 b). Usage:
+    withkeys venv/bin/python -u scripts/s18_ipo_inventory_2026_12.py OUTDIR [--since 2001-01] [--through 2026-11]
 """
 from __future__ import annotations
 
@@ -34,10 +34,10 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # backend.* when run as a script
 # Outside backend/backtest/ on purpose: the engines never import ipo_sentiment (tests/test_engine_regime_layer.py);
 # this research producer reads only its EDGAR constants and SIC map, never IpoSentiment or its cache.
-from backend.regime.ipo_sentiment import (EDGAR_HEADERS, EDGAR_SEARCH_URL, EDGAR_SUBMIT_URL, REQUEST_DELAY_SEC,
-                                          _sic_to_sector)
+from backend.backtest.insiders_2026_12 import who
+from backend.regime.ipo_sentiment import EDGAR_SEARCH_URL, EDGAR_SUBMIT_URL, REQUEST_DELAY_SEC, _sic_to_sector
 
-FIRST_MONTH = [2015, 1]
+FIRST_MONTH = [2015, 1]                      # of the inventory of 2026-12-07; the SEC's search reaches back to 2001
 PERIODIC = {"10-K", "10-Q", "20-F", "40-F", "10-K405", "10-KSB", "10-QSB"}
 SPAC_SIC = 6770
 
@@ -46,7 +46,7 @@ def _get(url: str, params: dict | None = None, tries: int = 4) -> dict:
     """One EDGAR GET with backoff on 429/5xx; raises after the last try (a month or CIK that fails is reported)."""
     for k in range(1, tries + 1):
         time.sleep(REQUEST_DELAY_SEC)
-        r = requests.get(url, params=params, headers=EDGAR_HEADERS, timeout=30)
+        r = requests.get(url, params=params, headers={**who(), "Accept": "application/json"}, timeout=30)
         if r.status_code in (429, 500, 502, 503, 504) and k < tries:
             time.sleep(2.0 * k)
             continue
@@ -55,8 +55,8 @@ def _get(url: str, params: dict | None = None, tries: int = 4) -> dict:
     raise RuntimeError("unreachable")
 
 
-def months(through: tuple[int, int]):
-    y, m = FIRST_MONTH
+def months(through: tuple[int, int], since: tuple[int, int] | None = None):
+    y, m = since or FIRST_MONTH
     while (y, m) <= through:
         yield y, m
         y, m = (y + (m == 12), m % 12 + 1)
@@ -120,10 +120,10 @@ def classify(first_424b4: str, sub: dict) -> str:
     return "follow_on" if before else "ipo"
 
 
-def build(outdir: Path, through: tuple[int, int]) -> dict:
+def build(outdir: Path, through: tuple[int, int], since: tuple[int, int] | None = None) -> dict:
     cache = outdir / "cache"
     filings, month_totals, failed_months = [], {}, []
-    for y, m in months(through):
+    for y, m in months(through, since):
         try:
             mf = month_filings(y, m, cache)
         except Exception as e:
@@ -170,7 +170,8 @@ def build(outdir: Path, through: tuple[int, int]) -> dict:
                                 capture_output=True, text=True).stdout.strip())
     return {"producer": {"repo": "apex", "commit": commit, "script_dirty": dirty,
                          "script": "scripts/s18_ipo_inventory_2026_12.py",
-                         "run_at": datetime.now(timezone.utc).isoformat(), "through": f"{through[0]}-{through[1]:02d}"},
+                         "run_at": datetime.now(timezone.utc).isoformat(), "through": f"{through[0]}-{through[1]:02d}",
+                         "since": "{}-{:02d}".format(*(since or FIRST_MONTH))},
             "failed_months": failed_months, "unresolved_issuers": unresolved, "month_filings": month_totals,
             "issuers": len(first), "by_year": dict(sorted(by_year.items())), "events": events}
 
@@ -180,12 +181,11 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     outdir = Path(argv[0])
-    through = (2026, 11)
-    if "--through" in argv:
-        y, m = argv[argv.index("--through") + 1].split("-")
-        through = (int(y), int(m))
+
+    def month(flag: str) -> tuple[int, int] | None:
+        return tuple(int(x) for x in argv[argv.index(flag) + 1].split("-")) if flag in argv else None
     outdir.mkdir(parents=True, exist_ok=True)
-    res = build(outdir, through)
+    res = build(outdir, month("--through") or (2026, 11), month("--since"))
     (outdir / "inventory.json").write_text(json.dumps(res, indent=1))
     print(json.dumps({k: res[k] for k in ("producer", "failed_months", "issuers")}, indent=1))
     print("unresolved", len(res["unresolved_issuers"]))
