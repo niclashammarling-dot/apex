@@ -22,7 +22,7 @@ def _chain_pending(ticker="NVDA", sector="Technology") -> ChainResult:
 
 
 def _l6(size):
-    return _lr_pass(6, data={"position_size_pct": size})
+    return _lr_pass(6, data={"position_size_pct": size, "room": "yes"})
 
 
 def _live_rows(chain_result, scale, l6_size=0.10):
@@ -57,6 +57,18 @@ def test_demo_row_stores_l6_size_before_the_bayesian_scale():
     rows = _demo_rows(_chain_pending(), scale=0.5)
     assert len(rows) == 1
     assert rows[0]["l6_review_size_pct"] == 0.10
+
+
+def test_both_books_keep_what_claude_answered_before_its_verdict():
+    """R245: can the price rise as far as the book sells at? Kept on the row, so that the answer can be read against what the price did."""
+    import backend.db as db
+    for rows, insert, table in ((_live_rows, db.insert_live_gate_result, "live_gate_history"), (_demo_rows, db.insert_demo_gate_result, "demo_gate_history")):
+        row = rows(_chain_pending(), scale=1.0)[0]
+        assert row["l6_review_room"] == "yes" and rows(_chain_fail_at(4), scale=1.0)[0]["l6_review_room"] is None
+        insert({**row, "ticker": "ROOM"})
+        conn = sqlite3.connect(db.DB_PATH)
+        assert conn.execute(f"SELECT l6_review_room FROM {table} WHERE ticker = 'ROOM'").fetchone() == ("yes",)
+        conn.close()
 
 
 def test_a_row_stopped_before_l6_stores_none_not_zero():

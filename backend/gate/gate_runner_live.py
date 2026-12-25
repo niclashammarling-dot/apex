@@ -1024,6 +1024,7 @@ def _write_live(signal: dict, result: dict, ts: str, unknown: list[dict], order_
         "outcome_reason":         result.get("outcome_reason"),
         "cap_check":              result.get("cap_check"),
         "l6_review_size_pct":     (result.get("l6_review") or {}).get("raw_position_size_pct"),
+        "l6_review_room":         (result.get("l6_review") or {}).get("room"),
         "signal_ts":              signal.get("timestamp"),
         "bar_date":               signal.get("bar_date"),
         **{k: (result.get("_slot") or {}).get(k) for k in SLOT_FIELDS},

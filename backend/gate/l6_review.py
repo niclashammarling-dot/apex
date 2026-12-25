@@ -76,6 +76,7 @@ market_leader, the rotation fields and the regime_bayes fields all derive from t
 
 Return ONLY valid JSON with exactly these keys:
 {
+  "room": "yes" | "no" | "unknown" (by what you have been given, can the price rise {target} % within {sessions} sessions?),
   "decision": "BUY" | "HOLD" | "SELL",
   "confidence": 0.0 to 1.0,
   "position_size_pct": 0.0 to risk_limits.max_position_size,
@@ -141,8 +142,16 @@ _INSTRUCTIONS = {on: _replaced(SYSTEM_PROMPT, [pair for v, used in zip(_VARIANTS
 
 
 def instruction(payload: dict) -> str:
-    """The instruction that is true for the book that asks and the name it asks about (chain.build_base_context marks what differs)."""
-    return _INSTRUCTIONS[payload.get("regime_layer") == "off", "already_held" in payload, payload.get("score_bar") == "off", payload.get("price_group") == "off"]
+    """The instruction that is true for the book that asks and the name it asks about (chain.build_base_context marks what differs).
+
+    `room` stands first of what Claude answers (R245): a question before the verdict and not a sentence that gives it. Tried 2026-12-25 as a survey
+    tries its questions, eight kinds of news on six names under four wordings: told that a company agreed to be bought is a HOLD, Claude said no to
+    five rumours of six and to every offer turned down as well; asked first whether the price can rise that much, it was right 42 times of 42
+    (scripts/ask_l6_again.py --wordings)."""
+    text = _INSTRUCTIONS[payload.get("regime_layer") == "off", "already_held" in payload, payload.get("score_bar") == "off", payload.get("price_group") == "off"]
+    for k, v in (payload.get("trade") or {}).items():
+        text = text.replace("{" + k + "}", f"{v:g}")
+    return text
 
 
 def evaluate(
@@ -306,6 +315,7 @@ def _call_anthropic(payload: dict, model: str) -> tuple[str, object, str | None]
 REPLY_UNUSABLE   = "reply_unusable"      # what CHECK 81 tells apart from an API that did not answer
 _REPLY_KEYS      = ("decision", "confidence", "position_size_pct", "reasoning")
 _REPLY_DECISIONS = {"BUY", "HOLD", "SELL"}
+ROOM             = ("yes", "no", "unknown")
 
 
 def _extract_decision(raw: str) -> dict:
@@ -355,6 +365,7 @@ def _parse_to_result(raw: str, effective_min: float, ticker: str, model: str) ->
     confidence    = _share(parsed["confidence"], "confidence")
     position_size = _share(parsed["position_size_pct"], "position_size_pct")
     reasoning     = parsed["reasoning"]
+    room          = parsed.get("room") if parsed.get("room") in ROOM else None      # kept for the read of what it is worth; the verdict is the decision's
 
     passed = decision == "BUY" and confidence >= effective_min
 
@@ -373,6 +384,7 @@ def _parse_to_result(raw: str, effective_min: float, ticker: str, model: str) ->
         "confidence":        confidence,
         "position_size_pct": position_size,
         "reasoning":         reasoning,
+        "room":              room,
         "model":             model,
     }
 

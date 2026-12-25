@@ -141,6 +141,7 @@ def _write_demo(signal: dict, result: dict, ts: str, unknown: list[dict]) -> Non
         "overflow_slot":          result.get("overflow_slot", False),
         "outcome_reason":         result.get("outcome_reason"),   # the wallet's or the runner's rule identifier
         "l6_review_size_pct":     (result.get("l6_review") or {}).get("raw_position_size_pct"),
+        "l6_review_room":         (result.get("l6_review") or {}).get("room"),
         "signal_ts":              signal.get("timestamp"),
         "bar_date":               signal.get("bar_date"),
         "l3_score_place":         signal.get("place"),
@@ -637,6 +638,7 @@ def _run_l6_review_for_result(signal: dict, result: dict, cfg: dict) -> None:
         # None when L6 gave none, never 0.0. Stored per row as l6_review_size_pct.
         "raw_position_size_pct": l5_data.get("position_size_pct"),
         "reasoning":         l5_data.get("reasoning"),
+        "room":              l5_data.get("room"),          # Claude's answer before its verdict: can the price rise as far as the book sells at?
         "model":             l5_data.get("model"),
     }
     result["l6_review_pass"]       = int(l5.passed)

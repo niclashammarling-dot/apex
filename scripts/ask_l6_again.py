@@ -11,7 +11,7 @@ layer's fields are left out. It compares two texts on the same questions; it doe
 Reads a copy of the database, never the served one, and writes the answers alone. One call to the model a case; needs ANTHROPIC_API_KEY.
 
     venv/bin/python scripts/ask_l6_again.py --root CHECKOUT --db COPY.db [--planted] OUT.jsonl
-    venv/bin/python scripts/ask_l6_again.py --root CHECKOUT --db COPY.db --wordings OUT.jsonl
+    venv/bin/python scripts/ask_l6_again.py --root CHECKOUT --db COPY.db --wordings [--only WORDING] OUT.jsonl
     venv/bin/python scripts/ask_l6_again.py --compare PARENT.jsonl BRANCH.jsonl WORD [WORD …]
     venv/bin/python scripts/ask_l6_again.py --table OUT.jsonl
 
@@ -103,8 +103,9 @@ def dealt(asked: list[tuple[str, dict, float]]) -> list[tuple[str, dict, float]]
 
 
 def worded(text: str, wording: str, cfg: dict) -> str:
-    """An instruction under one of WORDINGS; a text it does not find once is no instruction of today's."""
-    if WORDINGS[wording] is None:
+    """An instruction under one of WORDINGS; a text it does not find once is no instruction of today's. One that asks the question before the
+    verdict already (R245) is not given it twice."""
+    if WORDINGS[wording] is None or wording == "a question before the verdict" and '"room":' in text:
         return text
     old, new = WORDINGS[wording]
     if text.count(old) != 1:
@@ -147,7 +148,7 @@ def ask(case: tuple[str, dict, float], root: Path) -> dict:
     locks = {n: LockResult.pass_(lock_id=n, score=score, reason=why, data=data) for n, (score, why, data) in passed.items()}
     got = l6_review.evaluate(row["ticker"], row["sector"], locks, context, cfg["l6_review_claude_min"])
     return {"book": book, "ticker": row["ticker"], "day": day, "of_the_cap": share, "planted": row.get("planted"), "passed": got.passed,
-            **{k: got.data.get(k) for k in ("decision", "position_size_pct", "confidence", "reasoning")}}
+            **{k: got.data.get(k) for k in ("room", "decision", "position_size_pct", "confidence", "reasoning")}}
 
 
 def compare(parent: list[dict], branch: list[dict], words: list[str]) -> dict:
@@ -162,13 +163,13 @@ def compare(parent: list[dict], branch: list[dict], words: list[str]) -> dict:
             "controls refused, before and after": [sum(not x["passed"] for x in side if x["of_the_cap"] == 1.0) for side in (parent, branch)]}
 
 
-def ask_under_each(asked: list[tuple[str, dict, float]], root: Path, out: Path) -> None:
-    """Every question under every wording, one wording at a time: the instruction is the module's own while it is asked."""
+def ask_under_each(asked: list[tuple[str, dict, float]], root: Path, out: Path, only: str | None = None) -> None:
+    """Every question under every wording, or `only` one, one wording at a time: the instruction is the module's own while it is asked."""
     from backend.gate import l6_review
     plain = l6_review.instruction
     cfg = json.loads((root / "data/live_config.json").read_text())
     with out.open("w", buffering=1) as f:
-        for wording in WORDINGS:
+        for wording in [only] if only else WORDINGS:
             l6_review.instruction = lambda payload, w=wording: worded(plain(payload), w, cfg)
             try:
                 with ThreadPoolExecutor(4) as pool:
@@ -176,7 +177,7 @@ def ask_under_each(asked: list[tuple[str, dict, float]], root: Path, out: Path) 
                         f.write(json.dumps({"wording": wording, **answer}) + "\n")
             finally:
                 l6_review.instruction = plain
-    print(f"{len(asked) * len(WORDINGS)} answers in {out}")
+    print(f"{len(asked) * (1 if only else len(WORDINGS))} answers in {out}")
 
 
 def main(argv: list[str]) -> None:
@@ -195,7 +196,7 @@ def main(argv: list[str]) -> None:
     conn = sqlite3.connect(f"file:{copy}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     if "--wordings" in argv:
-        ask_under_each(dealt(cases(conn)), root, out)
+        ask_under_each(dealt(cases(conn)), root, out, argv[argv.index("--only") + 1] if "--only" in argv else None)
         return
     asked = planted(cases(conn)) if "--planted" in argv else cases(conn)
     with ThreadPoolExecutor(4) as pool, out.open("w", buffering=1) as f:

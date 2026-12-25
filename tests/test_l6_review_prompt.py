@@ -141,3 +141,23 @@ def test_gate_history_labels_in_the_prompt_are_the_ones_the_reader_writes():
 
 def test_dependency_note_is_in_the_prompt():
     assert "agreement among them is one piece of evidence, not three" in SYSTEM_PROMPT
+
+
+def test_claude_answers_whether_the_price_can_rise_so_far_before_its_verdict(monkeypatch):
+    """R245: a question before the verdict, with the numbers the book sells at, and not a sentence that gives the verdict. Tried 2026-12-25 on six
+    names and eight kinds of news: 42 right of 42, where the sentence was right in 30 and stopped five rumours of six."""
+    import json
+
+    from backend.gate import chain, l6_review
+    wallet = {"balance": 10_000.0, "sector_exposure": {}, "dynamic_caps": {}}
+    cfg = live_cfg(l0_portfolio_loss_cap_max=500.0)
+    ctx = chain.build_base_context({"ticker": "GD", "sector": "Defense", "signal_score": 0.7}, wallet, cfg, gate_history_fn=lambda t, limit: [])
+    text = l6_review.instruction(ctx)
+    asked = f"can the price rise {100 * cfg['take_profit_pct']:g} % within {cfg['max_hold_days']} sessions?"
+    assert asked in text and text.index(asked) < text.index('"decision"') and "{target}" not in text and "{sessions}" not in text and "agreed to be bought" not in text
+    assert all(t.count("{target}") == t.count("{sessions}") == 1 for t in l6_review._INSTRUCTIONS.values())
+
+    def said(**more):
+        return l6_review._parse_to_result(json.dumps({"decision": "BUY", "confidence": 0.8, "position_size_pct": 0.1, "reasoning": "r", **more}), 0.6, "GD", "m")
+    assert said(room="no").data["room"] == "no" and said(room="no").passed                                # it is kept; the verdict is the decision's
+    assert said().data["room"] is None and said(room="perhaps").data["room"] is None

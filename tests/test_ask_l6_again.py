@@ -79,9 +79,11 @@ def test_every_wording_fits_each_books_instruction_and_says_the_books_own_number
     cfg = {"max_hold_days": 25, "take_profit_pct": 0.06, "stop_loss_pct": 0.08}
     for text in l6_review._INSTRUCTIONS.values():
         told = {w: again.worded(text, w, cfg) for w in again.WORDINGS}
-        assert told["as it is"] == text and len(set(told.values())) == len(again.WORDINGS)
-        assert "sold within 25 sessions, at 6 % over the price paid or 8 % under it" in told["what the purchase is for"] and '"room": "yes"' in told["a question before the verdict"]
+        assert told["as it is"] == told["a question before the verdict"] == text and len(set(told.values())) == len(again.WORDINGS) - 1      # it is asked so since R245
+        assert "sold within 25 sessions, at 6 % over the price paid or 8 % under it" in told["what the purchase is for"] and '"room": "yes"' in text
         assert "{" + "days" not in "".join(told.values())
+        before = text.replace(text[text.index('  "room"'):text.index('  "decision"')], "")
+        assert '"room": "yes" | "no" | "unknown" (by what you have been given, can the price rise 6 % within 25 sessions?)' in again.worded(before, "a question before the verdict", cfg)
     with pytest.raises(ValueError, match="0 times"):
         again.worded("another instruction", "the answer is given", cfg)
 
@@ -105,6 +107,8 @@ def test_every_name_is_asked_of_every_deal_under_every_wording(monkeypatch, tmp_
     got = again.table([json.loads(x) for x in (tmp_path / "a.jsonl").read_text().splitlines()])
     assert got["the answer is given"]["bought for cash, told plainly"] == [6, 6, "no"] and got["the answer is given"]["is the buyer"] == [0, 6, "yes"]
     assert got["as it is"]["bought for cash, told plainly"] == [0, 6, "no"] and set(got) == set(again.WORDINGS)
+    again.ask_under_each(asked, ROOT, tmp_path / "b.jsonl", "as it is")
+    assert {json.loads(x)["wording"] for x in (tmp_path / "b.jsonl").read_text().splitlines()} == {"as it is"}
 
 
 def test_the_served_database_is_refused(monkeypatch, tmp_path):

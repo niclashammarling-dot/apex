@@ -306,6 +306,7 @@
    "l5_positioning_checks": "as l5_positioning_pass",
    "l6_review_pass": "a separate model call per book on the book's own portfolio",
    "l6_review_size_pct": "as l6_review_pass (until 2026-12-22 also config: max_position_size)",
+   "l6_review_room": "as l6_review_pass",
    "overflow_slot": "the book's own positions, trades, exits and account size decide it",
    "exec_rank": "the book's own positions, trades, exits and account size decide it",
    "l2_risk_open_count": "the book's own positions, trades, exits and account size decide it",

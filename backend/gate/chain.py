@@ -335,6 +335,8 @@ def build_base_context(
             "max_position_size":   cfg["max_position_size"],
             "daily_loss_cap":      cfg["l0_portfolio_loss_cap_max"],
         },
+        # What a purchase is sold at and by when: the question before the verdict is asked with the book's own numbers (l6_review.instruction).
+        "trade": {"target": round(100 * cfg["take_profit_pct"], 1), "sessions": cfg["max_hold_days"]},
     }
     if mode_label is not None:
         ctx["mode"] = mode_label
