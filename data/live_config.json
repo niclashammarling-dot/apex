@@ -4,7 +4,7 @@
   "l4_sentiment_grok_min": 0.1,
   "l6_review_claude_min": 0.6,
   "take_profit_pct": 0.06,
-  "stop_loss_pct": 0.06,
+  "stop_loss_pct": 0.08,
   "l2_risk_max_positions_count": 9,
   "l2_risk_overflow_step": 0.05,
   "max_position_size": 0.15,

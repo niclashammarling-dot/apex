@@ -1,7 +1,7 @@
 {
   "l3_score_threshold_min": 0.6,
-  "l3_score_threshold_on": true,
-  "l4_sentiment_grok_min": 0.2,
+  "l3_score_threshold_on": false,
+  "l4_sentiment_grok_min": 0.3,
   "l6_review_claude_min": 0.6,
   "take_profit_pct": 0.06,
   "stop_loss_pct": 0.08,
@@ -17,8 +17,8 @@
   "l1_eligibility_exit_cooloff_win_hours": 168,
   "l2_risk_sector_cap_max": 0.5,
   "l5_positioning_leading_mode": "pooled_scalar",
-  "l5_positioning_leading_price": true,
-  "starting_balance": 2000,
+  "l5_positioning_leading_price": false,
+  "starting_balance": 10000,
   "l0_portfolio_drawdown_guard_max": 0.2,
   "profit_lock_trigger_pct": 0.04,
   "profit_lock_trail_pct": 0.01,
@@ -27,9 +27,12 @@
   "l2_risk_earnings_near_days": 14,
   "l2_risk_earnings_near_penalty": 0.15,
   "l1_eligibility_macro_pre_event_penalty": 0.05,
-  "l1_eligibility_regime_on": true,
-  "l1_eligibility_position_open_count": 1,
-  "l1_eligibility_market_trend_size": 0,
-  "sectors_opened": [],
+  "l1_eligibility_regime_on": false,
+  "l1_eligibility_position_open_count": 2,
+  "l1_eligibility_market_trend_size": 0.5,
+  "sectors_opened": [
+    "ConsumerStaples",
+    "Utilities"
+  ],
   "names_added_count": 0
 }
