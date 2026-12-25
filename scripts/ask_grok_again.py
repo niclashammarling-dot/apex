@@ -29,12 +29,11 @@ SEARCH = "\n\nSearch X for what is said of this ticker in the last days before y
 
 
 def written(names: list[str], day: date) -> list[dict]:
-    from backend.data.fetcher_rss import dated_titles
     from backend.data.fetcher_sentiment import fetch_market_signals
     from backend.gate import l4_sentiment as l4
     out = []
     for t in names:
-        signals, news = fetch_market_signals(t), {feed: dated_titles(feed, t) for feed in l4.NEWS_HEADS}
+        signals, (news, _) = fetch_market_signals(t), l4.written_of(t)
         out.append({"ticker": t, "day": day.isoformat(), "form": l4.FORM, "analysts": signals.get("analyst_count"),
                     **{feed: None if x is None else len(x) for feed, x in news.items()}, "question": l4.build_question(t, signals, news)})
     return out
@@ -43,7 +42,7 @@ def written(names: list[str], day: date) -> list[dict]:
 def stored(db: Path, since: str) -> list[dict]:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
-    return [{**dict(r), "day": r["at"][:10]} for r in con.execute("SELECT id, at, ticker, form, question, model, score, conviction, analysts, yahoo, seeking_alpha "
+    return [{**dict(r), "day": r["at"][:10]} for r in con.execute("SELECT id, at, ticker, form, question, model, score, conviction, analysts, alpaca, yahoo, seeking_alpha "
                                                                   "FROM sentiment_answers WHERE at >= ? ORDER BY id", (since,))]
 
 

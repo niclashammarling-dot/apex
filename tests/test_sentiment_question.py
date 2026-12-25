@@ -14,7 +14,7 @@ NOW = datetime(2026, 12, 30, 21, 0, tzinfo=UTC)
 
 
 def _row(k=0, **o):
-    return {"at": (NOW - timedelta(hours=k)).isoformat(), "ticker": f"N{k}", "form": "f", "question": f"Q{k}", "analysts": 20, "short_interest": 0.02, "yahoo": 12, "seeking_alpha": 4,
+    return {"at": (NOW - timedelta(hours=k)).isoformat(), "ticker": f"N{k}", "form": "f", "question": f"Q{k}", "analysts": 20, "short_interest": 0.02, "alpaca": 7, "yahoo": 12, "seeking_alpha": 4,
             "score": 0.5, "conviction": "high", "summary": "s", "key_themes": '["a"]', "model": "grok-4.3", **o}
 
 
@@ -145,13 +145,15 @@ def test_the_script_from_the_question_to_the_table(monkeypatch, tmp_path, capsys
     import httpx
 
     from backend.backtest import archive
-    from backend.data import fetcher_rss, fetcher_sentiment
+    from backend.data import fetcher_sentiment
+    from backend.gate import l4_sentiment
     monkeypatch.setattr(fetcher_sentiment, "fetch_market_signals", lambda t: {"company_name": t, "analyst_count": 7})
-    monkeypatch.setattr(fetcher_rss, "dated_titles", lambda feed, t: ["2026-12-24 B"] if feed == "yahoo" else None)
+    monkeypatch.setattr(l4_sentiment, "dated_titles", lambda feed, t: ["2026-12-24 B"] if feed == "yahoo" else None)
+    monkeypatch.setattr(l4_sentiment, "company_news", lambda t: [("2026-12-24", "A", "")])
     q, a, b = tmp_path / "q.jsonl", tmp_path / "a.jsonl", tmp_path / "o.json"
     assert again.main(["write", str(q), "HII", "GD"]) == 0
     first = json.loads(q.read_text().splitlines()[0])
-    assert (first["ticker"], first["analysts"], first["yahoo"], first["seeking_alpha"]) == ("HII", 7, 1, None) and "2026-12-24 B" in first["question"]
+    assert (first["ticker"], first["analysts"], first["alpaca"], first["yahoo"], first["seeking_alpha"]) == ("HII", 7, 1, 1, None) and "2026-12-24 A" in first["question"] and "2026-12-24 B" in first["question"]
 
     class Client:
         def __enter__(self):

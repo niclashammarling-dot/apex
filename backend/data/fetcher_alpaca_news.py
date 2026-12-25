@@ -1,6 +1,7 @@
 """What has happened to a company, piece by piece and dated to the minute: Alpaca's news (fiscal.ai), with the key the broker's account has.
 
-Read beside the two feeds of fetcher_rss when the news are judged one by one (backend/gate/news_judged.py). Measured 2026-12-25 on forty names: a
+Read with the two feeds of fetcher_rss, for the sentiment lock's question (its titles) and for the news judged piece by piece beside it (its
+titles and sentences). Measured 2026-12-25 on forty names: a
 piece about the company itself for 38 of them within fourteen days, 81 of 100 titles name the company, against 51 of Yahoo Finance's and 71 of
 Seeking Alpha's (vault 2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md § Result). Each piece is a title, one
 sentence and the article it comes from. The archive begins 2026-04-29.

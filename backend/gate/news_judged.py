@@ -9,7 +9,7 @@ is a repetition, and the direction is counted from that by code. A company nothi
 Every question the lock asks starts one of these, in a thread of its own: the gate waits for nothing and reads nothing here. Kept in
 news_answers; read beside the lock's own on 2027-03-29 (vault INDEX "APEX the sentiment lock read again on its own questions").
 
-    ask_beside(ticker, company, titles)     titles: the lock's own two feeds, {"yahoo": [...] | None, "seeking_alpha": [...] | None}
+    ask_beside(ticker, company, alpaca, titles)     what the lock itself has read: Alpaca's pieces with their sentences, and the feeds' titles
 """
 from __future__ import annotations
 
@@ -23,7 +23,6 @@ from zoneinfo import ZoneInfo
 import httpx
 from loguru import logger
 
-from backend.data.fetcher_alpaca_news import company_news
 from backend.data.fetcher_rss import NEWS_DAYS
 
 FORM = "news 2026-12-28"         # new words take a new name, as the lock's own (tests/test_news_judged_beside.py holds it to them)
@@ -92,9 +91,8 @@ def _answer(question: str) -> tuple[dict, dict]:
     return json.loads(d["choices"][0]["message"]["content"]), {"model": d.get("model"), "seconds": round(time.monotonic() - began, 1), "tokens_in": u.get("prompt_tokens"), "tokens_out": u.get("completion_tokens")}
 
 
-def ask(ticker: str, company: str, titles: dict[str, list[str] | None]) -> dict:
-    """Read, ask, count and keep. Nothing here can stop a trade, so nothing here raises."""
-    alpaca = company_news(ticker)
+def ask(ticker: str, company: str, alpaca: list[tuple[str, str, str]] | None, titles: dict[str, list[str] | None]) -> dict:
+    """Ask, count and keep. Nothing here can stop a trade, so nothing here raises."""
     rows = pieces(alpaca, titles)
     row = {"at": datetime.now(UTC).isoformat(), "ticker": ticker, "form": FORM, "question": None, "alpaca": None if alpaca is None else len(alpaca),
            **{k: None if titles.get(k) is None else len(titles[k]) for k in ("yahoo", "seeking_alpha")}}
@@ -114,9 +112,9 @@ def ask(ticker: str, company: str, titles: dict[str, list[str] | None]) -> dict:
     return row
 
 
-def ask_beside(ticker: str, company: str, titles: dict[str, list[str] | None]) -> threading.Thread:
+def ask_beside(ticker: str, company: str, alpaca: list[tuple[str, str, str]] | None, titles: dict[str, list[str] | None]) -> threading.Thread:
     """`ask` in a thread of its own; the caller goes on at once."""
-    t = threading.Thread(target=ask, args=(ticker, company, titles), name=f"news-judged-{ticker}", daemon=True)
+    t = threading.Thread(target=ask, args=(ticker, company, alpaca, titles), name=f"news-judged-{ticker}", daemon=True)
     t.start()
     return t
 

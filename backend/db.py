@@ -417,6 +417,7 @@ def init_db(allow_production: bool = False) -> None:
                 question       TEXT NOT NULL,
                 analysts       INTEGER,
                 short_interest REAL,
+                alpaca         INTEGER,
                 yahoo          INTEGER,
                 seeking_alpha  INTEGER,
                 score          REAL,
@@ -835,7 +836,7 @@ def insert_price_poll(row: dict) -> None:
         conn.close()
 
 
-_SENTIMENT_ANSWER = ("at", "ticker", "form", "question", "analysts", "short_interest", "yahoo", "seeking_alpha", "score", "conviction", "sentiment",
+_SENTIMENT_ANSWER = ("at", "ticker", "form", "question", "analysts", "short_interest", "alpaca", "yahoo", "seeking_alpha", "score", "conviction", "sentiment",
                      "summary", "key_themes", "model", "seconds", "tokens_in", "tokens_out")
 
 

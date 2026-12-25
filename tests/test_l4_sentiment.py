@@ -37,6 +37,7 @@ def grok(monkeypatch):
     monkeypatch.setattr(l4.time, "sleep", slept.append)
     monkeypatch.setattr(l4, "fetch_market_signals", lambda t: SIGNALS)
     monkeypatch.setattr(l4, "dated_titles", lambda feed, t: {"yahoo": ["2026-12-24 B", "2026-12-23 C"], "seeking_alpha": None}[feed])
+    monkeypatch.setattr(l4, "company_news", lambda t: [("2026-12-24", "A", "what A says")])
     monkeypatch.setattr(l4, "_cache", {})
     monkeypatch.setattr(l4, "_cb_failures", 0)
     monkeypatch.setattr(l4, "_cb_open_until", 0.0)
@@ -91,11 +92,11 @@ def test_without_a_key_nobody_is_asked(grok, monkeypatch):
 
 
 def test_the_question_holds_what_was_fetched_and_says_what_was_not(grok):
-    full, bare = l4.build_question("NVDA", SIGNALS, {"yahoo": ["2026-12-24 B", "2026-12-23 C"], "seeking_alpha": []}), l4.build_question("NVDA", {}, {})
+    full, bare = l4.build_question("NVDA", SIGNALS, {"alpaca": ["2026-12-24 A"], "yahoo": ["2026-12-24 B", "2026-12-23 C"], "seeking_alpha": []}), l4.build_question("NVDA", {}, {})
     for part in ("Nvidia (NVDA)", "Consensus: 1.8 (buy; 1 is strong buy, 5 is sell) from 40", "+10.0% implied", "2026-12-22 F: ? → Buy @ $230", "16.0% of float short (high)",
-                 "1.5 days to cover", "RECENT NEWS (Yahoo Finance), last 14 days:\n2026-12-24 B\n2026-12-23 C\n", "(Seeking Alpha), last 14 days:\nnothing written\n"):
+                 "1.5 days to cover", "RECENT NEWS WHERE IT IS NAMED (Yahoo Finance), last 14 days:\n2026-12-24 B\n2026-12-23 C\n", "(Seeking Alpha), last 14 days:\nnothing written\n"):
         assert part in full, part
-    assert "ANALYST SIGNALS" not in bare and "SHORT INTEREST" not in bare and bare.count("not available, the source did not answer") == 2
+    assert "ANALYST SIGNALS" not in bare and "SHORT INTEREST" not in bare and bare.count("not available, the source did not answer") == 3
 
 
 def test_another_models_answer_is_mailed_once_and_the_gate_goes_on(monkeypatch, grok):
@@ -136,8 +137,8 @@ def test_new_words_take_a_new_name():
     """Answers to two wordings are not one sample. If this falls, the question was reworded: give l4_sentiment.FORM the day it ships and write the
     new digest here, and say in the vault what the change is (the read of 2027-03-29 rests on one form)."""
     import re
-    q = re.sub(r"^Today is \S+", "Today is DAY", l4.build_question("NVDA", SIGNALS, {"yahoo": ["T"], "seeking_alpha": None}))
-    assert (l4.FORM, hashlib.sha256(q.encode()).hexdigest()[:12]) == ("2026-12-28", "f7005774ec47")
+    q = re.sub(r"^Today is \S+", "Today is DAY", l4.build_question("NVDA", SIGNALS, {"alpaca": ["N"], "yahoo": ["T"], "seeking_alpha": None}))
+    assert (l4.FORM, hashlib.sha256(q.encode()).hexdigest()[:12]) == ("2026-12-28", "c9a118f2fa38")
 
 
 def test_every_question_is_kept_with_its_answer_and_so_is_one_without(grok, monkeypatch):
@@ -150,8 +151,9 @@ def test_every_question_is_kept_with_its_answer_and_so_is_one_without(grok, monk
     l4.evaluate("NVDA", 0.3)                                                                    # the hour's answer again: no new question
     l4.evaluate("GD", 0.1)
     a, b = db.get_sentiment_answers()
-    assert (a["ticker"], a["form"], a["score"], a["conviction"], a["key_themes"], a["analysts"], a["short_interest"], a["yahoo"], a["seeking_alpha"]) == \
-        ("NVDA", l4.FORM, 0.4, "medium", '["x"]', 40, 0.16, 2, None)
+    assert (a["ticker"], a["form"], a["score"], a["conviction"], a["key_themes"], a["analysts"], a["short_interest"], a["alpaca"], a["yahoo"], a["seeking_alpha"]) == \
+        ("NVDA", l4.FORM, 0.4, "medium", '["x"]', 40, 0.16, 1, 2, None)
+    assert "NEWS OF THE COMPANY (Alpaca), last 14 days:\n2026-12-24 A\n" in a["question"] and "what A says" not in a["question"]
     assert a["question"] == grok.asked[0] and a["seconds"] is not None
     assert (b["ticker"], b["score"], b["question"][:9]) == ("GD", None, "Today is ")
     monkeypatch.setattr(db, "insert_sentiment_answer", lambda row: 1 / 0)

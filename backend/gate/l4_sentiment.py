@@ -3,7 +3,8 @@ gate/l4_sentiment.py — L4 SENTIMENT
 
 Grok weighs what it is given and nothing else (it searches nothing): analyst
 consensus, short interest and recent grade changes from yfinance, and the
-dated titles of the last two weeks from Yahoo Finance and Seeking Alpha.
+dated titles of the last two weeks from Alpaca, Yahoo Finance and Seeking
+Alpha.
 Every question and answer is kept (sentiment_answers), so that another form
 of the question can be asked of the same days (scripts/ask_grok_again.py).
 Beside each one the news alone are judged piece by piece (news_judged): it
@@ -31,6 +32,7 @@ import httpx
 from loguru import logger
 
 from backend.config import GROK_CACHE_TTL, XAI_API_KEY
+from backend.data.fetcher_alpaca_news import company_news
 from backend.data.fetcher_rss import NEWS_DAYS, dated_titles
 from backend.data.fetcher_sentiment import fetch_market_signals
 from backend.gate import news_judged
@@ -93,7 +95,13 @@ def _record_failure() -> None:
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-NEWS_HEADS = {"yahoo": "RECENT NEWS (Yahoo Finance)", "seeking_alpha": "NEWS AND AUTHORS' ARTICLES (Seeking Alpha)"}
+NEWS_HEADS = {"alpaca": "NEWS OF THE COMPANY (Alpaca)", "yahoo": "RECENT NEWS WHERE IT IS NAMED (Yahoo Finance)", "seeking_alpha": "NEWS AND AUTHORS' ARTICLES (Seeking Alpha)"}
+
+
+def written_of(ticker: str) -> tuple[dict[str, list[str] | None], list[tuple[str, str, str]] | None]:
+    """({source: its dated titles, or None where it did not answer}, Alpaca's pieces with their sentences)."""
+    pieces = company_news(ticker)
+    return {"alpaca": None if pieces is None else [f"{day} {title}" for day, title, _ in pieces], **{feed: dated_titles(feed, ticker) for feed in ("yahoo", "seeking_alpha")}}, pieces
 
 
 def build_question(ticker: str, signals: dict, news: dict[str, list[str] | None]) -> str:
@@ -167,7 +175,7 @@ def build_question(ticker: str, signals: dict, news: dict[str, list[str] | None]
         '  "summary": "one sentence"\n'
         "}\n"
         "conviction = cross-source alignment: assess whether analyst data, short interest "
-        "and the two news sources are pointing in the same direction. "
+        "and the three news sources are pointing in the same direction. "
         "high = strong agreement across multiple independent sources. "
         "medium = partial alignment or one source diverges. "
         "low = conflicting signals, source-limited data, or the news contradicts analyst consensus. "
@@ -288,13 +296,13 @@ def evaluate(ticker: str, sentiment_min: float) -> LockResult:
         grok = cached["result"]
     else:
         signals  = fetch_market_signals(ticker)
-        news     = {feed: dated_titles(feed, ticker) for feed in NEWS_HEADS}
+        news, pieces = written_of(ticker)
         question = build_question(ticker, signals, news)
         logger.debug(f"L4 SENTIMENT [{ticker}]: titles {({f: None if t is None else len(t) for f, t in news.items()})}, "
                      f"analyst={signals.get('analyst_label')}, short={signals.get('short_pct_float')}")
         grok = _call_grok(ticker, question)
         _keep(ticker, question, signals, news, grok)
-        news_judged.ask_beside(ticker, signals.get("company_name", ticker), news)     # beside it, waited for by nobody
+        news_judged.ask_beside(ticker, signals.get("company_name", ticker), pieces, news)     # beside it, waited for by nobody
         if grok:
             _cache[ticker] = {
                 "expires_at": now + GROK_CACHE_TTL * 60,

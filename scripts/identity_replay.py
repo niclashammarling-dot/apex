@@ -129,6 +129,9 @@ def run(root: Path, out: Path, mutate: bool = False, earnings_live: bool = False
     l4._fetch_rss = lambda *a, **k: []
     l4.fetch_market_signals = lambda t: {"replay": True, "ticker": t}   # Yahoo quote fetch (L4 input)
     l4.dated_titles = lambda feed, t: []                                # the two news feeds (since 2026-12-25)
+    l4.company_news = lambda t: []                                      # Alpaca's news
+    if hasattr(l4, "news_judged"):
+        l4.news_judged.ask_beside = lambda *a: None                     # and what is judged beside the lock: a call to Grok
     l4._keep = lambda *a: None                                          # a replayed answer is no question the gate has asked
     l4._call_grok = lambda ticker, *a, **k: {
         "score": by_ticker[ticker]["grok"][0], "conviction": by_ticker[ticker]["grok"][1],

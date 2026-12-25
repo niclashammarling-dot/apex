@@ -64,21 +64,19 @@ def test_the_direction_is_counted_from_what_is_about_the_company_and_new():
 
 
 def test_a_question_is_asked_once_and_kept_whatever_comes_back(monkeypatch):
-    monkeypatch.setattr(nj, "company_news", lambda t: NEWS)
     sent = []
     said = {"pieces": {str(n): {"about": True, "way": 1, "again": False} for n in (1, 2, 3)}, "sentence": "Jobs go."}
     monkeypatch.setattr(httpx, "post", lambda url, **k: sent.append(k["json"]["messages"][0]["content"]) or _grok(said))
-    nj.ask("NKE", "Nike", TITLES)
+    nj.ask("NKE", "Nike", NEWS, TITLES)
     monkeypatch.setattr(httpx, "post", lambda url, **k: sent.append("x") or _Reply({}, 500))
-    nj.ask("DUK", "Duke Energy", TITLES)
-    monkeypatch.setattr(nj, "company_news", lambda t: None)
-    nj.ask("O", "Realty Income", {"yahoo": [], "seeking_alpha": None})                                     # nothing is written: nobody is asked
+    nj.ask("DUK", "Duke Energy", NEWS, TITLES)
+    nj.ask("O", "Realty Income", None, {"yahoo": [], "seeking_alpha": None})                                     # nothing is written: nobody is asked
     a, b, c = db.get_news_answers()
     assert len(sent) == 2 and sent[0] == a["question"] and (a["score"], a["about"], a["bad"], a["sentence"], a["model"], a["tokens_in"]) == (0.5, 3, 0, "Jobs go.", "grok-4.3", 9)
     assert (a["alpaca"], a["yahoo"], a["seeking_alpha"]) == (2, 2, None) and len(json.loads(a["items"])) == 3
     assert b["question"] and b["items"] is None and b["score"] is None and c["question"] is None and c["alpaca"] is None and c["yahoo"] == 0
     monkeypatch.setattr(db, "insert_news_answer", lambda row: 1 / 0)
-    assert nj.ask("O", "Realty Income", {})["ticker"] == "O"                                               # a row that cannot be written stops nothing
+    assert nj.ask("O", "Realty Income", [], {})["ticker"] == "O"                                               # a row that cannot be written stops nothing
 
 
 def test_the_lock_starts_it_and_does_not_wait(monkeypatch):
@@ -87,6 +85,7 @@ def test_the_lock_starts_it_and_does_not_wait(monkeypatch):
     monkeypatch.setattr(nj, "ask_beside", BESIDE)
     monkeypatch.setattr(l4, "fetch_market_signals", lambda t: {"company_name": "Nike, Inc."})
     monkeypatch.setattr(l4, "dated_titles", lambda feed, t: ["2026-12-24 A"] if feed == "yahoo" else None)
+    monkeypatch.setattr(l4, "company_news", lambda t: NEWS)
     monkeypatch.setattr(l4, "_call_grok", lambda t, q: {"score": 0.5, "conviction": "high"})
     monkeypatch.setattr(nj, "ask", lambda *a: hold.wait(5) and asked.append(a))
     l4._cache.clear()
@@ -96,7 +95,7 @@ def test_the_lock_starts_it_and_does_not_wait(monkeypatch):
     assert len(running) == 1 and running[0].daemon
     hold.set()
     running[0].join(5)
-    assert asked == [("NKE", "Nike, Inc.", {"yahoo": ["2026-12-24 A"], "seeking_alpha": None})]
+    assert asked == [("NKE", "Nike, Inc.", NEWS, {"alpaca": ["2026-12-24 Nike cuts jobs", "2026-12-20 Nike opens a lab"], "yahoo": ["2026-12-24 A"], "seeking_alpha": None})]
     l4._cache.clear()
 
 

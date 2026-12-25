@@ -173,13 +173,13 @@ def test_publish_main_writes_the_ledger_after_routing_and_before_the_bundle(monk
     """The order is the property: a bundle built before the ledger write would miss tonight's CRITICALs."""
     from audit import publish_state as ps
     order = []
-    for name in ("write_fill_reconcile", "run_checks", "stamp_alert_channel", "stamp_run", "route_criticals",
+    for name in ("write_fill_reconcile", "run_checks", "stamp_alert_channel", "stamp_clock", "stamp_run", "route_criticals",
                  "write_critical_ledger", "publish_bundle", "check_watcher_ran"):
         monkeypatch.setattr(ps, name, (lambda n: lambda *a, **k: order.append(n))(name))
     monkeypatch.setattr(ps, "push_state", lambda: order.append("push_state") or "abcdef123456")
     monkeypatch.setattr(ps, "STATE_FILE", ps.REPO / "audit/state/latest.json")
     assert ps.main() == 0
-    assert order.index("route_criticals") < order.index("write_critical_ledger") < order.index("publish_bundle")
+    assert order.index("stamp_clock") < order.index("push_state") < order.index("route_criticals") < order.index("write_critical_ledger") < order.index("publish_bundle")
     assert not hasattr(ps, "check_ci_liveness") and not hasattr(ps, "_liveness_due")   # retired by R161 (a), 2026-11-29
 
 
@@ -189,7 +189,7 @@ def test_the_midday_run_stamps_itself_and_skips_the_evening_only_steps(monkeypat
     08:45 ET watcher, which has not run at 06:00 ET."""
     from audit import publish_state as ps
     order = []
-    for name in ("write_fill_reconcile", "run_checks", "stamp_alert_channel", "route_criticals",
+    for name in ("write_fill_reconcile", "run_checks", "stamp_alert_channel", "stamp_clock", "route_criticals",
                  "write_critical_ledger", "publish_bundle", "check_watcher_ran"):
         monkeypatch.setattr(ps, name, (lambda n: lambda *a, **k: order.append(n))(name))
     monkeypatch.setattr(ps, "stamp_run", lambda kind: order.append(f"stamp_run:{kind}"))

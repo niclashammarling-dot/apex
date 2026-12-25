@@ -210,8 +210,8 @@ def _sections():
 
 def test_every_executed_check_has_an_active_row_and_every_active_row_runs():
     import audit.mechanical_checks as mc
-    from audit.publish_state import CHANNEL_CHECK
-    executed = {*mc._executed_checks(), CHANNEL_CHECK}                 # the publisher asks that one itself, twice a day
+    from audit.publish_state import CHANNEL_CHECK, CLOCK_CHECK
+    executed = {*mc._executed_checks(), CHANNEL_CHECK, CLOCK_CHECK}    # the publisher asks those itself, twice a day
     active = {int(c[1]) for c in _sections()["active"]}
     assert executed - active == set(), f"checks that run with no active CHECKS.md row: {sorted(executed - active)}"
     assert active - executed == set(), f"active rows no run() calls (retire or move to Pending): {sorted(active - executed)}"

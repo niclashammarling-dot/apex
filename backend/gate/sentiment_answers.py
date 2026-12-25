@@ -11,8 +11,8 @@ from collections import Counter
 
 # Source -> has it given this question anything? None for a source that answered and had nothing written.
 SOURCES = {"analysts": lambda r: r["analysts"] > 0, "short interest": lambda r: r["short_interest"] is not None,
-           "Yahoo Finance": lambda r: r["yahoo"] is not None, "Seeking Alpha": lambda r: r["seeking_alpha"] is not None}
-TITLES = {"Yahoo Finance": "yahoo", "Seeking Alpha": "seeking_alpha"}
+           "Alpaca": lambda r: r["alpaca"] is not None, "Yahoo Finance": lambda r: r["yahoo"] is not None, "Seeking Alpha": lambda r: r["seeking_alpha"] is not None}
+TITLES = {"Alpaca": "alpaca", "Yahoo Finance": "yahoo", "Seeking Alpha": "seeking_alpha"}
 FEWEST = 5                 # questions before a share of them says anything
 NEVER_A_TITLE = 10         # as many questions in a row without one title from a source that answers: no such market has been seen
 
@@ -43,5 +43,5 @@ def overview(days: int = 90, latest: int = 15) -> dict:
     return {"as_of": now.isoformat(), "days": days, "form": FORM, "model": GROK_SERVED, "questions": len(rows), "no_answer": len(rows) - len(said), "names": len({r["ticker"] for r in rows}),
             "since": rows[0]["at"] if rows else None, "certainty": dict(Counter(r["conviction"] for r in said)),
             "score": statistics.median(r["score"] for r in said) if said else None, "given": given(rows), "faults": faults(rows[-20:]),
-            "latest": [{**{k: r[k] for k in ("at", "ticker", "score", "conviction", "summary", "analysts", "yahoo", "seeking_alpha", "question")}, "themes": json.loads(r["key_themes"] or "[]")}
+            "latest": [{**{k: r[k] for k in ("at", "ticker", "score", "conviction", "summary", "analysts", "alpaca", "yahoo", "seeking_alpha", "question")}, "themes": json.loads(r["key_themes"] or "[]")}
                        for r in reversed(rows[-latest:])]}

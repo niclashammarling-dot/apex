@@ -6668,6 +6668,31 @@
       "tier": "ops",
       "date": "2026-12-25",
       "source": "Seconds the question beside the lock is waited for in its own thread; the gate does not wait (10 to 13 seconds measured 2026-12-25)."
+    },
+    "backend/backtest/still_price_2026_12.py::BACK": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-what-the-sentiment-lock-was-really-asked.md § What Claude is told before it answers: sessions the swing of a price is taken over. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/still_price_2026_12.py::STILL": {
+      "value": [
+        0.002,
+        0.003,
+        0.004
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-what-the-sentiment-lock-was-really-asked.md § What Claude is told before it answers: a daily swing under which a price stands still. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/still_price_2026_12.py::PLACES": {
+      "value": 14,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-what-the-sentiment-lock-was-really-asked.md § What Claude is told before it answers: the first names of the day: demo's l2_risk_max_positions_count on 2026-12-25. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
     }
   }
 }
