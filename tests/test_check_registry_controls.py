@@ -83,4 +83,4 @@ def test_no_two_checks_share_a_number_and_each_has_its_row():
             found.setdefault(int(n), []).append(p.name)
     assert len(found) > 90 and {n: f for n, f in found.items() if len(f) > 1} == {}
     rows = {int(n) for n in re.findall(r"^\| (\d+) \|", (root / "audit/CHECKS.md").read_text(encoding="utf-8").split("## Retired Checks")[0], re.M)}
-    assert set(found) - rows == set() and rows - set(found) == {116}                # 116 is the publisher's own (stamp_alert_channel)
+    assert set(found) - rows == set() and rows - set(found) == {116, 117}           # the publisher's own (stamp_alert_channel, stamp_clock)

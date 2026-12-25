@@ -61,7 +61,7 @@ WORKERS = 3
 TRIES = 6
 
 NOW = 5                                      # days that are now
-USUAL = {"readers": (56, 40), "written": (40, 28)}           # eight weeks before them, and how many of its days have to be known: every day, or the week's five
+USUAL = {"readers": [56, 40], "written": [40, 28]}           # eight weeks before them, and how many of its days have to be known: every day, or the week's five
 MONTH, A_YEAR = 28, 364
 FIFTH, TENTH = 0.2, 0.1
 SURE, SAME_WAY, WITHOUT_PRICE = 90, 60, 80   # odds of 100: after the looks, on our own list, with price taken out
@@ -315,7 +315,7 @@ def written_each_day(folder: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataF
     return n.reindex(stored).fillna(0.0).reindex(week), share.reindex(stored).fillna(0.0).reindex(week), tone.reindex(week)
 
 
-def against_usual(x: pd.DataFrame, least: float, usual: tuple[int, int]) -> pd.DataFrame:
+def against_usual(x: pd.DataFrame, least: float, usual: list[int]) -> pd.DataFrame:
     """The last NOW days against the middle day of the eight weeks before them; `least` is added to both, so that few are not many times
     none."""
     return np.log((x.rolling(NOW, min_periods=NOW - 1).mean() + least) / (x.shift(NOW).rolling(usual[0], min_periods=usual[1]).median() + least))
@@ -326,7 +326,7 @@ def against_a_year_ago(x: pd.DataFrame, least: float) -> pd.DataFrame:
     return np.log((m + least) / (m.shift(A_YEAR) + least))
 
 
-def better_words(n: pd.DataFrame, tone: pd.DataFrame, usual: tuple[int, int]) -> pd.DataFrame:
+def better_words(n: pd.DataFrame, tone: pd.DataFrame, usual: list[int]) -> pd.DataFrame:
     """The last NOW days' tone, each article counted, less that of the eight weeks before, in the name's own swings from one such week to
     another."""
     total = (tone * n).where(n > 0)

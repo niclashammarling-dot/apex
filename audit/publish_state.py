@@ -87,6 +87,66 @@ def stamp_alert_channel() -> None:
     print(f"Alert channel: {'ok' if ok else 'DEAD'} — {detail}", file=None if ok else sys.stderr)
 
 
+CLOCK_CHECK, CLOCK_NAME = 117, "The computer's clock against an outside one"
+CLOCK_WARNING  = 5.0                                 # seconds off
+CLOCK_CRITICAL = 60.0
+TIME_SERVER = "time.google.com"
+
+
+def _brokers_time() -> float:
+    from backend.brokers.alpaca import _client
+    return _client().get_clock().timestamp.timestamp()
+
+
+def _servers_time() -> float:
+    """A plain question to a time server; nothing in it says who asks."""
+    import socket
+    import struct
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(5)
+        s.sendto(b"\x1b" + 47 * b"\0", (TIME_SERVER, 123))
+        whole, part = struct.unpack("!II", s.recvfrom(64)[0][40:48])
+    return whole - 2208988800 + part / 2 ** 32       # its seconds begin in 1900
+
+
+def clock_ahead(outside=None) -> tuple[float | None, str]:
+    """(how many seconds the computer's clock is ahead of an outside one, whose), the broker's first since our orders are judged by it; None
+    and why when nobody answered. The question's own time is halved: what is left is right to a fraction of a second."""
+    import time
+    why = []
+    for who, ask in outside or (("the broker's", _brokers_time), (f"{TIME_SERVER}'s", _servers_time)):
+        try:
+            began = time.time()
+            told = ask()
+            return (began + time.time()) / 2 - told, who
+        except Exception as e:
+            why.append(f"{who}: {type(e).__name__} {str(e)[:80]}")
+    return None, "; ".join(why)
+
+
+def stamp_clock() -> None:
+    """CHECK 117: is the computer's clock right? (Niclas 2026-12-25: "behöver vi en check som kontrollerar klockan?")
+
+    Every other check, the scheduler and every row's time read the same clock, so none of them can say that it is wrong. It goes back up to
+    2.4 seconds about twice a minute from midnight to evening (measured 2026-12-25 on 54 hours of the system's journal), which is harmless and
+    held by the suite's run with such a clock; what nobody would have noticed is a clock that is minutes off after the computer has slept."""
+    sys.path.insert(0, str(REPO))
+    ahead, who = clock_ahead()
+    payload = json.loads(STATE_FILE.read_text())
+    payload["clock"] = {"ahead": None if ahead is None else round(ahead, 2), "against": who, "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    payload["evaluated"] = sorted({*payload.get("evaluated", []), CLOCK_CHECK})
+    if ahead is None:
+        level, text = "WARNING", f"no outside clock answered, so nobody knows whether this one is right ({who})"
+    else:
+        level = "CRITICAL" if abs(ahead) > CLOCK_CRITICAL else "WARNING" if abs(ahead) > CLOCK_WARNING else None
+        text = (f"the computer's clock is {abs(ahead):.0f} seconds {'ahead of' if ahead > 0 else 'behind'} {who}: the gate, the exits and every row's time "
+                f"follow it. `wsl --shutdown` in Windows, with no session under way, sets it right")
+    if level:
+        payload.setdefault("findings", []).append([CLOCK_CHECK, CLOCK_NAME, level, "audit/publish_state.py:clock_ahead", text])
+    STATE_FILE.write_text(json.dumps(payload, indent=1))
+    print(f"Clock: {'not read' if ahead is None else f'{ahead:+.2f} s'} against {who}")
+
+
 def push_state() -> str:
     blob   = _git("hash-object", "-w", str(STATE_FILE))
     tree   = subprocess.run(["git", "mktree"], cwd=REPO, capture_output=True, text=True,
@@ -330,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     write_fill_reconcile()
     run_checks()
     stamp_alert_channel()
+    stamp_clock()
     stamp_run("midday" if args.midday else "evening")
     commit = push_state()
     print(f"Published {STATE_FILE.relative_to(REPO)} → origin/{BRANCH} @ {commit[:8]} ({'midday' if args.midday else 'evening'} run)")

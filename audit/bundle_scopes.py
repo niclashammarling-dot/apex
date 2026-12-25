@@ -34,6 +34,10 @@ BY_CHECK: dict[int, str] = {
           "the day into the open tag of the INDEX entry the line quotes, or a new dated entry; a day that is only a boundary (the first "
           "day of a window) → the same tag names it beside its review day; a day that no longer holds → strike it on the line. Verify: "
           "`venv/bin/python -m audit.register_dates --all`. ~5 min."),
+    117: ("The computer's clock is off, or no outside clock answered. Scope: ask again (`venv/bin/python -c \"import audit.publish_state as p; "
+          "print(p.clock_ahead())\"`). Off by minutes → `timedatectl` (is it synchronized?), then `wsl --shutdown` in Windows with no session under "
+          "way, and read what was written meanwhile: gate cycles, exits and rows since the last run that was well carry wrong times. Nobody "
+          "answered → the line out of the computer, not the clock. ~10 min."),
     106: ("A backtest window's census. Stale → the caches' code has changed: run engine_fast.precompute for both of battery_2026_10.WINDOWS "
           "in ~/apex (1 to 7 min a window; it writes data/backtest_coverage/). A gap with no treatment, or a value that differs from the stated "
           "one → read what the consumer holds on the gap days, state it in backend/backtest/coverage_treatments.json with its PRODUCTION_GAP "

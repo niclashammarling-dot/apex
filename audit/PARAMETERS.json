@@ -6437,6 +6437,223 @@
       "tier": "ops",
       "source": "The day the script was written. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-25"
+    },
+    "backend/backtest/before_reports_2026_12.py::GROUPS": {
+      "value": {
+        "1 session before": [
+          1,
+          1
+        ],
+        "2 sessions before": [
+          2,
+          2
+        ],
+        "3 to 5": [
+          3,
+          5
+        ],
+        "6 to 10": [
+          6,
+          10
+        ],
+        "11 to 14": [
+          11,
+          14
+        ]
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md § Part 3: how many sessions before the answer a name is bought, group by group. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/before_reports_2026_12.py::LAST": {
+      "value": {
+        "nothing bought in the last session before a report": 1,
+        "in the last two": 2,
+        "in the last five": 5
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md § Part 3: the last sessions before the answer in which nothing is bought, by arm. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/before_reports_2026_12.py::NEAR": {
+      "value": 14,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md § Part 3: sessions ahead of a report within which a name is none of the others. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/new_listings_2026_12.py::AHEAD": {
+      "value": {
+        "1 month": 21,
+        "3 months": 63,
+        "6 months": 126,
+        "12 months": 252
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s18-do-new-listings-in-a-sector-tell-of-its-next-months-preregistration.md: sessions ahead, by his 1, 3, 6 and 12 months. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/new_listings_2026_12.py::A_TENTH": {
+      "value": 0.1,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s18-do-new-listings-in-a-sector-tell-of-its-next-months-preregistration.md: of the month's listings: the first step of the term as live had it. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/new_listings_2026_12.py::LOTS": {
+      "value": 2000,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s18-do-new-listings-in-a-sector-tell-of-its-next-months-preregistration.md: times the listings are dealt out among the sectors. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/new_listings_2026_12.py::NEAREST": {
+      "value": 12,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s18-do-new-listings-in-a-sector-tell-of-its-next-months-preregistration.md: months a look is moved in time at least. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/new_listings_2026_12.py::THIRD": {
+      "value": 0.3333333333333333,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s18-do-new-listings-in-a-sector-tell-of-its-next-months-preregistration.md: of the sectors on each side. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/news_judged_2026_12.py::AFTER": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: sessions after the answer, shown and not decided on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/news_judged_2026_12.py::AT_ONCE": {
+      "value": 25,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: pieces of news in one question to a judge. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/news_judged_2026_12.py::DRAWN": {
+      "value": 1500,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: pieces of news drawn by lot. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/news_judged_2026_12.py::ENOUGH": {
+      "value": 0.9,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: of the names have to get something about themselves for a source to go into the question. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/news_judged_2026_12.py::READS": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: of 100 that have to move the way they were judged. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/news_judged_2026_12.py::SEED": {
+      "value": 55,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: the row's number. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/news_judged_2026_12.py::TOGETHER": {
+      "value": 40,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: names in one question to Alpaca. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/talk_2026_12.py::A_QUESTION": {
+      "value": 50,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: titles the encyclopedia takes in one question. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/talk_2026_12.py::LOOKED": {
+      "value": 7,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: looks counted together. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/talk_2026_12.py::NOW": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: days that are now. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/talk_2026_12.py::PAUSE": {
+      "value": {
+        "pages": 3.0,
+        "readers": 0.1
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: seconds between two questions, by source. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/talk_2026_12.py::REFUSED": {
+      "value": 20.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: seconds of rest after a refusal, longer each time. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/talk_2026_12.py::TRIES": {
+      "value": 6,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: times a question is asked before it falls. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/talk_2026_12.py::USUAL": {
+      "value": {
+        "readers": [
+          56,
+          40
+        ],
+        "written": [
+          40,
+          28
+        ]
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: the eight weeks before, in the days each source counts, and how many of them have to be known. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/talk_2026_12.py::WORKERS": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: processes the days are shared on. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "audit/publish_state.py::CLOCK_WARNING": {
+      "value": 5.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "CHECK 117 (audit/CHECKS.md row 117; Niclas 2026-12-25). Twice the most the clock stood off by itself, 2.35 seconds in 54 hours of the system's journal 2026-12-23 to 12-25 (9,286 entries); it is set right about every thirty seconds."
+    },
+    "audit/publish_state.py::CLOCK_CRITICAL": {
+      "value": 60.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "CHECK 117 (audit/CHECKS.md row 117; Niclas 2026-12-25). A minute: the exits are asked every five, a gate cycle every twenty, and the first after the open is meant to be."
     }
   }
 }

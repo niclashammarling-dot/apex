@@ -36,7 +36,7 @@ from backend.backtest import wide_2026_12 as wd
 from backend.backtest import wider_history_2026_12 as wh
 
 WHY = "raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md"
-GROUPS = {"1 session before": (1, 1), "2 sessions before": (2, 2), "3 to 5": (3, 5), "6 to 10": (6, 10), "11 to 14": (11, 14)}
+GROUPS = {"1 session before": [1, 1], "2 sessions before": [2, 2], "3 to 5": [3, 5], "6 to 10": [6, 10], "11 to 14": [11, 14]}
 NEAR = 14                                    # sessions ahead of a report a name stands in none of the others' group
 HOLD = pr.AT_LEAST[-1]                       # sessions after the answer
 KEPT, NOW = "held as from January", "with the exits of today"
