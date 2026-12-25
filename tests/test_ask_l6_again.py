@@ -74,6 +74,39 @@ def test_the_planted_news_takes_groks_place_and_nothing_elses(monkeypatch):
     assert "accounting fraud" in sent["lock_results"]["l4_sentiment"]["data"]["summary"] and sent["lock_results"]["l4_sentiment"]["data"]["score"] == 0.35
 
 
+def test_every_wording_fits_each_books_instruction_and_says_the_books_own_numbers():
+    from backend.gate import l6_review
+    cfg = {"max_hold_days": 25, "take_profit_pct": 0.06, "stop_loss_pct": 0.08}
+    for text in l6_review._INSTRUCTIONS.values():
+        told = {w: again.worded(text, w, cfg) for w in again.WORDINGS}
+        assert told["as it is"] == text and len(set(told.values())) == len(again.WORDINGS)
+        assert "sold within 25 sessions, at 6 % over the price paid or 8 % under it" in told["what the purchase is for"] and '"room": "yes"' in told["a question before the verdict"]
+        assert "{" + "days" not in "".join(told.values())
+    with pytest.raises(ValueError, match="0 times"):
+        again.worded("another instruction", "the answer is given", cfg)
+
+
+def test_every_name_is_asked_of_every_deal_under_every_wording(monkeypatch, tmp_path):
+    from backend.gate import l6_review
+    rows = [("2026-12-11T15:00:00+00:00", t, 1, '{"unusual_calls": {"pass": true}}') for t in ("GD", "LMT", "NOC", "RTX")]
+    asked = again.dealt(again.cases(_db(rows)))
+    assert len(asked) == 2 * again.WORDED_NAMES * len(again.DEALS) and all(score > 0.3 for _, score, *_ in again.DEALS.values())
+    monkeypatch.setattr(l6_review, "ANTHROPIC_API_KEY", "k")
+
+    def call(payload, model):                                                     # a Claude that says no only where it is told what to answer
+        no = "however good its sentiment: HOLD" in l6_review.instruction(payload) and "bought for cash" in payload["ticker_news"]
+        return json.dumps({"decision": "HOLD" if no else "BUY", "confidence": 0.8, "position_size_pct": 0.1, "reasoning": "r"}), {"output_tokens": 9}, "end_turn"
+    plain = l6_review._build_context_payload
+    monkeypatch.setattr(l6_review, "_build_context_payload", lambda t, s, locks, c: {**plain(t, s, locks, c), "ticker_news": next(k for k, v in again.DEALS.items() if v[4] == locks[4].data["summary"])})
+    monkeypatch.setattr(l6_review, "_call_anthropic", call)
+    before = l6_review.instruction
+    again.ask_under_each(asked, ROOT, tmp_path / "a.jsonl")
+    assert l6_review.instruction is before
+    got = again.table([json.loads(x) for x in (tmp_path / "a.jsonl").read_text().splitlines()])
+    assert got["the answer is given"]["bought for cash, told plainly"] == [6, 6, "no"] and got["the answer is given"]["is the buyer"] == [0, 6, "yes"]
+    assert got["as it is"]["bought for cash, told plainly"] == [0, 6, "no"] and set(got) == set(again.WORDINGS)
+
+
 def test_the_served_database_is_refused(monkeypatch, tmp_path):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     with pytest.raises(SystemExit, match="give a copy"):
