@@ -48,7 +48,7 @@ def smtp(monkeypatch):
 
 
 def test_the_account_is_logged_in_to_and_nothing_is_sent(smtp, monkeypatch):
-    assert alerts.verify_email_channel() == (True, "SMTP login ok as u via h")
+    assert alerts.verify_email_channel() == (True, "SMTP login ok via h")                       # the account is not named: a public branch holds the text
     assert smtp.said == [("h", 587), "ehlo", "tls", ("login", "u", "p")]
     monkeypatch.setattr(smtp, "refuse", True)
     ok, why = alerts.verify_email_channel()

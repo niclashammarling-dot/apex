@@ -541,8 +541,8 @@ def _send_slack(webhook_url: str, title: str, body: str) -> bool:
 def verify_email_channel() -> tuple[bool, str]:
     """
     Prove the email channel can deliver WITHOUT sending anything: EHLO,
-    STARTTLS, LOGIN. Run nightly by audit/publish_state.py and reported to
-    CI, which fires CHECK 73 if it's false. Exists because the channel died
+    STARTTLS, LOGIN. Run at each publication by audit/publish_state.py, whose
+    CHECK 116 is CRITICAL when it fails. Exists because the channel died
     on 2026-09-03 (Gmail 535, dead app password) while the app ran normally
     for eight days — five paper executions and six data-gap alerts dispatched
     into nothing, each logged as benign. A watchdog whose last link is an
@@ -556,7 +556,7 @@ def verify_email_channel() -> tuple[bool, str]:
             server.ehlo()
             server.starttls()
             server.login(cfg["smtp_user"], cfg["smtp_pass"])
-        return True, f"SMTP login ok as {cfg['smtp_user']} via {cfg['smtp_host']}"
+        return True, f"SMTP login ok via {cfg['smtp_host']}"     # not as whom: the text is published on a public branch (2026-12-25)
     except Exception as e:
         return False, f"SMTP login failed: {e}"
 
