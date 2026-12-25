@@ -17,11 +17,12 @@ from backend.db import get_db, get_l3_score_candidates, init_db
 from backend.gate.cycle import GateCycle, record_stale
 from backend.gate.freshness import BEFORE_OPEN, NOT_IN_UNIVERSE
 from backend.ticker_config import get_sectors, tradable_sectors, tradable_tickers
+from tests.book_cfg import demo_cfg
 
 init_db()
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2031, 3, 7, 15, 0, tzinfo=timezone.utc)            # a Friday NYSE session, after the 14:30 UTC open
-EXCLUDED = sorted(EXCLUDED_SECTORS)[0]
+EXCLUDED = next(s for s in sorted(EXCLUDED_SECTORS) if s not in demo_cfg()["sectors_opened"])      # closed in both books: demo has opened two
 # Functions that read get_sectors() and EXCLUDED_SECTORS together for their own reasons (observed, the build note).
 OBSERVED = {("backend/weekly_report.py", "_threshold_status")}
 

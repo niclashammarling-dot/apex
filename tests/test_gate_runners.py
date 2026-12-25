@@ -21,7 +21,7 @@ import pytest
 
 from backend.gate.types import LockResult
 from backend.gate.chain import ChainResult
-from tests.book_cfg import demo_cfg
+from tests.book_cfg import LAYERED, demo_cfg
 from tests.book_cfg import live_cfg
 
 
@@ -36,6 +36,7 @@ def _signal(ticker="NVDA", sector="Technology", score=0.65, price=200.0, sid=1):
 
 def _demo_cfg(**overrides):
     base = demo_cfg({    # the rest: the tracked file (tests/book_cfg.py)
+        **LAYERED,
         "l3_score_threshold_min":              0.5,
         "l4_sentiment_grok_min":          0.2,
         "l6_review_claude_min":         0.6,

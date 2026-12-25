@@ -174,7 +174,7 @@ PRICE = "l5_positioning_leading_price"
 def test_live_keeps_its_bar_and_its_price_checks():
     from backend.config_types import ConfigTypeError
     for key, why in ((KEY, "live has a bar"), (PRICE, "a ruling of its own")):
-        assert live_cfg()[key] is True and demo_cfg()[key] is True
+        assert live_cfg()[key] is True and demo_cfg()[key] is False                # demo's file since 2026-12-25 (R230 a)
         with pytest.raises(ConfigTypeError, match=why):
             live_config.set_live_config({key: False})
         assert key not in live_config.demo_thresholds()

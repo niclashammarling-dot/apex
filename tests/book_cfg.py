@@ -19,6 +19,12 @@ from backend import demo_config, live_config
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# A book with the regime layer and the score's bar: live's form, and demo's until 2026-12-25 (R225 a, R226 a, R220 b, S23, R230 a). The tests
+# of the chain state it, since demo's file has said another form since then; what demo does without them is asked in
+# test_demo_without_the_layer, test_demo_without_a_bar, test_demo_adds and test_demo_widened.
+LAYERED = {"l1_eligibility_regime_on": True, "l1_eligibility_market_trend_size": 0, "sectors_opened": [], "l1_eligibility_position_open_count": 1,
+           "l3_score_threshold_on": True, "l5_positioning_leading_price": True}
+
 
 def _book(name: str, keys: list[str]) -> dict:
     stored = json.loads((ROOT / "data" / f"{name}_config.json").read_text())

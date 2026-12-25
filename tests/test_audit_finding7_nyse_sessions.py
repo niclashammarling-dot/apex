@@ -20,6 +20,7 @@ import backend.live_trades_tracker as ltt
 import backend.market_calendar as mc
 import backend.scheduler as scheduler
 import backend.wallet as wallet
+from tests.book_cfg import LAYERED, demo_cfg
 
 NY = ZoneInfo("America/New_York")
 ENTRY = "2026-11-20T15:00:00+00:00"   # Friday before Thanksgiving week
@@ -113,6 +114,7 @@ def _guard_reached(monkeypatch, module, open_fn, sessions):
     monkeypatch.setattr(ltt, "LIVE_ENABLED", True)   # the live check returns before its guard otherwise (CI 329)
     monkeypatch.setattr(scheduler, "_get_regime_bayes", lambda: _RB())
     monkeypatch.setattr(module, open_fn, lambda: reached.append(1) or [])
+    monkeypatch.setattr(wallet, "get_demo_exit_config", lambda: demo_cfg(LAYERED))       # demo asks it only while it has the layer
     if sessions is not None:
         monkeypatch.setattr(mc, "sessions_since", lambda d: sessions)
     (wallet.check_regime_exits if module is wallet else ltt.check_live_regime_exits)()

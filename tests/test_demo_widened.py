@@ -24,7 +24,7 @@ OPEN = 259                                 # the index's names outside the roste
 
 @pytest.fixture
 def widened(monkeypatch):
-    monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: demo_cfg(**{KEY: WIDE}))
+    monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: _wide(WIDE))
     monkeypatch.setattr(live_config, "get_live_config", lambda: live_cfg())
 
 
@@ -32,17 +32,22 @@ def _names(cfg: dict) -> dict[str, set[str]]:
     return {s: set(c["tickers"]) for s, c in ticker_config.open_sectors(cfg).items()}
 
 
+def _wide(n: int, **o) -> dict:
+    """Demo's file with `n` names added, in live's eleven sectors unless the test opens more (the file has opened two since 2026-12-25)."""
+    return demo_cfg(**{"sectors_opened": [], KEY: n, **o})
+
+
 def _new(n: int, **o) -> set[str]:
     ours = {t for c in ticker_config.get_sectors().values() for t in c["tickers"]}
-    return set().union(*_names(demo_cfg(**{KEY: n, **o})).values()) - ours
+    return set().union(*_names(_wide(n, **o)).values()) - ours
 
 
 def test_the_new_names_are_in_two_answers_and_never_in_the_one_live_decides_on(widened):
     more, ours = ticker_config.index_names(), _names(live_cfg())
-    demo = _names(demo_cfg(**{KEY: WIDE}))
+    demo = _names(_wide(WIDE))
     assert all(ours[s] <= demo[s] and demo[s] - ours[s] <= set(more[s]) for s in demo) and len(_new(WIDE)) == WIDE
     assert {s: set(c["tickers"]) for s, c in ticker_config.polled_sectors().items()} == demo
-    assert {s: set(c["tickers"]) for s, c in ticker_config.tradable_sectors().items()} == ours == _names(demo_cfg())
+    assert {s: set(c["tickers"]) for s, c in ticker_config.tradable_sectors().items()} == ours == _names(_wide(0))
     assert demo_cfg()[KEY] == live_cfg()[KEY] == 0                                                     # none is added today
 
 
