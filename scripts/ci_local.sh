@@ -19,7 +19,8 @@
 #
 # In parts, and against what was green (2026-12-25; Niclas 2026-12-24: "En sak vi behöver fundera över är testsviten. Den ökar
 # markant nu både i storlek och tidsåtgång. Alternativ?"): the tests run in APEX_TEST_PARTS processes at once (four, or the
-# machine's cores when it has fewer; tests/coverage/parts.py), 12 minutes for the whole suite where one process took 28. And
+# machine's cores when it has fewer; tests/coverage/parts.py) with their files in memory, 5 to 6 minutes for the whole suite where one
+# process on the disk took 28. And
 # --changed selects against the nearest green tree, BASE or a commit a run here has passed (selection.py --nearest), so a branch's
 # next commit is tried by what it changes and not by everything the branch has changed since master. The ratchet on changed functions
 # reads the same difference, since it asks what these tests ran; the reader-writer and book-pair gates still read all since BASE.
@@ -98,7 +99,7 @@ case "$mode" in
         cat "$logdir/ci_local_selection.err" >&2
         if [ "${sel%% *}" = "FULL" ]; then
             if [ "$nofull" = "--no-full" ]; then
-                echo "ci_local: ${sel#FULL } — the whole suite is needed (about 12 min); run scripts/ci_local.sh --changed $base, then push" >&2
+                echo "ci_local: ${sel#FULL } — the whole suite is needed (about 6 min); run scripts/ci_local.sh --changed $base, then push" >&2
                 exit 3
             fi
             echo "ci_local: ${sel#FULL } — the whole suite runs" >&2

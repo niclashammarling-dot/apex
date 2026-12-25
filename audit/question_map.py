@@ -139,10 +139,10 @@ def check_ids(text: str) -> list[int]:
     return ids
 
 
-def fired_checks(path: Path = FIRED) -> dict[int, str] | None:
+def fired_checks(path: Path | None = None) -> dict[int, str] | None:
     """{check: the last day a run had a WARNING or CRITICAL of it}, None when no publish has written it here."""
     try:
-        return {int(k): v for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
+        return {int(k): v for k, v in json.loads((path or FIRED).read_text(encoding="utf-8")).items()}
     except (OSError, ValueError):
         return None
 

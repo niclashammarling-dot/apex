@@ -321,7 +321,7 @@ def test_the_day_each_check_last_fired_is_written_and_read(tmp_path, monkeypatch
     monkeypatch.setattr(bundle, "_state_history_last", lambda: {32: "2026-12-24", 74: "2026-12-24"})
     monkeypatch.setattr(bundle, "_registry_rows", lambda: [{"num": 32, "last": "2026-06-27"}, {"num": 5, "last": "2026-06-01"}, {"num": 6, "last": None}])
     publish_state.write_fired()
-    assert qm.fired_checks(qm.FIRED) == {5: "2026-06-01", 32: "2026-12-24", 74: "2026-12-24"}
+    assert qm.fired_checks() == {5: "2026-06-01", 32: "2026-12-24", 74: "2026-12-24"}
 
 
 def test_every_status_word_in_the_registers_is_one_the_map_knows():
