@@ -650,15 +650,6 @@ def run_weekly_research() -> None:
     logger.info("Weekly research: done")
 
 
-def run_sentiment_prefetch() -> None:
-    """Pre-fetch Reddit and RSS sentiment for all watchlist tickers at market open."""
-    from backend.sentiment.sentiment_prefetch import run as prefetch_run
-    summary = prefetch_run()
-    logger.info(
-        f"Sentiment pre-fetch: {summary['success']}/{summary['tickers']} tickers cached"
-    )
-
-
 def prune_old_signals() -> None:
     _stamped("prune_signals", _prune_old_signals)
 
@@ -914,47 +905,6 @@ def _check_missed_calibration() -> None:
         logger.warning(f"L3 shadow: catch-up not computed — {e}")
 
 
-def _check_missed_sentiment_prefetch() -> None:
-    """
-    Run sentiment prefetch on startup if it was missed (server down at 9:35 AM ET).
-    Only fires on weekdays; uses the same 26-hour staleness threshold as CHECK 17.
-    """
-    from backend.db import get_db
-
-    now = datetime.now(NY)
-    if now.weekday() >= 5:
-        return
-
-    try:
-        conn = get_db()
-        try:
-            row = conn.execute("SELECT MAX(fetched_at) FROM sentiment_cache").fetchone()
-        finally:
-            conn.close()
-        last_str = row[0] if row and row[0] else None
-    except Exception:
-        last_str = None
-
-    if last_str:
-        try:
-            last_dt = datetime.fromisoformat(last_str)
-        except ValueError as e:
-            logger.warning(f"Sentiment catch-up: malformed timestamp in DB ({last_str!r}) — {e}")
-            last_dt = None
-        if last_dt is not None:
-            if last_dt.tzinfo is None:
-                last_dt = last_dt.replace(tzinfo=NY)
-            age_hours = (datetime.now(NY) - last_dt).total_seconds() / 3600
-            if age_hours <= 26:
-                return
-
-    logger.warning("Sentiment pre-fetch missed or stale — running catch-up now")
-    try:
-        run_sentiment_prefetch()
-    except Exception as e:
-        logger.warning(f"Sentiment catch-up failed: {e}")
-
-
 def _check_missed_live_exits() -> None:
     """
     Run live exit checks immediately on startup if the market is open.
@@ -1019,7 +969,6 @@ STARTUP_CATCHUPS = (
     "_check_missed_eod_regime",
     "_check_missed_calibration",
     "_check_missed_weekly_report",
-    "_check_missed_sentiment_prefetch",
     "_check_missed_live_exits",
     "_check_missed_pcr_collect",
     "_check_missed_audit_publish",
@@ -1135,15 +1084,6 @@ def start_scheduler() -> None:
         hour=16,
         minute=30,          # 30 min after market close — OI data settled post-close
         id="collect_pcr",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        run_sentiment_prefetch,
-        "cron",
-        day_of_week="mon-fri",
-        hour=9,
-        minute=35,          # 9:35 AM ET — 5 min after market open, first prints settling
-        id="sentiment_prefetch",
         replace_existing=True,
     )
     scheduler.add_job(

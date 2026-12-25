@@ -1067,6 +1067,13 @@ def get_names(book: str = "demo"):
         raise HTTPException(status_code=503, detail=f"names: {type(e).__name__}: {e}") from e
 
 
+@router.get("/ops/sentiment")
+def get_sentiment_answers(days: int = 90):
+    """What L4 asked Grok, what each source gave, and the newest answers with their whole question (backend/gate/sentiment_answers.py)."""
+    from backend.gate.sentiment_answers import overview
+    return overview(max(1, min(days, 365)))
+
+
 @router.get("/ops/critical-ledger")
 def get_critical_ledger():
     """

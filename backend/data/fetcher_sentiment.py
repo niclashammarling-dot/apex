@@ -1,8 +1,10 @@
 """
 Quantitative sentiment signal fetcher for L4 SENTIMENT.
 
-Collects analyst consensus, short interest, recent analyst actions,
-and news titles from yfinance. All fields fail gracefully — never raises.
+Collects analyst consensus, short interest and recent analyst actions from
+yfinance. All fields fail gracefully — never raises. What is written about the
+name comes from fetcher_rss: yfinance's own headlines never came (its page
+answers "currently down": 0 of 486 questions 2026-10-07 to 12-16).
 """
 from datetime import datetime, timedelta
 
@@ -37,7 +39,6 @@ def fetch_market_signals(ticker: str) -> dict:
       current_price          float | None — last price
       upside_pct             float | None — (target/current - 1) * 100
       recent_analyst_actions list[dict]   — grade changes last 14 days
-      news_titles            list[str]    — up to 10 recent news headlines
     """
     result: dict = {
         "company_name":           ticker,
@@ -50,7 +51,6 @@ def fetch_market_signals(ticker: str) -> dict:
         "current_price":          None,
         "upside_pct":             None,
         "recent_analyst_actions": [],
-        "news_titles":            [],
     }
 
     try:
@@ -98,17 +98,5 @@ def fetch_market_signals(ticker: str) -> dict:
 
     except Exception as e:
         logger.warning(f"fetcher_sentiment [{ticker}]: upgrades error — {e}")
-
-    try:
-        t    = yf.Ticker(ticker)
-        news = t.news or []
-        result["news_titles"] = [
-            n.get("content", {}).get("title") or n.get("title", "")
-            for n in news[:10]
-            if n.get("content", {}).get("title") or n.get("title")
-        ]
-
-    except Exception as e:
-        logger.warning(f"fetcher_sentiment [{ticker}]: news error — {e}")
 
     return result

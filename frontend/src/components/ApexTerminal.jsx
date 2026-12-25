@@ -8,6 +8,7 @@ import NightLog      from "./NightLog.jsx";
 import MarketWindowPanel from "./MarketWindowPanel.jsx";
 import LiveRejectionsPanel from "./LiveRejectionsPanel.jsx";
 import SignalFreshnessPanel from "./SignalFreshnessPanel.jsx";
+import SentimentPanel from "./SentimentPanel.jsx";
 import L3ShadowPanel from "./L3ShadowPanel.jsx";
 import PnlCalendar from "./PnlCalendar.jsx";
 import ExceptionCensusPanel from "./ExceptionCensusPanel.jsx";
@@ -639,6 +640,7 @@ const TEST_CARDS = [
   { layer: "Q-OPS", title: "HANDLED EXCEPTIONS", meta: "CAUGHT IN BACKEND/ · 7 DAYS · REGISTER · CHECK 108", checks: [108], body: () => <ExceptionCensusPanel /> },
   { layer: "Q-OPS", title: "CONFIG CHANGES", meta: "RUNTIME WRITES · ONE ROW PER KEY · SETTINGS / PROMOTE / RESET", checks: [], body: () => <ConfigChangesPanel /> },
   { layer: "Q-DAT", title: "SIGNAL FRESHNESS", meta: "SESSION BOUND · CHECK 87", checks: [87], body: () => <SignalFreshnessPanel /> },
+  { layer: "Q-DAT", title: "SENTIMENT'S QUESTION", meta: "WHAT GROK WAS GIVEN AND ANSWERED · CHECK 17", checks: [17], body: () => <SentimentPanel /> },
   { layer: "Q-DAT", title: "ROSTER", meta: "DATA/TICKERS.JSON IS THE ONLY SOURCE · UNREADABLE RUNS ON THE LAST GOOD COPY, NEITHER RAISES (R176)", checks: [], body: () => <RosterPanel /> },
   { layer: "Q-SIG", title: "SCORE SHADOW", meta: "SCORE THRESHOLDS FROM 07-07 · R088 A", checks: [], body: () => <L3ShadowPanel /> },
   { layer: "Q-SIG", title: "ROTATION FORECAST", meta: "NOT MEASURED YET · MOST TICKERS SHARE ONE SCORE", checks: [], body: () => <RotationForecast /> },

@@ -57,7 +57,7 @@ def _get_anthropic() -> anthropic.Anthropic:
 SYSTEM_PROMPT = """You are the final decision layer in an automated stock trading system.
 By the time a ticker reaches you it has passed, in this order: L1 eligibility (market and sector state,
 the macro-event calendar) with L2 risk's earnings block, L3 score (price and volume against the sector
-threshold, after L1's macro-event and L2 risk's earnings penalties), L4 sentiment (what is said: analysts, news, social),
+threshold, after L1's macro-event and L2 risk's earnings penalties), L4 sentiment (what is said: analysts, dated headlines),
 L5 positioning (what is done with money: options, accumulation), and a re-test of the score after L2 risk's
 sector-ETF penalty. Their results are in lock_results (l1_eligibility, l3_score, l4_sentiment, l5_positioning).
 Do NOT re-evaluate those — trust that they have done their job.

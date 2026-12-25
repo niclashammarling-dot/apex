@@ -1,4 +1,4 @@
-"""CHECKs 17, 35 and 44: a failed database read is "did not evaluate" with its error, a missing table keeps its
+"""CHECKs 35 and 44 (17 until 2026-12-25, now in test_sentiment_question.py): a failed database read is "did not evaluate" with its error, a missing table keeps its
 "never ran" reading (2026-12-07, item 6b, R175's form; vault raw/notes/2026-12/2026-12-02-apex-saturday-12-05-order.md
 § The sqlite3 error class). Until then any OperationalError read as "table missing", so a locked or corrupt database
 named the wrong cause (CHECK 44 at CRITICAL), and CHECK 44's sub-check B skipped a date whose read failed."""
@@ -20,7 +20,7 @@ def run(tmp_path, monkeypatch):
         @classmethod
         def today(cls):
             return MONDAY
-    monkeypatch.setattr(cd, "date", _Monday)                 # 17 and 35 are silent at weekends
+    monkeypatch.setattr(cd, "date", _Monday)                 # 35 is silent at weekends
     monkeypatch.setattr(cd, "REPO", tmp_path)
     monkeypatch.setattr(core, "REPO", tmp_path)
     monkeypatch.setattr(core, "findings", [])
@@ -44,22 +44,6 @@ def run(tmp_path, monkeypatch):
         getattr(cd, f"check{num}")()
         return [(f[2], f[4]) for f in core.findings if f[0] == num]
     return go
-
-
-def test_check17_a_missing_table_reads_never_ran(run):
-    assert run(17) == [("WARNING", "sentiment_cache table missing — pre-fetch has never run")]
-
-
-def test_check17_a_non_database_does_not_evaluate(run):
-    out = run(17, junk=True)
-    assert len(out) == 1 and out[0][1].startswith("did not evaluate: DatabaseError")
-
-
-def test_check17_reads_a_fresh_cache(run):
-    now = datetime.now(timezone.utc).isoformat()
-    out = run(17, [("CREATE TABLE sentiment_cache (ticker TEXT, fetched_at TEXT)",),
-                   ("INSERT INTO sentiment_cache VALUES ('AAPL', ?)", (now,))])
-    assert not [o for o in out if "did not evaluate" in o[1] or "missing" in o[1]]
 
 
 def test_check35_a_missing_table_reads_never_ran(run):

@@ -5,20 +5,15 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 
 from backend import live_trades_tracker, wallet
+from backend.data import fetcher_rss
 from backend.gate import l4_sentiment
 
 
-def test_rss_failure_is_logged_and_judged_without_headlines():
-    with patch("backend.data.fetcher_rss.fetch_headlines", side_effect=RuntimeError("feed down")), \
-         patch.object(l4_sentiment, "logger") as log:
-        assert l4_sentiment._fetch_rss("AAPL") == []
+def test_a_feed_that_fails_is_logged_and_named_in_the_question():
+    with patch("backend.data.fetcher_rss.httpx.get", side_effect=RuntimeError("feed down")), patch.object(fetcher_rss, "logger") as log:
+        assert fetcher_rss.dated_titles("yahoo", "AAPL") is None
     assert "feed down" in log.warning.call_args[0][0] and "AAPL" in log.warning.call_args[0][0]
-
-
-def test_rss_headlines_pass_through():
-    items = [{"headline": "a"}, {"headline": ""}, {"headline": "b"}]
-    with patch("backend.data.fetcher_rss.fetch_headlines", return_value=items):
-        assert l4_sentiment._fetch_rss("AAPL") == ["a", "b"]
+    assert "not available, the source did not answer" in l4_sentiment.build_question("AAPL", {}, {"yahoo": None, "seeking_alpha": []})
 
 
 def _ticker(closes=None, error=None):

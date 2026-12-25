@@ -406,6 +406,31 @@ def init_db(allow_production: bool = False) -> None:
                 cause        TEXT
             );
 
+            -- One row a question L4 SENTIMENT asked (R243 a, 2026-12-25; backend/gate/l4_sentiment.py): the whole question, so that another
+            -- form can be asked of the same days, the answer, and what each source gave. yahoo and seeking_alpha: titles given, NULL when the
+            -- source did not answer. score NULL: no answer that could be used. Never pruned.
+            CREATE TABLE IF NOT EXISTS sentiment_answers (
+                id             INTEGER PRIMARY KEY,
+                at             TEXT NOT NULL,
+                ticker         TEXT NOT NULL,
+                form           TEXT NOT NULL,
+                question       TEXT NOT NULL,
+                analysts       INTEGER,
+                short_interest REAL,
+                yahoo          INTEGER,
+                seeking_alpha  INTEGER,
+                score          REAL,
+                conviction     TEXT,
+                sentiment      TEXT,
+                summary        TEXT,
+                key_themes     TEXT,
+                model          TEXT,
+                seconds        REAL,
+                tokens_in      INTEGER,
+                tokens_out     INTEGER
+            );
+            CREATE INDEX IF NOT EXISTS idx_sentiment_answers_at ON sentiment_answers(at);
+
             CREATE TABLE IF NOT EXISTS job_runs (
                 job         TEXT PRIMARY KEY,
                 started_at  TEXT NOT NULL,
@@ -787,6 +812,30 @@ def insert_price_poll(row: dict) -> None:
     try:
         conn.execute(f"INSERT OR REPLACE INTO price_polls ({', '.join(_PRICE_POLL)}) VALUES ({', '.join('?' * len(_PRICE_POLL))})", [row.get(k) for k in _PRICE_POLL])
         conn.commit()
+    finally:
+        conn.close()
+
+
+_SENTIMENT_ANSWER = ("at", "ticker", "form", "question", "analysts", "short_interest", "yahoo", "seeking_alpha", "score", "conviction", "sentiment",
+                     "summary", "key_themes", "model", "seconds", "tokens_in", "tokens_out")
+
+
+def insert_sentiment_answer(row: dict) -> None:
+    """One question to Grok and its answer (backend/gate/l4_sentiment._keep)."""
+    conn = get_db()
+    try:
+        conn.execute(f"INSERT INTO sentiment_answers ({', '.join(_SENTIMENT_ANSWER)}) VALUES ({', '.join('?' * len(_SENTIMENT_ANSWER))})",
+                     [row.get(k) for k in _SENTIMENT_ANSWER])
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_sentiment_answers(since: str = "") -> list[dict]:
+    """sentiment_answers from `since` (UTC, ISO), oldest first."""
+    conn = get_db()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM sentiment_answers WHERE at >= ? ORDER BY id", (since,))]
     finally:
         conn.close()
 

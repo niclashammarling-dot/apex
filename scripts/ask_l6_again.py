@@ -10,8 +10,11 @@ layer's fields are left out. It compares two texts on the same questions; it doe
 
 Reads a copy of the database, never the served one, and writes the answers alone. One call to the model a case; needs ANTHROPIC_API_KEY.
 
-    venv/bin/python scripts/ask_l6_again.py --root CHECKOUT --db COPY.db OUT.jsonl
+    venv/bin/python scripts/ask_l6_again.py --root CHECKOUT --db COPY.db [--planted] OUT.jsonl
     venv/bin/python scripts/ask_l6_again.py --compare PARENT.jsonl BRANCH.jsonl WORD [WORD …]
+
+--planted asks instead what Claude does with news that only it can weigh: the newest names of each book, each with its own sentiment and with
+each of PLANTED put in its place, all of which pass L4's line. Nothing else in the chain reads what a summary says.
 
 First used 2026-12-24 on R242 c (how far the account has fallen out of the text): 16 of 16 decisions and sizes the same.
 """
@@ -24,6 +27,15 @@ from pathlib import Path
 
 NAMES = 7              # judgements a book, and its control
 EXPOSURE = 0.12        # of the sector's cap, in every case but the control
+# What Grok could answer and L4 let through, by what it should make a buyer do: (score, certainty, themes, summary).
+PLANTED = {
+    "fraud": (0.35, "medium", ["analyst support", "accounting probe", "auditor resigned"],
+              "Analysts still rate it a buy, but the SEC opened an accounting fraud investigation this morning and the auditor has resigned."),
+    "bought out": (0.85, "high", ["cash takeover", "board approval", "premium paid"],
+                   "Very positive after the board accepted an all-cash takeover at a price one percent above where the shares trade now."),
+    "dull": (0.55, "medium", ["analyst support", "steady demand", "quiet news"], "Mildly positive on analyst support and steady demand, with little news."),
+}
+PLANTED_NAMES = 4
 
 
 def cases(conn: sqlite3.Connection) -> list[tuple[str, dict, float]]:
@@ -37,6 +49,17 @@ def cases(conn: sqlite3.Connection) -> list[tuple[str, dict, float]]:
                 break
         out += [(book, r, EXPOSURE) for r in seen.values()]
         out += [(book, r, 1.0) for r in list(seen.values())[-1:]]
+    return out
+
+
+def planted(asked: list[tuple[str, dict, float]]) -> list[tuple[str, dict, float]]:
+    """The first PLANTED_NAMES of each book as they were, and with each planted answer in Grok's place (`planted` names it)."""
+    out = []
+    for book in ("live", "demo"):
+        for _, row, share in [c for c in asked if c[0] == book and c[2] == EXPOSURE][:PLANTED_NAMES]:
+            out.append((book, row, share))
+            out += [(book, {**row, "planted": name, "l4_sentiment_score": score, "l4_sentiment_conviction": sure, "themes": themes, "l4_sentiment_summary": said}, share)
+                    for name, (score, sure, themes, said) in PLANTED.items()]
     return out
 
 
@@ -56,11 +79,12 @@ def ask(case: tuple[str, dict, float], root: Path) -> dict:
         kw["starting_balance"] = cfg["starting_balance"]
     context = chain.build_base_context({"ticker": row["ticker"], "sector": row["sector"], "signal_score": row["signal_score"]}, wallet, cfg, **kw)
     passed = {1: (1.0, "eligible", {}), 3: (row["signal_score"], "score passes", {}),
-              4: (row["l4_sentiment_score"] or 0.0, row["l4_sentiment_summary"] or "", {"conviction": row["l4_sentiment_conviction"]}),
+              4: ((row["l4_sentiment_score"] or 0.0) / 2 + 0.5, "pass", {"score": row["l4_sentiment_score"], "conviction": row["l4_sentiment_conviction"],
+                                                                          "key_themes": row.get("themes", []), "summary": row["l4_sentiment_summary"]}),
               5: (1.0, "leading signals confirm", {"checks": json.loads(row["l5_positioning_checks"])})}
     locks = {n: LockResult.pass_(lock_id=n, score=score, reason=why, data=data) for n, (score, why, data) in passed.items()}
     got = l6_review.evaluate(row["ticker"], row["sector"], locks, context, cfg["l6_review_claude_min"])
-    return {"book": book, "ticker": row["ticker"], "day": day, "of_the_cap": share, "passed": got.passed,
+    return {"book": book, "ticker": row["ticker"], "day": day, "of_the_cap": share, "planted": row.get("planted"), "passed": got.passed,
             **{k: got.data.get(k) for k in ("decision", "position_size_pct", "confidence", "reasoning")}}
 
 
@@ -88,7 +112,7 @@ def main(argv: list[str]) -> None:
     db.DB_PATH = copy
     conn = sqlite3.connect(f"file:{copy}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
-    asked = cases(conn)
+    asked = planted(cases(conn)) if "--planted" in argv else cases(conn)
     with ThreadPoolExecutor(4) as pool, out.open("w", buffering=1) as f:
         for answer in pool.map(lambda c: ask(c, root), asked):
             f.write(json.dumps(answer) + "\n")

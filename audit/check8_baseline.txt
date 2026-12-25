@@ -2,7 +2,6 @@
 # ported, keyed file::function#n by audit/checks_code.silent_broad_excepts. It only shrinks: a line goes in the
 # change that logs, narrows or raises at that site. The live money-path sites are read first (vault INDEX item 9).
 backend/code_identity.py::read_code_identity#1
-backend/data/fetcher_rss.py::fetch_headlines#1
 backend/demo_config.py::_write_atomic#1
 backend/json_io.py::_default#1
 backend/regime/regime_bayes.py::RegimeBayes._etf_signed_streak#1
@@ -15,7 +14,6 @@ backend/routers/signals_router.py::get_market_window#1
 backend/routers/signals_router.py::get_market_window#2
 backend/routers/signals_router.py::get_market_window#3
 backend/routers/signals_router.py::sectors_regime_bayes#1
-backend/scheduler.py::_check_missed_sentiment_prefetch#1
 backend/scheduler.py::poll_all_sectors#1
 backend/sector_regime.py::compute_sector_regime#1
 backend/sector_regime.py::compute_ticker_signals#1

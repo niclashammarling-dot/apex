@@ -1,0 +1,177 @@
+"""What Grok was given, read by CHECK 17, the page and the script that asks again (2026-12-25)."""
+import json
+import sqlite3
+import types
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+import backend.db as db
+from backend.gate import sentiment_answers as sa
+from scripts import ask_grok_again as again
+
+NOW = datetime(2026, 12, 30, 21, 0, tzinfo=UTC)
+
+
+def _row(k=0, **o):
+    return {"at": (NOW - timedelta(hours=k)).isoformat(), "ticker": f"N{k}", "form": "f", "question": f"Q{k}", "analysts": 20, "short_interest": 0.02, "yahoo": 12, "seeking_alpha": 4,
+            "score": 0.5, "conviction": "high", "summary": "s", "key_themes": '["a"]', "model": "grok-4.3", **o}
+
+
+def _fill(rows, gate=()):
+    conn = db.get_db()
+    for t in ("sentiment_answers", "live_gate_history", "demo_gate_history"):
+        conn.execute(f"DELETE FROM {t}")
+    conn.executemany("INSERT INTO live_gate_history (ticker, timestamp, sector, l4_sentiment_score) VALUES (?, ?, 'S', 0.5)", gate)
+    conn.commit()
+    conn.close()
+    for r in rows:
+        db.insert_sentiment_answer(r)
+
+
+@pytest.fixture
+def check17(monkeypatch, tmp_path):
+    from audit import _audit_core as core
+    from audit import checks_data as cd
+    (tmp_path / "data").mkdir()
+    for name, v in (("findings", []), ("skipped", []), ("idle", []), ("triggered", set()), ("REPO", tmp_path)):
+        monkeypatch.setattr(core, name, v)
+    monkeypatch.setattr(cd, "REPO", tmp_path)
+    monkeypatch.setattr(cd, "flag", core.flag)
+    monkeypatch.setattr(cd, "nothing_to_judge", core.nothing_to_judge)
+
+    def run(rows=None, gate=(), junk=False):
+        path = tmp_path / "data/apex.db"
+        path.unlink(missing_ok=True)
+        if junk:
+            path.write_bytes(b"not a database" * 100)
+        elif rows is None:
+            sqlite3.connect(path).execute("CREATE TABLE x (a)").connection.close()
+        else:
+            _fill(rows, gate)
+            src, out = db.get_db(), sqlite3.connect(path)
+            src.backup(out)
+            out.close()
+            src.close()
+        core.findings.clear()
+        core.idle.clear()
+        cd.check17(NOW)
+        return [f[4] for f in core.findings if f[0] == 17], [i[3] for i in core.idle if i[0] == 17]
+    return run
+
+
+def test_check17_flags_a_source_that_never_gives_a_title(check17):
+    """yfinance's headlines, 0 of 486 questions, and nobody read it."""
+    assert check17([_row(k) for k in range(12)]) == ([], [])
+    found, _ = check17([_row(k, yahoo=0) for k in range(12)])
+    assert found == ["of the last 12 questions to Grok: Yahoo Finance answered and had not one title for 12 questions"]
+
+
+def test_check17_flags_a_source_that_does_not_answer_half_the_time(check17):
+    found, _ = check17([_row(k, seeking_alpha=None if k < 4 else 3, analysts=0 if k < 3 else 9) for k in range(6)])
+    assert found == ["of the last 6 questions to Grok: Seeking Alpha gave nothing to 4 of 6 questions"]
+
+
+def test_check17_asks_for_the_answers_the_gate_acted_on(check17):
+    at = (NOW - timedelta(hours=1)).isoformat()
+    rows = [_row(k) for k in range(6)]
+    assert check17(rows, [("N1", at), ("LOST", (NOW - timedelta(days=5)).isoformat())]) == ([], [])       # before the first kept question nothing is lost
+    found, _ = check17(rows, [("N1", at), ("LOST", at)])
+    assert len(found) == 1 and found[0].startswith("1 answers the gate acted on are not kept (LOST 2026-12-30)")
+
+
+def test_check17_says_when_there_is_nothing_to_judge_and_when_it_could_not(check17):
+    assert check17([_row(1)])[1] == ["1 questions in seven days, 5 needed"]
+    assert check17([_row(24 * 9 + k) for k in range(8)])[1] == ["0 questions in seven days, 5 needed"]
+    assert "has not started since" in check17(None)[1][0]
+    assert check17(junk=True)[0][0].startswith("did not evaluate: DatabaseError")
+
+
+def test_the_page_gets_the_counts_and_the_newest_first():
+    from backend.routers.signals_router import get_sentiment_answers
+    now = datetime.now(UTC)
+    _fill([])
+    empty = get_sentiment_answers()
+    assert (empty["questions"], empty["since"], empty["score"], empty["latest"]) == (0, None, None, [])
+    _fill([_row(k, at=(now - timedelta(hours=20 - k)).isoformat(), score=None if k == 3 else 0.5, conviction=None if k == 3 else "high") for k in range(18)])
+    got = get_sentiment_answers()
+    assert (got["questions"], got["no_answer"], got["names"], got["certainty"], got["score"]) == (18, 1, 18, {"high": 17}, 0.5)
+    assert got["given"]["Yahoo Finance"] == {"answered": 18, "titles": 12} and got["faults"] == []
+    assert [r["ticker"] for r in got["latest"]][:2] == ["N17", "N16"] and len(got["latest"]) == 15 and got["latest"][0]["question"] == "Q17" and got["latest"][0]["themes"] == ["a"]
+
+
+# ── asked again ──────────────────────────────────────────────────────────────
+
+SAID = '{"score": 0.4, "conviction": "medium", "summary": "s"}'
+CHAT = {"model": "grok-4.3", "choices": [{"message": {"content": SAID}}], "usage": {"cost_in_usd_ticks": 50_000_000}}
+RESPONSE = {"model": "grok-4.3", "output": [{"type": "reasoning"}, {"type": "message", "content": [{"text": f"Here: {SAID}"}]}], "usage": {"num_server_side_tools_used": 3}}
+
+
+def _client(asked):
+    return types.SimpleNamespace(post=lambda url, **k: asked.append((url, k["json"])) or types.SimpleNamespace(
+        raise_for_status=lambda: None, json=lambda: RESPONSE if "responses" in url else CHAT))
+
+
+def test_a_stored_question_is_asked_with_a_search_that_ends_before_its_day():
+    asked = []
+    q = {"ticker": "HII", "day": "2026-12-28", "question": "Today is 2026-12-28.", "model": "grok-4.3"}
+    a, b = again.ask(_client(asked), "k", q, False), again.ask(_client(asked), "k", q, True)
+    assert (a["score"], a["usd"], a["tools"], b["tools"]) == (0.4, 0.005, None, 3)
+    assert asked[0][1]["messages"][0]["content"] == q["question"] and "tools" not in asked[0][1]
+    assert asked[1][1]["tools"] == [{"type": "x_search", "from_date": "2026-12-21", "to_date": "2026-12-28"}]            # to_date is not included
+    assert asked[1][1]["model"] == "grok-4.3" and asked[1][1]["input"][0]["content"].startswith(q["question"])
+
+
+def test_answers_are_held_against_the_first_file():
+    def r(t, score, sure="high", n=0):
+        return {"ticker": t, "day": "d", "n": n, "score": score, "conviction": sure, "usd": 0.005}
+    got = again.table({"gate": [r("A", 0.35), r("B", 0.05), r("A", 0.25, n=1)], "searched": [r("A", 0.2), r("B", 0.4, "low"), {"ticker": "C", "day": "d", "score": None}]})
+    assert got["gate"]["against gate"] == {"pairs": 1, "moves": 0.1, "mean": -0.1, "live: to a pass": 0, "demo: to a pass": 0, "live: to a stop": 0, "demo: to a stop": 1}
+    s = got["searched"]
+    assert (s["answers"], s["failed"], s["low"], s["pass_live"], s["pass_demo"], s["usd"]) == (2, 1, 1, 1, 0, 0.01)
+    assert s["against gate"] == {"pairs": 2, "moves": 0.25, "mean": 0.1, "live: to a pass": 0, "demo: to a pass": 0, "live: to a stop": 0, "demo: to a stop": 1}
+
+
+def test_the_script_from_the_question_to_the_table(monkeypatch, tmp_path, capsys):
+    import httpx
+
+    from backend.backtest import archive
+    from backend.data import fetcher_rss, fetcher_sentiment
+    monkeypatch.setattr(fetcher_sentiment, "fetch_market_signals", lambda t: {"company_name": t, "analyst_count": 7})
+    monkeypatch.setattr(fetcher_rss, "dated_titles", lambda feed, t: ["2026-12-24 B"] if feed == "yahoo" else None)
+    q, a, b = tmp_path / "q.jsonl", tmp_path / "a.jsonl", tmp_path / "o.json"
+    assert again.main(["write", str(q), "HII", "GD"]) == 0
+    first = json.loads(q.read_text().splitlines()[0])
+    assert (first["ticker"], first["analysts"], first["yahoo"], first["seeking_alpha"]) == ("HII", 7, 1, None) and "2026-12-24 B" in first["question"]
+
+    class Client:
+        def __enter__(self):
+            return types.SimpleNamespace(post=lambda url, **k: 1 / 0 if "(GD)" in k["json"]["messages"][0]["content"] else _client([]).post(url, **k))
+
+        def __exit__(self, *a):
+            return False
+    monkeypatch.setattr(httpx, "Client", Client)
+    monkeypatch.setattr("dotenv.dotenv_values", lambda p: {"XAI_API_KEY": "k"})
+    assert again.main(["ask", str(q), str(a), "--times", "2"]) == 0
+    rows = [json.loads(x) for x in a.read_text().splitlines()]
+    assert [(r["ticker"], r["n"], r["score"]) for r in rows] == [("HII", 0, 0.4), ("HII", 1, 0.4), ("GD", 0, None), ("GD", 1, None)] and "ZeroDivisionError" in rows[2]["error"]
+    kept = {}
+    monkeypatch.setattr(archive, "write", lambda path, result, why: kept.update(result, why=why))
+    assert again.main(["read", str(b), str(a)]) == 0
+    assert kept["table"]["a"]["failed"] == 2 and kept["why"] == again.WHY
+    with pytest.raises(SystemExit):
+        again.main(["what", "x"])
+
+
+def test_the_gates_own_questions_are_read_back(monkeypatch, tmp_path):
+    _fill([_row(1), _row(0)])
+    path = tmp_path / "apex/data"
+    path.mkdir(parents=True)
+    src, out = db.get_db(), sqlite3.connect(path / "apex.db")
+    src.backup(out)
+    out.close()
+    src.close()
+    monkeypatch.setattr(again.Path, "home", lambda: tmp_path)
+    assert again.main(["stored", str(tmp_path / "q.jsonl"), "--since", "2026-12-28"]) == 0
+    got = [json.loads(x) for x in (tmp_path / "q.jsonl").read_text().splitlines()]
+    assert [(r["ticker"], r["day"], r["question"], r["model"]) for r in got] == [("N1", "2026-12-30", "Q1", "grok-4.3"), ("N0", "2026-12-30", "Q0", "grok-4.3")]

@@ -99,46 +99,46 @@ def _c17_35_session_day(today: date, num: int, name: str) -> bool:
     return False
 
 
-def check17():
+def check17(now: datetime | None = None):
     """
-    sentiment_cache must have been populated today (Mon–Fri).
-    A stale or missing cache means the 9:35 AM pre-fetch failed or was skipped,
-    and L4 SENTIMENT is running without Reddit/RSS content for watchlist tickers.
-    Only fires on weekdays — cache is intentionally not refreshed on weekends.
-    """
-    today = date.today()
-    if not _c17_35_session_day(today, 17, "Sentiment cache freshness"):
-        return
+    L4 SENTIMENT's question has its sources (2026-12-25; before that: the morning's news text was fetched today).
 
+    Reads the questions of the last seven days as they were asked (sentiment_answers) and flags a source that gave nothing to more than
+    half of them, one that answers and never has a title, and answers the gate acted on that were not kept.
+
+    Prompted by: every reader asked whether the morning's fetch had run, and none what the question held. In 486 questions 2026-10-07 to
+    12-16 yfinance's headlines came 0 times, and the text was of the same day in 31.
+    """
+    name, where = "Sentiment's sources", "data/apex.db:sentiment_answers"
     db = REPO / "data/apex.db"
-    if not require_data_file(17, "Sentiment cache freshness", db):
+    if not require_data_file(17, name, db):
         return
-
+    from backend.gate.sentiment_answers import FEWEST, faults
+    since = ((now or datetime.now(timezone.utc)) - timedelta(days=7)).isoformat()
     try:
         conn = _ro(db)
+        conn.row_factory = sqlite3.Row
         try:
-            row = conn.execute("SELECT MAX(fetched_at) FROM sentiment_cache").fetchone()
+            began = conn.execute("SELECT MIN(at) FROM sentiment_answers").fetchone()[0]
+            rows  = [dict(r) for r in conn.execute("SELECT * FROM sentiment_answers WHERE at >= ? ORDER BY id", (since,))]
+            acted = {(r[0], r[1][:10]) for t in ("live_gate_history", "demo_gate_history") for r in conn.execute(
+                f"SELECT ticker, timestamp FROM {t} WHERE l4_sentiment_score IS NOT NULL AND timestamp >= ?", (max(since, began or "9999"),))}
         finally:
             conn.close()
     except sqlite3.Error as e:
-        flag(17, "Sentiment cache freshness", "WARNING", "data/apex.db:sentiment_cache",
-             "sentiment_cache table missing — pre-fetch has never run" if _missing_table(e)
-             else f"did not evaluate: {type(e).__name__}: {e}")
+        if _missing_table(e) and "sentiment_answers" in str(e):
+            nothing_to_judge(17, name, where, "no question is kept yet: the backend has not started since the table was written")
+        else:
+            flag(17, name, "WARNING", where, f"did not evaluate: {type(e).__name__}: {e}")
         return
-
-    if not row or not row[0]:
-        flag(17, "Sentiment cache freshness", "WARNING", "data/apex.db:sentiment_cache",
-             "sentiment_cache is empty — pre-fetch has never successfully run")
-        return
-
-    last_dt = datetime.fromisoformat(row[0])
-    if last_dt.tzinfo is None:
-        last_dt = last_dt.replace(tzinfo=timezone.utc)
-    age_hours = (datetime.now(timezone.utc) - last_dt).total_seconds() / 3600
-
-    if age_hours > 26:
-        flag(17, "Sentiment cache freshness", "WARNING", "data/apex.db:sentiment_cache",
-             f"sentiment_cache last populated {age_hours:.1f}h ago — pre-fetch may have failed")
+    kept = {(r["ticker"], r["at"][:10]) for r in rows}
+    for text in faults(rows[-20:]):
+        flag(17, name, "WARNING", where, f"of the last {len(rows[-20:])} questions to Grok: {text}")
+    if lost := sorted(acted - kept):
+        flag(17, name, "WARNING", where, f"{len(lost)} answers the gate acted on are not kept ({', '.join(f'{t} {d}' for t, d in lost[:5])}): the read of the "
+             "sentiment lock lacks them")
+    if len(rows) < FEWEST and not lost:
+        nothing_to_judge(17, name, where, f"{len(rows)} questions in seven days, {FEWEST} needed")
 
 
 # ── CHECK 22 — Yahoo data pipeline health ────────────────────────────────────

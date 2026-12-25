@@ -215,7 +215,7 @@ def check45():
       Only the try/finally conn.close() pattern is safe. Each match is WARNING.
 
     Prompted by: 2026-05-29 manual audit found two leaked connections in
-    scheduler.py (_check_missed_eod_regime, _check_missed_sentiment_prefetch).
+    scheduler.py (_check_missed_eod_regime, and the sentiment's catch-up, gone since 2026-12-25).
     """
     import sys
 

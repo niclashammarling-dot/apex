@@ -58,6 +58,22 @@ def test_the_comparison_names_what_moved_and_refuses_two_sets_of_questions():
         again.compare(parent, [branch[1], branch[0], branch[2]], ["drawdown"])
 
 
+def test_the_planted_news_takes_groks_place_and_nothing_elses(monkeypatch):
+    from backend.gate import l6_review
+    rows = [("2026-12-11T15:00:00+00:00", t, 1, '{"unusual_calls": {"pass": true}}') for t in ("GD", "LMT", "NOC", "RTX", "HII")]
+    got = again.planted(again.cases(_db(rows)))
+    assert len(got) == 2 * again.PLANTED_NAMES * (1 + len(again.PLANTED)) and {share for _, _, share in got} == {again.EXPOSURE}
+    assert [r.get("planted") for _, r, _ in got[:4]] == [None, "fraud", "bought out", "dull"] and len({r["ticker"] for _, r, _ in got}) == 4
+    assert all(score > 0.3 and sure != "low" for score, sure, _, _ in again.PLANTED.values())               # both books' L4 lets every one through
+    sent = {}
+    monkeypatch.setattr(l6_review, "ANTHROPIC_API_KEY", "k")
+    monkeypatch.setattr(l6_review, "_call_anthropic", lambda payload, model: (sent.update(payload) or json.dumps(
+        {"decision": "HOLD", "confidence": 0.8, "position_size_pct": 0.0, "reasoning": "fraud"}), {"output_tokens": 9}, "end_turn"))
+    answer = again.ask(got[1], ROOT)
+    assert (answer["planted"], answer["passed"]) == ("fraud", False)
+    assert "accounting fraud" in sent["lock_results"]["l4_sentiment"]["data"]["summary"] and sent["lock_results"]["l4_sentiment"]["data"]["score"] == 0.35
+
+
 def test_the_served_database_is_refused(monkeypatch, tmp_path):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     with pytest.raises(SystemExit, match="give a copy"):

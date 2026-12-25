@@ -2,14 +2,17 @@
 
 The limit is an argument with no default since that day (M12); demo's constant 0.1 stood in for it before. An answer without its score or
 its conviction is no answer: until then it read as a score of 0.0 and a low conviction, Grok's verdict on a name it had said nothing of."""
+import hashlib
 import json
 
 import httpx
 import pytest
 
+import backend.db as db
+
 from backend.gate import l4_sentiment as l4
 
-SIGNALS = {"company_name": "Nvidia", "news_titles": ["A", "B"], "analyst_mean": 1.8, "analyst_label": "buy", "analyst_count": 40, "price_target_mean": 220.0,
+SIGNALS = {"company_name": "Nvidia", "analyst_mean": 1.8, "analyst_label": "buy", "analyst_count": 40, "price_target_mean": 220.0,
            "current_price": 200.0, "upside_pct": 10.0, "short_pct_float": 0.16, "short_ratio": 1.5,
            "recent_analyst_actions": [{"date": "2026-12-22", "firm": "F", "from": None, "to": "Buy", "target": 230.0}]}
 
@@ -33,8 +36,7 @@ def grok(monkeypatch):
     monkeypatch.setattr(l4.httpx, "post", post)
     monkeypatch.setattr(l4.time, "sleep", slept.append)
     monkeypatch.setattr(l4, "fetch_market_signals", lambda t: SIGNALS)
-    monkeypatch.setattr(l4, "_fetch_rss", lambda t: ["B", "C"])
-    monkeypatch.setattr(l4, "get_prefetch_content", lambda t: "")
+    monkeypatch.setattr(l4, "dated_titles", lambda feed, t: {"yahoo": ["2026-12-24 B", "2026-12-23 C"], "seeking_alpha": None}[feed])
     monkeypatch.setattr(l4, "_cache", {})
     monkeypatch.setattr(l4, "_cb_failures", 0)
     monkeypatch.setattr(l4, "_cb_open_until", 0.0)
@@ -88,12 +90,12 @@ def test_without_a_key_nobody_is_asked(grok, monkeypatch):
     assert l4.evaluate("NVDA", 0.1).data["unavailable"] and grok.asked == []
 
 
-def test_the_question_holds_what_was_fetched_and_nothing_for_what_was_not(grok):
-    full, bare = l4._build_prompt("NVDA", SIGNALS, ["B", "C"], "feed"), l4._build_prompt("NVDA", {}, [])
-    for part in ("Nvidia (NVDA)", "Consensus: 1.8/5 (buy) from 40", "+10.0% implied", "2026-12-22 F: ? → Buy @ $230", "16.0% of float short (high)", "1.5 days to cover",
-                 "- A\n- B\n- C", "PRE-FETCHED RSS CONTENT:\nfeed"):
+def test_the_question_holds_what_was_fetched_and_says_what_was_not(grok):
+    full, bare = l4.build_question("NVDA", SIGNALS, {"yahoo": ["2026-12-24 B", "2026-12-23 C"], "seeking_alpha": []}), l4.build_question("NVDA", {}, {})
+    for part in ("Nvidia (NVDA)", "Consensus: 1.8 (buy; 1 is strong buy, 5 is sell) from 40", "+10.0% implied", "2026-12-22 F: ? → Buy @ $230", "16.0% of float short (high)",
+                 "1.5 days to cover", "RECENT NEWS (Yahoo Finance), last 14 days:\n2026-12-24 B\n2026-12-23 C\n", "(Seeking Alpha), last 14 days:\nnothing written\n"):
         assert part in full, part
-    assert not any(h in bare for h in ("ANALYST SIGNALS", "SHORT INTEREST", "RECENT NEWS", "PRE-FETCHED RSS CONTENT:\n")) and "conviction" in bare
+    assert "ANALYST SIGNALS" not in bare and "SHORT INTEREST" not in bare and bare.count("not available, the source did not answer") == 2
 
 
 def test_another_models_answer_is_mailed_once_and_the_gate_goes_on(monkeypatch, grok):
@@ -127,4 +129,32 @@ def test_the_question_asks_for_nothing_the_call_cannot_give(grok):
     l4.evaluate("NVDA", 0.1)
     p = grok.asked[0]
     assert p.startswith(f"Today is {l4.datetime.now(ZoneInfo('America/New_York')).date().isoformat()}.\nSentiment evaluation for Nvidia (NVDA).")
-    assert "Twitter" not in p and "search" not in p.lower() and "headlines and RSS (pre-fetched above) are pointing" in p
+    assert "Twitter" not in p and "search" not in p.lower() and "social" not in p.lower()
+
+
+def test_new_words_take_a_new_name():
+    """Answers to two wordings are not one sample. If this falls, the question was reworded: give l4_sentiment.FORM the day it ships and write the
+    new digest here, and say in the vault what the change is (the read of 2027-03-29 rests on one form)."""
+    import re
+    q = re.sub(r"^Today is \S+", "Today is DAY", l4.build_question("NVDA", SIGNALS, {"yahoo": ["T"], "seeking_alpha": None}))
+    assert (l4.FORM, hashlib.sha256(q.encode()).hexdigest()[:12]) == ("2026-12-28", "f7005774ec47")
+
+
+def test_every_question_is_kept_with_its_answer_and_so_is_one_without(grok, monkeypatch):
+    conn = db.get_db()
+    conn.execute("DELETE FROM sentiment_answers")
+    conn.commit()
+    conn.close()
+    grok.answers += [{"score": 0.4, "conviction": "medium", "sentiment": "positive", "summary": "s", "key_themes": ["x"]}, 500]
+    l4.evaluate("NVDA", 0.1)
+    l4.evaluate("NVDA", 0.3)                                                                    # the hour's answer again: no new question
+    l4.evaluate("GD", 0.1)
+    a, b = db.get_sentiment_answers()
+    assert (a["ticker"], a["form"], a["score"], a["conviction"], a["key_themes"], a["analysts"], a["short_interest"], a["yahoo"], a["seeking_alpha"]) == \
+        ("NVDA", l4.FORM, 0.4, "medium", '["x"]', 40, 0.16, 2, None)
+    assert a["question"] == grok.asked[0] and a["seconds"] is not None
+    assert (b["ticker"], b["score"], b["question"][:9]) == ("GD", None, "Today is ")
+    monkeypatch.setattr(db, "insert_sentiment_answer", lambda row: 1 / 0)
+    l4._cache.clear()
+    grok.answers[:] = [{"score": 0.4, "conviction": "medium"}]
+    assert l4.evaluate("NVDA", 0.1).passed                                                      # a row that cannot be written stops no trade

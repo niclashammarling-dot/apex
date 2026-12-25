@@ -40,7 +40,7 @@ LOCKS: dict[int, tuple[str, str, str]] = {
     1: ("ELIGIBILITY", "market and sector state, macro calendar",         "backend/gate/l1_eligibility.py, chain.py, gate_runner*.py"),
     2: ("RISK",        "ETF, earnings, concentration, overflow",          "backend/gate/l2_risk.py, gate_runner*.py"),
     3: ("SCORE",       "price and volume score",                          "backend/gate/l3_score.py"),
-    4: ("SENTIMENT",   "what is said: analysts, news, social",            "backend/gate/l4_sentiment.py"),
+    4: ("SENTIMENT",   "what is said: analysts, news",                    "backend/gate/l4_sentiment.py"),
     5: ("POSITIONING", "what is done with money: options, accumulation",  "backend/gate/l5_positioning.py"),
     6: ("REVIEW",      "judgement over the whole candidate",              "backend/gate/l6_review.py, gate_runner*.py"),
 }

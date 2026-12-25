@@ -1,113 +1,62 @@
-"""What the gate is told from outside: the news text, the analysts, the headlines, the put/call collection (2026-12-25, their first tests).
+"""What the gate is told from outside: the titles, the analysts, the put/call collection (2026-12-25, their first tests).
 
 The layer asks whether an input is there and true. Each reader here is asked three things: does it take what the source gives, does it say so
 when the source gives nothing, and can a value of another day pass for today's."""
 import json
 import types
 from datetime import UTC, date, datetime, timedelta
+from email.utils import format_datetime
 
+import httpx
 import pandas as pd
 import pytest
-import requests
 
 import backend.db as db
 from backend.data import fetcher_rss, fetcher_sentiment
 from backend.data import l5_positioning_pcr_collector as col
-from backend.sentiment import sentiment_prefetch as sp
 
-# ── the news text ────────────────────────────────────────────────────────────
+# ── titles and analysts ───────────────────────────────────────────────────
+
+RSS = """<?xml version="1.0"?><rss version="2.0"><channel><title>Yahoo</title>{}</channel></rss>"""
+
+
+def _item(title, at):
+    return f"<item><title>{title}</title><pubDate>{format_datetime(at)}</pubDate></item>"
 
 
 @pytest.fixture
 def feeds(monkeypatch):
-    """What each feed answers, by a word in its address; the others answer 404."""
+    """What a feed answers, by a word in its address: a text, a status or a fault."""
     said, asked = {}, []
 
-    def get(url, headers, timeout):
+    def get(url, headers, timeout, follow_redirects):
         asked.append(url)
-        a = next((v for k, v in said.items() if k in url), None)
+        a = next(v for k, v in said.items() if k in url)
         if isinstance(a, Exception):
             raise a
-        return types.SimpleNamespace(status_code=404 if a is None else 200, text=a or "")
-    monkeypatch.setattr(sp.requests, "get", get)
-    monkeypatch.setattr(sp.time, "sleep", lambda s: None)
-    conn = db.get_db()
-    conn.execute("DROP TABLE IF EXISTS sentiment_cache")
-    conn.execute("DELETE FROM watchlist")
-    conn.commit()
-    conn.close()
+        return httpx.Response(a if isinstance(a, int) else 200, request=httpx.Request("GET", url), text="" if isinstance(a, int) else a, headers={"content-type": "text/xml"})
+    monkeypatch.setattr(fetcher_rss.httpx, "get", get)
     return types.SimpleNamespace(said=said, asked=asked)
 
 
-def _dated(ticker, when):
-    conn = db.get_db()
-    conn.execute("UPDATE sentiment_cache SET fetched_at = ? WHERE ticker = ?", (when.isoformat(), ticker))
-    conn.commit()
-    conn.close()
+def test_a_title_comes_with_its_day_in_new_york_and_the_newest_first(feeds):
+    now = datetime(2026, 12, 28, 15, 0, tzinfo=UTC)
+    feeds.said["yahoo"] = RSS.format(_item("Older   news", now - timedelta(days=3)) + _item("Late last evening", datetime(2026, 12, 28, 2, 0, tzinfo=UTC))
+                                     + _item("Too old", now - timedelta(days=15)) + "<item><title>No day</title></item>")
+    assert fetcher_rss.dated_titles("yahoo", "DIS", now) == ["2026-12-27 Late last evening", "2026-12-25 Older news"]
+    assert "s=DIS&" in feeds.asked[0]
+    feeds.said["yahoo"] = RSS.format("".join(_item(f"t{i}", now - timedelta(hours=i)) for i in range(20)))
+    got = fetcher_rss.dated_titles("yahoo", "DIS", now)
+    assert len(got) == fetcher_rss.NEWS_MOST and got[0].endswith("t0")
 
 
-def test_the_mornings_text_reaches_the_question(feeds):
-    db.upsert_watchlist("DIS", "Communication")
-    db.upsert_watchlist("WAB", "Industrials")
-    feeds.said.update({"combined/DIS": "Disney news", "marketpulse": "x" * 4000, "stock/WAB": requests.exceptions.ReadTimeout("slow")})
-    out = sp.run()
-    assert (out["tickers"], out["success"], out["failed"]) == (2, 2, 0)
-    assert len(feeds.asked) == 14 and all(u.startswith("https://r.jina.ai/https://") for u in feeds.asked)
-    text = sp.get_combined_content("DIS")
-    assert text.startswith("=== RSS Feeds (2 sources) ===\n[Seeking Alpha]\nDisney news\n\n[MarketWatch]\nxxx") and text.endswith("... [truncated]")
-    assert sp.get_combined_content("WAB").startswith("=== RSS Feeds (1 sources) ===")                 # a feed that hangs costs its own text alone
-    assert sp.get_combined_content("NVDA") == ""
-
-
-def test_a_text_of_another_day_is_not_todays(feeds):
-    """DIS, 2026-12-16: passed on "bullish RSS articles" fetched on 2026-10-12."""
-    db.upsert_watchlist("DIS", "Communication")
-    feeds.said["combined/DIS"] = "Disney: Skydance Is A Bullish Catalyst"
-    sp.run()
-    assert "Skydance" in sp.get_combined_content("DIS")
-    for old in (timedelta(days=65), timedelta(days=1)):
-        _dated("DIS", datetime.now(UTC) - old)
-        assert sp.get_combined_content("DIS") == ""
-
-
-def test_the_day_is_new_yorks_and_not_greenwichs(feeds, monkeypatch):
-    db.upsert_watchlist("DIS", "Communication")
-    feeds.said["combined/DIS"] = "news"
-    sp.run()
-    _dated("DIS", datetime(2026, 12, 28, 14, 35, tzinfo=UTC))
-
-    class At(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return datetime(2026, 12, 29, 1, 0, tzinfo=UTC).astimezone(tz)                            # eight in the evening of the 28th in New York
-    monkeypatch.setattr(sp, "datetime", At)
-    assert sp.get_combined_content("DIS") != ""
-
-
-def test_nothing_to_fetch_and_nothing_fetched_are_said(feeds, monkeypatch):
-    assert sp.run() == {"tickers": 0, "success": 0, "failed": 0}
-    db.upsert_watchlist("DIS", "Communication")
-    monkeypatch.setattr(sp, "_write_cache", lambda *a: (_ for _ in ()).throw(OSError("disk")))
-    assert sp.run()["failed"] == 1
-    monkeypatch.setattr(sp, "get_db", lambda: (_ for _ in ()).throw(OSError("gone")))
-    assert sp._get_watchlist_tickers() == [] and sp.get_combined_content("DIS") == ""
-
-
-# ── headlines and analysts ───────────────────────────────────────────────────
-
-class Entry(dict):
-    published_parsed = (2026, 12, 24, 13, 0, 0, 0, 0, 0)
-
-
-def test_headlines_with_their_day_and_none_from_a_broken_feed(monkeypatch):
-    feed = types.SimpleNamespace(bozo=0, entries=[Entry(title=f"t{i}", link="u") for i in range(7)], feed={"title": "Yahoo"})
-    monkeypatch.setattr(fetcher_rss.feedparser, "parse", lambda url: feed)
-    r = fetcher_rss.fetch_headlines("DIS")
-    assert len(r) == 5 and r[0] == {"ticker": "DIS", "headline": "t0", "source": "Yahoo", "published_at": "2026-12-24T13:00:00+00:00", "url": "u"}
-    feed.bozo, feed.entries, feed.bozo_exception = 1, [], "not xml"
-    assert fetcher_rss.fetch_headlines("DIS") == []
-    monkeypatch.setattr(fetcher_rss.feedparser, "parse", lambda url: 1 / 0)
-    assert fetcher_rss.fetch_headlines("DIS") == []
+def test_a_feed_that_is_silent_is_not_one_that_did_not_answer(feeds):
+    """An error page counted as one of "4 sources" until 2026-12-25: Barrons 401, Benzinga's bot check, Investopedia 404."""
+    feeds.said["seekingalpha"] = RSS.format("")
+    assert fetcher_rss.dated_titles("seeking_alpha", "DIS") == []
+    for broken in ("<html><title>Just a moment...</title>Performing security verification</html>", 401, httpx.ConnectTimeout("slow")):
+        feeds.said["seekingalpha"] = broken
+        assert fetcher_rss.dated_titles("seeking_alpha", "DIS") is None
 
 
 def test_the_analysts_and_what_is_left_when_yahoo_is_silent(monkeypatch):
@@ -117,9 +66,9 @@ def test_the_analysts_and_what_is_left_when_yahoo_is_silent(monkeypatch):
     info = {"longName": "Walt Disney", "shortPercentOfFloat": 0.02, "shortRatio": 1.4, "targetMeanPrice": 120.0, "currentPrice": 100.0,
             "recommendationMean": 1.9, "numberOfAnalystOpinions": 30}
     monkeypatch.setattr(fetcher_sentiment.yf, "Ticker", lambda t: types.SimpleNamespace(
-        info=info, upgrades_downgrades=frame, news=[{"content": {"title": "A"}}, {"title": "B"}, {"content": {}}]))
+        info=info, upgrades_downgrades=frame))
     r = fetcher_sentiment.fetch_market_signals("DIS")
-    assert (r["company_name"], r["analyst_label"], r["upside_pct"], r["analyst_count"], r["news_titles"]) == ("Walt Disney", "Buy", 20.0, 30, ["A", "B"])
+    assert (r["company_name"], r["analyst_label"], r["upside_pct"], r["analyst_count"]) == ("Walt Disney", "Buy", 20.0, 30)
     assert [(a["firm"], a["to"], a["target"]) for a in r["recent_analyst_actions"]] == [("F", "Buy", None)]
     assert [fetcher_sentiment._analyst_label(x) for x in (1.5, 2.5, 3.5, 4.5, 4.6)] == ["Strong Buy", "Buy", "Hold", "Underperform", "Sell"]
 
@@ -128,7 +77,7 @@ def test_the_analysts_and_what_is_left_when_yahoo_is_silent(monkeypatch):
             raise ConnectionError(name)
     monkeypatch.setattr(fetcher_sentiment.yf, "Ticker", lambda t: Silent())
     r = fetcher_sentiment.fetch_market_signals("DIS")
-    assert r["analyst_mean"] is None and r["analyst_count"] == 0 and r["news_titles"] == [] and r["company_name"] == "DIS"
+    assert r["analyst_mean"] is None and r["analyst_count"] == 0 and r["company_name"] == "DIS"
 
 
 # ── the evening's put/call collection ────────────────────────────────────────

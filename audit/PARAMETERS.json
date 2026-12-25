@@ -6006,20 +6006,6 @@
       "source": "818e0b4: the sector rotation's table is reckoned anew each hour. No reason on record; its inputs are daily.",
       "date": "2026-03-28"
     },
-    "backend/sentiment/sentiment_prefetch.py::REQUEST_DELAY": {
-      "value": 0.2,
-      "kind": "chosen",
-      "tier": "ops",
-      "source": "5d352df: seconds between two news requests, \"polite crawling\". Hand-set.",
-      "date": "2026-06-01"
-    },
-    "backend/sentiment/sentiment_prefetch.py::REQUEST_TIMEOUT": {
-      "value": 10,
-      "kind": "chosen",
-      "tier": "ops",
-      "source": "5d352df: seconds a news feed may take. 163 of them ran past it on the five sessions 2026-12-18 to 12-24 and the feed was left out (audit/exception_register.json); a longer wait is not measured.",
-      "date": "2026-06-01"
-    },
     "backend/weekly_report.py::COMMENTARY_MIN_N": {
       "value": 10,
       "kind": "chosen",
@@ -6089,20 +6075,6 @@
       "tier": "ops",
       "source": "ad1b134: days of prices asked for to find a listing's first day: IPO_WINDOW_DAYS (30) and a week's margin.",
       "date": "2026-04-06"
-    },
-    "backend/sentiment/sentiment_prefetch.py::MAX_RSS_CHARS": {
-      "value": 3000,
-      "kind": "chosen",
-      "tier": "ops",
-      "source": "5d352df: characters taken of one news feed. Hand-set.",
-      "date": "2026-06-01"
-    },
-    "backend/sentiment/sentiment_prefetch.py::MAX_TOTAL_CHARS": {
-      "value": 15000,
-      "kind": "chosen",
-      "tier": "ops",
-      "source": "5d352df: characters of news given to the sentiment for one name, a cap on each call's cost. Hand-set.",
-      "date": "2026-06-01"
     },
     "backend/backtest/exits_l3_m4_2026_10.py::M4_DD": {
       "value": 0.06,
@@ -6406,6 +6378,41 @@
       "tier": "ops",
       "date": "2026-12-25",
       "source": "R189 (Niclas 2026-12-13: \"vi kan vara snäppet mer generösa och ge 3 nätter i rad max\"): a warning may stand three days before it closes the layers above it; the bundle marks a finding nobody has decided on from the day after. Vault Vault/scripts/layer_gate.py MAX_DAYS holds the same number."
+    },
+    "backend/data/fetcher_rss.py::NEWS_DAYS": {
+      "value": 14,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "The analysts' grade changes beside the titles go back as far (fetcher_sentiment, 14 days). Forty names 2026-12-25: 15 of Yahoo's titles and 3 to 5 of Seeking Alpha's in the middle case, none without a title. Another length is not measured.",
+      "date": "2026-12-25"
+    },
+    "backend/data/fetcher_rss.py::NEWS_MOST": {
+      "value": 15,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Titles taken of one feed, the newest: a cap on the question's length. Hand-set; Yahoo's feed holds 20, a large company's all of the same day.",
+      "date": "2026-12-25"
+    },
+    "backend/data/fetcher_rss.py::FEED_TIMEOUT": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Seconds a feed may take while the gate waits, as the morning's fetch had. Both feeds answered in about 0.3 seconds on forty names 2026-12-25.",
+      "date": "2026-12-25"
+    },
+    "backend/gate/sentiment_answers.py::FEWEST": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Questions before a share of them is judged (CHECK 17): about half a session's.",
+      "date": "2026-12-25"
+    },
+    "backend/gate/sentiment_answers.py::NEVER_A_TITLE": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Questions in a row without one title from a source that answers, before CHECK 17 flags it: about a session's. No name of forty was without a title from Yahoo on 2026-12-25.",
+      "date": "2026-12-25"
     }
   }
 }

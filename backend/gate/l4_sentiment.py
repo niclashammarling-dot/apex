@@ -1,9 +1,11 @@
 """
 gate/l4_sentiment.py — L4 SENTIMENT
 
-Grok synthesizes quantitative signals (analyst consensus, short interest,
-recent analyst actions, news) fetched from yfinance and the day's pre-fetched
-RSS text. It searches nothing.
+Grok weighs what it is given and nothing else (it searches nothing): analyst
+consensus, short interest and recent grade changes from yfinance, and the
+dated titles of the last two weeks from Yahoo Finance and Seeking Alpha.
+Every question and answer is kept (sentiment_answers), so that another form
+of the question can be asked of the same days (scripts/ask_grok_again.py).
 
 Fail-closed: if Grok is unreachable after retries, the lock fails.
 Cache TTL: GROK_CACHE_TTL minutes per ticker (config.py).
@@ -27,11 +29,9 @@ import httpx
 from loguru import logger
 
 from backend.config import GROK_CACHE_TTL, XAI_API_KEY
+from backend.data.fetcher_rss import NEWS_DAYS, dated_titles
 from backend.data.fetcher_sentiment import fetch_market_signals
 from backend.gate.types import LockResult
-from backend.sentiment.sentiment_prefetch import (
-    get_combined_content as get_prefetch_content,
-)
 
 LOCK_ID    = 4
 GROK_URL   = "https://api.x.ai/v1/chat/completions"
@@ -39,6 +39,9 @@ GROK_MODEL = "grok-3"
 # Who answers to that name: xAI retired grok-3 on 2026-05-15 and serves the name with grok-4.3 without a word in the call; every answer the
 # gate has stored since then is grok-4.3's (seen 2026-12-25, in the reply's own `model`). Another name in a reply is mailed, once.
 GROK_SERVED = "grok-4.3"
+# The question's words by name, kept with every answer: answers to two wordings are not one sample. New words take a new name
+# (tests/test_l4_sentiment.py holds the two together). Before 2026-12-28: another question, whose text was not kept.
+FORM = "2026-12-28"
 
 MAX_ATTEMPTS = 3
 RETRY_WAITS  = [5, 15]   # waits between attempts; length must be MAX_ATTEMPTS - 1
@@ -87,19 +90,12 @@ def _record_failure() -> None:
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _fetch_rss(ticker: str) -> list[str]:
-    try:
-        from backend.data.fetcher_rss import fetch_headlines
-        items = fetch_headlines(ticker, max_items=5)
-        return [item["headline"] for item in items if item["headline"]]
-    except Exception as e:
-        logger.warning(f"L4 SENTIMENT [{ticker}]: RSS headlines not fetched, judged without them — {e}")
-        return []
+NEWS_HEADS = {"yahoo": "RECENT NEWS (Yahoo Finance)", "seeking_alpha": "NEWS AND AUTHORS' ARTICLES (Seeking Alpha)"}
 
 
-def _build_prompt(ticker: str, signals: dict, rss_headlines: list[str], prefetch: str = "") -> str:
-    """The question, in words that are true of the call (R243 a): no search is asked for, since none is turned on, and the day is told, since
-    Grok knows none. The sources its certainty is weighed over are those below it."""
+def build_question(ticker: str, signals: dict, news: dict[str, list[str] | None]) -> str:
+    """The question, in words that are true of the call (R243 a): no search is asked for, since none is turned on; the day is told, since Grok
+    knows none, and each title has its own; a source that did not answer is named, since silence there is not silence about the name."""
     company = signals.get("company_name", ticker)
     blocks  = [f"Today is {datetime.now(ZoneInfo('America/New_York')).date().isoformat()}.\nSentiment evaluation for {company} ({ticker})."]
 
@@ -111,7 +107,7 @@ def _build_prompt(ticker: str, signals: dict, rss_headlines: list[str], prefetch
     count = signals.get("analyst_count", 0)
     if mean is not None:
         analyst_lines.append(
-            f"Consensus: {mean:.1f}/5 ({label}) from {count} analyst(s)"
+            f"Consensus: {mean:.1f} ({label}; 1 is strong buy, 5 is sell) from {count} analyst(s)"
         )
 
     target  = signals.get("price_target_mean")
@@ -131,7 +127,7 @@ def _build_prompt(ticker: str, signals: dict, rss_headlines: list[str], prefetch
             action_strs.append(
                 f"  {a['date']} {a['firm']}: {a['from'] or '?'} → {a['to']}{t_str}"
             )
-        analyst_lines.append("Recent grade changes (14d):\n" + "\n".join(action_strs))
+        analyst_lines.append("Analysts' actions, last 14 days (grade before → after):\n" + "\n".join(action_strs))
 
     if analyst_lines:
         blocks.append("ANALYST SIGNALS:\n" + "\n".join(analyst_lines))
@@ -150,24 +146,15 @@ def _build_prompt(ticker: str, signals: dict, rss_headlines: list[str], prefetch
     if short_lines:
         blocks.append("SHORT INTEREST:\n" + "\n".join(short_lines))
 
-    # ── News headlines ────────────────────────────────────────────────────────
-    seen: dict[str, None] = {}
-    for title in signals.get("news_titles", []) + rss_headlines:
-        seen[title] = None
-    all_headlines = list(seen.keys())[:10]
-
-    if all_headlines:
-        headline_block = "\n".join(f"- {h}" for h in all_headlines)
-        blocks.append(f"RECENT NEWS:\n{headline_block}")
-
-    # ── Pre-fetched RSS content ───────────────────────────────────────────────
-    if prefetch:
-        blocks.append(f"PRE-FETCHED RSS CONTENT:\n{prefetch}")
+    # ── What is written ───────────────────────────────────────────────────────
+    for feed, head in NEWS_HEADS.items():
+        titles = news.get(feed)
+        blocks.append(f"{head}, last {NEWS_DAYS} days:\n" + ("not available, the source did not answer" if titles is None else "\n".join(titles) or "nothing written"))
 
     # ── Grok instruction ──────────────────────────────────────────────────────
     blocks.append(
-        "Synthesize all signals — analyst positioning, market structure, and pre-fetched "
-        "RSS content (above) — into a sentiment assessment. "
+        "Synthesize all signals above — analyst positioning, market structure and what is "
+        "written — into a sentiment assessment. "
         "Return a JSON object with exactly these keys:\n"
         "{\n"
         '  "sentiment": "positive" | "neutral" | "negative",\n'
@@ -176,8 +163,8 @@ def _build_prompt(ticker: str, signals: dict, rss_headlines: list[str], prefetch
         '  "key_themes": [list of 3 short strings],\n'
         '  "summary": "one sentence"\n'
         "}\n"
-        "conviction = cross-source alignment: assess whether analyst data, short interest, "
-        "headlines and RSS (pre-fetched above) are pointing in the same direction. "
+        "conviction = cross-source alignment: assess whether analyst data, short interest "
+        "and the two news sources are pointing in the same direction. "
         "high = strong agreement across multiple independent sources. "
         "medium = partial alignment or one source diverges. "
         "low = conflicting signals, source-limited data, or the news contradicts analyst consensus. "
@@ -200,7 +187,8 @@ def _heard_from(model: str | None) -> None:
         logger.warning(f"L4 SENTIMENT: {model} answered, not {GROK_SERVED}, and the mail of it failed: {type(e).__name__}: {e}")
 
 
-def _call_grok(ticker: str, signals: dict, rss_headlines: list[str], prefetch: str = "") -> dict | None:
+def _call_grok(ticker: str, question: str) -> dict | None:
+    """Grok's answer, with what the reply says of itself under "reply"; None when there is none to use."""
     if not XAI_API_KEY:
         logger.warning("L4 SENTIMENT: XAI_API_KEY not set — failing closed")
         return None
@@ -211,7 +199,7 @@ def _call_grok(ticker: str, signals: dict, rss_headlines: list[str], prefetch: s
 
     payload = {
         "model":           GROK_MODEL,
-        "messages":        [{"role": "user", "content": _build_prompt(ticker, signals, rss_headlines, prefetch)}],
+        "messages":        [{"role": "user", "content": question}],
         "response_format": {"type": "json_object"},
         "temperature":     0.1,
     }
@@ -221,6 +209,7 @@ def _call_grok(ticker: str, signals: dict, rss_headlines: list[str], prefetch: s
     }
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
+        started = time.monotonic()
         try:
             resp    = httpx.post(GROK_URL, headers=headers, json=payload, timeout=20)
             resp.raise_for_status()
@@ -229,6 +218,9 @@ def _call_grok(ticker: str, signals: dict, rss_headlines: list[str], prefetch: s
             result["score"], result["conviction"] = float(result["score"]), str(result["conviction"])
             _record_success()
             _heard_from(reply.get("model"))
+            usage = reply.get("usage") or {}
+            result["reply"] = {"model": reply.get("model"), "seconds": round(time.monotonic() - started, 1),
+                               "tokens_in": usage.get("prompt_tokens"), "tokens_out": usage.get("completion_tokens")}
             return result
 
         except httpx.HTTPStatusError as e:
@@ -248,16 +240,31 @@ def _call_grok(ticker: str, signals: dict, rss_headlines: list[str], prefetch: s
     return None
 
 
+def _keep(ticker: str, question: str, signals: dict, news: dict, grok: dict | None) -> None:
+    """The question and its answer, or that there was none, in sentiment_answers. A row that cannot be written stops no trade."""
+    grok = grok or {}
+    try:
+        from backend.db import insert_sentiment_answer
+        insert_sentiment_answer({
+            "at": datetime.now(timezone.utc).isoformat(), "ticker": ticker, "form": FORM, "question": question,
+            "analysts": signals.get("analyst_count") or 0, "short_interest": signals.get("short_pct_float"),
+            **{feed: None if titles is None else len(titles) for feed, titles in news.items()},
+            **{k: grok.get(k) for k in ("score", "conviction", "sentiment", "summary")}, "key_themes": json.dumps(grok.get("key_themes") or []),
+            **(grok.get("reply") or {})})
+    except Exception as e:
+        logger.warning(f"L4 SENTIMENT [{ticker}]: the answer was not kept — {type(e).__name__}: {e}")
+
+
 # ── Public API ────────────────────────────────────────────────────────────────
 
 def evaluate(ticker: str, sentiment_min: float) -> LockResult:
     """
     Evaluate sentiment for a ticker.
 
-    Collects quantitative signals (analyst, short interest, news) from yfinance,
-    the day's pre-fetched RSS text, then asks Grok for one judgement of it all. Nothing else is
-    known to Grok: the call turns no search on (xAI: "No access to realtime events without search
-    tools enabled"), and until R243 the prompt asked for one.
+    Collects the analysts and the short interest from yfinance and the dated titles of the last
+    two weeks, then asks Grok for one judgement of it all. Nothing else is known to Grok: the call
+    turns no search on (xAI: "No access to realtime events without search tools enabled"), and
+    until R243 the prompt asked for one.
 
     Pass condition: score > sentiment_min AND conviction != "low".
 
@@ -277,17 +284,13 @@ def evaluate(ticker: str, sentiment_min: float) -> LockResult:
         logger.debug(f"L4 SENTIMENT [{ticker}]: cache hit")
         grok = cached["result"]
     else:
-        signals       = fetch_market_signals(ticker)
-        rss_headlines = _fetch_rss(ticker)
-        prefetch      = get_prefetch_content(ticker)
-        logger.debug(
-            f"L4 SENTIMENT [{ticker}]: {len(signals.get('news_titles', []))} yf news, "
-            f"{len(rss_headlines)} RSS headlines, "
-            f"prefetch={'yes' if prefetch else 'no'}, "
-            f"analyst={signals.get('analyst_label')}, "
-            f"short={signals.get('short_pct_float')}"
-        )
-        grok = _call_grok(ticker, signals, rss_headlines, prefetch)
+        signals  = fetch_market_signals(ticker)
+        news     = {feed: dated_titles(feed, ticker) for feed in NEWS_HEADS}
+        question = build_question(ticker, signals, news)
+        logger.debug(f"L4 SENTIMENT [{ticker}]: titles {({f: None if t is None else len(t) for f, t in news.items()})}, "
+                     f"analyst={signals.get('analyst_label')}, short={signals.get('short_pct_float')}")
+        grok = _call_grok(ticker, question)
+        _keep(ticker, question, signals, news, grok)
         if grok:
             _cache[ticker] = {
                 "expires_at": now + GROK_CACHE_TTL * 60,

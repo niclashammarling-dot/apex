@@ -7,7 +7,7 @@ def _registered(monkeypatch):
     # The eod_regime catch-up stays real (it is the registered job); its worker is stubbed.
     monkeypatch.setattr(sch, "run_eod_regime", lambda as_of=None: None)
     for name in ("_check_missed_calibration", "_check_missed_weekly_report",
-                 "_check_missed_sentiment_prefetch", "_check_missed_live_exits",
+                 "_check_missed_live_exits",
                  "_check_missed_pcr_collect", "_check_missed_audit_publish"):
         monkeypatch.setattr(sch, name, lambda: None)
     monkeypatch.setattr(sch.scheduler, "start", lambda *a, **k: None)

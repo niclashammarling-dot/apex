@@ -127,7 +127,9 @@ def run(root: Path, out: Path, mutate: bool = False, earnings_live: bool = False
     earn_mod._get_earnings_date = lambda t: (TODAY + timedelta(days=by_ticker[t]["earn"])
                                              if by_ticker[t]["earn"] is not None else None)
     l4._fetch_rss = lambda *a, **k: []
-    l4.fetch_market_signals = lambda t: {"replay": True, "ticker": t}   # Yahoo news/quote fetch (L4 input)
+    l4.fetch_market_signals = lambda t: {"replay": True, "ticker": t}   # Yahoo quote fetch (L4 input)
+    l4.dated_titles = lambda feed, t: []                                # the two news feeds (since 2026-12-25)
+    l4._keep = lambda *a: None                                          # a replayed answer is no question the gate has asked
     l4._call_grok = lambda ticker, *a, **k: {
         "score": by_ticker[ticker]["grok"][0], "conviction": by_ticker[ticker]["grok"][1],
         "sentiment": "bullish" if by_ticker[ticker]["grok"][0] > 0 else "bearish",
