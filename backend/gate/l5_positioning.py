@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from contextlib import contextmanager
 from datetime import date, datetime
@@ -225,9 +226,9 @@ def evaluate(ticker: str, sector: str, pcr_mode: str = "pooled_scalar", price_on
         rs_result, va_result = ({**r, "recorded_only": True} for r in (rs_result, va_result))
     checks = {
         "relative_strength":   rs_result,
-        "put_call_ratio":      {**_check_put_call_ratio(oi_chains, oi_err, ticker=ticker, mode=pcr_mode),
+        "put_call_ratio":      {**_told(ticker, "put_call_ratio", lambda: _check_put_call_ratio(oi_chains, oi_err, ticker=ticker, mode=pcr_mode)),
                                 **_source_fields(opt_meta, "oi")},
-        "unusual_calls":       {**_check_unusual_call_volume(vol_chains, vol_err, session=datetime.now(_NY).date()),
+        "unusual_calls":       {**_told(ticker, "unusual_calls", lambda: _check_unusual_call_volume(vol_chains, vol_err, session=datetime.now(_NY).date())),
                                 **_source_fields(opt_meta, "volume")},
         "volume_accumulation": va_result,
     }
@@ -292,6 +293,16 @@ def evaluate(ticker: str, sector: str, pcr_mode: str = "pooled_scalar", price_on
 
 
 # ── Sub-checks ────────────────────────────────────────────────────────────────
+
+def _told(ticker: str, name: str, check: Callable[[], dict]) -> dict:
+    """An options check's answer. A chain it cannot read (a column gone, a value that is no number) is a data error with its cause, so the
+    lock says `unavailable` and the other check still judges; until 2026-12-25 it raised out of the lock and the row read UNKNOWN."""
+    try:
+        return check()
+    except Exception as e:
+        logger.warning(f"L5 POSITIONING [{ticker}] {name}: options data not readable — {type(e).__name__}: {e}")
+        return {"pass": False, "error": True, "reason": f"options data not readable ({type(e).__name__}: {str(e)[:60]})"}
+
 
 class MissingChainError(Exception):
     """A listed expiry's chain did not arrive on any attempt: the rest is half the input (2026-10-31)."""

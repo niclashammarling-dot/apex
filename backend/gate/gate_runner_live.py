@@ -751,7 +751,7 @@ def _run(cycle: GateCycle) -> list[dict]:
                     )
                     result["outcome"] = STOPPED
                 else:
-                    position_pct    = result["l6_review"]["position_size_pct"] if result.get("l6_review") else cfg["max_position_size"]
+                    position_pct    = result["l6_review"]["position_size_pct"]
                     notional        = _order_notional(cash_left, position_pct, cfg)
                     refusal         = _order_refusal(result, ticker, notional, signal.get("price"))
                     if refusal:
@@ -791,7 +791,7 @@ def _run(cycle: GateCycle) -> list[dict]:
                                                                        cash_left, open_count, open_tickers)
             else:
                 _overflow_state(result, False)          # a free slot passes overflow
-                position_pct   = result["l6_review"]["position_size_pct"] if result.get("l6_review") else cfg["max_position_size"]
+                position_pct   = result["l6_review"]["position_size_pct"]
                 notional       = _order_notional(cash_left, position_pct, cfg)
                 refusal        = _order_refusal(result, ticker, notional, signal.get("price"))
                 if refusal:

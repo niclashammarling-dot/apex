@@ -626,13 +626,13 @@ def _run_l6_review_for_result(signal: dict, result: dict, cfg: dict) -> None:
 
     l5      = l6_review_evaluate(ticker, sector, lock_results, context,
                              confidence_min=cfg["l6_review_claude_min"])
-    l5_data = l5.data if l5 else {}
+    l5_data = l5.data                      # a verdict, or what _fail_closed says for it: decision, confidence and size stand in both
 
     result["l6_review"] = {
         "passed":            l5.passed,
-        "decision":          l5_data.get("decision"),
-        "confidence":        l5_data.get("confidence", 0.0),
-        "position_size_pct": l5_data.get("position_size_pct", 0.0),
+        "decision":          l5_data["decision"],
+        "confidence":        l5_data["confidence"],
+        "position_size_pct": l5_data["position_size_pct"],
         # L6's own size before the Bayesian scale rewrites position_size_pct (lock labels 4b part 0, 2026-12-15);
         # None when L6 gave none, never 0.0. Stored per row as l6_review_size_pct.
         "raw_position_size_pct": l5_data.get("position_size_pct"),

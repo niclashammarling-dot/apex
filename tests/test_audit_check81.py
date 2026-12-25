@@ -53,6 +53,14 @@ def test_an_l6_stop_is_critical_and_names_only_the_lost_candidate(tmp_path, monk
     assert crit.startswith("1 L6 REVIEW fail-closed row(s)") and "DLR" in crit and "SPG" not in crit
 
 
+def test_a_reply_that_could_not_be_used_does_not_send_the_reader_to_the_api(tmp_path, monkeypatch):
+    unusable = [(*DLR_L6[0][:2], "anthropic_unavailable: reply_unusable JSONDecodeError", *DLR_L6[0][3:])]
+    text = next(d for s, d in _run81(tmp_path, monkeypatch, unusable) if s == "CRITICAL")
+    assert "DLR (reply_unusable JSONDecodeError)" in text and "read them in the backend log" in text and "restore the API" not in text
+    both = next(d for s, d in _run81(tmp_path, monkeypatch, unusable + DLR_L6) if s == "CRITICAL")
+    assert "restore the API" in both
+
+
 def test_a_row_without_stop_code_counts_by_its_lock_code(tmp_path, monkeypatch):
     old = [("2026-11-17T15:00:00+00:00", "VTR", PRE, None, "FILTERED_L6_REVIEW", 1)]
     out = _run81(tmp_path, monkeypatch, old)

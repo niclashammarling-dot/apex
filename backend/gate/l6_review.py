@@ -185,7 +185,7 @@ def evaluate(
     except Exception as e:
         logger.error(f"L6 REVIEW [{ticker}]: reply not usable ({e}; stop_reason={stop}, output_tokens={out}) "
                      f"— failing closed")
-        return _fail_closed(_classify_api_error(e))
+        return _fail_closed(f"{REPLY_UNUSABLE} {type(e).__name__}")      # Claude answered: its own cause, not the API's
     # R215 a (vault, 2026-12-20, Niclas: "a med review om 6 veckor då. Samla observationer tills dess"): every usable
     # reply's output tokens and stop reason are logged and kept in the lock's data, so the 2027-01-31 review reads how
     # close replies come to L6_REVIEW_MAX_TOKENS, not only whether one failed (0 of 35 unusable 11-21..12-18).
@@ -215,7 +215,9 @@ def _fail_closed(cause: str) -> LockResult:
     The reason string is persisted verbatim into gate_history.decision_reason
     (gate_runner._run_l6_review_for_result), so the row is self-describing: a real
     Claude HOLD carries Claude's reasoning text; an unavailable-API HOLD carries
-    `anthropic_unavailable: <cause>`. Before 2026-09-18 the reason was dropped
+    `anthropic_unavailable: <cause>`, where the cause of a reply that came and could
+    not be used is `reply_unusable <error>` (2026-12-25; until then it read as an
+    API failure, `JSONDecodeError`). Before 2026-09-18 the reason was dropped
     and the row was indistinguishable from a genuine HOLD except by
     reasoning IS NULL — two live candidates (ANET, AMD) were lost that way on
     2026-09-18 under credit exhaustion, with nothing scheduled reading it.
@@ -301,6 +303,7 @@ def _call_anthropic(payload: dict, model: str) -> tuple[str, object, str | None]
 
 # ── Parse & result ────────────────────────────────────────────────────────────
 
+REPLY_UNUSABLE   = "reply_unusable"      # what CHECK 81 tells apart from an API that did not answer
 _REPLY_KEYS      = ("decision", "confidence", "position_size_pct", "reasoning")
 _REPLY_DECISIONS = {"BUY", "HOLD", "SELL"}
 
@@ -331,6 +334,13 @@ def _extract_decision(raw: str) -> dict:
     return found
 
 
+def _share(value, name: str) -> float:
+    v = float(value)
+    if not 0.0 <= v <= 1.0:
+        raise ValueError(f"{name} {value!r} is not a share between 0 and 1")
+    return v
+
+
 def _parse_to_result(raw: str, effective_min: float, ticker: str, model: str) -> LockResult:
     try:
         parsed = _extract_decision(raw)
@@ -339,10 +349,12 @@ def _parse_to_result(raw: str, effective_min: float, ticker: str, model: str) ->
                        f"Head: {raw[:200]}\nTail: {raw[-200:]}")
         raise
 
-    decision      = parsed.get("decision", "HOLD").upper()
-    confidence    = float(parsed.get("confidence", 0.0))
-    position_size = float(parsed.get("position_size_pct", 0.0))
-    reasoning     = parsed.get("reasoning", "")
+    # _extract_decision gives all four or raises. A share outside 0 to 1 (a confidence of 85) is no share: until 2026-12-25 it
+    # passed every limit.
+    decision      = str(parsed["decision"]).upper()
+    confidence    = _share(parsed["confidence"], "confidence")
+    position_size = _share(parsed["position_size_pct"], "position_size_pct")
+    reasoning     = parsed["reasoning"]
 
     passed = decision == "BUY" and confidence >= effective_min
 

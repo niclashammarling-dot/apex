@@ -1179,7 +1179,8 @@ def check81(today: date | None = None) -> None:
 
     l6_review._fail_closed returns HOLD with reason
     `anthropic_unavailable: <cause>` (cause ∈ credit_exhausted, auth,
-    rate_limit, connection, no_api_key, <ExceptionClass>) and, since
+    rate_limit, connection, no_api_key, <ExceptionClass>, and since 2026-12-25
+    `reply_unusable <error>`: Claude answered and the answer could not be used) and, since
     2026-09-18, that string is persisted into decision_reason on both gate
     tables. A candidate that reached L6 REVIEW and was rejected this way was a
     candidate lost to infrastructure, not to Claude's judgement — on
@@ -1202,6 +1203,7 @@ def check81(today: date | None = None) -> None:
     SKIPPED without apex.db.
     """
     from datetime import timedelta
+    from backend.gate.l6_review import REPLY_UNUSABLE
     from backend.gate.lock_codes import stop_code
     from backend.gate.types import L5_UNAVAILABLE_PREFIX
     name = "L6 REVIEW fail-closed (API unavailable)"
@@ -1266,11 +1268,13 @@ def check81(today: date | None = None) -> None:
         elif recovered_at:
             tail = (f" L6 REVIEW has answered normally since {recovered_at} — the outage is closed; "
                     f"no action, but these candidates were rejected by the failure, not on merit.")
+        elif all(_cause(r).startswith(REPLY_UNUSABLE) for rs in event.values() for _, _, r in rs):
+            tail = " Claude answered each time and no reply could be used: read them in the backend log (\"reply not usable\", head and tail), then the prompt."
         else:
             tail = " No successful L6 REVIEW call since; restore the API (top up / key / network) before the next session."
         flag(81, name, "CRITICAL", "backend/gate/l6_review.py:_fail_closed",
              f"{n_event} L6 REVIEW fail-closed row(s) in the last {_C81_EVENT_DAYS} days — candidates "
-             f"that cleared L5 POSITIONING were rejected because the Anthropic call failed, not by Claude. "
+             f"that cleared L5 POSITIONING were rejected because the Anthropic call failed or its reply could not be used, not by Claude's decision. "
              + "; ".join(parts) + "." + tail)
         return
 

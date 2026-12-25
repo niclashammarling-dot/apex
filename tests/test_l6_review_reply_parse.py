@@ -84,7 +84,25 @@ def test_evaluate_reads_a_prose_first_reply(monkeypatch):
 def test_evaluate_fails_closed_with_the_cause_when_no_object(monkeypatch):
     r = _evaluate_with(monkeypatch, "I need to work through each responsibility systematically.")
     assert not r.passed and r.data["unavailable"] is True
-    assert r.reason == f"{l6.L5_UNAVAILABLE_PREFIX}: JSONDecodeError"   # CHECK 81's cause tag is unchanged
+    assert r.reason == f"{l6.L5_UNAVAILABLE_PREFIX}: reply_unusable JSONDecodeError"      # Claude answered: not the API's failure (2026-12-25)
+
+
+@pytest.mark.parametrize("field, value, error", [("confidence", 85, "ValueError"), ("confidence", "high", "ValueError"), ("confidence", None, "TypeError"),
+                                                  ("position_size_pct", 15, "ValueError"), ("position_size_pct", -0.1, "ValueError")])
+def test_a_number_that_is_no_share_is_no_answer(monkeypatch, field, value, error):
+    """A confidence of 85 passed every limit until 2026-12-25."""
+    r = _evaluate_with(monkeypatch, json.dumps({**FINAL, field: value}))
+    assert not r.passed and r.data["unavailable"] is True and r.data["position_size_pct"] == 0.0
+    assert r.reason == f"{l6.L5_UNAVAILABLE_PREFIX}: reply_unusable {error}"
+
+
+def test_an_api_that_does_not_answer_keeps_its_own_cause(monkeypatch):
+    monkeypatch.setattr(l6, "ANTHROPIC_API_KEY", "test-key")
+
+    def down(payload, model):
+        raise RuntimeError("Your credit balance is too low")
+    monkeypatch.setattr(l6, "_call_anthropic", down)
+    assert l6.evaluate("TEST", "Tech", {}, {}, confidence_min=0.6).reason == f"{l6.L5_UNAVAILABLE_PREFIX}: credit_exhausted"
 
 
 def test_every_usable_reply_keeps_its_output_tokens_and_stop_reason(monkeypatch):

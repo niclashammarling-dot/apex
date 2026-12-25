@@ -93,7 +93,7 @@ def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = N
 
     ticker   = gate_result["ticker"]
     sector   = gate_result["sector"]
-    position = gate_result["l6_review"]["position_size_pct"] if gate_result.get("l6_review") else 0.10
+    position = gate_result["l6_review"]["position_size_pct"]          # no size of its own when the review is missing: that raises
     portfolio = get_portfolio_summary()
 
     cfg = cfg if cfg is not None else get_demo_config()

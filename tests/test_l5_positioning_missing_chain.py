@@ -88,3 +88,19 @@ def test_two_tuple_chains_still_evaluate_without_the_expiry_field():
     calls, puts = pd.DataFrame({"openInterest": [100]}), pd.DataFrame({"openInterest": [80]})
     r = l4m._check_put_call_ratio([(calls, puts)], ticker="A", mode="pooled_scalar")
     assert r["pass"] is True and "oi_by_expiry" not in r
+
+
+class _Unread(_Ticker):
+    """Every chain arrives, and its open interest is under another name."""
+
+    def option_chain(self, exp):
+        c = _chain(829, 974)
+        return SimpleNamespace(calls=c.calls.rename(columns={"openInterest": "oi"}), puts=c.puts)
+
+
+def test_a_chain_that_cannot_be_read_is_a_data_error_with_its_cause():
+    """It raised out of the lock until 2026-12-25, and the row said UNKNOWN; the other options check still judges."""
+    r = _evaluate(_Unread(0))
+    pcr, calls = r.data["checks"]["put_call_ratio"], r.data["checks"]["unusual_calls"]
+    assert pcr["error"] is True and pcr["reason"].startswith("options data not readable (KeyError") and "error" not in calls
+    assert not r.passed and r.data["unavailable"] is True and r.reason.startswith("options group failed (1 error(s))")
