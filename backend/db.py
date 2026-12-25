@@ -687,6 +687,7 @@ def init_db(allow_production: bool = False) -> None:
             # sizing move (4b-2, R192) is replayed from it. NULL where L6 did not run or gave no size, and on rows
             # before the build ("not recorded", never 0).
             _add_column_if_missing(conn, _t, "l6_review_size_pct",          "REAL")
+        _add_column_if_missing(conn, "sentiment_answers", "alpaca",                "INTEGER")     # a table made on 2026-12-25 lacks it
         _add_column_if_missing(conn, "gate_cycles", "held_at_start",               "INTEGER")
         _add_column_if_missing(conn, "gate_cycles", "l2_risk_max_positions_count", "INTEGER")
         # The tickers under their sector's bar at the candidate query, JSON {sector: n} (lock labels phase 4b M6,
