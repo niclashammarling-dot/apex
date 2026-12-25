@@ -97,3 +97,24 @@ def test_capital_days_profit_hold_and_turnover():
     assert c["mean_hold_days"] == 3500.0 / 1500.0
     assert c["turnover_per_year"] == 1500.0 / 10000.0
     assert pm.capital_days([], eq)["profit_per_capital_day"] is None
+
+
+def test_the_fall_in_numpy_is_the_fall_pandas_gave():
+    """2026-12-25: the same figure, a hundred times sooner; the research reads ask it of every book, every draw and every look."""
+    import numpy as np
+    import pandas as pd
+
+    from backend.backtest.profit_metrics import max_drawdown
+
+    def as_before(returns, from_start=True):
+        wealth = (1 + returns).cumprod()
+        peak = wealth.cummax().clip(lower=1.0) if from_start else wealth.cummax()
+        return float(((peak - wealth) / peak).max()) if len(wealth) else 0.0
+    rng = np.random.default_rng(5)
+    for n in (0, 1, 2, 60, 2500):
+        r = pd.Series(rng.normal(0.0003, 0.012, n))
+        gaps = r.where(rng.random(n) > 0.05)
+        for x in (r, gaps if gaps.notna().any() else r, -r.abs(), r.abs()):
+            for start in (True, False):
+                assert max_drawdown(x, start) == as_before(x, start), (n, start)
+    assert max_drawdown([0.1, -0.2, 0.05]) == as_before(pd.Series([0.1, -0.2, 0.05]))                # a plain list too

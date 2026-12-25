@@ -32,9 +32,13 @@ def max_drawdown(returns: pd.Series, from_start: bool = True) -> float:
     a loss from the first session is a drawdown. `from_start=False` is the code before (the peak began at the first
     day's wealth, so OOS R2 read 11.57 % against 11.81 % on the equity curve), kept for re-reading archived results.
     The engines' own figure (`_compute_metrics`) starts at the start balance, the same definition."""
-    wealth = (1 + returns).cumprod()
-    peak   = wealth.cummax().clip(lower=1.0) if from_start else wealth.cummax()
-    return float(((peak - wealth) / peak).max()) if len(wealth) else 0.0
+    x = np.asarray(returns, dtype=float)
+    x = np.where(np.isnan(x), 0.0, x)                                     # a day without a return moves nothing, as in pandas
+    if not len(x):
+        return 0.0
+    wealth = np.cumprod(1 + x)                                            # numpy since 2026-12-25: the research reads ask it of every book
+    peak = np.maximum.accumulate(np.maximum(wealth, 1.0) if from_start else wealth)
+    return float(((peak - wealth) / peak).max())
 
 
 def cagr(returns: pd.Series) -> float:

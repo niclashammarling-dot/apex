@@ -37,6 +37,15 @@ def test_the_recordings_are_laid_together_as_one_process_would_have_written_them
     assert json.loads((tmp_path / "seen").read_text()) == [["a.py", "f"], ["b.py", "g"]]
 
 
+def test_the_tests_files_lie_in_memory_where_there_is_room_and_nothing_is_left(small, tmp_path):
+    root, run = small
+    assert parts.workplace(tmp_path / "none") is None and parts.workplace(tmp_path, room=0) == str(tmp_path) and parts.workplace(tmp_path, room=10 ** 18) is None
+    (root / "tests/test_a.py").write_text("def test_where(tmp_path):\n    open('where.txt', 'w').write(str(tmp_path))\n")
+    assert run("2", "tests/test_a.py", "tests/test_b.py").returncode == 0
+    where = Path((root / "where.txt").read_text())
+    assert "apex_parts_" in str(where) and not where.exists() and str(where).startswith(parts.workplace() or "/")
+
+
 def test_the_times_are_read_by_file_and_the_slowest_are_told(tmp_path, monkeypatch):
     took = {"tests/a.py::one": 30.0, "tests/a.py::two": 10.0, "tests/b.py::one": 10.0}
     assert parts.by_file(took) == {"tests/a.py": 40.0, "tests/b.py": 10.0} == parts.by_file({"tests/a.py": 40.0, "tests/b.py": 10.0})

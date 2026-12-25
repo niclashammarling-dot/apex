@@ -5,6 +5,8 @@ once. The files are dealt by the time they took the last run, longest first, eac
 
   python -m tests.coverage.parts N [test files or node ids ...]        (none given: every tests/test_*.py)
 
+  Files       the tests' temporary files lie in memory where the machine has room for them (workplace): a row stored in a test's database
+              waits for the disk otherwise, 240 ms on this host against 0.3 (2026-12-25), and that was most of the suite's time.
   Recording   APEX_CALLMON_OUT and APEX_CALLMAP_OUT mean what they mean for one process (tests/coverage/callmon.py): each part writes
               its own file, and they are laid together here.
   Times       logs/test_times.json, each test's seconds, written after every run of the whole suite; without it TIMES, each file's, the
@@ -20,6 +22,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -67,6 +70,14 @@ def slowest(took: dict[str, float], n: int = 25) -> list[str]:
         return []
     return [f"slowest: {len(top)} of {len(took)} tests took {sum(s for _, s in top):.0f} of {whole:.0f} seconds ({sum(s for _, s in top) / whole:.0%})",
             *(f"  {s:6.1f}  {k}" for k, s in top)]
+
+
+def workplace(memory: Path = Path("/dev/shm"), room: int = 2 * 1024 ** 3) -> str | None:
+    """The folder in memory, when there is one that can be written and has `room` bytes left; None: the machine's usual place."""
+    try:
+        return str(memory) if os.access(memory, os.W_OK) and shutil.disk_usage(memory).free > room else None
+    except OSError:
+        return None
 
 
 def deal(ids: list[str], n: int, took: dict[str, float]) -> list[list[str]]:
@@ -126,10 +137,11 @@ def main(argv: list[str]) -> int:
     whole = not ids
     ids = ids or sorted(str(p.relative_to(ROOT)) for p in (ROOT / "tests").rglob("test_*.py"))
     hands, began = deal(ids, n, times()), time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="apex_parts_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="apex_parts_", dir=workplace(), ignore_cleanup_errors=True) as tmp:
         runs = []
         for k, hand in enumerate(hands):
-            env = {**os.environ, "APEX_TIMES_OUT": f"{tmp}/times{k}"}
+            Path(f"{tmp}/t{k}").mkdir()
+            env = {**os.environ, "APEX_TIMES_OUT": f"{tmp}/times{k}", "TMPDIR": f"{tmp}/t{k}"}
             env.pop("APEX_CALLMON_OWNER", None)                                   # each part owns its own recording
             for name in ("APEX_CALLMON_OUT", "APEX_CALLMAP_OUT"):
                 if os.environ.get(name):
