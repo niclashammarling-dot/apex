@@ -7,11 +7,13 @@ once. The files are dealt by the time they took the last run, longest first, eac
 
   Recording   APEX_CALLMON_OUT and APEX_CALLMAP_OUT mean what they mean for one process (tests/coverage/callmon.py): each part writes
               its own file, and they are laid together here.
-  Times       logs/test_times.json, written after every run of the whole suite; without it TIMES, the copy GitHub deals by.
-  Output      the parts' output one after another, then one summary line in pytest's own form, with the number of parts.
+  Times       logs/test_times.json, each test's seconds, written after every run of the whole suite; without it TIMES, each file's, the
+              copy GitHub deals by (`--write-times` lays the last run's down there).
+  Output      the parts' output one after another, after a whole run what its slowest tests took of it, then one summary line in pytest's
+              own form, with the number of parts.
   Exit        0 when every part is green, else the worst part's code. A part that dies without a summary is a failure and says so.
 
-As a pytest plugin (-p tests.coverage.parts) it writes the seconds each file took to APEX_TIMES_OUT.
+As a pytest plugin (-p tests.coverage.parts) it writes the seconds each test took to APEX_TIMES_OUT.
 """
 from __future__ import annotations
 
@@ -33,7 +35,7 @@ _seconds: Counter = Counter()
 
 
 def pytest_runtest_logreport(report):
-    _seconds[report.nodeid.split("::")[0]] += report.duration
+    _seconds[report.nodeid] += report.duration
 
 
 def pytest_sessionfinish(session, exitstatus):
@@ -41,28 +43,45 @@ def pytest_sessionfinish(session, exitstatus):
         Path(os.environ["APEX_TIMES_OUT"]).write_text(json.dumps(_seconds))
 
 
+def by_file(took: dict[str, float]) -> dict[str, float]:
+    out: Counter = Counter()
+    for k, s in took.items():
+        out[k.split("::")[0]] += s
+    return dict(out)
+
+
 def times() -> dict[str, float]:
+    """The seconds each file took: in the last whole run here, else in the copy that came with the code."""
     for f in (LAST, TIMES):
         try:
-            return json.loads(f.read_text(encoding="utf-8"))
+            return by_file(json.loads(f.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             continue
     return {}
 
 
+def slowest(took: dict[str, float], n: int = 25) -> list[str]:
+    """What the slowest tests take of the whole, so that a suite that grows shows where."""
+    top, whole = sorted(took.items(), key=lambda kv: -kv[1])[:n], sum(took.values())
+    if not whole:
+        return []
+    return [f"slowest: {len(top)} of {len(took)} tests took {sum(s for _, s in top):.0f} of {whole:.0f} seconds ({sum(s for _, s in top) / whole:.0%})",
+            *(f"  {s:6.1f}  {k}" for k, s in top)]
+
+
 def deal(ids: list[str], n: int, took: dict[str, float]) -> list[list[str]]:
     """The ids in n hands, a file's ids together: the longest file first, to the hand with least to do. A file nobody has timed counts
     as an ordinary one (the middle of those that have been)."""
-    by_file: dict[str, list[str]] = {}
+    files: dict[str, list[str]] = {}
     for i in ids:
-        by_file.setdefault(i.split("::")[0], []).append(i)
-    known = sorted(took[f] for f in by_file if f in took)
+        files.setdefault(i.split("::")[0], []).append(i)
+    known = sorted(took[f] for f in files if f in took)
     ordinary = known[len(known) // 2] if known else 1.0
-    hands: list[list[str]] = [[] for _ in range(max(1, min(n, len(by_file))))]
+    hands: list[list[str]] = [[] for _ in range(max(1, min(n, len(files))))]
     load = [0.0] * len(hands)
-    for f in sorted(by_file, key=lambda f: (-took.get(f, ordinary), f)):
+    for f in sorted(files, key=lambda f: (-took.get(f, ordinary), f)):
         k = min(range(len(hands)), key=lambda k: (load[k], len(hands[k])))        # an even deal where the times say nothing: a part
-        hands[k] += by_file[f]                                                    # with no file would run them all
+        hands[k] += files[f]                                                    # with no file would run them all
         load[k] += took.get(f, ordinary)
     return hands
 
@@ -96,6 +115,10 @@ def summary(texts: list[str], seconds: float) -> str:
 
 
 def main(argv: list[str]) -> int:
+    if argv == ["--write-times"]:
+        took = by_file(json.loads(LAST.read_text(encoding="utf-8")))
+        TIMES.write_text(json.dumps({f: round(s, 1) for f, s in sorted(took.items())}, indent=0) + "\n", encoding="utf-8")
+        return 0
     if not argv or not argv[0].isdigit():
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
@@ -126,10 +149,11 @@ def main(argv: list[str]) -> int:
             if os.environ.get(name):
                 lay_together([Path(f"{tmp}/{name}{k}") for k in range(len(hands))], Path(os.environ[name]), as_map)
         if whole:
-            took = {f: round(s, 2) for k in range(len(hands)) if Path(f"{tmp}/times{k}").exists()
-                    for f, s in json.loads(Path(f"{tmp}/times{k}").read_text()).items()}
+            took = {t: round(s, 2) for k in range(len(hands)) if Path(f"{tmp}/times{k}").exists()
+                    for t, s in json.loads(Path(f"{tmp}/times{k}").read_text()).items()}
             LAST.parent.mkdir(exist_ok=True)
             LAST.write_text(json.dumps(took, indent=0, sort_keys=True) + "\n", encoding="utf-8")
+            print("\n".join(slowest(took)))
     print(summary(texts, time.monotonic() - began))
     left = [c for c in codes if c not in (0, 5)]                                  # 5: a part where every id was deselected
     return max(left) if left else 0 if 0 in codes else 5

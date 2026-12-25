@@ -37,6 +37,17 @@ def test_the_recordings_are_laid_together_as_one_process_would_have_written_them
     assert json.loads((tmp_path / "seen").read_text()) == [["a.py", "f"], ["b.py", "g"]]
 
 
+def test_the_times_are_read_by_file_and_the_slowest_are_told(tmp_path, monkeypatch):
+    took = {"tests/a.py::one": 30.0, "tests/a.py::two": 10.0, "tests/b.py::one": 10.0}
+    assert parts.by_file(took) == {"tests/a.py": 40.0, "tests/b.py": 10.0} == parts.by_file({"tests/a.py": 40.0, "tests/b.py": 10.0})
+    assert parts.slowest(took, 1) == ["slowest: 1 of 3 tests took 30 of 50 seconds (60%)", "    30.0  tests/a.py::one"] and parts.slowest({}) == []
+    monkeypatch.setattr(parts, "LAST", tmp_path / "none.json")
+    monkeypatch.setattr(parts, "TIMES", tmp_path / "t.json")
+    assert parts.times() == {}
+    (tmp_path / "t.json").write_text(json.dumps(took))
+    assert parts.times()["tests/a.py"] == 40.0
+
+
 def test_one_summary_line_over_the_parts():
     line = parts.summary(["..\n10 passed, 1 skipped, 1 warning in 3.10s\n", "F\n1 failed, 4 passed, 2 warnings in 61.00s (0:01:01)\n", "Killed\n"], 65.2)
     assert line == "1 failed, 14 passed, 1 skipped, 3 warnings in 65.20s (0:01:05), 3 parts at once"
@@ -61,7 +72,8 @@ def test_green_red_and_dead_parts(small):
     root, run = small
     r = run("3")
     assert r.returncode == 0 and r.stdout.splitlines()[-1].startswith("8 passed in ") and r.stdout.splitlines()[-1].endswith("3 parts at once"), r.stdout + r.stderr
-    assert set(json.loads((root / "logs/test_times.json").read_text())) == {f"tests/test_{k}.py" for k in "abcd"}
+    assert set(json.loads((root / "logs/test_times.json").read_text())) == {f"tests/test_{k}.py::test_{n}" for k in "abcd" for n in ("one", "two")}
+    assert run("--write-times").returncode == 0 and set(json.loads((root / "tests/coverage/test_times.json").read_text())) == {f"tests/test_{k}.py" for k in "abcd"}
     (root / "tests/test_b.py").write_text("def test_one():\n    assert False, 'planted'\n")
     r = run("3")
     assert r.returncode == 1 and "FAILED tests/test_b.py::test_one" in r.stdout and "1 failed, 6 passed" in r.stdout.splitlines()[-1]
