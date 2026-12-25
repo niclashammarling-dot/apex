@@ -108,18 +108,20 @@ def merged(monkeypatch, tmp_path):
     from audit import _audit_core as core
     from audit import mechanical_checks as mc
     monkeypatch.setattr(mc, "_state_merged", False)
+    findings, skipped = [], []
+    for mod in (core, mc):                    # mc takes the lists by name when it is first imported: inside another test it took that test's own (2026-12-25)
+        monkeypatch.setattr(mod, "findings", findings)
+        monkeypatch.setattr(mod, "skipped", skipped)
 
     def run(payload):
         path = tmp_path / "s.json"
         path.unlink(missing_ok=True)
         if payload is not None:
             path.write_text(payload if isinstance(payload, str) else json.dumps(payload))
-        core.findings[:], core.skipped[:] = [], [(65, "a", "b"), (17, "c", "d")]
+        findings[:], skipped[:] = [], [(65, "a", "b"), (17, "c", "d")]
         mc.merge_state(path)
-        return [(f[0], f[2]) for f in core.findings], [s[0] for s in core.skipped]
-    kept = core.findings[:], core.skipped[:]
-    yield run
-    core.findings[:], core.skipped[:] = kept
+        return [(f[0], f[2]) for f in findings], [s[0] for s in skipped]
+    return run
 
 
 def test_the_hosts_state_is_taken_for_what_ci_could_not_ask(merged):
