@@ -1234,6 +1234,41 @@ def check103(lines=None, today=None, vault=None, lib=None) -> None:
          f"{dated} register line(s) with a forward date in {len(lines)} lines; {len(found)} date(s) without their INDEX tag")
 
 
+def check115(vault=None, states=None) -> None:
+    """
+    CHECK 115 — a row that waits for something says for what, and is told when it has come (2026-12-25; audit/waits.py; Niclas 2026-12-16:
+    "Pending behöver en aktiv kontroll, inte en sovande vakt").
+
+    Of 45 rows that waited on 2026-12-22 five waited for what had already happened, among them three for a re-run read two days before.
+      WARNING  a row whose condition has come (it gets its day or is parked anew: the work itself is its own row's), a row that waits and does
+               not say for what, and one whose condition cannot be read.
+      INFO     how many wait, how far each has come, and which of them no machine can tell (read at the Monday planning).
+      SKIPPED  no vault (CI), by name.
+    `vault`, `states`: for tests; None reads the vault and the pyramid.
+    """
+    from audit import register_dates as rd
+    from audit import waits
+    name = "Rows that wait and what they wait for"
+    register = REPO / waits.REGISTER
+    if not require_source(115, name, register):
+        return
+    index = rd.index_path(vault or rd.vault_root())
+    if not require_data_file(115, name, index, hint="the vault ($APEX_VAULT); absent in CI"):
+        return
+    try:
+        found = waits.read(register.read_text(encoding="utf-8"), index.read_text(encoding="utf-8"), vault or rd.vault_root(), REPO / "data/apex.db",
+                           waits.map_states() if states is None else states)
+    except Exception as e:  # noqa: BLE001 — not read is a WARNING, never clean
+        flag(115, name, "WARNING", waits.REGISTER, f"did not evaluate: {type(e).__name__}: {e}")
+        return
+    act = {"woken": "has what it waited for", "asleep": "waits for nothing it names", "unreadable": "waits for what cannot be read"}
+    for r in found:
+        if r["state"] in act:
+            flag(115, name, "WARNING", r["where"], f"{r['row']} {act[r['state']]}: {r['how']}")
+    still = [r for r in found if r["state"] == "waiting"]
+    flag(115, name, "INFO", waits.REGISTER, f"{len(found)} row(s) wait, {len(still)} still: " + "; ".join(f"{r['row'][:60]}: {r['how'][:110]}" for r in still))
+
+
 # ── R010 ports (2026-11-29; 11-28 order item 9; R010, R158 b, R159 b) ─────────────────────────────────────────────
 # Checks 1, 2, 8 and 18-20 had no runner since the CI audit was disabled (2026-06-27; LLM checks in audit/llm_checks.py,
 # instruction-only rows). Niclas 2026-11-02: "mekaniska checkar är alltid värdefulla där det är möjligt". Scope: vault
@@ -1788,6 +1823,7 @@ def run() -> None:
     check79()
     check98()
     check103()
+    check115()
     check1()
     check2()
     check8()
