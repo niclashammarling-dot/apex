@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-25T09:29:35+00:00",
- "host_commit": "3d98d3b",
+ "generated_at": "2026-12-25T11:02:00+00:00",
+ "host_commit": "ad705ca",
  "findings": [
   [
    9,
@@ -42,7 +42,7 @@
    "Shared canon of the three books",
    "INFO",
    "audit/shared_canon.json",
-   "13 shared items read; 987 signals held by both books since 2026-12-18 compared on sector, signal_score, ticker_signal, pre_rotation, earnings_near, days_to_earnings, l1_eligibility_reason: 0 fault(s). Meant to differ: config (7 keys), rules, keys, account_state, real_behaviour"
+   "13 shared items read; 987 signals held by both books since 2026-12-18 compared on sector, signal_score, ticker_signal, earnings_near, days_to_earnings: 0 fault(s). Apart by config: l1_eligibility_reason, pre_rotation. Meant to differ: config (11 keys), rules, keys, account_state, real_behaviour"
   ],
   [
    38,
@@ -98,14 +98,14 @@
    "L6 REVIEW output after the prompt change",
    "INFO",
    "backend/gate/l6_review.py:SYSTEM_PROMPT",
-   "live: L6 REVIEW approval 12/16 (75%) ticker-days in the 4 weeks before 2026-12-23 vs 0/0 since (first decision of each ticker-day; rows 12/16 (75%) vs 0/0); repeated approvals since 2026-12-23: 0 L6 call(s) on 0 ticker-day(s) whose approval execution refused; approvals on rows an earlier rule stopped, not counted (R124 a): 0; median entry size $791 (n=12) vs none. Change: the position count out of the prompt and the context (R177 a); the share rises by the rejections that rested on it, 4 of 5 since 10-19. In demo also, from its first session without the regime layer, the sentences on the allocation, which does not act there (R225 a). Small n \u2014 a direction, not a test. Review 2027-01-06 (Niclas 2026-12-03, two weeks after its first session): keep, re-evaluate or retire this check."
+   "live: L6 REVIEW approval 12/16 (75%) ticker-days in the 4 weeks before 2026-12-23 vs 0/0 since (first decision of each ticker-day; rows 12/16 (75%) vs 0/0); repeated approvals since 2026-12-23: 0 L6 call(s) on 0 ticker-day(s) whose approval execution refused; approvals on rows an earlier rule stopped, not counted (R124 a): 0; median entry size $791 (n=12) vs none. Change: the position count out of the prompt and the context (R177 a); the share rises by the rejections that rested on it, 4 of 5 since 10-19. In demo also, from its first session without the regime layer, the sentences on the allocation, which does not act there (R225 a). From 12-28 also how far the account has fallen, which is L0's last stop (R242 c): neither book had asked Claude since 12-14, so no judgement lies between them. Small n \u2014 a direction, not a test. Review 2027-01-06 (Niclas 2026-12-03, two weeks after its first session): keep, re-evaluate or retire this check."
   ],
   [
    90,
    "L6 REVIEW output after the prompt change",
    "INFO",
    "backend/gate/l6_review.py:SYSTEM_PROMPT",
-   "demo: L6 REVIEW approval 12/19 (63%) ticker-days in the 4 weeks before 2026-12-23 vs 0/0 since (first decision of each ticker-day; rows 12/19 (63%) vs 0/0); repeated approvals since 2026-12-23: 0 L6 call(s) on 0 ticker-day(s) whose approval execution refused; approvals on rows an earlier rule stopped, not counted (R124 a): 0; median entry size $170 (n=12) vs none. Change: the position count out of the prompt and the context (R177 a); the share rises by the rejections that rested on it, 4 of 5 since 10-19. In demo also, from its first session without the regime layer, the sentences on the allocation, which does not act there (R225 a). Small n \u2014 a direction, not a test. Review 2027-01-06 (Niclas 2026-12-03, two weeks after its first session): keep, re-evaluate or retire this check."
+   "demo: L6 REVIEW approval 12/19 (63%) ticker-days in the 4 weeks before 2026-12-23 vs 0/0 since (first decision of each ticker-day; rows 12/19 (63%) vs 0/0); repeated approvals since 2026-12-23: 0 L6 call(s) on 0 ticker-day(s) whose approval execution refused; approvals on rows an earlier rule stopped, not counted (R124 a): 0; median entry size $170 (n=12) vs none. Change: the position count out of the prompt and the context (R177 a); the share rises by the rejections that rested on it, 4 of 5 since 10-19. In demo also, from its first session without the regime layer, the sentences on the allocation, which does not act there (R225 a). From 12-28 also how far the account has fallen, which is L0's last stop (R242 c): neither book had asked Claude since 12-14, so no judgement lies between them. Small n \u2014 a direction, not a test. Review 2027-01-06 (Niclas 2026-12-03, two weeks after its first session): keep, re-evaluate or retire this check."
   ],
   [
    72,
@@ -175,7 +175,7 @@
    "PCR history gap count",
    "INFO",
    "data/apex.db:lock4_pcr_history",
-   "45 of 151 NYSE sessions since 2026-05-21 have no PCR rows (30%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level \u2014 the per-ticker P25 calibration reads a 70%-present sample."
+   "45 of 151 NYSE sessions since 2026-05-21 have no yfinance PCR rows (30%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level \u2014 the per-ticker P25 calibration reads a 70%-present sample."
   ],
   [
    89,
@@ -262,11 +262,39 @@
    "Communication: ceiling pin, session 1 \u2014 pre_clamp=0.9548 > 0.95 on 2026-12-24, aggregate=0.6622, allocation=0.2823. prior=0.8532 \u00d7 combined LR 3.63 (dominant lr_etf=1.7). No term reached LR_WARN_CEIL 10.0: the lift is the product, not one formula. Single session; 2 consecutive escalates, because from a pinned prior only combined LR 2.99 is needed again."
   ],
   [
+   74,
+   "Decaying date-comparison test shape",
+   "WARNING",
+   "tests/test_lock_codes.py",
+   "reviewed file edited since its review \u2014 re-review (reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the cooloff rows are written at now; the absolute dates feed the funnel counts (2099) and decorate_rows, compared to nothing that reads the clock; re-reviewed 2026-12-18 after ed3690d added the market-trend row test: its 2026-12-11 and 2026-12-17 timestamps are compared to lock_codes.ADDED_CHECKS' fixed day (2026-12-17), not to a clock (no date change); re-reviewed 2026-12-23 after lock labels 4b M7 moved the cooloff test's rows from signals to demo_gate_history (no date change))"
+  ],
+  [
+   74,
+   "Decaying date-comparison test shape",
+   "WARNING",
+   "tests/test_phase4b_moves.py",
+   "reviewed file edited since its review \u2014 re-review (reviewed 2026-12-23 (built the same day): the cooloff rows are written at now minus minutes; the candidate query is asked with an injected now of 2031-03-07 and its rows stand in that minute; the two fixed signal rows (2026-05-01, 2026-12-23) are all pruned whatever their age (keep_per_ticker 0); the two cycle times are compared to each other by nobody, which is the test's point)"
+  ],
+  [
+   103,
+   "Register forward dates point to INDEX",
+   "WARNING",
+   "backend/backtest/SIGNAL_REGISTER.md:76",
+   "S29: 2026-12-28: INDEX \"APEX S29: earning without choosing the day\" names no Pending Commitments entry"
+  ],
+  [
    103,
    "Register forward dates point to INDEX",
    "INFO",
    "audit/QUESTIONS.md",
-   "5 register line(s) with a forward date in 408 lines; 0 date(s) without their INDEX tag"
+   "6 register line(s) with a forward date in 413 lines; 1 date(s) without their INDEX tag"
+  ],
+  [
+   115,
+   "Rows that wait and what they wait for",
+   "INFO",
+   "backend/backtest/SIGNAL_REGISTER.md",
+   "26 row(s) wait, 26 still: S2: a lock of its own is asked for again; five were read on 2026-12-23; S7: a day on INDEX \"APEX the promotion of demo's new form to live\"; S8: a day on INDEX \"APEX the promotion of demo's new form to live\"; S9: `SHORT INTEREST` stands in backend/gate/l4_sentiment.py; S10: 0 of 30; S17: a day on INDEX \"APEX the promotion of demo's new form to live\"; S22: a day on INDEX \"APEX exit-levels card\"; S24: a day on INDEX \"APEX money parameter reviews\"; S25: a source that tests it beyond the horizon this book holds; no card was made; S28: a day on INDEX \"APEX the promotion of demo's new form to live\"; APEX CRITICAL ledger: a CRITICAL stays in the bundle until S: the workflow is switched on at GitHub; APEX heartbeat workflow: GitHub's 60-day disable and the fir: GitHub's mail of a failed scheduled run comes, or a day without a heartbeat passes and no mail does; since 202; APEX regime exit: a failed price download keeps the position: tests/test_regime_exit_noop.py fails, which a push says by itself; APEX volume signal reads the in-progress daily bar: a score : 1 of 4 answered, left: GAP-8, GAP-9, GAP-28; APEX overflow card: how the overflow slot is computed: 1 of 4 answered, left: GAP-8, GAP-9, GAP-28; APEX lock labels: make `gate_decision` codes match the lock : 23 of 30; 5 of 10; APEX go criterion: M3 (evaluation window start, the freeze) : 0 of 1 answered, left: M14; APEX time-stop plateau card: 1 of 5 answered, left: GAP-8, GAP-9, GAP-28, M5; APEX exit-levels card: TP/SL 4, 5 or 6 %, or by VIX level: 1 of 5 answered, left: GAP-8, GAP-9, GAP-28, M5; APEX profit-lock card: does the 4 %/1 % lock earn its place,: 1 of 5 answered, left: GAP-8, GAP-9, GAP-28, M5; APEX: three proposals from Niclas's overview, adopted 2026-1: 1 of 4 answered, left: GAP-8, GAP-9, GAP-28; APEX real-money go criterion: fill the thresholds: an edge is shown, G1; APEX weekly_research: rule stage independence: `^WEEKLY_SWEEP_OPTIMIZER_PAUSED = False` does not stand in backend/config.py; APEX `engine.py` keeps its own macro calendar: a card that reads engine.py's macro filter is sealed; APEX REAL tab beside LIVE \u00b7 PAPER: the go criteria are met and Niclas sets the keys; APEX configs for demo and paper when real starts: the go-live design is written"
   ],
   [
    1,
@@ -280,7 +308,7 @@
    "Exception-catch coverage in tests",
    "INFO",
    "tests/",
-   "379 test file(s) read, 0 unasserted persistence test(s)"
+   "387 test file(s) read, 0 unasserted persistence test(s)"
   ],
   [
    8,
@@ -294,21 +322,21 @@
    "Audit pipeline completeness",
    "INFO",
    "audit/",
-   "21 audit module(s) read, 0 without a reader"
+   "22 audit module(s) read, 0 without a reader"
   ],
   [
    20,
    "Import path integrity",
    "INFO",
    "backend/",
-   "201 file(s) read"
+   "204 file(s) read"
   ],
   [
    104,
    "CRITICAL undisposed at Monday's open",
    "INFO",
    "audit/state/critical_ledger.json",
-   "1 open item(s), 0 past the bundle they reached"
+   "0 open item(s), 0 past the bundle they reached"
   ],
   [
    106,
@@ -336,6 +364,13 @@
    "Money-path rule census against stated reasons",
    "INFO",
    "live_gate_history",
+   "live L0_PORTFOLIO_DRAWDOWN_GUARD was placed 2026-12-28, after the book's latest row: judged after its first session"
+  ],
+  [
+   109,
+   "Money-path rule census against stated reasons",
+   "INFO",
+   "live_gate_history",
    "go-live line, live: 25 of 37 rules and exits measured firing; 12 stand on a stated reason or a WARNING above"
   ],
   [
@@ -343,14 +378,28 @@
    "Money-path rule census against stated reasons",
    "INFO",
    "demo_gate_history",
-   "go-live line, demo: 23 of 33 rules and exits measured firing; 10 stand on a stated reason or a WARNING above"
+   "demo L0_PORTFOLIO_DRAWDOWN_GUARD was placed 2026-12-28, after the book's latest row: judged after its first session"
+  ],
+  [
+   109,
+   "Money-path rule census against stated reasons",
+   "INFO",
+   "demo_gate_history",
+   "go-live line, demo: 22 of 33 rules and exits measured firing; 11 stand on a stated reason or a WARNING above"
   ],
   [
    110,
    "Module length past the split limit",
    "INFO",
    "backend/db.py",
-   "3253 lines (limit 2000); split proposal exists (R228 a, vault raw/notes/2026-12/2026-12-23-apex-module-splits-the-argument.md); build its next step: the schema to backend/db_schema.py, then the gate's history to backend/db_gate.py, by 2026-12-30"
+   "3259 lines (limit 2000); split proposal exists (R228 a, vault raw/notes/2026-12/2026-12-23-apex-module-splits-the-argument.md); build its next step: the schema to backend/db_schema.py, then the gate's history to backend/db_gate.py, by 2026-12-30"
+  ],
+  [
+   32,
+   "Git sync divergence",
+   "WARNING",
+   ".git/",
+   "3 of 3 commit(s) behind change what the books run on, and the next session starts without them; bring it up between sessions: git merge --ff-only origin/master"
   ]
  ],
  "skipped": [
@@ -445,7 +494,6 @@
   49,
   50,
   51,
-  53,
   54,
   55,
   56,
@@ -500,12 +548,13 @@
   111,
   112,
   113,
-  114
+  114,
+  115
  ],
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok as niclas.hammarling@gmail.com via smtp.gmail.com",
-  "checked_at": "2026-12-25T09:29:36+00:00"
+  "checked_at": "2026-12-25T11:02:01+00:00"
  },
  "run": "midday"
 }
