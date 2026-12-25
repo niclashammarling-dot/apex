@@ -163,17 +163,42 @@ def act_items(ledger_path: Path | None = None) -> list[dict]:
 
 # ── findings ──────────────────────────────────────────────────────────────────
 
+UNOWNED_DAYS = 3                   # R189: a warning may stand three days; without a decision after that its line in the bundle says so
+
+
+def _decisions() -> dict[int, dict] | None:
+    """What the orders say of each standing finding: the vault's Vault/scripts/finding_lines.py --decisions, the one reader of those lines.
+    None when it cannot be asked."""
+    try:
+        r = subprocess.run([sys.executable, str(VAULT / "Vault/scripts/finding_lines.py"), "--decisions"], capture_output=True, text=True, timeout=60)
+        return {int(k): v for k, v in json.loads(r.stdout).items()} if r.returncode == 0 else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def _owner(d: dict | None) -> str:
+    """`[placed …; row 4 of …]` before a finding's text, or that nobody has decided on it."""
+    if d and d["decision"]:
+        return f"[{d['decision'][:80]}; row {d['row']} of {d['note']}] "
+    days = d["days"] if d else 1
+    return f"[NO DECISION, day {days}] " if days > UNOWNED_DAYS else "[no decision yet] "
+
+
 def findings_items() -> list[dict]:
     if not LATEST.exists():
         return [_item("findings:missing", "findings", "WARNING", _rel(LATEST),
                       "audit/state/latest.json missing — the host audit did not publish; findings unread")]
     payload = json.loads(LATEST.read_text())
-    out = []
+    lines, out = _decisions(), []
     for f in payload.get("findings", []):
         num, name, sev, where, text = (list(f) + [""] * 5)[:5]
         if sev == "INFO":
             continue
-        out.append(_item(f"finding:{num}:{sev}:{where}", "findings", sev, where, f"CHECK {num} {name}: {text}"))
+        whose = _owner((lines or {}).get(int(num))) if lines is not None and sev in ("WARNING", "CRITICAL") else ""
+        out.append(_item(f"finding:{num}:{sev}:{where}", "findings", sev, where, f"{whose}CHECK {num} {name}: {text}"))
+    if lines is None and out:
+        out.append(_item("findings:lines_unread", "findings", "WARNING", "vault Vault/scripts/finding_lines.py",
+                         "which order each finding is placed in could not be read", scope="Run it by hand: `finding_lines.py --decisions` in the vault."))
     return out
 
 

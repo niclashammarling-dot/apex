@@ -128,6 +128,7 @@ case "$mode" in
         rrc=0
         "$py" -m tests.coverage.ratchet check --changed --seen "$seen" --base "$near" > "$logdir/ci_local_ratchet.out" 2>&1 || rrc=$?
         grep -E '^(FAIL|RATCHET)' "$logdir/ci_local_ratchet.out" >&2
+        "$py" -m tests.coverage.layers "$base" >&2 || true          # which layers the change acts in; informs, never fails the run
         rw_gate "$base"
         finish "$prc" "selected $n" "$rrc"; exit $? ;;
     *)

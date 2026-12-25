@@ -6399,6 +6399,13 @@
       "tier": "ops",
       "date": "2026-12-25",
       "source": "The suite three weeks ahead runs on Saturdays (.github/workflows/tests-ahead.yml): a week and a day, so a run GitHub delivers late the same day is no miss and a Saturday without one is told in that week's bundle."
+    },
+    "audit/bundle.py::UNOWNED_DAYS": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "R189 (Niclas 2026-12-13: \"vi kan vara snäppet mer generösa och ge 3 nätter i rad max\"): a warning may stand three days before it closes the layers above it; the bundle marks a finding nobody has decided on from the day after. Vault Vault/scripts/layer_gate.py MAX_DAYS holds the same number."
     }
   }
 }

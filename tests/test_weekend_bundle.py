@@ -559,3 +559,27 @@ def test_the_newest_scheduled_run_is_read_from_githubs_answer(monkeypatch):
     assert bundle._newest_scheduled_run() == {"created_at": "x"} and "event=schedule" in asked[0]
     monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: io.StringIO('{"workflow_runs": []}'))
     assert bundle._newest_scheduled_run() is None
+
+
+def test_each_finding_says_who_owns_it_or_how_long_nobody_has(tmp_path, monkeypatch):
+    """The orders' lines are the owners (vault Vault/scripts/finding_lines.py, 2026-12-25): a warning reported every night made no work."""
+    latest = tmp_path / "latest.json"
+    latest.write_text(json.dumps({"findings": [[n, "t", lvl, "w", "text"] for n, lvl in ((74, "WARNING"), (82, "CRITICAL"), (110, "WARNING"), (63, "SUPPRESSED"), (65, "INFO"))]}))
+    monkeypatch.setattr(bundle, "LATEST", latest)
+    said = {74: {"decision": "placed with row 12", "row": 4, "note": "x-order", "days": 9}, 82: {"decision": None, "row": 1, "note": "x-order", "days": 5}}
+    monkeypatch.setattr(bundle, "_decisions", lambda: said)
+    texts = [i["text"] for i in bundle.findings_items()]
+    assert texts == ["[placed with row 12; row 4 of x-order] CHECK 74 t: text", "[NO DECISION, day 5] CHECK 82 t: text", "[no decision yet] CHECK 110 t: text", "CHECK 63 t: text"]
+    monkeypatch.setattr(bundle, "_decisions", lambda: None)                                   # the vault is not there: said once, and the findings stand
+    assert [i["key"] for i in bundle.findings_items()][-1] == "findings:lines_unread" and len(bundle.findings_items()) == 5
+
+
+def test_the_orders_lines_are_asked_of_the_vaults_own_reader(tmp_path, monkeypatch):
+    script = tmp_path / "Vault/scripts/finding_lines.py"
+    script.parent.mkdir(parents=True)
+    monkeypatch.setattr(bundle, "VAULT", tmp_path)
+    assert bundle._decisions() is None                                                        # no script
+    script.write_text("import sys\nprint('{\"74\": {\"decision\": \"x\"}}' if sys.argv[1:] == ['--decisions'] else '')\n")
+    assert bundle._decisions() == {74: {"decision": "x"}}
+    script.write_text("raise SystemExit(1)\n")
+    assert bundle._decisions() is None

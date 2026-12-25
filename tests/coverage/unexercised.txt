@@ -1,7 +1,6 @@
 # Known-unexercised functions (tests/coverage/ratchet.py). Only shrinks: test one, drop its line.
 audit/alert_criticals.py::parse_criticals	money
 audit/alert_criticals.py::send_alert	money
-audit/bundle.py::findings_items	money
 audit/checks_code.py::_check76_trade_key	money
 audit/checks_gate.py::check49	money
 audit/fill_reconcile.py::write	money
