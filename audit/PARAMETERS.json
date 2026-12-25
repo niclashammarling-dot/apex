@@ -5408,7 +5408,7 @@
       "value": 0.1,
       "kind": "measured",
       "tier": "money",
-      "source": "A direction and no evidence: the ticker-days between 0.1 and 0.2, which live lets through and demo stops, lost in both books' own scores (24 trades, −21 % in all, and 26, −14 %). vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result.",
+      "source": "A direction and no evidence: the ticker-days between 0.1 and 0.2, which live lets through and demo stops, lost in both books' own scores (24 trades, −21 % in all, and 26, −14 %). vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result. Asked of every stored answer 2026-12-25 (vault raw/notes/2026-12/2026-12-25-apex-s9-does-the-sentiment-score-choose-names-preregistration.md § Result): the names to 0.1 behind the others by 1.4 points a trade without MRNA (96 of 100) and ahead by 1.8 with it (24); those between 0.1 and 0.3 are not behind. Asked again 2027-03-29.",
       "engine": "the gate's stored rows",
       "commit": "9b2c92b",
       "date": "2026-12-22",
@@ -5645,7 +5645,7 @@
       "value": 0.3,
       "kind": "chosen",
       "tier": "money",
-      "source": "R218 (Niclas 2026-12-22): the names between 0.2 and 0.3 lost in both books' own scores. Odds: none: 10 trades apart, -2 % (-25 to +20). Risk: fewer buys. Out by: the same read on forty more such names. Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result.",
+      "source": "R218 (Niclas 2026-12-22): the names between 0.2 and 0.3 lost in both books' own scores. Odds: none: 10 trades apart, -2 % (-25 to +20). Risk: fewer buys. Out by: the same read on forty more such names. Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result. Asked of every stored answer 2026-12-25 (vault raw/notes/2026-12/2026-12-25-apex-s9-does-the-sentiment-score-choose-names-preregistration.md § Result): the names between 0.1 and 0.3 (70 names and days) are not behind those over it, and no line is shown to choose. Asked again 2027-03-29.",
       "review": "INDEX \"APEX money parameter reviews (R132)\""
     },
     "data/demo_config.json:l6_review_claude_min": {
@@ -6412,6 +6412,30 @@
       "kind": "chosen",
       "tier": "ops",
       "source": "Questions in a row without one title from a source that answers, before CHECK 17 flags it: about a session's. No name of forty was without a title from Yahoo on 2026-12-25.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/sentiment_answers_2026_12.py::LINES": {
+      "value": {
+        "demo": 0.3,
+        "live": 0.1
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "l4_sentiment_grok_min in each book on 2026-12-25. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/sentiment_answers_2026_12.py::DRAWS": {
+      "value": 10000,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Draws of whole weeks, as the registration says. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-25"
+    },
+    "backend/backtest/sentiment_answers_2026_12.py::SEED": {
+      "value": 20261225,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The day the script was written. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-25"
     }
   }

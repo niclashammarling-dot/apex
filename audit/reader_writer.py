@@ -113,6 +113,8 @@ _CONSTRAINT = {"primary", "unique", "foreign", "check", "constraint"}
 LEGACY: dict[str, str] = {
     "medium": "a conviction Grok answers with (the prompt in backend/gate/l4_sentiment.py), written by no code; the key that went "
               "was a colour table in scripts/batch_sentiment_test.py, removed 2026-12-25",
+    "success": "GitHub's word for a run that went well, read off its answer; the key that went was a count in the morning's fetch of news, removed 2026-12-25",
+    "slowest": "a function of tests/coverage/parts.py; the key that went was a column of scripts/grok_forms_2026_12.py, removed 2026-12-25",
 }
 
 

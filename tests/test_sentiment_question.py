@@ -125,9 +125,9 @@ def test_a_stored_question_is_asked_with_a_search_that_ends_before_its_day():
 def test_answers_are_held_against_the_first_file():
     def r(t, score, sure="high", n=0):
         return {"ticker": t, "day": "d", "n": n, "score": score, "conviction": sure, "usd": 0.005}
-    got = again.table({"gate": [r("A", 0.35), r("B", 0.05), r("A", 0.25, n=1)], "searched": [r("A", 0.2), r("B", 0.4, "low"), {"ticker": "C", "day": "d", "score": None}]})
+    got = again.table({"gate": [r("A", 0.35), r("B", 0.05), r("A", 0.25, n=1)], "with_x": [r("A", 0.2), r("B", 0.4, "low"), {"ticker": "C", "day": "d", "score": None}]})
     assert got["gate"]["against gate"] == {"pairs": 1, "moves": 0.1, "mean": -0.1, "live: to a pass": 0, "demo: to a pass": 0, "live: to a stop": 0, "demo: to a stop": 1}
-    s = got["searched"]
+    s = got["with_x"]
     assert (s["answers"], s["failed"], s["low"], s["pass_live"], s["pass_demo"], s["usd"]) == (2, 1, 1, 1, 0, 0.01)
     assert s["against gate"] == {"pairs": 2, "moves": 0.25, "mean": 0.1, "live: to a pass": 0, "demo: to a pass": 0, "live: to a stop": 0, "demo: to a stop": 1}
 

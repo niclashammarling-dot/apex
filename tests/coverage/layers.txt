@@ -13,13 +13,13 @@
 Q-PAR backend/backtest/*
 
 Q-DAT backend/data/*
-Q-DAT backend/sentiment/*                    # what is fetched beforehand for the sentiment
 Q-DAT backend/ticker_config.py
 Q-DAT backend/macro_calendar.py
 Q-DAT backend/market_calendar.py
 Q-DAT backend/regime/ipo_sentiment.py        # EDGAR's filings
 Q-DAT backend/gate/pcr_baseline.py
 Q-DAT backend/gate/freshness.py              # how old a score may be
+Q-DAT backend/gate/sentiment_answers.py      # what the question to Grok was given
 
 Q-SIG backend/signals/*
 Q-SIG backend/regime/*
@@ -66,6 +66,7 @@ Q-OPS backend/gate/*
 # backend/db.py by function: whose rows it writes or reads.
 Q-DAT backend/db.py::*price_poll*
 Q-DAT backend/db.py::*pcr*
+Q-DAT backend/db.py::*sentiment_answer*
 Q-DAT backend/db.py::*session_flag*
 Q-DAT backend/db.py::flag_session
 Q-SIG backend/db.py::insert_signals
