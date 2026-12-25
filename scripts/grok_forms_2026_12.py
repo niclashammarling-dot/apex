@@ -1,11 +1,12 @@
 """One question to Grok in three forms, on the same names the same hour: as the gate asks it, without the search it cannot make, and with one.
 
-    venv/bin/python -u scripts/grok_forms_2026_12.py OUT.jsonl DIS AXON ... [--times 2]      # asks; each answer is written as it comes
-    venv/bin/python scripts/grok_forms_2026_12.py OUT.jsonl --read                           # the table
+    venv/bin/python -u scripts/grok_forms_2026_12.py OUT.jsonl DIS AXON ... [--times 2] [--forms today,honest,searched]    # each answer is written as it comes
+    venv/bin/python scripts/grok_forms_2026_12.py OUT.jsonl --read                           # the table, and OUT.json with it and every answer
 
   today     the prompt of backend/gate/l4_sentiment.py as it stands: it tells Grok to search X and the web, and the call turns no search on
-  honest    the same without that sentence, with the day's date
-  searched  the honest one with xAI's web_search and x_search on (the Responses API)
+  half      without that sentence and with the day's date; its definition of certainty still weighed X in (the first wording, asked once)
+  honest    without a word of X or a search, with the day's date
+  searched  the first wording with xAI's web_search and x_search on (the Responses API)
 
 Asked 2026-12-25 for the ruling on what the lock is to be (vault raw/notes/2026-12/2026-12-25-apex-the-data-layer-gone-through.md). Writes
 nothing but OUT and reads the news text from data/apex.db read-only, whatever its age: the forms are compared with each other, not with the day."""
@@ -21,18 +22,26 @@ from datetime import date
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-FORMS = ("today", "honest", "searched")
+WHY = "raw/notes/2026-12/2026-12-25-apex-the-data-layer-gone-through.md"
+FORMS = ("today", "half", "honest", "searched")
 LIMITS = {"live": 0.1, "demo": 0.3}
-ASK = re.compile(r"Also search X/Twitter.*?not captured above\.\n\n", re.S)
+ASK = (r"(?s)Also search X/Twitter.*?not captured above\.\n\n", "")
+SEARCH = (r"pre-fetched RSS content \(above\), and your live X/Twitter search", "and pre-fetched RSS content (above)")
+SURE = (r"analyst data, RSS \(pre-fetched above\), and X/Twitter are pointing", "analyst data, short interest, headlines and RSS (pre-fetched above) are pointing")
+AGAINST = (r"or X/Twitter contradicts analyst consensus", "or the news contradicts analyst consensus")
+
+
+def without(prompt: str, day: date, places: tuple) -> str:
+    """The prompt with each of the places that speak of X or a search changed, and with its date."""
+    for old, new in places:
+        prompt, n = re.subn(old, new, prompt)
+        if n != 1:
+            raise ValueError(f"the prompt is not the one this was written for: {old!r} stands {n} times")
+    return f"Today is {day.isoformat()}.\n{prompt}"
 
 
 def honest(prompt: str, day: date) -> str:
-    """The prompt without the two places that speak of a live search, and with its date."""
-    out, n = ASK.subn("", prompt)
-    out, m = re.subn(r"pre-fetched RSS content \(above\), and your live X/Twitter search", "and pre-fetched RSS content (above)", out)
-    if (n, m) != (1, 1):
-        raise ValueError(f"the prompt is not the one this was written for ({n}, {m})")
-    return f"Today is {day.isoformat()}.\n{out}"
+    return without(prompt, day, (ASK, SEARCH, SURE, AGAINST))
 
 
 def searched(prompt: str) -> str:
@@ -85,16 +94,19 @@ def read(rows: list[dict]) -> dict:
 
 
 def main(argv: list[str]) -> int:
+    sys.path.insert(0, str(REPO))
     out = Path(argv[0])
     if "--read" in argv:
         rows = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
+        from backend.backtest import archive
+        archive.write(out.with_suffix(".json"), {"table": read(rows), "answers": rows}, why=WHY)
         print(json.dumps(read(rows), indent=1))
         return 0
     times = int(argv[argv.index("--times") + 1]) if "--times" in argv else 1
+    forms = argv[argv.index("--forms") + 1].split(",") if "--forms" in argv else ["today", "honest", "searched"]
     names = [a for a in argv[1:] if a.isupper()]
     import httpx
     from dotenv import dotenv_values
-    sys.path.insert(0, str(REPO))
     from backend.data.fetcher_sentiment import fetch_market_signals
     from backend.gate import l4_sentiment as l4
     key = dotenv_values("/home/promenix/apex/.env")["XAI_API_KEY"]
@@ -104,9 +116,9 @@ def main(argv: list[str]) -> int:
             row = con.execute("SELECT rss_raw, feed_count, fetched_at FROM sentiment_cache WHERE ticker = ?", (t,)).fetchone()
             text = f"=== RSS Feeds ({row[1]} sources) ===\n{row[0]}" if row and row[0] else ""
             p = l4._build_prompt(t, fetch_market_signals(t), l4._fetch_rss(t), text)
-            h = honest(p, date.today())
-            for form, prompt, k in (("today", p, times), ("honest", h, times), ("searched", searched(h), 1)):
-                for n in range(k):
+            half = without(p, date.today(), (ASK, SEARCH))
+            for form, prompt in {"today": p, "half": half, "honest": honest(p, date.today()), "searched": searched(half)}.items():
+                for n in range(0 if form not in forms else 1 if form == "searched" else times):
                     try:
                         got = ask(client, key, form, prompt)
                     except Exception as e:  # noqa: BLE001 — a failed question is a row of its own
