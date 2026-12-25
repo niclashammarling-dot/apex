@@ -849,25 +849,23 @@ def _check_missed_pcr_collect() -> None:
     same evening reads the same data the slot would have — and a run the next
     morning would not. Same-day only, never a past date: a snapshot stamped
     with a date it was not taken on is the provenance defect CHECK 77 exists for.
+    Both sources have to be there (2026-12-25): it asked yfinance's table alone,
+    and Alpaca's is the one that decides from 2026-12-28 (R237 a). A second run
+    adds only what is missing.
     """
-    from backend.db import get_db
+    from backend.db import pcr_rows_by_day
     now = datetime.now(NY)
     today = now.date()
     if now.time() < time(16, 30) or not _nyse_sessions_for_date(today.isoformat()):
         return
     try:
-        conn = get_db()
-        try:
-            n = conn.execute("SELECT COUNT(*) FROM lock4_pcr_history WHERE date = ?",
-                             (today.isoformat(),)).fetchone()[0]
-        finally:
-            conn.close()
+        missing = [src for src, days in pcr_rows_by_day(today.isoformat()).items() if not days.get(today.isoformat())]
     except Exception as e:
         logger.warning(f"PCR catch-up: DB check failed — {e}")
         return
-    if n:
+    if not missing:
         return
-    logger.warning(f"collect_pcr missed for {today} (started {now:%H:%M} ET, no rows) — running now")
+    logger.warning(f"collect_pcr missed for {today} (started {now:%H:%M} ET, no rows from {' or '.join(missing)}) — running now")
     collect_pcr_snapshot(today=today)
 
 

@@ -68,6 +68,16 @@ def alert_trade_executed(ticker: str, sector: str, notional: float,
     _dispatch(title, body)
 
 
+def alert_sentiment_model(asked: str, known: str, answered: str) -> None:
+    """L4's answers come from another model than the one its limits were read on (2026-12-25). Once per name (DB latch)."""
+    _dispatch(f"[APEX] Another model answers for Grok — {answered}",
+              f"L4 SENTIMENT asks for {asked}, which {known} has answered. A reply was signed {answered}.\n"
+              "xAI serves a retired name with another model and says so only in the reply. The gate goes on; its limit "
+              f"(l4_sentiment_grok_min) was read on {known}'s answers.\n"
+              "What to do: read a week of its scores beside the week before, then write the new name in "
+              "backend/gate/l4_sentiment.py GROK_SERVED.")
+
+
 def alert_daily_loss_cap(loss: float, cap: float) -> None:
     mode  = _mode_label()
     title = f"[APEX {mode}] Daily Loss Cap Hit"
@@ -459,6 +469,7 @@ ALERT_CLASSES = {
     "backend/alerts.py:alert_cycle_watch_unreadable":  "ledger",   # gate freshness unknown (6b, 2026-12-07)
     "backend/alerts.py:alert_gate_cycle_raised":       "event",    # first raise per book and day; CHECK 105 is the ledger item
     "backend/alerts.py:alert_gate_blocked":            "ledger",
+    "backend/alerts.py:alert_sentiment_model":         "event",    # once per new name; the lock goes on
     "backend/alerts.py:alert_halt_lifted":             "event",    # the rule did what it was asked to (Niclas 2026-12-24)
     "backend/alerts.py:alert_gate_unknown":            "ledger",   # FILTERED_UNKNOWN: no rule covers the outcome
     "backend/live_trades_tracker.py:_protection_first_cycle": "ledger",   # a live position without its stop

@@ -887,8 +887,11 @@ def get_market_window(days: int = 10):
             reasons = {}       # table not created yet (backend not started since 10-04)
         regime = {r[0] for r in conn.execute(
             "SELECT DISTINCT date FROM sector_posterior_history WHERE date >= ?", (since,)).fetchall()}
-        pcr = {r[0]: r[1] for r in conn.execute(
-            "SELECT date, COUNT(*) FROM lock4_pcr_history WHERE date >= ? GROUP BY date", (since,)).fetchall()}
+        from backend.db import pcr_rows_by_day
+        from backend.gate.l5_positioning import PCR_OI_SOURCE
+        by_source = pcr_rows_by_day(since)            # the source's that decides, and yfinance's for the days before Alpaca's first
+        first = min(by_source[PCR_OI_SOURCE], default="9999")
+        pcr = {**{d: n for d, n in by_source["yfinance"].items() if d < first}, **by_source[PCR_OI_SOURCE]}
         # Startup catch-ups that raised (2026-09-29): the latch key is the durable record
         # (startup_catchup:<name>:<NY date>, set once per catch-up per day, never cleared).
         # Session flags (2026-10-03): written by the out-of-process cycle watch.

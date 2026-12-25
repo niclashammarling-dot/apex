@@ -12,8 +12,7 @@ Design rules:
   - Only tickers in the current universe (get_sectors()) are collected — stays clean
     if the universe changes.
   - Idempotent: duplicate (ticker, date) rows are silently skipped.
-  - Dislocation auto-flag: VIX >= VIX_DISLOCATION_THRESHOLD marks the day; can also
-    be set manually via db.set_pcr_dislocation(date, True).
+  - Dislocation auto-flag: VIX >= VIX_DISLOCATION_THRESHOLD marks the day.
   - Uses the same 2-expiry logic as _check_put_call_ratio in l5_positioning.py so the
     baseline is directly comparable to live gate readings.
 
@@ -182,8 +181,10 @@ def collect_pcr_snapshot(today: date | None = None) -> dict:
                        f"the source that decides lacks them for good (open interest is a snapshot)")
 
     # Written only when the run actually produced rows: a completed run that
-    # collected nothing is a gap, and must stay visible to CHECK 78.
-    if collected > 0:
+    # collected nothing is a gap, and must stay visible to CHECK 78. Either
+    # source's rows count (2026-12-25): with yfinance silent and Alpaca whole
+    # the run was read as unfinished, and CHECK 78 judged neither table.
+    if collected or alpaca_collected:
         try:
             PCR_DONE_PATH.write_text(json.dumps({
                 "date":         date_str,

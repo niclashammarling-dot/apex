@@ -94,3 +94,27 @@ def test_the_question_holds_what_was_fetched_and_nothing_for_what_was_not(grok):
                  "- A\n- B\n- C", "PRE-FETCHED RSS CONTENT:\nfeed"):
         assert part in full, part
     assert not any(h in bare for h in ("ANALYST SIGNALS", "SHORT INTEREST", "RECENT NEWS", "PRE-FETCHED RSS CONTENT:\n")) and "conviction" in bare
+
+
+def test_another_models_answer_is_mailed_once_and_the_gate_goes_on(monkeypatch, grok):
+    """xAI has served the name grok-3 with grok-4.3 since 2026-05-15 and said so in the reply alone; it was read on 2026-12-25."""
+    from backend import alerts
+    sent = []
+    monkeypatch.setattr(alerts, "_dispatch", lambda title, body: sent.append((title, body)) or True)
+    signed = {"model": l4.GROK_SERVED}
+
+    def post(url, headers, json, timeout):
+        return httpx.Response(200, request=httpx.Request("POST", url), json={**signed, "choices": [{"message": {"content": '{"score": 0.5, "conviction": "high"}'}}]})
+    monkeypatch.setattr(l4.httpx, "post", post)
+
+    def ask():
+        l4._cache.clear()
+        return l4.evaluate("NVDA", 0.1).passed
+    assert ask() and not sent
+    signed["model"] = "grok-9"
+    assert ask() and ask() and len(sent) == 1 and "grok-9" in sent[0][0] and l4.GROK_SERVED in sent[0][1]
+    signed.clear()                                                                             # an unsigned reply says nothing of a change
+    assert ask() and len(sent) == 1
+    signed["model"] = "grok-10"
+    monkeypatch.setattr(alerts, "_dispatch", lambda *a: 1 / 0)
+    assert ask()                                                                               # a mail that fails stops no answer

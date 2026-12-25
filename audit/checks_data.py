@@ -284,53 +284,50 @@ def check33():
 
 def check35():
     """
-    lock4_pcr_history must have observations from the most recent trading day.
+    Both tables of the evening's put/call collection must hold the most recent trading day.
 
     Freshness only — "did yesterday land". This clears the moment any one day
     is collected and says nothing about cumulative gaps: 2026-09-16 the series
     was 47% present under a green row here. CHECK 78 is the gap count against
-    the exchange calendar; this check is kept as the next-morning alert. The
-    P25 calibration this docstring cites as its reason was built 2026-09-17
-    (backend/gate/pcr_baseline.py reads this table once per process per day)
-    after 17 weeks without a caller — see CHECK 79, CHECK 80 and the
-    design-rate decision in the vault.
+    the exchange calendar; this check is kept as the next-morning alert.
+    Until 2026-12-25 it read yfinance's table alone; Alpaca's is the one L5
+    decides by from 2026-12-28 (R237 a).
 
     Uses the 26h staleness window. Only fires on weekdays.
     """
+    name  = "PCR collection freshness"
     today = date.today()
-    if not _c17_35_session_day(today, 35, "PCR collection freshness"):
+    if not _c17_35_session_day(today, 35, name):
         return
 
     db = REPO / "data/apex.db"
-    if not require_data_file(35, "PCR collection freshness", db):
+    if not require_data_file(35, name, db):
         return
-
-    try:
-        conn = _ro(db)
+    for table, whose in _C78_TABLES:
         try:
-            row = conn.execute("SELECT MAX(date) FROM lock4_pcr_history").fetchone()
-        finally:
-            conn.close()
-    except sqlite3.Error as e:
-        flag(35, "PCR collection freshness", "WARNING", "data/apex.db:lock4_pcr_history",
-             "lock4_pcr_history table missing — PCR collection has never run; "
-             "check that scheduler collect_pcr job is wired and backend has been restarted" if _missing_table(e)
-             else f"did not evaluate: {type(e).__name__}: {e}")
-        return
+            conn = _ro(db)
+            try:
+                row = conn.execute(f"SELECT MAX(date) FROM {table}").fetchone()
+            finally:
+                conn.close()
+        except sqlite3.Error as e:
+            flag(35, name, "WARNING", f"data/apex.db:{table}",
+                 f"{table} table missing — PCR collection has never run; "
+                 "check that scheduler collect_pcr job is wired and backend has been restarted" if _missing_table(e)
+                 else f"did not evaluate: {type(e).__name__}: {e}")
+            continue
 
-    if not row or not row[0]:
-        flag(35, "PCR collection freshness", "WARNING", "data/apex.db:lock4_pcr_history",
-             "lock4_pcr_history is empty — collect_pcr cron job has never completed successfully")
-        return
+        if not row or not row[0]:
+            flag(35, name, "WARNING", f"data/apex.db:{table}",
+                 f"{table} is empty — collect_pcr cron job has never completed successfully")
+            continue
 
-    last_date        = date.fromisoformat(row[0])
-    last_trading_day = _most_recent_trading_day(today - timedelta(days=1))
-    if last_date < last_trading_day:
-        age_days = (today - last_date).days
-        flag(35, "PCR collection freshness", "WARNING", "data/apex.db:lock4_pcr_history",
-             f"last PCR observation is from {row[0]} ({age_days}d ago, last trading day was "
-             f"{last_trading_day}) — collect_pcr cron job may have failed; per-ticker "
-             "percentile calibration will be delayed if collection gap grows beyond 1 week")
+        last_date        = date.fromisoformat(row[0])
+        last_trading_day = _most_recent_trading_day(today - timedelta(days=1))
+        if last_date < last_trading_day:
+            flag(35, name, "WARNING", f"data/apex.db:{table}",
+                 f"last {whose} observation is from {row[0]} ({(today - last_date).days}d ago, last trading day was "
+                 f"{last_trading_day}) — collect_pcr cron job may have failed; open interest is a snapshot and is not had again")
 
 
 # ── CHECK 39 — Live peak_price integrity ─────────────────────────────────────

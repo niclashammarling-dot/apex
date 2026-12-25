@@ -64,13 +64,21 @@ def test_check17_reads_a_fresh_cache(run):
 
 def test_check35_a_missing_table_reads_never_ran(run):
     out = run(35)
-    assert len(out) == 1 and out[0][1].startswith("lock4_pcr_history table missing")
+    assert [o[1].split(" table missing")[0] for o in out] == ["lock4_pcr_history", "pcr_history_alpaca"]
+
+
+def test_check35_reads_the_table_that_decides_too(run):
+    """Alpaca's is the one L5 decides by from 2026-12-28; until 2026-12-25 only yfinance's was read here."""
+    today = date.today().isoformat()
+    out = run(35, [("CREATE TABLE lock4_pcr_history (date TEXT)",), ("INSERT INTO lock4_pcr_history VALUES (?)", (today,)),
+                   ("CREATE TABLE pcr_history_alpaca (date TEXT)",), ("INSERT INTO pcr_history_alpaca VALUES ('2026-11-23')",)])
+    assert len(out) == 1 and out[0][0] == "WARNING" and out[0][1].startswith("last Alpaca observation is from 2026-11-23")
 
 
 def test_check35_a_missing_column_does_not_read_as_a_missing_table(run):
     """The parent read every OperationalError, this one included, as "never run"."""
-    out = run(35, [("CREATE TABLE lock4_pcr_history (pcr REAL)",)])
-    assert len(out) == 1 and out[0][1].startswith("did not evaluate: OperationalError: no such column: date")
+    out = run(35, [("CREATE TABLE lock4_pcr_history (pcr REAL)",), ("CREATE TABLE pcr_history_alpaca (pcr REAL)",)])
+    assert len(out) == 2 and all(o[1].startswith("did not evaluate: OperationalError: no such column: date") for o in out)
 
 
 def test_check44_a_missing_table_is_critical_never_ran(run):

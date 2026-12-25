@@ -38,10 +38,24 @@ def test_pcr_catchup_silent_before_slot_and_when_rows_exist(monkeypatch):
     sch._check_missed_pcr_collect()
     conn = sqlite3.connect(db.DB_PATH)
     conn.execute("INSERT INTO lock4_pcr_history (ticker, date, pcr) VALUES ('X', '2026-09-21', 0.5)")
+    conn.execute("INSERT INTO pcr_history_alpaca (ticker, date, pcr) VALUES ('X', '2026-09-21', 0.5)")
     conn.commit(); conn.close()
     _at(monkeypatch, "2026-09-21", "17:05")
     sch._check_missed_pcr_collect()
     assert calls == []
+
+
+def test_pcr_catchup_runs_when_the_source_that_decides_is_missing(monkeypatch):
+    """yfinance's rows were there and Alpaca's were not: read as whole until 2026-12-25."""
+    import backend.db as db
+    conn = sqlite3.connect(db.DB_PATH)
+    conn.execute("INSERT INTO lock4_pcr_history (ticker, date, pcr) VALUES ('X', '2026-12-29', 0.5)")
+    conn.commit(); conn.close()
+    calls = []
+    monkeypatch.setattr(sch, "collect_pcr_snapshot", lambda today=None: calls.append(str(today)))
+    _at(monkeypatch, "2026-12-29", "17:05")
+    sch._check_missed_pcr_collect()
+    assert calls == ["2026-12-29"]
 
 
 def test_audit_catchup_keyed_on_generated_at_date(monkeypatch, tmp_path):

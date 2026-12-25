@@ -5,11 +5,10 @@ Runs once at market open via scheduler. Queries the watchlist table for all
 active tickers, fetches RSS content via Jina Reader for each, and writes to
 the sentiment_cache table in apex.db.
 
-L4 SENTIMENT reads from this cache during the trading day. The cached RSS content
-supplements Grok's native X/Twitter search — Grok receives both.
-
-If cache is missing for a ticker (new watchlist addition mid-day), L4 SENTIMENT
-falls back gracefully to Grok's live X/web search only.
+L4 SENTIMENT reads from this cache during the trading day: with yfinance's analysts, short
+interest and headlines it is all Grok has to go by, since the call turns no search on
+(backend/gate/l4_sentiment.py). A ticker that was not on the watchlist that morning has no text
+of the day, and is asked about without it.
 
 Pipeline:
   1. Query watchlist table for active tickers
@@ -19,13 +18,13 @@ Pipeline:
 
 Note: Reddit was removed — Reddit API access requires commercial approval
 (reddit.com/prefs/apps now redirects to Responsible Builder Policy), and
-Jina is blocked by Reddit's network security. Grok's live X/Twitter search
-covers the real-time social signal gap.
+Jina is blocked by Reddit's network security.
 """
 from __future__ import annotations
 
 import time
 from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 
 import requests
 from loguru import logger
@@ -237,15 +236,17 @@ def run() -> dict:
 
 def get_combined_content(ticker: str) -> str:
     """
-    Return cached RSS content for a ticker as a single string,
-    ready to include in the Grok prompt as pre-fetched context.
-    Returns empty string if no cache exists — L4 SENTIMENT falls back to Grok's live search only.
+    The ticker's RSS text of today, New York's day, as one string for the Grok prompt; empty when none was fetched today.
+
+    Until 2026-12-25 whatever stood in the table was handed over, and the table keeps a name's text for as long as the name is off
+    the watchlist: 88 of its 108 names held text older than the last session, sixteen of them from May. On 2026-12-16 Grok passed DIS
+    at 0.65, high, on "bullish RSS articles on catalysts" that had been fetched on 2026-10-12.
     """
     try:
         conn = get_db()
         try:
             row = conn.execute("""
-                SELECT rss_raw, feed_count
+                SELECT rss_raw, feed_count, fetched_at
                 FROM sentiment_cache
                 WHERE ticker = ?
             """, (ticker,)).fetchone()
@@ -256,7 +257,11 @@ def get_combined_content(ticker: str) -> str:
         return ""
 
     if not row or not row["rss_raw"]:
-        logger.debug(f"SentimentPrefetch: no cache for {ticker} — falling back to live-only")
+        logger.debug(f"SentimentPrefetch: no cache for {ticker}")
+        return ""
+    ny = ZoneInfo("America/New_York")
+    if datetime.fromisoformat(row["fetched_at"]).astimezone(ny).date() != datetime.now(ny).date():
+        logger.debug(f"SentimentPrefetch: {ticker}'s text is of {row['fetched_at'][:10]}, not today's — left out")
         return ""
 
     return f"=== RSS Feeds ({row['feed_count']} sources) ===\n{row['rss_raw']}"

@@ -1909,16 +1909,12 @@ def get_pcr_history(
         conn.close()
 
 
-def set_pcr_dislocation(date: str, is_dislocation: bool) -> int:
-    """Manually flag or unflag all observations on a given date as dislocation days."""
+def pcr_rows_by_day(since: str) -> dict[str, dict[str, int]]:
+    """{source: {date: rows}} of the evening's put/call collection since a day, for whoever asks whether it landed (2026-12-25)."""
     conn = get_db()
     try:
-        cur = conn.execute(
-            "UPDATE lock4_pcr_history SET is_dislocation = ? WHERE date = ?",
-            (1 if is_dislocation else 0, date),
-        )
-        conn.commit()
-        return cur.rowcount
+        return {src: dict(conn.execute(f"SELECT date, COUNT(*) FROM {table} WHERE date >= ? GROUP BY date", (since,)).fetchall())
+                for src, table in PCR_HISTORY_TABLES.items()}
     finally:
         conn.close()
 

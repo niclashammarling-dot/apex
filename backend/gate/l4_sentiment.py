@@ -35,6 +35,9 @@ from backend.sentiment.sentiment_prefetch import (
 LOCK_ID    = 4
 GROK_URL   = "https://api.x.ai/v1/chat/completions"
 GROK_MODEL = "grok-3"
+# Who answers to that name: xAI retired grok-3 on 2026-05-15 and serves the name with grok-4.3 without a word in the call; every answer the
+# gate has stored since then is grok-4.3's (seen 2026-12-25, in the reply's own `model`). Another name in a reply is mailed, once.
+GROK_SERVED = "grok-4.3"
 
 MAX_ATTEMPTS = 3
 RETRY_WAITS  = [5, 15]   # waits between attempts; length must be MAX_ATTEMPTS - 1
@@ -184,6 +187,19 @@ def _build_prompt(ticker: str, signals: dict, rss_headlines: list[str], prefetch
     return "\n\n".join(blocks)
 
 
+def _heard_from(model: str | None) -> None:
+    """A reply signed by another model than GROK_SERVED is mailed once: the lock's limits were read on that one's answers."""
+    if not model or model == GROK_SERVED:
+        return
+    try:
+        from backend.alerts import alert_sentiment_model
+        from backend.db import set_alert_latch
+        if set_alert_latch(f"l4_model:{model}"):
+            alert_sentiment_model(asked=GROK_MODEL, known=GROK_SERVED, answered=model)
+    except Exception as e:
+        logger.warning(f"L4 SENTIMENT: {model} answered, not {GROK_SERVED}, and the mail of it failed: {type(e).__name__}: {e}")
+
+
 def _call_grok(ticker: str, signals: dict, rss_headlines: list[str], prefetch: str = "") -> dict | None:
     if not XAI_API_KEY:
         logger.warning("L4 SENTIMENT: XAI_API_KEY not set — failing closed")
@@ -208,10 +224,11 @@ def _call_grok(ticker: str, signals: dict, rss_headlines: list[str], prefetch: s
         try:
             resp    = httpx.post(GROK_URL, headers=headers, json=payload, timeout=20)
             resp.raise_for_status()
-            content = resp.json()["choices"][0]["message"]["content"]
-            result  = json.loads(content)
+            reply   = resp.json()
+            result  = json.loads(reply["choices"][0]["message"]["content"])
             result["score"], result["conviction"] = float(result["score"]), str(result["conviction"])
             _record_success()
+            _heard_from(reply.get("model"))
             return result
 
         except httpx.HTTPStatusError as e:
@@ -238,8 +255,10 @@ def evaluate(ticker: str, sentiment_min: float) -> LockResult:
     Evaluate sentiment for a ticker.
 
     Collects quantitative signals (analyst, short interest, news) from yfinance,
-    pre-fetched Reddit/RSS content, then asks Grok to synthesize alongside a live
-    X/Twitter search for breaking catalysts.
+    the day's pre-fetched RSS text, then asks Grok for one judgement of it all. Nothing else is
+    known to Grok: the prompt asks it to search X and the web, and the call turns no search on
+    (xAI: "No access to realtime events without search tools enabled"; `num_sources_used` 0,
+    2026-12-25). Whether it is to have one is Niclas's to say.
 
     Pass condition: score > sentiment_min AND conviction != "low".
 
