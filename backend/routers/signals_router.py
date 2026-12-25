@@ -1069,9 +1069,11 @@ def get_names(book: str = "demo"):
 
 @router.get("/ops/sentiment")
 def get_sentiment_answers(days: int = 90):
-    """What L4 asked Grok, what each source gave, and the newest answers with their whole question (backend/gate/sentiment_answers.py)."""
-    from backend.gate.sentiment_answers import overview
-    return overview(max(1, min(days, 365)))
+    """What L4 asked Grok, what each source gave, and the newest answers with their whole question (backend/gate/sentiment_answers.py); and
+    `beside`, what is written of the same names judged piece by piece (backend/gate/news_judged.py)."""
+    from backend.gate import news_judged, sentiment_answers
+    days = max(1, min(days, 365))
+    return {**sentiment_answers.overview(days), "beside": news_judged.overview(days)}
 
 
 @router.get("/ops/critical-ledger")

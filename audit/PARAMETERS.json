@@ -6654,6 +6654,20 @@
       "tier": "ops",
       "date": "2026-12-25",
       "source": "CHECK 117 (audit/CHECKS.md row 117; Niclas 2026-12-25). A minute: the exits are asked every five, a gate cycle every twenty, and the first after the open is meant to be."
+    },
+    "backend/gate/news_judged.py::MOST": {
+      "value": 30,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md § What is judged from Monday: all of Alpaca's pieces (at most 15) and the newest of the two feeds. Asked for real on NKE, HII, CHD and AAPL the same evening: 18 to 25 pieces after the doubles, 0.2 to 0.3 cents. It stops nothing: no lock reads it."
+    },
+    "backend/gate/news_judged.py::PATIENCE": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Seconds the question beside the lock is waited for in its own thread; the gate does not wait (10 to 13 seconds measured 2026-12-25)."
     }
   }
 }

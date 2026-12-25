@@ -18,15 +18,17 @@ def _row(k=0, **o):
             "score": 0.5, "conviction": "high", "summary": "s", "key_themes": '["a"]', "model": "grok-4.3", **o}
 
 
-def _fill(rows, gate=()):
+def _fill(rows, gate=(), beside=None):
     conn = db.get_db()
-    for t in ("sentiment_answers", "live_gate_history", "demo_gate_history"):
+    for t in ("sentiment_answers", "news_answers", "live_gate_history", "demo_gate_history"):
         conn.execute(f"DELETE FROM {t}")
     conn.executemany("INSERT INTO live_gate_history (ticker, timestamp, sector, l4_sentiment_score) VALUES (?, ?, 'S', 0.5)", gate)
     conn.commit()
     conn.close()
     for r in rows:
         db.insert_sentiment_answer(r)
+    for r in rows if beside is None else beside:
+        db.insert_news_answer({"at": r["at"], "ticker": r["ticker"], "form": "n", "question": "q", "alpaca": 3, "yahoo": 9, "items": "[]", **{k: v for k, v in r.items() if beside is not None}})
 
 
 @pytest.fixture
@@ -40,7 +42,7 @@ def check17(monkeypatch, tmp_path):
     monkeypatch.setattr(cd, "flag", core.flag)
     monkeypatch.setattr(cd, "nothing_to_judge", core.nothing_to_judge)
 
-    def run(rows=None, gate=(), junk=False):
+    def run(rows=None, gate=(), junk=False, beside=None):
         path = tmp_path / "data/apex.db"
         path.unlink(missing_ok=True)
         if junk:
@@ -48,7 +50,7 @@ def check17(monkeypatch, tmp_path):
         elif rows is None:
             sqlite3.connect(path).execute("CREATE TABLE x (a)").connection.close()
         else:
-            _fill(rows, gate)
+            _fill(rows, gate, beside)
             src, out = db.get_db(), sqlite3.connect(path)
             src.backup(out)
             out.close()
@@ -78,6 +80,13 @@ def test_check17_asks_for_the_answers_the_gate_acted_on(check17):
     assert check17(rows, [("N1", at), ("LOST", (NOW - timedelta(days=5)).isoformat())]) == ([], [])       # before the first kept question nothing is lost
     found, _ = check17(rows, [("N1", at), ("LOST", at)])
     assert len(found) == 1 and found[0].startswith("1 answers the gate acted on are not kept (LOST 2026-12-30)")
+
+
+def test_check17_says_when_nothing_is_judged_beside_the_lock(check17):
+    """It stops nothing, so nobody would miss it before the read in March."""
+    rows = [_row(k) for k in range(6)]
+    found, _ = check17(rows, beside=rows[:1])
+    assert found == ["1 of the lock's 6 questions in seven days have the news judged beside them: the series the read in March needs is not collected"]
 
 
 def test_check17_says_when_there_is_nothing_to_judge_and_when_it_could_not(check17):

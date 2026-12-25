@@ -6,6 +6,8 @@ consensus, short interest and recent grade changes from yfinance, and the
 dated titles of the last two weeks from Yahoo Finance and Seeking Alpha.
 Every question and answer is kept (sentiment_answers), so that another form
 of the question can be asked of the same days (scripts/ask_grok_again.py).
+Beside each one the news alone are judged piece by piece (news_judged): it
+stops nothing and is waited for by nobody.
 
 Fail-closed: if Grok is unreachable after retries, the lock fails.
 Cache TTL: GROK_CACHE_TTL minutes per ticker (config.py).
@@ -31,6 +33,7 @@ from loguru import logger
 from backend.config import GROK_CACHE_TTL, XAI_API_KEY
 from backend.data.fetcher_rss import NEWS_DAYS, dated_titles
 from backend.data.fetcher_sentiment import fetch_market_signals
+from backend.gate import news_judged
 from backend.gate.types import LockResult
 
 LOCK_ID    = 4
@@ -291,6 +294,7 @@ def evaluate(ticker: str, sentiment_min: float) -> LockResult:
                      f"analyst={signals.get('analyst_label')}, short={signals.get('short_pct_float')}")
         grok = _call_grok(ticker, question)
         _keep(ticker, question, signals, news, grok)
+        news_judged.ask_beside(ticker, signals.get("company_name", ticker), news)     # beside it, waited for by nobody
         if grok:
             _cache[ticker] = {
                 "expires_at": now + GROK_CACHE_TTL * 60,

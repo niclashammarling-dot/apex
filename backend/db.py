@@ -429,6 +429,25 @@ def init_db(allow_production: bool = False) -> None:
                 tokens_in      INTEGER,
                 tokens_out     INTEGER
             );
+            CREATE TABLE IF NOT EXISTS news_answers (
+                id             INTEGER PRIMARY KEY,
+                at             TEXT NOT NULL,
+                ticker         TEXT NOT NULL,
+                form           TEXT NOT NULL,
+                question       TEXT,
+                alpaca         INTEGER,
+                yahoo          INTEGER,
+                seeking_alpha  INTEGER,
+                items          TEXT,
+                about          INTEGER,
+                score          REAL,
+                bad            INTEGER,
+                sentence       TEXT,
+                model          TEXT,
+                seconds        REAL,
+                tokens_in      INTEGER,
+                tokens_out     INTEGER
+            );
             CREATE INDEX IF NOT EXISTS idx_sentiment_answers_at ON sentiment_answers(at);
 
             CREATE TABLE IF NOT EXISTS job_runs (
@@ -836,6 +855,29 @@ def get_sentiment_answers(since: str = "") -> list[dict]:
     conn = get_db()
     try:
         return [dict(r) for r in conn.execute("SELECT * FROM sentiment_answers WHERE at >= ? ORDER BY id", (since,))]
+    finally:
+        conn.close()
+
+
+_NEWS_ANSWER = ("at", "ticker", "form", "question", "alpaca", "yahoo", "seeking_alpha", "items", "about", "score", "bad", "sentence", "model", "seconds",
+                "tokens_in", "tokens_out")
+
+
+def insert_news_answer(row: dict) -> None:
+    """What was written of a name, judged piece by piece beside the sentiment lock (backend/gate/news_judged.ask)."""
+    conn = get_db()
+    try:
+        conn.execute(f"INSERT INTO news_answers ({', '.join(_NEWS_ANSWER)}) VALUES ({', '.join('?' * len(_NEWS_ANSWER))})", [row.get(k) for k in _NEWS_ANSWER])
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_news_answers(since: str = "") -> list[dict]:
+    """news_answers from `since` (UTC, ISO), oldest first."""
+    conn = get_db()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM news_answers WHERE at >= ? ORDER BY id", (since,))]
     finally:
         conn.close()
 

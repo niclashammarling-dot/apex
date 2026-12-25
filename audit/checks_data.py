@@ -104,7 +104,8 @@ def check17(now: datetime | None = None):
     L4 SENTIMENT's question has its sources (2026-12-25; before that: the morning's news text was fetched today).
 
     Reads the questions of the last seven days as they were asked (sentiment_answers) and flags a source that gave nothing to more than
-    half of them, one that answers and never has a title, and answers the gate acted on that were not kept.
+    half of them, one that answers and never has a title, and answers the gate acted on that were not kept; and the same of what is judged piece by
+    piece beside them (news_answers).
 
     Prompted by: every reader asked whether the morning's fetch had run, and none what the question held. In 486 questions 2026-10-07 to
     12-16 yfinance's headlines came 0 times, and the text was of the same day in 31.
@@ -113,6 +114,7 @@ def check17(now: datetime | None = None):
     db = REPO / "data/apex.db"
     if not require_data_file(17, name, db):
         return
+    from backend.gate.news_judged import beside_faults
     from backend.gate.sentiment_answers import FEWEST, faults
     since = ((now or datetime.now(timezone.utc)) - timedelta(days=7)).isoformat()
     try:
@@ -123,10 +125,11 @@ def check17(now: datetime | None = None):
             rows  = [dict(r) for r in conn.execute("SELECT * FROM sentiment_answers WHERE at >= ? ORDER BY id", (since,))]
             acted = {(r[0], r[1][:10]) for t in ("live_gate_history", "demo_gate_history") for r in conn.execute(
                 f"SELECT ticker, timestamp FROM {t} WHERE l4_sentiment_score IS NOT NULL AND timestamp >= ?", (max(since, began or "9999"),))}
+            beside = [dict(r) for r in conn.execute("SELECT ticker, question, alpaca, yahoo, items FROM news_answers WHERE at >= ? ORDER BY id", (since,))]
         finally:
             conn.close()
     except sqlite3.Error as e:
-        if _missing_table(e) and "sentiment_answers" in str(e):
+        if _missing_table(e) and ("sentiment_answers" in str(e) or "news_answers" in str(e)):
             nothing_to_judge(17, name, where, "no question is kept yet: the backend has not started since the table was written")
         else:
             flag(17, name, "WARNING", where, f"did not evaluate: {type(e).__name__}: {e}")
@@ -137,6 +140,9 @@ def check17(now: datetime | None = None):
     if lost := sorted(acted - kept):
         flag(17, name, "WARNING", where, f"{len(lost)} answers the gate acted on are not kept ({', '.join(f'{t} {d}' for t, d in lost[:5])}): the read of the "
              "sentiment lock lacks them")
+    if len(rows) >= FEWEST:                       # what is judged beside the lock (2026-12-28): it stops nothing, so nobody would miss it
+        for text in beside_faults(len(rows), beside):
+            flag(17, name, "WARNING", "data/apex.db:news_answers", text)
     if len(rows) < FEWEST and not lost:
         nothing_to_judge(17, name, where, f"{len(rows)} questions in seven days, {FEWEST} needed")
 

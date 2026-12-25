@@ -31,6 +31,7 @@ Q-SIG backend/entry_order.py                 # the order a book without a bar as
 Q-SIG backend/gate/l1_eligibility.py
 Q-SIG backend/gate/l3_score.py
 Q-SIG backend/gate/l4_sentiment.py
+Q-SIG backend/gate/news_judged.py             # the news judged piece by piece beside it, stopping nothing
 Q-SIG backend/gate/l5_positioning.py
 Q-SIG backend/gate/l6_review.py
 
@@ -67,6 +68,7 @@ Q-OPS backend/gate/*
 Q-DAT backend/db.py::*price_poll*
 Q-DAT backend/db.py::*pcr*
 Q-DAT backend/db.py::*sentiment_answer*
+Q-DAT backend/db.py::*news_answer*
 Q-DAT backend/db.py::*session_flag*
 Q-DAT backend/db.py::flag_session
 Q-SIG backend/db.py::insert_signals

@@ -3,7 +3,7 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import SentimentPanel, { SentimentAnswers, sourcesText } from "../components/SentimentPanel.jsx";
+import SentimentPanel, { NewsJudged, SentimentAnswers, sourcesText } from "../components/SentimentPanel.jsx";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -13,6 +13,33 @@ const d = {
   latest: [{ at: "2026-12-28T14:50:00+00:00", ticker: "GD", score: null, conviction: null, summary: null, question: "Today is 2026-12-28. GD" },
     { at: "2026-12-28T14:40:00+00:00", ticker: "HII", score: 0.65, conviction: "high", summary: "Backlog is strong", question: "Today is 2026-12-28. HII" }],
 };
+
+const beside = {
+  form: "news 2026-12-28", questions: 3, names: 3, without_a_piece: 1, no_answer: 1, pieces: 4, good: 1, bad: 0, clearly_bad: 0, given: { Alpaca: 3, "Yahoo Finance": 2 },
+  latest: [{ at: "2026-12-28T14:50:00+00:00", ticker: "O", score: null, about: null, bad: null, sentence: null, items: [] },
+    { at: "2026-12-28T14:40:00+00:00", ticker: "NKE", score: -0.5, about: 1, bad: 1, sentence: "Jobs go.", items: [
+      { source: "alpaca", day: "2026-12-24", title: "Nike cuts jobs", about: true, way: -2, again: false }, { source: "yahoo", day: "2026-12-23", title: "Ten shares", about: false, way: 1, again: false },
+      { source: "yahoo", day: "2026-12-22", title: "Nike to cut", about: true, way: -1, again: true }, { source: "yahoo", day: "2026-12-21", title: "Unread", about: null, way: null, again: null }] }],
+};
+d.beside = beside;
+
+describe("the news judged beside the lock", () => {
+  it("shows every piece with its verdict, and a name without one", () => {
+    render(<NewsJudged d={beside} />);
+    expect(screen.getByText("Jobs go.")).toBeTruthy();
+    expect(screen.getByText(/-2 2026-12-24 Nike cuts jobs/)).toBeTruthy();
+    expect(screen.getByText(/\+1 2026-12-23 Ten shares \(not about the company\)/)).toBeTruthy();
+    expect(screen.getByText(/Nike to cut \(told before\)/)).toBeTruthy();
+    expect(screen.getByText(/\? 2026-12-21 Unread/)).toBeTruthy();
+    expect(screen.getByText("1 (1 clearly bad)")).toBeTruthy();
+    expect(screen.getByText("nothing told")).toBeTruthy();
+    expect(screen.getByText(/1 WITHOUT A PIECE, SO WITHOUT A SCORE · 1 WITHOUT AN ANSWER/)).toBeTruthy();
+  });
+  it("says so before the first", () => {
+    render(<NewsJudged d={{ ...beside, questions: 0 }} />);
+    expect(screen.getByText(/Nothing judged piece by piece yet/)).toBeTruthy();
+  });
+});
 
 describe("the sentiment's questions", () => {
   it("counts what each source gave", () => {

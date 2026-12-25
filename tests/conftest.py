@@ -453,6 +453,14 @@ def _no_bars_from_alpaca(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _nothing_judged_beside(monkeypatch):
+    """The sentiment lock starts a question to Grok in a thread of its own beside the one it waits for (backend/gate/news_judged.py, 2026-12-28).
+    In a test of the lock it would go on the network after the test is over. tests/test_news_judged_beside.py takes the real one."""
+    from backend.gate import news_judged
+    monkeypatch.setattr(news_judged, "ask_beside", lambda *a: None)
+
+
+@pytest.fixture(autouse=True)
 def _demo_data_preflight_offline(monkeypatch):
     """The demo gate's data pre-flight (gate_runner._data_reachable, 2026-11-14) opens a stdlib socket to Yahoo, below
     the curl_cffi guard above. Yahoo hosts answer as reachable without a connection, so the real function runs in
