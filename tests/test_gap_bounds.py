@@ -31,11 +31,14 @@ def test_off_both_rows_stay_in_the_description(tmp_path):
     assert [(r["row"], r["kind"]) for r in open_rows(True, p)] == [("2", "open"), ("8", "off-both")]
 
 
-def test_real_table_names_the_earnings_rows_as_off_both():
-    from backend.backtest.gap_bounds import describe
-    off = {r["row"] for r in open_rows(True) if r["kind"] == "off-both"}
-    assert {"8", "9"} <= off
-    assert "off in both engines and in live (live defect): 8, 9" in describe(True)
+def test_a_row_closed_by_a_switch_is_open_when_the_switch_is_turned():
+    """Rows 8, 9 and 28 closed 2026-12-25: engine and books agree because the earnings rules only record and the listing term
+    stands at one. The day either switch is turned the engine models something else than the books run, and the row has to say so."""
+    from backend import config
+    from backend.regime import regime_bayes
+    open_now = {r["row"] for r in open_rows(True)}
+    assert open_now & {"8", "9"} == (set() if config.L2_RISK_EARNINGS_SHADOW else {"8", "9"})
+    assert ("28" in open_now) is not regime_bayes.IPO_LR_NEUTRAL
 
 
 def test_open_set_equals_the_question_maps_unanswered_gap_rows():

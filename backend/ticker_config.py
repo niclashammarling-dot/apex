@@ -87,7 +87,7 @@ def _atomic_write(path: Path, data: dict, what: str) -> None:
 
 def _age(path: Path) -> str:
     try:
-        return f"{(time.time() - path.stat().st_mtime) / 3600:.1f} h old"
+        return f"{max(0.0, time.time() - path.stat().st_mtime) / 3600:.1f} h old"      # never "-0.0": the host's clock steps back
     except OSError:
         return "age unknown"
 
