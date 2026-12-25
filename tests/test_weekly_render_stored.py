@@ -34,3 +34,24 @@ def test_a_stored_week_renders_its_commentary_without_a_model_call():
 def test_a_week_without_a_snapshot_raises():
     with pytest.raises(LookupError):
         wr.render_stored("2031-W11")
+
+
+def test_what_stood_open_is_the_weeks_own_and_an_older_week_says_it_is_not(monkeypatch):
+    """Weeks 46 to 51 all read "Unrealized $+5.16, equity $10,056.39" on 2026-12-25: the day's own, under a past week's heading."""
+    held = {"demo": {"open_positions": 9, "open_cost": 1000.0, "open_market_value": 1012.34, "unrealized_pnl": 12.34, "open_at_cost": 0, "balance": 2063.4, "starting": 2000.0},
+            "live": {"open_positions": 7}, "sectors": {"demo_open": {"Energy": 9}, "live_open": {"Defense": 7}}}
+    monkeypatch.setattr(wr, "_fetch_prices", lambda t: {})
+    insert_weekly_snapshot("2031-W12", {**SNAP, "week": "2031-W12", "standing": held})
+    plain = wr.render_stored("2031-W12")
+    assert "Unrealized: $+12.34" in plain and "Total equity: $2,063.40" in plain and "Defense 0/7, Energy 9/0" in plain
+    assert "of the day this was rendered" not in plain
+    insert_weekly_snapshot("2031-W13", {**SNAP, "week": "2031-W13"})
+    assert "What stood open, its value and demo's equity are of the day this was rendered" in wr.render_stored("2031-W13")
+
+
+def test_the_sent_report_stores_what_stood_open(monkeypatch):
+    monkeypatch.setattr(wr, "_gpt4o_commentary", lambda *a, **k: "")
+    monkeypatch.setattr(wr, "_fetch_prices", lambda t: {})
+    kept = {}
+    wr.build_report(capture=kept)
+    assert set(kept["standing"]) == {"demo", "live", "sectors"} and set(kept["standing"]["demo"]) == set(wr._STANDING)

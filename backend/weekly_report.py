@@ -192,6 +192,10 @@ def _closed_summary(book: str, since: str, until: str) -> dict:
     }
 
 
+# What demo's week holds that is true on the day it is asked alone, and so is stored with the week.
+_STANDING = ("open_positions", "open_cost", "open_market_value", "unrealized_pnl", "open_at_cost", "balance", "starting")
+
+
 def _demo_stats(since: str, until: str) -> dict:
     from backend.db import get_db
     from backend.demo_config import starting_balance
@@ -1116,7 +1120,9 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
     `snapshot` (2026-10-31): re-render a stored week (weekly_report_snapshots via
     db.get_weekly_snapshot). Its window, commentary, optimizer, sweep, thresholds and
     recal changes are used as stored, with no second model call; funnels and P&L come
-    from the DB, and unrealized prices are fetched again."""
+    from the DB. What stood open is used as stored too, since 2026-12-25: until then a
+    stored week showed the open positions, their value and demo's equity of the day it was
+    rendered, so weeks 46 to 51 all read "Unrealized $+5.16, equity $10,056.39"."""
     if snapshot is not None:
         since, until = snapshot["since"], snapshot["until"]
         recal_changes = snapshot.get("recal_changes")
@@ -1134,6 +1140,12 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
     dfunnel = _funnel("demo", since, until)
     lfunnel = _funnel("live", since, until)
     sector_pnl = _sector_pnl(since, until)
+    if snapshot is not None:
+        if "standing" in snapshot:
+            for book, held in ((demo, "demo"), (live, "live"), (sector_pnl, "sectors")):
+                book.update(snapshot["standing"][held])
+        else:
+            partials = [*partials, "What stood open, its value and demo's equity are of the day this was rendered: the week's own were not stored before 2026-12-25"]
     ref = _reference(since)
     rdemo, rlive = _ref_book(ref, "demo"), _ref_book(ref, "live")
     ref["rule_changes"] = _rule_changes(dfunnel, lfunnel, rdemo, rlive, ref["weeks"][-1]["since"], until) \
@@ -1178,6 +1190,8 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
             "commentary": commentary,
             "commentary_dropped": commentary_dropped,      # what the guard took out, so that it can be read against the rule
             "commentary_min_n": COMMENTARY_MIN_N, "reference_weeks": REFERENCE_WEEKS,
+            "standing": {"demo": {k: demo[k] for k in _STANDING}, "live": {"open_positions": live["open_positions"]},
+                         "sectors": {k: sector_pnl[k] for k in ("demo_open", "live_open")}},
         })
 
     subject = f"[APEX] Weekly Report — {week_label}"

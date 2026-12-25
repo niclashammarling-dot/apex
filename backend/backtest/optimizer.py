@@ -37,7 +37,6 @@ from backend.gate.lock_codes import upgrade_keys
 
 RESULTS_PATH   = Path(__file__).parent.parent.parent / "data" / "optimizer_results.json"
 LOOKBACK_DAYS  = 90 * 3   # ~9 months of trading days for scoring
-MIN_TRADES     = 10        # discard experiments with too few trades
 MAX_EXPERIMENTS = 200      # hard cap per overnight run
 TIME_BUDGET_SEC = 6 * 3600 # 6 hours max
 

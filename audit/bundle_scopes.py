@@ -78,12 +78,10 @@ BY_CHECK: dict[int, str] = {
          "scores since each addition vs the sector baseline; options per sector — keep the ticker, remove it, or "
          "convert the monitor to event severity (new crossings only; memory: level alerts become wallpaper). Decide "
          "with 64/67/68/69 together."),
-    65: ("Posterior ceiling pin (10-23 read: Healthcare clamped 10-19, 10-20 and 10-22, lr_ipo 4.0 → 2.4 the "
-         "dominant term; 10-21 just under). Scope: read the Healthcare IPO-cluster input on the pinned days "
-         "(ipo_share, which IPOs) — real IPO activity, or the 2ⁱ family amplifying a small count (apex-moc "
-         "\"LR amplification is a family\"); then decide with the port-regime merge (its regime_bayes changes "
-         "may move the term): no action if the merge bounds the family, else a bound on _lr_ipo_cluster with a "
-         "replay of the three pinned days. A third pin within 5 sessions before then = read first in the week. ~30 min."),
+    65: ("A sector's posterior at its ceiling. One session is the touch the check warns of once, two in a row are critical. Scope: the line "
+         "names the term that carried it. The regime layer is live's alone since 2026-12-28 and its own questions wait for the promotion's "
+         "read of 2027-03-29 (Niclas 2026-12-24), so a single session stands; at a second in a row read whether live's cap for that sector "
+         "let in more of it than the flat 30 % would have. ~10 min."),
     67: ("Industrials composite below its critical floor after the ETN/PWR/TT additions. Scope: as CHECK 63; the "
          "sector currently has no allocation (all L1 eligibility `regime` stops 10-05..10-09), so no live exposure — decide "
          "ticker changes or event conversion."),

@@ -35,7 +35,7 @@
       "live": 0.65,
       "demo": 0.6,
       "since": "demo ace44a5 2026-05-12; live 916613c 2026-09-30",
-      "why": "acts on nothing: the key is the fallback for a sector without a calibrated threshold and all fifteen have one (measured 2026-12-22, R218). The calibration is read 2026-12-26. Test: vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result"
+      "why": "acts on nothing: the key is the fallback for a sector without a calibrated threshold and all fifteen have one (measured 2026-12-22, R218). In demo no bar judges since 2026-12-25 (R230 a). The calibration's own question is set aside until the promotion's read (Niclas 2026-12-24). Test: vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result"
     },
     "l4_sentiment_grok_min": {
       "live": 0.1,

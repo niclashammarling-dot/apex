@@ -267,19 +267,27 @@ class TestWeeklyRead:
         c.close()
         return tmp_path
 
-    def test_unfiled_weeks_are_items_current_one_todo_older_warning(self, env):
+    def test_the_newest_report_is_asked_for_and_names_the_unread_before_it(self, env):
+        """Five old weeks stood as a warning each on 2026-12-24; the newest is read against the eight before it (2026-12-25)."""
         (env / "data" / "weekly_report_sent.txt").write_text("2026-W43")
         items = bundle.weekly_items(self.FRI_W43)
-        assert [(i["key"], i["severity"]) for i in items] == [
-            ("weekly:read:2026-W42", "WARNING"), ("weekly:read:2026-W43", "TODO")]
-        assert all(i["section"] == "weekly" for i in items)
-        assert "apex-weekly-read-2026-W43.md" in items[1]["scope"]
-        assert all(q in items[1]["scope"] for q in bundle.WEEKLY_QUESTIONS)
+        assert [(i["key"], i["severity"], i["section"]) for i in items] == [("weekly:read:2026-W43", "TODO", "weekly")]
+        assert items[0]["text"].endswith("the weeks before without one: 2026-W42")
+        assert "apex-weekly-read-2026-W43.md" in items[0]["scope"] and all(q in items[0]["scope"] for q in bundle.WEEKLY_QUESTIONS)
 
-    def test_filed_read_closes_its_week(self, env):
+    def test_filed_read_closes_its_week_and_the_ones_before(self, env):
         (env / "data" / "weekly_report_sent.txt").write_text("2026-W43")
-        (env / "vault" / "raw" / "notes" / "2026-10" / "2026-10-17-apex-weekly-read-2026-W42.md").write_text("answers")
-        assert [i["key"] for i in bundle.weekly_items(self.FRI_W43)] == ["weekly:read:2026-W43"]
+        note = env / "vault" / "raw" / "notes" / "2026-10"
+        (note / "2026-10-17-apex-weekly-read-2026-W42.md").write_text("answers")
+        items = bundle.weekly_items(self.FRI_W43)
+        assert [i["text"] for i in items] == ["weekly report 2026-W43: read not filed"]                       # nothing unread before it
+        (note / "2026-10-24-apex-weekly-read-2026-W43.md").write_text("answers")
+        assert bundle.weekly_items(self.FRI_W43) == []
+
+    def test_a_week_whose_report_did_not_go_out_still_asks_for_the_last_one(self, env):
+        (env / "data" / "weekly_report_sent.txt").write_text("2026-W42")
+        items = {i["key"]: i["severity"] for i in bundle.weekly_items(self.FRI_W43)}
+        assert items == {"weekly:sent:2026-W43": "WARNING", "weekly:read:2026-W42": "WARNING"}
 
     def test_unreachable_vault_is_one_warning_not_unfiled_weeks(self, env, monkeypatch):
         (env / "data" / "weekly_report_sent.txt").write_text("2026-W43")
@@ -329,9 +337,9 @@ class TestWeeklyRead:
         monkeypatch.setattr(bundle, "config_snapshot", lambda: {})
         (env / "data" / "weekly_report_sent.txt").write_text("2026-W43")
         b = bundle.build(now=self.FRI_W43)
-        assert b["counts"]["weekly"] == 2 and b["counts"]["no_scope"] == 0
+        assert b["counts"]["weekly"] == 1 and b["counts"]["no_scope"] == 0
         text = bundle.render_text(b)
-        assert "WEEKLY REPORT READ — 2" in text
+        assert "WEEKLY REPORT READ — 1" in text
         assert bundle.WEEKLY_QUESTIONS[-1] in text
 
 

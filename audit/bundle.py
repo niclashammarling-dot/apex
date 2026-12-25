@@ -590,8 +590,6 @@ def weekly_items(now: datetime) -> list[dict]:
                          + ("not stored" if stored is False else "unreadable (no DB or no table)"),
                          scope="grep logs/apex_*.log for 'Weekly snapshot'; the week's optimizer result, "
                                "thresholds and commentary are recoverable only until next week's overwrite"))
-    y, w = WEEKLY_READ_START.split("-W")
-    d = date.fromisocalendar(int(y), int(w), 1)
     questions = " ".join(f"({i}) {q}" for i, q in enumerate(WEEKLY_QUESTIONS, 1))
     notes = VAULT / "raw" / "notes"
     if not notes.is_dir():
@@ -599,15 +597,19 @@ def weekly_items(now: datetime) -> list[dict]:
         return out + [_item("weekly:vault-missing", "weekly", "WARNING", str(notes),
                             "vault not reachable from the host — weekly reads cannot be checked",
                             scope="mount/pull the vault at this path, or fix VAULT in audit/bundle.py")]
-    while _iso_week(d) <= current:
-        week = _iso_week(d)
-        if not list(notes.glob(f"*/*-apex-weekly-read-{week}.md")):
-            out.append(_item(f"weekly:read:{week}", "weekly", "TODO" if week == current else "WARNING",
-                             f"vault raw/notes/YYYY-MM/YYYY-MM-DD-apex-weekly-read-{week}.md",
-                             f"weekly report {week}: read not filed",
-                             scope=f"read the report, file the answers in the vault as "
-                                   f"raw/notes/YYYY-MM/YYYY-MM-DD-apex-weekly-read-{week}.md: {questions}"))
-        d += timedelta(weeks=1)
+    # The newest report alone is asked for (2026-12-25): it is read against the eight weeks before it, so an older one has nothing left to
+    # say, and five of them stood here as warnings nobody would act on. A week without its read is named with the next one's.
+    read = {m[1] for p in notes.glob("*/*-apex-weekly-read-*.md") if (m := re.search(r"-(\d{4}-W\d\d)\.md$", p.name))}
+    if sent and re.fullmatch(r"\d{4}-W\d\d", sent) and WEEKLY_READ_START <= sent <= current and sent not in read:
+        d, unread = date.fromisocalendar(int(sent[:4]), int(sent[6:]), 1) - timedelta(weeks=1), []
+        while _iso_week(d) >= WEEKLY_READ_START and _iso_week(d) not in read:
+            unread.insert(0, _iso_week(d))
+            d -= timedelta(weeks=1)
+        out.append(_item(f"weekly:read:{sent}", "weekly", "TODO" if sent == current else "WARNING",
+                         f"vault raw/notes/YYYY-MM/YYYY-MM-DD-apex-weekly-read-{sent}.md",
+                         f"weekly report {sent}: read not filed" + (f"; with it the weeks before without one: {', '.join(unread)}" if unread else ""),
+                         scope=f"read the report, file the answers in the vault as "
+                               f"raw/notes/YYYY-MM/YYYY-MM-DD-apex-weekly-read-{sent}.md: {questions}"))
     return out
 
 

@@ -41,7 +41,6 @@ backend/backtest/optimizer.py::FLOOR_TRADE_FREQ
 backend/backtest/optimizer.py::FLOOR_WIN_RATE
 backend/backtest/optimizer.py::LOOKBACK_DAYS
 backend/backtest/optimizer.py::MAX_EXPERIMENTS
-backend/backtest/optimizer.py::MIN_TRADES
 backend/backtest/optimizer.py::STEPS
 backend/backtest/optimizer.py::TIME_BUDGET_SEC
 backend/backtest/optimizer.py::W_DRAWDOWN

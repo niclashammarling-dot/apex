@@ -101,40 +101,62 @@ def acts_in(key: str) -> str:
     return next((q for p, q in ACTS_IN if p.search(key)), "Q-OPS")
 
 
+def _module(p: Path, repo: Path) -> tuple[str, bool]:
+    parts = p.relative_to(repo).with_suffix("").parts
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts), parts[-1] == "__init__"
+
+
+def _dotted(node: ast.AST, alias: dict[str, str]) -> str | None:
+    if isinstance(node, ast.Name):
+        return alias.get(node.id)
+    base = _dotted(node.value, alias) if isinstance(node, ast.Attribute) else None
+    return f"{base}.{node.attr}" if base else None
+
+
 @lru_cache(maxsize=4)
-def _read_code(repo: Path, stamp: tuple) -> tuple[frozenset[str], frozenset[str]]:
-    """(the modules the serving code imports, directly or through one another; every name some line of the code reads)."""
+def _read_code(repo: Path, stamp: tuple) -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
+    """(the modules the serving code imports, directly or through one another; every name some line of the code reads, told by the module
+    that gives it; the names that stand alone in a string, a getattr's or a stub's target). By module since 2026-12-25: by bare name
+    backend/config.py's profit lock read as read, since a finished sweep gives a name of its own the same."""
     from audit.clock_calls import imports
-    names: set[str] = set()
+    reads: set[str] = set()
+    texts: set[str] = set()
+    aliases: dict[str, dict[str, str]] = {}
     targets: dict[str, set[str]] = {}
     for root in (*CODE_ROOTS, "scripts"):
         for p in (repo / root).rglob("*.py"):
             tree = ast.parse(p.read_text(errors="ignore"))
+            module, package = _module(p, repo)
+            alias = aliases[module] = imports(tree, module, package)
+            reads |= set(alias.values())                # what is imported is taken for read
             for n in ast.walk(tree):
                 if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
-                    names.add(n.id)
-                elif isinstance(n, ast.Attribute):
-                    names.add(n.attr)
-                elif isinstance(n, ast.ImportFrom):
-                    names |= {a.name for a in n.names}
+                    reads.add(alias.get(n.id, f"{module}.{n.id}"))
+                elif isinstance(n, ast.Attribute) and (name := _dotted(n, alias)):
+                    reads.add(name)
                 elif isinstance(n, ast.Constant) and isinstance(n.value, str) and _NAME.fullmatch(n.value):
-                    names.add(n.value)                                  # getattr by name, a stub's target
+                    texts.add(n.value)
             if root == "backend":
-                parts = p.relative_to(repo).with_suffix("").parts
-                module = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
-                targets[module] = set(imports(tree, module, parts[-1] == "__init__").values())
-    runs, todo = set(), ["backend.main"]
-    while todo:
-        m = todo.pop()
+                targets[module] = set(alias.values())
+    todo = list(reads)
+    while todo:                                         # a name read from the module that imports it is read where it is given
+        module, _, name = todo.pop().rpartition(".")
+        given = aliases.get(module, {}).get(name)
+        if given and given not in reads:
+            reads.add(given)
+            todo.append(given)
+    runs, left = set(), ["backend.main"]
+    while left:
+        m = left.pop()
         if m in targets and m not in runs:
             runs.add(m)
             for t in targets[m]:
                 parts = t.split(".")
-                todo += [".".join(parts[:k]) for k in range(1, len(parts) + 1)]
-    return frozenset(runs), frozenset(names)
+                left += [".".join(parts[:k]) for k in range(1, len(parts) + 1)]
+    return frozenset(runs), frozenset(reads), frozenset(texts)
 
 
-def _code(repo: Path) -> tuple[frozenset[str], frozenset[str]]:
+def _code(repo: Path) -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
     """_read_code, read anew when a file has changed (the serving process asks for it on every view of the page)."""
     files = [p.stat() for root in (*CODE_ROOTS, "scripts") for p in (repo / root).rglob("*.py")]
     return _read_code(repo, (len(files), max((f.st_mtime_ns for f in files), default=0)))
@@ -143,15 +165,21 @@ def _code(repo: Path) -> tuple[frozenset[str], frozenset[str]]:
 def of_finished_tests(keys, repo: Path = REPO) -> set[str]:
     """The keys that belong to a finished test: a dated research module, or a backtest module that neither the serving code nor the
     engine it calls imports."""
-    runs, _ = _code(repo)
+    runs, _, _ = _code(repo)
     return {k for k in keys if path_of(k).startswith("backend/backtest/")
             and (_DATED.match(path_of(k)) or path_of(k)[:-3].replace("/", ".") not in runs)}
 
 
 def read_by_nothing(keys, repo: Path = REPO) -> set[str]:
-    """Constants whose name no line of backend/, audit/ or scripts/ reads: the number steers nothing, whatever its comment says."""
-    _, names = _code(repo)
-    return {k for k in keys if "::" in k and k.partition("::")[2] not in names}
+    """Constants no line of backend/, audit/ or scripts/ reads from the module that gives them: the number steers nothing, whatever its
+    comment says."""
+    _, reads, texts = _code(repo)
+    out = set()
+    for k in keys:
+        path, _, name = k.partition("::")
+        if name and name not in texts and f"{_module(repo / path, repo)[0]}.{name}" not in reads:
+            out.add(k)
+    return out
 
 
 KINDS = {

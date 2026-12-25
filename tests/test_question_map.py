@@ -307,6 +307,19 @@ def test_which_constants_belong_to_a_finished_test_and_which_nobody_reads(tmp_pa
     assert P.read_by_nothing(keys, root) == set()
 
 
+def test_a_number_of_the_same_name_elsewhere_does_not_read_this_one(tmp_path):
+    """backend/config.py's profit lock and cooloffs stood as read on 2026-12-25, since a sweep and the history's classifier gave their own."""
+    from audit import parameters as P
+    root = _code(tmp_path, backend__main="", backend__config="LOCK = 0.04\nPAUSE = 5\n", backend__sweep="LOCK = 0.05\nprint(LOCK)\n",
+                 backend__run="from backend import config as c\nprint(c.PAUSE)\n", backend__passes_on="from backend.config import LOCK\n")
+    keys = P.applied(root)
+    assert P.read_by_nothing(keys, root) == set()                                                     # imported on: taken for read
+    (root / "backend/passes_on.py").unlink()
+    assert P.read_by_nothing(keys, root) == {"backend/config.py::LOCK"}
+    (root / "backend/by_text.py").write_text("NAME = getattr(object, 'LOCK', None)\n")
+    assert P.read_by_nothing(keys, root) == set()                                                     # asked for by text
+
+
 def test_a_check_no_run_has_seen_fire_says_so_and_is_answered():
     state = {"evaluated": [1, 2, 3], "findings": [[3, "y", "WARNING", "", ""]]}
     assert qm.check_states(state, [1, 2, 3], {1: "2026-12-01"}) == {"CHECK-1": "clean", "CHECK-2": qm.UNFIRED, "CHECK-3": "warning"}
