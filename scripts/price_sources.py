@@ -173,8 +173,9 @@ def beside_since(since: date | None, log=print) -> int:
     if not a["polls"]:
         log("PRICE-SOURCES: no poll laid side by side yet")
         return 1
+    verdict = "no poll with demo's order in it yet, so no verdict" if not a["ordered"] else "within the limits" if a["agree"] else "not within the limits"
     log(f"since {a['since']}, {a['sessions']} sessions, {a['polls']} polls: the first {ts.FIRST} the same but for one in {a['same']} of {a['ordered']} ({ts.AGREE_POLLS:.0%} asked for), "
-        f"{a['other_side']} of {a['names']} names on the other side of their bar ({ts.AGREE_NAMES:.0%} allowed): {'within the limits' if a['agree'] else 'not within the limits'}")
+        f"{a['other_side']} of {a['names']} names on the other side of their bar ({ts.AGREE_NAMES:.0%} allowed): {verdict}")
     log(f"added names, last {w['sessions']} sessions: {w['scored']} of {w['asked']} prices came; the list may {'' if w['may grow'] else 'not '}grow")
     return 0
 

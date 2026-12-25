@@ -1560,8 +1560,11 @@ def _check114_sources(name: str, db) -> None:
         flag(114, name, "WARNING", where, f"{week['scored']} of {week['asked']} prices of the added names came over {week['sessions']} session(s), under "
              f"{two_sources.CAME:.0%}: demo's list may not grow (R233 a), and the missing names are not asked about")
     if both["polls"]:
-        flag(114, name, "INFO", where, f"two sources since {both['since']}: the first fourteen the same but for one in {both['same']} of {both['ordered']} polls, "
-             f"{both['other_side']} of {both['names']} names on the other side of their bar; {'within' if both['agree'] else 'not within'} R235's limits")
+        first = (f"the first fourteen the same but for one in {both['same']} of {both['ordered']} polls" if both["ordered"] else
+                 "the first fourteen not laid side by side yet: demo has not bought by its order in any poll")
+        limits = f"{'within' if both['agree'] else 'not within'} R235's limits" if both["ordered"] else "R235's limits are read when it has"
+        flag(114, name, "INFO", where, f"two sources since {both['since']}: {first}, "
+             f"{both['other_side']} of {both['names']} names on the other side of their bar; {limits}")
 
 
 C114_MAX_LACKING = 0.10     # share of a poll's names that may lack a session (one halted name is no hole in the source)

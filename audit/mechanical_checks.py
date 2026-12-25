@@ -19,7 +19,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from audit._audit_core import (REPO, TODAY, REPORT, findings, triggered, skipped, idle, SKIPPED, flag,
                                registry_cells, registry_sections, RegistryUnreadable)
@@ -39,27 +39,68 @@ def _git_stdout_or_raise(argv: list) -> str:
 
 # ── CHECK 32 — Git sync divergence ───────────────────────────────────────────
 
-def check32():
-    """
-    Verify local master is neither behind nor ahead of origin/master, and the
-    working tree is clean.
+# What a commit may change without changing what a book does: research modules (dated by name, never imported by the serving code:
+# tests/test_check32_behind.py), the backtest's registers, tests and notes. Everything else counts as served, a new place too.
+_C32_RESEARCH = re.compile(r"^(?:backend/backtest/(?:\w+_20\d\d_\d\d\.py|[^/]+\.(?:md|json|csv))|tests/|\.github/|\.claude/|[^/]+\.md$|\.gitignore$)")
+_C32_WINDOW = [[8, 15], [16, 40]]        # scripts/market_window.sh, New York time
 
-    Three assertions:
-      1. Local master not behind origin/master — nightly agent commits to origin;
-         unpushed dev commits cause stale audit/ and wrong frontend last-test date.
-         CRITICAL if >3 behind, WARNING if 1–3.
-      2. Local master not ahead of origin/master — dev commits sitting unpushed are
-         invisible to anyone reading origin (including this check, in its other
-         direction). CRITICAL if >3 ahead, WARNING if 1–3.
-      3. No uncommitted files in working tree — nightly agent may write files without
-         committing; those changes silently persist across sessions and are invisible
-         to the audit history.
+
+def _c32_last_window(now: datetime) -> tuple[datetime, datetime]:
+    """The serving window that last began before `now`."""
+    from audit.critical_ledger import NY, session_before
+    now = now.astimezone(NY)
+    day = now.date() + timedelta(days=1)
+    while True:
+        day = date.fromisoformat(session_before(day.isoformat()))
+        start, end = (datetime(day.year, day.month, day.day, h, m, tzinfo=NY) for h, m in _C32_WINDOW)
+        if start <= now:
+            return start, end
+
+
+def _c32_behind(log: str, now: datetime) -> tuple[str, str] | None:
+    """What it means that the serving tree lacks commits that stand on origin/master: (severity, text), or None when it lacks none.
+    `log`: git log --format=%x00%ct --name-only HEAD..origin/master.
+
+    The tree is brought up between sessions, never under a running process, so a commit pushed while the window is open is
+    where it should be. It is late when a whole session has been served without it (2026-12-25, Niclas: "Är vi klara med nedersta
+    lagret q-ops?"; until then the count alone decided, and 19 commits of research read CRITICAL two days running)."""
+    commits = []
+    for part in log.split("\0")[1:]:
+        at, *files = [x for x in part.splitlines() if x.strip()]
+        commits.append((datetime.fromtimestamp(int(at), timezone.utc), files))
+    if not commits:
+        return None
+    start, end = _c32_last_window(now)
+    served = [t for t, files in commits if any(not _C32_RESEARCH.match(f) and not f.startswith("audit/") for f in files)]
+    checks = [t for t, files in commits if any(f.startswith("audit/") for f in files)]
+    n, up = len(commits), "bring it up between sessions: git merge --ff-only origin/master"
+    missed = [t for t in served if t <= start]
+    if missed:
+        return "CRITICAL", (f"the session of {start:%Y-%m-%d} was served without {len(missed)} commit(s) of what the books run on that stood on "
+                            f"origin/master before it began; {n} behind in all; {up} (what waits for its day stands on a branch, not on master)")
+    if served and now >= end:
+        return "WARNING", f"{len(served)} of {n} commit(s) behind change what the books run on, and the next session starts without them; {up}"
+    if checks and now - min(checks) > timedelta(days=1):
+        return "WARNING", f"{n} commit(s) behind; the checks and the page's registers run {(now - min(checks)).days} day(s) old; {up}"
+    if served:
+        return "INFO", f"{len(served)} of {n} commit(s) behind change what the books run on, pushed after the session began; they wait for it to end"
+    return "INFO", f"{n} commit(s) behind, none of them in what the books run on" + (f"; {len(checks)} change the checks or the registers" if checks else "")
+
+
+def check32(now: datetime | None = None):
+    """
+    CHECK 32 — the serving tree against origin/master, both ways, and nothing uncommitted.
+
+      1. Behind: by what the missing commits change and when they were pushed (_c32_behind): CRITICAL when a whole session was
+         served without a change to what the books run on, WARNING when the next one would be, INFO for the rest.
+      2. Ahead: dev commits sitting unpushed are invisible to anyone reading origin. CRITICAL if >3 ahead, WARNING if 1–3.
+      3. Uncommitted files in the working tree: they silently persist across sessions and are invisible to the history. WARNING.
 
     Prevented by: 2026-05-09. 26 nightly commits accumulated on origin over 25 days
     while 19 dev commits sat unpushed. Extended 2026-05-12: nightly agent wrote 14
     files (frontend + backend) on May 9 without committing.
 
-    Note on deployment: assertion 2 (ahead-count) is only meaningful when this
+    Note on deployment: the ahead count is only meaningful when this
     check runs against a local dev checkout — in CI (.github/workflows/nightly-audit.yml),
     `actions/checkout` clones origin/master itself, so HEAD==origin/master by
     construction and ahead is always 0 there. CI can never observe a developer's
@@ -68,27 +109,15 @@ def check32():
     sat unpushed for ≥12 days, undetected, because the original check only ever
     measured the behind direction and only ever ran in CI).
     """
+    name = "Git sync divergence"
     try:
-        result = subprocess.run(
-            ["git", "rev-list", "--count", "HEAD..origin/master"],
-            cwd=REPO, capture_output=True, text=True, timeout=15,
-        )
-        behind = int(result.stdout.strip()) if result.returncode == 0 else None
-    except Exception:
-        behind = None
-
-    if behind is None:
-        flag(32, "Git sync divergence", "WARNING", ".git/",
-             "Could not determine commits behind origin/master — fetch may have failed")
+        found = _c32_behind(_git_stdout_or_raise(["git", "log", "--format=%x00%ct", "--name-only", "HEAD..origin/master"]),
+                            now or datetime.now(timezone.utc))
+    except Exception as e:
+        flag(32, name, "WARNING", ".git/", f"Could not read what origin/master holds beyond HEAD — fetch may have failed ({type(e).__name__}: {e})")
         return
-
-    if behind > 3:
-        flag(32, "Git sync divergence", "CRITICAL", ".git/",
-             f"Local master is {behind} commits behind origin/master — dev commits were not pushed; "
-             f"audit/ is stale, frontend will show outdated last-test date")
-    elif behind > 0:
-        flag(32, "Git sync divergence", "WARNING", ".git/",
-             f"Local master is {behind} commit(s) behind origin/master — push dev commits after session close")
+    if found:
+        flag(32, name, found[0], ".git/", found[1])
 
     try:
         result = subprocess.run(

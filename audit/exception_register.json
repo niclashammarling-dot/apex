@@ -35,6 +35,11 @@
       "treatment": "expected",
       "why": "Yahoo returned an expiry without its chain (yfinance gives calls None): the ticker is skipped with a WARNING naming it and gets no row that day, never a zero. ADI and ISRG on 2026-12-18, 99 rows that day against 102 the days beside it; the per-ticker baseline needs history, not every day",
       "read": "2026-12-22"
+    },
+    "backend/wallet.py:_batch_prices:IndexError": {
+      "treatment": "expected",
+      "why": "Yahoo answered with an empty table for every name demo holds, so no name gets a price. The exit check skips each with a WARNING and leaves exits_checked_at where it was: CHECK 97 reads how long that lasts, and the next check with a price walks the five-minute bars of a gap past CATCH_UP_GAP_MIN (wallet._catch_up), so nothing is sold on a missing price and no stop is lost. The wallet's page shows a dash and counts the position at cost for that reading. 2026-12-24 16:45: RTX and GD, one check of the day's 42; SPY, XLC, BKNG, GOOGL, META and NFLX empty the same minute, prices back at the next check. Live's stops rest at the broker and do not ask here",
+      "read": "2026-12-25"
     }
   }
 }

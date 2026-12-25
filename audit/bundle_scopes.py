@@ -25,6 +25,19 @@ BY_CHECK: dict[int, str] = {
     16: ("yfinance scalar extraction. Scope: read the line. A column slice from yf.download is a one-column frame, so "
          "`.iloc[-1]` gives a Series: use `.values.flatten()[-1]`, with a test on a two-level frame. A source string "
          "inside a test of the check itself is built from parts. ~10 min."),
+    # 32, 103, 106: the five items of the 12-24 bundle that reached it without a scope (12-25).
+    32: ("The serving tree against origin/master. Scope: behind → `cd ~/apex && git merge --ff-only origin/master` with no backend "
+         "running (`pgrep -f \"[u]vicorn backend.main\"`), then read the session named: what the missing commits change and what it did "
+         "without them. A change that waits for its day stands on a branch, not on master. Ahead → push, and read GitHub's run. "
+         "Uncommitted → find the writer first (git diff), then commit or revert. ~10 min."),
+    103: ("A register line names a day ahead that no open INDEX tag holds. Scope: read the line. A day something is to be done → "
+          "the day into the open tag of the INDEX entry the line quotes, or a new dated entry; a day that is only a boundary (the first "
+          "day of a window) → the same tag names it beside its review day; a day that no longer holds → strike it on the line. Verify: "
+          "`venv/bin/python -m audit.register_dates --all`. ~5 min."),
+    106: ("A backtest window's census. Stale → the caches' code has changed: run engine_fast.precompute for both of battery_2026_10.WINDOWS "
+          "in ~/apex (1 to 7 min a window; it writes data/backtest_coverage/). A gap with no treatment, or a value that differs from the stated "
+          "one → read what the consumer holds on the gap days, state it in backend/backtest/coverage_treatments.json with its PRODUCTION_GAP "
+          "row, and name the results that rest on it. Handled exceptions → the precompute's log for the cause first. ~20 min."),
     108: ("A handled exception with no register row. Scope: read the catch at the named function and the log line it "
           "writes (logs/market_window_<date>.log, logs/eod_window_<date>.log). Decide: expected, with what the caller "
           "gets instead, that it is visible, and the measured count; or fault, and then fix the raise. Write the row in "

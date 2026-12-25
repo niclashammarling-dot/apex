@@ -171,3 +171,36 @@ def test_a_builder_exception_is_counted_and_its_fill_unchanged(monkeypatch):
     monkeypatch.setattr(pd.Series, "asof", lambda self, ts: (_ for _ in ()).throw(KeyError("boom")))
     vix = ef._build_vix_cache(raw, days[:3])
     assert set(vix.values()) == {0.0} and ef._HANDLED["vix_cache"] == 3          # the fill as before, now counted
+
+
+ENGINE_TEXT = ('"""doc"""\nFLOOR = 20\nTRAIL = 0.01\n\ndef _cache(x):\n    """What it is."""\n    return x >= FLOOR\n\n'
+               'def precompute(a):\n    # the caches\n    return _cache(a)\n\ndef run(pre, add=False):\n    return pre, TRAIL\n')
+
+
+@pytest.mark.parametrize("old, new, moves", [
+    ("def run(pre, add=False):", "def run(pre, add=True):", False), ("TRAIL = 0.01", "TRAIL = 0.02", False),
+    ("# the caches", "# every cache", False), ('"""What it is."""', '"""What it was."""', False),
+    ("x >= FLOOR", "x > FLOOR", True), ("FLOOR = 20", "FLOOR = 50", True), ("return _cache(a)", "return _cache(a + 1)", True)])
+def test_a_census_grows_stale_by_the_code_that_builds_it_and_no_other(monkeypatch, tmp_path, old, new, moves):
+    """12-24: both windows' censuses stood as WARNINGs for a change to run(), which no census reads."""
+    for f in cv.ENGINE_FILES:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_text(ENGINE_TEXT if f == cv.ENGINE else "X = 1\n")
+    monkeypatch.setattr(cv, "ROOT", tmp_path)
+    before = cv.engine_digest()
+    assert old in ENGINE_TEXT
+    (tmp_path / cv.ENGINE).write_text(ENGINE_TEXT.replace(old, new))
+    assert (cv.engine_digest() != before) is moves
+
+
+def test_the_other_two_files_count_whole_and_the_real_engine_reaches_its_builders(monkeypatch, tmp_path):
+    reached = set(cv.builders((cv.ROOT / cv.ENGINE).read_text(encoding="utf-8")))
+    assert {"precompute", "_download_all", "_trading_days", "_build_price_cache", "_build_spy_cache", "_build_etf_cache", "_build_vix_cache",
+            "_build_rs_cache", "_build_signal_cache", "_signal_cache_key"} <= reached and not reached & {"run", "_check_exits_fast"}
+    for f in cv.ENGINE_FILES:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_text(ENGINE_TEXT)
+    monkeypatch.setattr(cv, "ROOT", tmp_path)
+    before = cv.engine_digest()
+    (tmp_path / cv.ENGINE_FILES[1]).write_text(ENGINE_TEXT + "# more\n")
+    assert cv.engine_digest() != before

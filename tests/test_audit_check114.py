@@ -102,3 +102,27 @@ def test_the_two_sources_are_told_and_a_week_without_the_added_prices_is_a_warni
     assert [s for s, _ in out][:2] == ["WARNING", "INFO"] and "210 of 234 prices of the added names" in out[0][1] and "in 3 of 3 polls, 3 of 279 names" in out[1][1]
     assert db.DB_PATH == tmp_path / "elsewhere.db"                                          # the check reads the file it was given and leaves the module as it was
 
+
+
+def test_no_poll_with_demos_order_is_told_as_nothing_to_judge(tmp_path, monkeypatch, capsys):
+    """12-24: "the same but for one in 0 of 0 polls … not within R235's limits", a verdict on nothing (found 12-25 among the INFO lines)."""
+    from datetime import datetime, timedelta, timezone
+
+    from backend import db
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "data" / "apex.db")
+    db.init_db()
+    at = (datetime.now(timezone.utc) - timedelta(days=3)).replace(hour=15, minute=0)
+    db.insert_price_poll({"at": at.isoformat(), "source": "yahoo", "added": 0, "added_scored": 0, "beside": 83, "first_same": None, "other_side": 0})
+    monkeypatch.setattr(core, "findings", [])
+    monkeypatch.setattr(core, "triggered", set())
+    for m in (core, cd):
+        monkeypatch.setattr(m, "REPO", tmp_path)
+    monkeypatch.setattr(cd, "flag", core.flag)
+    cd.check114()
+    said = next(f[4] for f in core.findings if f[0] == 114)
+    assert "not laid side by side yet" in said and "within" not in said and "0 of 83 names" in said
+    from scripts import price_sources
+    lines = []
+    assert price_sources.beside_since(None, log=lines.append) == 0
+    assert "no poll with demo's order in it yet, so no verdict" in lines[0]

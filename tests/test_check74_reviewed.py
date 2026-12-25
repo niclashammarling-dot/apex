@@ -9,8 +9,15 @@ FILES = ("tests/test_live_exit_lock.py", "tests/test_live_reconciliation.py",
          "tests/test_time_stop_fresh_reread.py")
 
 
+@pytest.fixture(scope="module")
+def code():
+    from audit._audit_core import REPO
+    from audit.clock_calls import Calls
+    return Calls(REPO)                                  # the code is read once for the four runs
+
+
 @pytest.fixture
-def run74(monkeypatch):
+def run74(monkeypatch, code):
     import audit.checks_code as cc
     real = dict(cc._C74_REVIEWED)
     found = []
@@ -19,7 +26,7 @@ def run74(monkeypatch):
     def run(reviewed):
         monkeypatch.setattr(cc, "_C74_REVIEWED", reviewed)
         found.clear()
-        cc.check74()
+        cc.check74(code)
         return list(found)
     return run, real
 

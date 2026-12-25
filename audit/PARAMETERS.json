@@ -5205,6 +5205,22 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-m15-is-the-rule-about-spys-average-worth-having-preregistration.md: points the worst window's fall may grow. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "audit/mechanical_checks.py::_C32_WINDOW": {
+      "value": [
+        [
+          8,
+          15
+        ],
+        [
+          16,
+          40
+        ]
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The serving window of scripts/market_window.sh, New York time: it starts from 08:15 and stops at 16:40; tests/test_check32_behind.py holds the two alike.",
+      "date": "2026-12-25"
     }
   }
 }

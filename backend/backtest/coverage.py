@@ -17,6 +17,7 @@ it (vault raw/notes/2026-12/2026-12-04-apex-a-known-gap-traced-to-one-consumer-t
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 from datetime import date
@@ -27,7 +28,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 CENSUS_DIR = ROOT / "data" / "backtest_coverage"
 TREATMENTS = Path(__file__).with_name("coverage_treatments.json")
-ENGINE_FILES = ("backend/backtest/engine_fast.py", "backend/backtest/live_shape.py", "backend/backtest/coverage.py")
+ENGINE = "backend/backtest/engine_fast.py"
+ENGINE_FILES = (ENGINE, "backend/backtest/live_shape.py", "backend/backtest/coverage.py")
 
 # Longest lookback (sessions) of any consumer of the input kind, counted from its first close: the ETF multiplier's
 # MA20 and the RS filter's 5-day return; SPY's MA50 and 19-session return; VIX is read as the day's close; a
@@ -103,10 +105,34 @@ def measure(pre: dict, gaps: dict[str, dict]) -> dict[str, dict[str, list]]:
     return out
 
 
+def builders(source: str, start: str = "precompute") -> dict[str, str]:
+    """`start` and every function and constant of the same file it reaches, as code alone (no comment, no docstring)."""
+    at_top = {}
+    for n in ast.parse(source).body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if ast.get_docstring(n) is not None:
+                n.body = n.body[1:] or [ast.Pass()]
+            at_top[n.name] = n
+        elif isinstance(n, (ast.Assign, ast.AnnAssign)):
+            targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+            at_top |= {x.id: n for t in targets for x in ast.walk(t) if isinstance(x, ast.Name)}
+    out, todo = {}, [start]
+    while todo:
+        name = todo.pop()
+        if name in at_top and name not in out:
+            out[name] = ast.dump(at_top[name])
+            todo += [x.id for x in ast.walk(at_top[name]) if isinstance(x, ast.Name)]
+    return out
+
+
 def engine_digest() -> str:
+    """What a census rests on: the part of the engine that builds the caches, and the two files that read them for it. Until
+    2026-12-25 the whole engine file: four of its five changes since 12-18 were in run(), which no census reads, and each made both
+    windows' censuses stale (CHECK 106, 12-21 and 12-24)."""
     h = hashlib.sha256()
     for f in ENGINE_FILES:
-        h.update((ROOT / f).read_bytes())
+        text = (ROOT / f).read_text(encoding="utf-8")
+        h.update((json.dumps(builders(text), sort_keys=True) if f == ENGINE else text).encode())
     return h.hexdigest()[:16]
 
 

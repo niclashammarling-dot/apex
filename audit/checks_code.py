@@ -697,9 +697,6 @@ _C74_REVIEWED: dict[str, tuple[str, str, str]] = {
         "reviewed 2026-12-23 (built the same day): the cooloff rows are written at now minus minutes; the candidate query is asked with an injected now of 2031-03-07 and "
         "its rows stand in that minute; the two fixed signal rows (2026-05-01, 2026-12-23) are all pruned whatever their age (keep_per_ticker 0); the two cycle times are "
         "compared to each other by nobody, which is the test's point", "2027-06-23", "edd306610a4e5f83"),
-    "tests/test_exception_census.py": (
-        "reviewed 2026-12-18 (built the same day, 4c089c7): check108 takes today as an argument and the census rows carry fixed days; start_scheduler "
-        "appears only as text in a read of the serving and scheduler sources, never called, so nothing compares a fixed date to a clock", "2027-06-18", "664849c2c1de6e84"),
     "tests/test_demo_exit_catch_up.py": (
         "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the trade's timestamp is now minus at most 150 minutes against max_hold_days 25; the dated "
         "bars feed _walk_bars, which reads no clock", "2027-06-10", "d9ce476cb2910c9e"),
@@ -734,7 +731,7 @@ def _c74_without_docstrings(text: str) -> str:
     return "\n".join(lines)
 
 
-def check74():
+def check74(calls=None):
     """
     Static scan for the decaying-comparison test shape (2026-09-10, design
     review of recovered/activities-reader): a test hardcodes a past date,
@@ -757,108 +754,23 @@ def check74():
     ghost-compile detector already produced once this month — see
     2026-09-01 in the vault.
 
-    Two-pass, both static, no runtime dependency. Backend-side pass has two
-    tiers, because the real 2026-09-10 instance split the clock read and
-    the decaying comparison across two functions — `_trading_days_since()`
-    reads date.today() internally with no comparison of its own; the
-    decaying `>= max_hold_days` happens one level up, in its caller, against
-    that function's *return value*, not against date.today() by name:
-      Tier A (direct): a function whose OWN body contains both a wall-clock
-        read (date.today()/datetime.now()) and a decaying comparison (>=,
-        <=, <, >, or timedelta) against it.
-      Tier B (indirect): a function that calls a Tier-A-or-clock-reading
-        function and applies a decaying comparison directly to that call's
-        result (`some_func(...) >= x` or `x <= some_func(...)`).
-    Then: scan tests/ for files that hardcode an absolute ISO date/datetime
-    literal AND call one of those specific flagged function names (as
-    `name(` or `.name(`, not just the substring anywhere in the file — an
-    earlier, module-granularity version of this check flagged
-    test_gate_runners.py for merely mentioning "scheduler" in an unrelated
-    patch target, the exact false-positive-by-coincidence shape this check
-    exists to avoid producing itself), with no
-    patch(...date.today...)/patch(...datetime.now...) in the same file (a
-    patched clock isn't exposed to real elapsed time).
+    Two passes, both static. First the backend functions that hold a value read from the clock against something: their own
+    read (`datetime.now(tz) - timedelta(...)`, `date.today() > d`) or the result of a function whose run reads the clock,
+    any number of calls away (the 2026-09-10 case: `_trading_days_since()` reads the clock, its caller compares; since
+    2026-11-14 the read stands two calls further down). Then the test files that hold an absolute ISO date outside a
+    docstring and call one of those functions with no frozen clock in the file. Calls are followed by each file's own names
+    and imports (audit/clock_calls.py, 2026-12-25), no longer by bare name over the whole of backend/: by name a dict's
+    `.update(...)` was RegimeBayes.update and `_draw(...) <` was `draw(...) <`, and two test files with nothing but fixed
+    prices stood as WARNINGs on 2026-12-24.
 
     File-level granularity for the finding itself, not per-test-function —
     a human triages from there; the check's job is to make sure this class
     doesn't reopen silently the next time a new test picks a fixed date.
     """
-    import ast
-
-    # datetime.now(tz) counts too (2026-11-14): the demo book's _trading_days_since read
-    # datetime.now(timezone.utc) and was never seen by the empty-parens pattern.
-    _CLOCK = r'date\.today\(\)|datetime\.now\([^)]*\)'
-    # Deliberately requires the operator (or the timedelta arithmetic) to
-    # sit directly against the clock read itself, not just co-occur
-    # anywhere in a large function — a backtest engine's run() uses
-    # timedelta pervasively for synthetic historical dates with zero
-    # relation to real elapsed time; a bare "timedelta appears somewhere"
-    # trigger flagged exactly that, a second false-positive shape caught
-    # while building this check.
-    decay_op = re.compile(
-        rf'(>=|<=|<(?!=)|>(?!=))\s*({_CLOCK})'
-        rf'|({_CLOCK})\s*(>=|<=|<(?!=)|>(?!=))'
-        rf'|({_CLOCK})\s*[-+]\s*timedelta'
-    )
-    clock_read = re.compile(_CLOCK)
-
-    # First sub-pass: which functions read the clock at all (Tier A pool +
-    # the callees Tier B looks for), and which functions are Tier-A
-    # decaying on their own.
-    clock_reading_functions = set()
-    tier_a = set()
-    function_sources: dict[str, str] = {}
-    backend_dir = REPO / "backend"
-    if backend_dir.exists():
-        for path in backend_dir.rglob("*.py"):
-            try:
-                source = path.read_text(errors="ignore")
-                tree = ast.parse(source)
-            except Exception:
-                continue
-            for node in ast.walk(tree):
-                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    continue
-                segment = ast.get_source_segment(source, node) or ""
-                function_sources[node.name] = segment
-                if clock_read.search(segment):
-                    clock_reading_functions.add(node.name)
-                    if decay_op.search(segment):
-                        tier_a.add(node.name)
-
-    # The clock read can sit more than one call away (2026-11-14, audit finding 7 moved
-    # the hold count's read to market_calendar._today_ny, two calls below
-    # _trading_days_since): a function that calls a clock-reading function by name reads
-    # the clock too, to a fixed point. Tier B then sees the caller that compares the result.
-    while clock_reading_functions:
-        callee = re.compile(r'\b(' + '|'.join(map(re.escape, sorted(clock_reading_functions))) + r')\s*\(')
-        grown = {n for n, seg in function_sources.items()
-                 if n not in clock_reading_functions and callee.search(seg.split("\n", 1)[-1])}
-        if not grown:
-            break
-        clock_reading_functions |= grown
-
-    # Second sub-pass: Tier B — a function calling one of the clock-reading
-    # functions and comparing that call's result with a decaying operator,
-    # even though the caller's own body never mentions date.today()/
-    # datetime.now() by name.
-    tier_b = set()
-    compared_callees = set()   # clock-reading functions whose result a decaying comparison reads (2026-12-10)
-    if clock_reading_functions:
-        for name in clock_reading_functions:
-            call_adjacent_compare = re.compile(
-                rf'{re.escape(name)}\([^)]*\)\s*(>=|<=|<(?!=)|>(?!=))'
-                rf'|(>=|<=|<(?!=)|>(?!=))\s*{re.escape(name)}\('
-            )
-            for caller, segment in function_sources.items():
-                if caller == name:
-                    continue
-                if call_adjacent_compare.search(segment):
-                    tier_b.add(caller)
-                    compared_callees.add(name)
-
-    decaying_functions = tier_a | tier_b
-    if not decaying_functions:
+    from audit.clock_calls import Calls
+    calls = calls or Calls(REPO)            # for tests: one reading of the code for several runs
+    decaying = calls.decaying()
+    if not decaying:
         return  # clean: no decaying date-comparison function found
 
     iso_date   = re.compile(r'"20\d\d-\d\d-\d\d')
@@ -866,18 +778,16 @@ def check74():
     # 2026-12-10 (T4 of the 12-12 order): a clock frozen by monkeypatch.setattr is patched too, whether the
     # target is the module's `datetime`/`date` name or a clock-reading function by name (a stubbed
     # `sessions_since` or `_trading_days_since` never reads the wall clock). Three of the 12-04 bundle's ten.
-    # Only a function whose result a decaying comparison reads (Tier A, or a Tier B callee) counts: stubbing
-    # some other clock reader (wallet._bars_since) leaves the compared read live.
-    _patched = r'datetime|date|' + '|'.join(map(re.escape, sorted(tier_a | compared_callees)))
+    # Only a function that holds its own clock read, or one whose result is held, counts: stubbing some other clock
+    # reader (wallet._bars_since) leaves the compared read live.
+    held = {k for k, by in decaying.items() if not by}.union(*decaying.values())
+    _patched = r'datetime|date|' + '|'.join(sorted({re.escape(k.rsplit(".", 1)[-1]) for k in held}))
     setattr_mock = re.compile(
         rf'monkeypatch\.setattr\(\s*[\w.]+\s*,\s*["\']({_patched})["\']'
         rf'|monkeypatch\.setattr\(\s*["\'][\w.]*\.({_patched})["\']')
     tests_dir  = REPO / "tests"
     if not require_source(74, "Decaying date-comparison test shape", tests_dir):
         return
-
-    call_patterns = {name: re.compile(rf'[.\s]{re.escape(name)}\s*\(')
-                      for name in decaying_functions}
 
     for path in tests_dir.glob("test_*.py"):
         try:
@@ -888,7 +798,10 @@ def check74():
         # only date opens a docstring, `"""2026-09-22: moved ...`).
         if not iso_date.search(_c74_without_docstrings(text)):
             continue
-        referenced = sorted(n for n, pat in call_patterns.items() if pat.search(text))
+        try:
+            referenced = sorted({k.rsplit(".", 1)[-1] for k in calls.called_from(path) & decaying.keys()})
+        except SyntaxError:
+            continue                        # pytest says it louder
         if not referenced:
             continue
         if clock_mock.search(text) or setattr_mock.search(text):
