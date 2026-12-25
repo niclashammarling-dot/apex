@@ -15,7 +15,7 @@ from __future__ import annotations
 from itertools import product
 
 from backend.backtest.engine_fast import precompute, run
-from backend.config import TIME_STOP_DAYS
+from backend.backtest.historical import HISTORICAL_TIME_STOP_DAYS
 from backend.live_config import get_live_config
 
 # ── Sweep config ───────────────────────────────────────────────────────────────
@@ -91,7 +91,7 @@ def main() -> None:
     print("  RE-ENTRY COOLDOWN SWEEP")
     print(f"  Period: {START} → {END}")
     print(f"  Base exits: TP={TAKE_PROFIT_PCT:.0%}  SL={STOP_LOSS_PCT:.0%}  "
-          f"TSL={TRAILING_STOP_PCT:.0%}  TIME={TIME_STOP_DAYS}d")
+          f"TSL={TRAILING_STOP_PCT:.0%}  TIME={HISTORICAL_TIME_STOP_DAYS}d")
     print(f"  Profit-lock: trigger={PROFIT_LOCK_TRIGGER_PCT:.0%}  trail={PROFIT_LOCK_TRAIL_PCT:.1%}")
     print("=" * W)
 

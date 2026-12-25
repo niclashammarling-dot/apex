@@ -41,11 +41,11 @@ def test_a_value_demo_already_holds_refuses_the_cell():
 
 
 def test_the_size_cap_is_one_runs_own():
-    before = ef.DEMO_MAX_POSITION_SIZE
+    before = ef.HISTORICAL_DEMO_MAX_POSITION_SIZE
     with pytest.raises(RuntimeError), k.size_cap(0.25):
-        assert ef.DEMO_MAX_POSITION_SIZE == 0.25
+        assert ef.HISTORICAL_DEMO_MAX_POSITION_SIZE == 0.25
         raise RuntimeError
-    assert before == ef.DEMO_MAX_POSITION_SIZE
+    assert before == ef.HISTORICAL_DEMO_MAX_POSITION_SIZE
 
 
 def _rows(diffs, oos=None, deeper=None, key="l2_risk_etf_penalty", sd=0.05):

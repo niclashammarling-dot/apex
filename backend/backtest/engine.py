@@ -37,16 +37,18 @@ from loguru import logger
 
 from backend.config import (
     EXCLUDED_SECTORS,
-    DEMO_L3_SCORE_THRESHOLD_MIN,
-    DEMO_MAX_POSITION_SIZE,
-    DEMO_L2_RISK_MAX_POSITIONS_COUNT,
-    DEMO_L2_RISK_SECTOR_CAP_MAX,
     SECTOR_THRESHOLD_FLOORS,
     SPY_TICKER,
-    DEMO_STOP_LOSS_PCT,
-    DEMO_TAKE_PROFIT_PCT,
-    TIME_STOP_DAYS,
     WIN_RATE_MIN_TRADES,
+)
+from backend.backtest.historical import (
+    HISTORICAL_DEMO_L3_SCORE_THRESHOLD_MIN,
+    HISTORICAL_DEMO_MAX_POSITION_SIZE,
+    HISTORICAL_DEMO_L2_RISK_MAX_POSITIONS_COUNT,
+    HISTORICAL_DEMO_L2_RISK_SECTOR_CAP_MAX,
+    HISTORICAL_DEMO_STOP_LOSS_PCT,
+    HISTORICAL_DEMO_TAKE_PROFIT_PCT,
+    HISTORICAL_TIME_STOP_DAYS,
 )
 from backend.backtest.earnings_source import EarningsSet, coverage as earnings_coverage, load as load_earnings
 from backend.backtest.exit_rules import Bar, ParityStats, build_ohlc_cache, check_intraday_bracket, lift_peak_to_high
@@ -126,7 +128,7 @@ def run(
     l2_risk_max_positions_count:      int   | None = None,
     sl_cooldown_days:   int   | None = None,   # None: live config (live_shape.live_cooloff_days)
     tp_cooldown_days:   int   | None = None,
-    l2_risk_sector_cap_max: float | None = None,   # None: config DEMO_L2_RISK_SECTOR_CAP_MAX
+    l2_risk_sector_cap_max: float | None = None,   # None: HISTORICAL_DEMO_L2_RISK_SECTOR_CAP_MAX
     l0_portfolio_loss_cap_max:     float | None = None,   # None: L0_PORTFOLIO_LOSS_CAP_MAX × initial_balance
     macro_hard_block:   bool        = False,
     l1_eligibility_macro_pre_event_penalty: float | None = None,
@@ -150,30 +152,30 @@ def run(
         start_date:          ISO date string "YYYY-MM-DD"
         end_date:            ISO date string "YYYY-MM-DD"
         initial_balance:     Starting paper capital
-        take_profit_pct:     Override DEMO_TAKE_PROFIT_PCT (e.g. 0.08)
-        stop_loss_pct:       Override DEMO_STOP_LOSS_PCT (e.g. 0.05)
+        take_profit_pct:     Override HISTORICAL_DEMO_TAKE_PROFIT_PCT (e.g. 0.08)
+        stop_loss_pct:       Override HISTORICAL_DEMO_STOP_LOSS_PCT (e.g. 0.05)
         trailing_stop_pct:   Trailing stop as fraction of peak price (e.g. 0.05 = 5%)
         atr_exits:           Use per-trade ATR-based TP/SL (2x ATR take-profit, 1x ATR stop-loss)
         earnings_filter_days: Skip entry if earnings within N days (e.g. 3). None disables.
-        time_stop_days:      Override TIME_STOP_DAYS (e.g. 15)
-        l3_score_threshold_min:     Override DEMO_L3_SCORE_THRESHOLD_MIN (e.g. 0.72)
+        time_stop_days:      Override HISTORICAL_TIME_STOP_DAYS (e.g. 15)
+        l3_score_threshold_min:     Override HISTORICAL_DEMO_L3_SCORE_THRESHOLD_MIN (e.g. 0.72)
         max_entries_per_day: Cap new positions opened on a single day (e.g. 2)
         l1_eligibility_vix_max:       Skip new entries when VIX is at or above this level (live's `>=`). None disables.
         use_leading_rs:      Only enter if ticker's 5d return > its sector ETF's 5d return.
-        l2_risk_max_positions_count:       Override DEMO_L2_RISK_MAX_POSITIONS_COUNT (e.g. 3). Lower = more concentrated portfolio.
+        l2_risk_max_positions_count:       Override HISTORICAL_DEMO_L2_RISK_MAX_POSITIONS_COUNT (e.g. 3). Lower = more concentrated portfolio.
 
     Returns:
         BacktestResult dict with performance metrics and full trade log.
     """
-    tp       = take_profit_pct    if take_profit_pct    is not None else DEMO_TAKE_PROFIT_PCT
-    sl       = stop_loss_pct      if stop_loss_pct      is not None else DEMO_STOP_LOSS_PCT
+    tp       = take_profit_pct    if take_profit_pct    is not None else HISTORICAL_DEMO_TAKE_PROFIT_PCT
+    sl       = stop_loss_pct      if stop_loss_pct      is not None else HISTORICAL_DEMO_STOP_LOSS_PCT
     tsl      = trailing_stop_pct  # None means disabled
     pl_trig  = profit_lock_trigger_pct
     pl_trail = profit_lock_trail_pct
-    tdays    = time_stop_days     if time_stop_days     is not None else TIME_STOP_DAYS
-    l1       = l3_score_threshold_min    if l3_score_threshold_min    is not None else DEMO_L3_SCORE_THRESHOLD_MIN
+    tdays    = time_stop_days     if time_stop_days     is not None else HISTORICAL_TIME_STOP_DAYS
+    l1       = l3_score_threshold_min    if l3_score_threshold_min    is not None else HISTORICAL_DEMO_L3_SCORE_THRESHOLD_MIN
     max_epd  = max_entries_per_day  # None means unlimited
-    max_pos  = l2_risk_max_positions_count      if l2_risk_max_positions_count      is not None else DEMO_L2_RISK_MAX_POSITIONS_COUNT
+    max_pos  = l2_risk_max_positions_count      if l2_risk_max_positions_count      is not None else HISTORICAL_DEMO_L2_RISK_MAX_POSITIONS_COUNT
     overflow_inc = l2_risk_overflow_step if l2_risk_overflow_step is not None else live_overflow_increment()
 
     start = date.fromisoformat(start_date)
@@ -249,7 +251,7 @@ def run(
     # $10,000 simulation: 1 %, five times stricter than live.
     from backend.config import L0_PORTFOLIO_LOSS_CAP_MAX   # L0's share (both books), one source
     loss_cap   = l0_portfolio_loss_cap_max if l0_portfolio_loss_cap_max is not None else L0_PORTFOLIO_LOSS_CAP_MAX * initial_balance
-    sector_max = l2_risk_sector_cap_max if l2_risk_sector_cap_max is not None else DEMO_L2_RISK_SECTOR_CAP_MAX
+    sector_max = l2_risk_sector_cap_max if l2_risk_sector_cap_max is not None else HISTORICAL_DEMO_L2_RISK_SECTOR_CAP_MAX
 
     # Simulate day by day
     balance      = initial_balance
@@ -372,7 +374,7 @@ def run(
 
             # Sector exposure check
             sector    = sig["sector"]
-            alloc_pct = min(sig["kelly_size"] if sig["kelly_size"] > 0 else 0.10, DEMO_MAX_POSITION_SIZE)
+            alloc_pct = min(sig["kelly_size"] if sig["kelly_size"] > 0 else 0.10, HISTORICAL_DEMO_MAX_POSITION_SIZE)
             amount    = balance * alloc_pct
             projected = sector_exposure.get(sector, 0.0) + (amount / initial_balance)
             if projected > sector_max:

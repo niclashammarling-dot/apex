@@ -7,7 +7,6 @@ load_dotenv()
 OPENAI_API_KEY    = os.getenv("OPENAI_API_KEY", "")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 XAI_API_KEY       = os.getenv("XAI_API_KEY", "")
-NEWS_API_KEY      = os.getenv("NEWS_API_KEY", "")
 
 # --- Alpaca (live trading) ---
 ALPACA_API_KEY    = os.getenv("ALPACA_API_KEY", "")
@@ -22,13 +21,12 @@ ALPACA_REAL_SECRET_KEY = os.getenv("ALPACA_REAL_SECRET_KEY", "")
 # Master kill switch — set LIVE_ENABLED=true in .env to allow real order placement
 LIVE_ENABLED      = os.getenv("LIVE_ENABLED", "false").lower() == "true"
 
-# --- Signal thresholds ---
-# A gate constant is its config key in capitals (lock_codes.constant_name); a value that belongs to one
-# book carries the book's name (DEMO_, LIVE_; a shadow or real-money book takes its own), a value every
-# book shares carries none (Niclas 2026-11-01: "Skilj demo och live genom boknamn").
-DEMO_L3_SCORE_THRESHOLD_MIN = 0.70
-DEMO_L4_SENTIMENT_GROK_MIN  = 0.1
-DEMO_L6_REVIEW_CLAUDE_MIN   = 0.60
+# --- What a book runs with ---
+# A value a book's file holds (data/live_config.json, data/demo_config.json) stands in that file and nowhere else: M12, one value per
+# live fact (Niclas 2026-11-13: "Det kan bara finnas ett rätt svar i live koden"). Until 2026-12-25 thirty-four constants here were a
+# second one: 23 read by nothing, 2 by a check alone, 3 stood in where a caller gave none, 6 are what the engines take by default
+# (backend/backtest/historical.py has them). Held by tests/test_config_keys_derived.py. A rule's value that no file holds is its rule's name in capitals (lock_codes.constant_name), with
+# the book's name when it belongs to one book (Niclas 2026-11-01: "Skilj demo och live genom boknamn"): L0's below.
 
 # Sectors excluded from entry evaluation — no validated momentum edge.
 # Determined by 2021-2026 threshold sweep (2026-05-07): PF < 1.0 across all
@@ -74,78 +72,17 @@ GATE_INTERVAL         = 20
 EXIT_CHECK_INTERVAL   = 5
 GROK_CACHE_TTL        = 60  # minutes
 
-# --- Wallet ---
-# The demo starting balance is data/demo_config.json's starting_balance only (2026-11-30, M12's remainder).
-DEMO_L2_RISK_MAX_POSITIONS_COUNT = 4
-DEMO_L2_RISK_SECTOR_CAP_MAX      = 0.25
-DEMO_MAX_POSITION_SIZE           = 0.15  # max 15% of balance per trade (~$300 on $2k)
-
-# --- Exit conditions ---
-DEMO_TAKE_PROFIT_PCT = 0.06
-DEMO_STOP_LOSS_PCT   = 0.05
-
+# --- Position size ---
 # Realized payoffs from 2021-2026 backtest (clean sector mix, 2026-05-07).
 # Used as Kelly B inputs in place of nominal TP/SL — actual exit quality
 # exceeds config thresholds because daily close prices overshoot TP/undershoot SL.
 AVG_WIN_PCT   = 0.077   # realized avg win  (nominal TP = 0.06)
 AVG_LOSS_PCT  = 0.057   # realized avg loss (nominal SL = 0.05)
-TIME_STOP_DAYS          = 40
-PROFIT_LOCK_TRIGGER_PCT = 0.04   # peak gain that activates tighter TSL — sweep-validated 2026-05-27
-PROFIT_LOCK_TRAIL_PCT   = 0.01   # drawdown from peak once profit-lock activates — sweep-validated 2026-05-27
-
-# --- L1 ELIGIBILITY (VIX, macro calendar, cooloffs) and L2 RISK (earnings, ETF) ---
-L1_ELIGIBILITY_VIX_MAX                 = 30.0
-L1_ELIGIBILITY_MACRO_EVENT_DAYS        = 1     # days before CPI/NFP that count as pre-event (FOMC: fixed 2-day hard block, l1_eligibility._FOMC_PRE_EVENT_DAYS)
-L2_RISK_EARNINGS_DAYS                  = 2     # days before a ticker's earnings (hard block); R065 a 2026-11-14:
-                                               # demo, live and this default one value (tests/test_earnings_window_parity.py)
-L2_RISK_EARNINGS_NEAR_DAYS             = 14    # near-term earnings window above hard block
-L2_RISK_EARNINGS_NEAR_PENALTY          = 0.15  # score multiplier reduction in near-term window
-L1_ELIGIBILITY_MACRO_PRE_EVENT_PENALTY = 0.05  # score multiplier reduction in the CPI/NFP pre-event window (FOMC never reaches it: hard block)
-L1_ELIGIBILITY_COOLOFF_HOURS           = 4     # hours before re-evaluating a ticker that failed L2/L3/MACRO
-L1_ELIGIBILITY_EXIT_COOLOFF_HOURS      = 24    # hours before a LOSS/EXPIRED ticker can re-enter the gate
-L1_ELIGIBILITY_EXIT_COOLOFF_WIN_HOURS  = 168   # hours before a WIN ticker can re-enter (7d — sweep-validated 2026-06-03)
-L2_RISK_ETF_FLOOR                      = -1.0  # sector ETF 5d return (%) below which penalty fires; -0.3% is noise
-L2_RISK_ETF_PENALTY                    = 0.0   # score multiplier reduction when ETF is below floor (0 = off; 0.20 blocks LRCX-shape entries)
-                                      # live_config.json carries 0.15, set by the 2026-07-17 sweep. Evidential status
-                                      # (2026-09-16): resting on an unreproducible run — the sweep's engine had a NaN-
-                                      # poisoned ETF regime multiplier (CHECK 76 finding c) and its window/universe have
-                                      # since moved. Not validated, not invalidated; re-run queued in apex-moc OT.
-
-# --- L5 POSITIONING ---
-# PCR sub-check threshold form: "pooled_scalar" (PCR_THRESHOLD=0.85 for every ticker) or
-# "per_ticker_p25" (partial-pooled per-ticker P25, backend/gate/pcr_baseline.py). Demo ran
-# per-ticker from 2026-09-17 to 2026-12-22 and is back on the pooled limit with live (R218): on the
-# 150 ticker-days read, the two rules agreed on 133 and the rest did not separate them.
-DEMO_L5_POSITIONING_LEADING_MODE = "pooled_scalar"
-LIVE_L5_POSITIONING_LEADING_MODE = "pooled_scalar"
-
-# --- Portfolio roof overflow ---
-# For each position slot beyond l2_risk_max_positions_count, the quant threshold multiplies by
-# (1 + overflow_level * L2_RISK_OVERFLOW_STEP).
-# Position 6 = ×1.05, position 7 = ×1.10, etc. No hard cap — the escalating bar
-# is self-limiting.
-L2_RISK_OVERFLOW_STEP = 0.05
-
-# --- L0 PORTFOLIO, the last stop (l0_portfolio.last_stop; R242 c) ---
-L0_PORTFOLIO_DRAWDOWN_GUARD_MAX = 0.20  # under the highest the account has had; what a book runs is its file's
 
 # --- P(win) base rate (decoupled from signal score) ---
 BASE_WIN_RATE        = 0.55
 WIN_RATE_MIN_TRADES  = 20  # use rolling win rate only after this many closed trades
 
-# The live starting balance is data/live_config.json's starting_balance only: LIVE_STARTING_BALANCE (100000, env)
-# stood here with no reader, labelled as L6 REVIEW's drawdown input, against the file's 10000; removed 2026-11-30.
-
-# --- Live gate thresholds — defaults only. Runtime values live in data/live_config.json
-# (written by the Promote feature). Import get_live_config() to read effective values.
-LIVE_L3_SCORE_THRESHOLD_MIN = float(os.getenv("LIVE_L3_SCORE_THRESHOLD_MIN", "0.65"))
-LIVE_L4_SENTIMENT_GROK_MIN  = float(os.getenv("LIVE_L4_SENTIMENT_GROK_MIN", "0.2"))
-LIVE_L6_REVIEW_CLAUDE_MIN   = float(os.getenv("LIVE_L6_REVIEW_CLAUDE_MIN", "0.75"))
-
-# --- Live wallet / risk controls ---
-LIVE_L2_RISK_MAX_POSITIONS_COUNT = int(os.getenv("LIVE_L2_RISK_MAX_POSITIONS_COUNT", "4"))
-LIVE_L2_RISK_SECTOR_CAP_MAX      = float(os.getenv("LIVE_L2_RISK_SECTOR_CAP_MAX", "0.20"))
-LIVE_MAX_POSITION_SIZE           = float(os.getenv("LIVE_MAX_POSITION_SIZE", "0.10"))
 # --- L0 Portfolio: the M4 stop rules (ruled 2026-10-24; backend/gate/l0_portfolio.py) ---
 # Drawdown on realised equity: Niclas 2026-10-24 "6 %" ("i överkant men det är värdefullt att veta", live's to 2026-12-27),
 # "m4: realiserat". Daily loss cap as a share of current equity: ruled as a share ("5% av aktuellt
@@ -184,8 +121,8 @@ DEMO_L0_PORTFOLIO_M4_SINCE                 = "2026-07-07"
 # lies lower. Demo has no signal_class: every closed trade counts.
 DEMO_L0_PORTFOLIO_HALT_M4_EXPECTANCY_FLOOR = [[40, -0.0280], [50, -0.0246], [60, -0.0224], [70, -0.0185], [80, -0.0166], [90, -0.0150], [100, -0.0132], [110, -0.0126], [120, -0.0117]]
 DEMO_L0_PORTFOLIO_EXPECTANCY_SINCE_ENTRY = "2026-12-28"
-LIVE_TAKE_PROFIT_PCT     = float(os.getenv("LIVE_TAKE_PROFIT_PCT", "0.12"))
-LIVE_STOP_LOSS_PCT       = float(os.getenv("LIVE_STOP_LOSS_PCT", "0.04"))
+
+# --- Live wallet ---
 # A daily-loss-cap trip where broker-reported day P&L and APEX's own
 # realized+unrealized reconstruction diverge by more than this is treated as
 # a data-quality halt, not a genuine loss-cap halt (2026-08-11 HON third

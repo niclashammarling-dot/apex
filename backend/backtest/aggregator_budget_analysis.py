@@ -54,18 +54,17 @@ from datetime import date, timedelta
 import pandas as pd
 from loguru import logger
 
-from backend.config import (
-    EXCLUDED_SECTORS,
-    DEMO_L3_SCORE_THRESHOLD_MIN,
-    DEMO_MAX_POSITION_SIZE,
-    DEMO_L2_RISK_MAX_POSITIONS_COUNT,
-    DEMO_L2_RISK_SECTOR_CAP_MAX,
-    DEMO_STOP_LOSS_PCT,
-    DEMO_TAKE_PROFIT_PCT,
-    TIME_STOP_DAYS,
-    WIN_RATE_MIN_TRADES,
+from backend.config import EXCLUDED_SECTORS, WIN_RATE_MIN_TRADES
+from backend.backtest.historical import (
+    HISTORICAL_DEMO_L3_SCORE_THRESHOLD_MIN,
+    HISTORICAL_DEMO_MAX_POSITION_SIZE,
+    HISTORICAL_DEMO_L2_RISK_MAX_POSITIONS_COUNT,
+    HISTORICAL_DEMO_L2_RISK_SECTOR_CAP_MAX,
+    HISTORICAL_DEMO_STOP_LOSS_PCT,
+    HISTORICAL_DEMO_TAKE_PROFIT_PCT,
+    HISTORICAL_TIME_STOP_DAYS,
+    HISTORICAL_DEMO_LOSS_CAP_USD,
 )
-from backend.backtest.historical import HISTORICAL_DEMO_LOSS_CAP_USD   # 2026-11-21, R111 a
 from backend.signals import momentum, volume, trend, relative_strength
 from backend.signals.ev_kelly import compute as ev_kelly_compute
 from backend.backtest.engine_fast import (
@@ -183,10 +182,10 @@ def _simulate(
     weights: dict[str, float],
 ) -> tuple[list[dict], list[float]]:
     """Returns (closed_trades, all_candidate_adjusted_scores)."""
-    tp    = DEMO_TAKE_PROFIT_PCT
-    sl    = DEMO_STOP_LOSS_PCT
-    tdays = TIME_STOP_DAYS
-    l1    = DEMO_L3_SCORE_THRESHOLD_MIN
+    tp    = HISTORICAL_DEMO_TAKE_PROFIT_PCT
+    sl    = HISTORICAL_DEMO_STOP_LOSS_PCT
+    tdays = HISTORICAL_TIME_STOP_DAYS
+    l1    = HISTORICAL_DEMO_L3_SCORE_THRESHOLD_MIN
     SL_COOLDOWN_DAYS = 5
 
     balance            = 10_000.0
@@ -237,7 +236,7 @@ def _simulate(
         daily_loss_today = daily_losses.get(today_str, 0.0)
 
         for sig in sorted(adjusted_candidates, key=lambda s: s["signal_score"], reverse=True):
-            if len(open_trades) >= DEMO_L2_RISK_MAX_POSITIONS_COUNT:
+            if len(open_trades) >= HISTORICAL_DEMO_L2_RISK_MAX_POSITIONS_COUNT:
                 break
             if sig["ticker"] in open_tickers:
                 continue
@@ -246,11 +245,11 @@ def _simulate(
             if daily_loss_today >= HISTORICAL_DEMO_LOSS_CAP_USD:
                 break
 
-            alloc_pct   = min(sig["kelly_size"] if sig["kelly_size"] > 0 else 0.10, DEMO_MAX_POSITION_SIZE)
+            alloc_pct   = min(sig["kelly_size"] if sig["kelly_size"] > 0 else 0.10, HISTORICAL_DEMO_MAX_POSITION_SIZE)
             amount      = balance * alloc_pct
             sector      = sig["sector"]
             projected   = sector_exp.get(sector, 0.0) + (amount / balance)
-            if projected > DEMO_L2_RISK_SECTOR_CAP_MAX:
+            if projected > HISTORICAL_DEMO_L2_RISK_SECTOR_CAP_MAX:
                 continue
 
             entry_price = price_cache.get((sig["ticker"], today_str))

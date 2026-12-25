@@ -2,7 +2,7 @@
 L3 SCORE's fallback is the book's l3_score_threshold_min, as the pre-filter's is (vault scope
 raw/notes/2026-11/2026-11-01-apex-l3-threshold-fallback-scope.md; built 2026-11-07).
 
-Until then l3_score._sector_threshold read DEMO_L3_SCORE_THRESHOLD_MIN (0.70) in both books, while the pre-filter
+Until then l3_score._sector_threshold read demo's constant (0.70) in both books, while the pre-filter
 (db.get_l3_score_candidates) used the book's threshold (live 0.65): for a sector with no calibrated row, a live ticker
 at 0.67 passed the pre-filter and was stopped at L3 by a value no Settings field governs. It bites only when a sector
 is added or a calibration run fails (15 of 15 calibrated on 11-07).
@@ -43,8 +43,3 @@ def test_the_chain_decides_l3_on_the_books_threshold_for_an_uncalibrated_sector(
                                   sector_thresholds=CALIBRATED)
     assert result.lock_results[3].passed
     assert result.lock_results[3].data["threshold"] == book_threshold
-
-
-def test_without_a_fallback_the_constant_stays_for_callers_outside_the_chain():
-    from backend.gate.l3_score import DEMO_L3_SCORE_THRESHOLD_MIN
-    assert _sector_threshold("NewSector", CALIBRATED) == DEMO_L3_SCORE_THRESHOLD_MIN

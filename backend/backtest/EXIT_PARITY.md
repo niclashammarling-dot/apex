@@ -643,7 +643,7 @@ OCO exit path (287) and the standalone stop fallback (501) are GTC too. If the
 brackets were DAY orders re-placed each session, a gap-down open would have no
 resting stop and the fill would happen at re-submission, at a different price —
 which would change all 11 gap-through fills and the planned symmetric-TP gap rule.
-They are not. Alpaca cancels GTC orders after 90 days; `TIME_STOP_DAYS = 40`
+They are not. Alpaca cancels GTC orders after 90 days; `HISTORICAL_TIME_STOP_DAYS = 40`
 trading days (~56 calendar) bounds it in principle, and the longest hold any live
 trade has actually reached is **37.1 calendar days**, so the premise holds without
 exception.

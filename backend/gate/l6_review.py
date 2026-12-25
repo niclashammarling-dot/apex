@@ -26,7 +26,7 @@ Do NOT add a provider fallback here. Do NOT change the model to Opus.
 
 Public API:
     from gate.l6_review import evaluate
-    result = evaluate(ticker, sector, lock_results, context, confidence_min=None)
+    result = evaluate(ticker, sector, lock_results, context, confidence_min=cfg["l6_review_claude_min"])
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from typing import Any
 import anthropic
 from loguru import logger
 
-from backend.config import ANTHROPIC_API_KEY, DEMO_L6_REVIEW_CLAUDE_MIN
+from backend.config import ANTHROPIC_API_KEY
 from backend.gate.types import L5_UNAVAILABLE_PREFIX, LockResult
 
 LOCK_ID = 6
@@ -150,7 +150,7 @@ def evaluate(
     sector:         str,
     lock_results:   dict[int, LockResult],
     context:        dict[str, Any],
-    confidence_min: float | None = None,
+    confidence_min: float,
 ) -> LockResult:
     """
     Evaluate final trade approval via Claude synthesis.
@@ -161,13 +161,12 @@ def evaluate(
         lock_results:   Results from the prior chain locks (1, 3, 4, 5), keyed by lock_id
         context:        Rich context dict from the runner (regime, portfolio,
                         rotation, risk limits, gate history)
-        confidence_min: Override minimum confidence (defaults to DEMO_L6_REVIEW_CLAUDE_MIN)
+        confidence_min: The book's own l6_review_claude_min
 
     Returns:
         LockResult with lock_id=6. data contains decision, confidence,
         position_size_pct, reasoning, and model used.
     """
-    effective_min = confidence_min if confidence_min is not None else DEMO_L6_REVIEW_CLAUDE_MIN
     payload       = _build_context_payload(ticker, sector, lock_results, context)
 
     if not ANTHROPIC_API_KEY:
@@ -182,7 +181,7 @@ def evaluate(
     stop = rest[0] if rest else None
     out  = usage.get("output_tokens") if isinstance(usage, dict) else getattr(usage, "output_tokens", None)
     try:
-        result = _parse_to_result(raw, effective_min, ticker, _SONNET_MODEL)
+        result = _parse_to_result(raw, confidence_min, ticker, _SONNET_MODEL)
     except Exception as e:
         logger.error(f"L6 REVIEW [{ticker}]: reply not usable ({e}; stop_reason={stop}, output_tokens={out}) "
                      f"— failing closed")

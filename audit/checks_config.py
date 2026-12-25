@@ -266,9 +266,16 @@ def check37():
 
 # ── CHECK 40 — Config coverage audit ─────────────────────────────────────────
 
+def second_values(names, keys) -> list[str]:
+    """The names in `names` that are a config key in capitals, bare or with a book's name: a second value for what a book's file holds
+    (M12, one value per live fact). CHECK 40 and tests/test_config_keys_derived.py read this one definition."""
+    held = {f"{book}{k.upper()}" for k in keys for book in ("", "LIVE_", "DEMO_")}
+    return sorted(set(names) & held)
+
+
 def check40():
     """
-    Config coverage audit — two sub-checks:
+    Config coverage audit — three sub-checks:
 
     A) Wiring coverage: every key in _KEYS (demo_config.py / live_config.py) must
        have at least one consumption hit anywhere in the repo. A recognized key with
@@ -279,6 +286,11 @@ def check40():
        book's entries halt on it at the next cycle (live R090 a/R150 b, demo R162 a). Until 2026-11-30 B parsed
        _defaults() for None values; live's _defaults() left on 2026-11-21 and demo's on 2026-11-30, so the files are
        the only source and B reads them (the sub-check had reported "_defaults() not found" for live since 11-21).
+
+    C) No second value (2026-12-25, M12: "Det kan bara finnas ett rätt svar i live koden"): a module-level name of
+       backend/config.py that is a key in capitals, bare or with a book's name, is WARNING. Thirty-three stood there until
+       then, three of which a caller that gave no value of its own was answered with. CHECK 53, which asked config.py for
+       two of them and the files for two keys B already reads, is folded in here.
 
     Prevented by: trailing_stop_pct post-mortem (2026-05-17). Third instance of the
     valid-looking silence failure class.
@@ -353,6 +365,14 @@ def check40():
                 flag(40, "Config coverage audit", "CRITICAL", f"{rel}:{key}",
                      f'"{key}" is in _KEYS but absent or null in {rel} — {label} entries halt at the next cycle '
                      f'(R150 b, R162 a); give it a value in the file')
+
+    if require_source(40, "Config coverage audit", REPO / "backend/config.py"):
+        body = ast.parse((REPO / "backend/config.py").read_text(encoding="utf-8")).body
+        names = {t.id for n in body for t in (n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, ast.AnnAssign) else [])
+                 if isinstance(t, ast.Name)}
+        for name in second_values(names, all_keys):
+            flag(40, "Config coverage audit", "WARNING", f"backend/config.py:{name}",
+                 f"{name} is a second value for a key the books' files hold; a value stands in its file alone (M12)")
 
 
 # ── CHECK 113 — Shared canon of the three books ──────────────────────────────

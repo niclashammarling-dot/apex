@@ -251,7 +251,7 @@ LAYERS = ("Q-OPS", "Q-DAT", "Q-SIG", "Q-PAR", "Q-EXE", "Q-VER")
 
 
 @pytest.mark.parametrize("name, layer", [
-    ("data/live_config.json:stop_loss_pct", "Q-EXE"), ("backend/config.py::DEMO_STOP_LOSS_PCT", "Q-EXE"), ("data/demo_config.json:max_hold_days", "Q-EXE"),
+    ("data/live_config.json:stop_loss_pct", "Q-EXE"), ("backend/gate/history_classify.py::L1_ELIGIBILITY_COOLOFF_HOURS", "Q-EXE"), ("data/demo_config.json:max_hold_days", "Q-EXE"),
     ("data/demo_config.json:l1_eligibility_vix_max", "Q-SIG"), ("data/demo_config.json:l1_eligibility_exit_cooloff_hours", "Q-EXE"),
     ("data/live_config.json:l2_risk_sector_cap_max", "Q-EXE"), ("data/live_config.json:l2_risk_etf_penalty", "Q-SIG"),
     ("data/demo_config.json:l6_review_claude_min", "Q-SIG"), ("backend/regime/regime_bayes.py::POSTERIOR_DECAY", "Q-SIG"),

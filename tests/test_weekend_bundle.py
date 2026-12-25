@@ -485,3 +485,11 @@ def test_a_close_in_the_week_gets_one_line_naming_the_protocol(tmp_path):
     reopen = bundle.regime_window_items(datetime(2026, 12, 4, 21, 33, tzinfo=timezone.utc), logs)
     assert [i["key"] for i in reopen] == ["regime_window:reopened:2026-11-30"]
     assert bundle.regime_window_items(datetime(2026, 11, 13, 21, 33, tzinfo=timezone.utc), logs) == []
+
+
+def test_the_snapshot_is_the_two_files_and_the_code_no_file_holds():
+    """What the bundle compares week by week. Since 2026-12-25 (M12) no value stands both in a file and in the code."""
+    snap = bundle.config_snapshot()
+    assert set(snap) == {"SECTOR_THRESHOLD_FLOORS", "EXCLUDED_SECTORS", "LIVE_TICKER_BLOCKLIST", "ENFORCE_BAR_DATE", "live_config", "demo_config"}
+    for name in ("live_config", "demo_config"):
+        assert snap[name] == json.loads((bundle.REPO / "data" / f"{name}.json").read_text())

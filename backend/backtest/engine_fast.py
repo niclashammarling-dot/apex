@@ -26,16 +26,18 @@ from backend.backtest.earnings_source import EarningsSet, coverage as earnings_c
 
 from backend.config import (
     EXCLUDED_SECTORS,
-    DEMO_L3_SCORE_THRESHOLD_MIN,
-    DEMO_MAX_POSITION_SIZE,
-    DEMO_L2_RISK_MAX_POSITIONS_COUNT,
-    DEMO_L2_RISK_SECTOR_CAP_MAX,
     SECTOR_THRESHOLD_FLOORS,
     SPY_TICKER,
-    DEMO_STOP_LOSS_PCT,
-    DEMO_TAKE_PROFIT_PCT,
-    TIME_STOP_DAYS,
     WIN_RATE_MIN_TRADES,
+)
+from backend.backtest.historical import (
+    HISTORICAL_DEMO_L3_SCORE_THRESHOLD_MIN,
+    HISTORICAL_DEMO_MAX_POSITION_SIZE,
+    HISTORICAL_DEMO_L2_RISK_MAX_POSITIONS_COUNT,
+    HISTORICAL_DEMO_L2_RISK_SECTOR_CAP_MAX,
+    HISTORICAL_DEMO_STOP_LOSS_PCT,
+    HISTORICAL_DEMO_TAKE_PROFIT_PCT,
+    HISTORICAL_TIME_STOP_DAYS,
 )
 from backend.backtest.exit_rules import Bar, ParityStats, build_ohlc_cache, check_intraday_bracket, lift_peak_to_high
 from backend.backtest.live_shape import (etf_penalty_fails, etf_return_as_live, live_overflow_increment,
@@ -112,7 +114,7 @@ def run(
     l2_risk_max_positions_count:      int   | None = None,
     sl_cooldown_days:   int   | None = None,   # None: live config (live_shape.live_cooloff_days)
     tp_cooldown_days:   int   | None = None,
-    l2_risk_sector_cap_max: float | None = None,   # None: config DEMO_L2_RISK_SECTOR_CAP_MAX
+    l2_risk_sector_cap_max: float | None = None,   # None: HISTORICAL_DEMO_L2_RISK_SECTOR_CAP_MAX
     l0_portfolio_loss_cap_max:     float | None = None,   # None: L0_PORTFOLIO_LOSS_CAP_MAX × initial_balance
     # L0's M4 drawdown halt modelled (Niclas 2026-12-20: "Därför behöver stoppet modelleras i motorn … Gör så"): no new
     # entry while realised equity (start + closed P&L, in exit order, as l0_portfolio.realised_drawdown) is this share or
@@ -151,7 +153,7 @@ def run(
     exposure_on_start:   bool       = True,    # False: sector exposure over the current cash balance, before row 37's fix
     fill_floor_low:      bool       = True,    # False: a slipped stop fill may sit below the bar's low, before row 39's fix
     # Size cell (ruled 2026-10-19): a fixed fraction in place of ev_kelly's half-Kelly, and a
-    # per-day book multiplier (missing day: 0, no exposure) capped at DEMO_MAX_POSITION_SIZE.
+    # per-day book multiplier (missing day: 0, no exposure) capped at HISTORICAL_DEMO_MAX_POSITION_SIZE.
     size_fixed:          float | None = None,
     exposure_factor:     dict[str, float] | None = None,
     # Sizing without the score (T5, 2026-10-20): fixed dollars per entry with no compounding, and a
@@ -167,15 +169,15 @@ def run(
 ) -> BacktestResult:
     if add_to_held not in (None, "up", "down"):
         raise ValueError(f"add_to_held {add_to_held!r}: 'up', 'down' or None")
-    tp       = take_profit_pct    if take_profit_pct    is not None else DEMO_TAKE_PROFIT_PCT
-    sl       = stop_loss_pct      if stop_loss_pct      is not None else DEMO_STOP_LOSS_PCT
+    tp       = take_profit_pct    if take_profit_pct    is not None else HISTORICAL_DEMO_TAKE_PROFIT_PCT
+    sl       = stop_loss_pct      if stop_loss_pct      is not None else HISTORICAL_DEMO_STOP_LOSS_PCT
     tsl      = trailing_stop_pct
     pl_trig  = profit_lock_trigger_pct
     pl_trail = profit_lock_trail_pct
-    tdays    = time_stop_days     if time_stop_days     is not None else TIME_STOP_DAYS
-    l1       = l3_score_threshold_min    if l3_score_threshold_min    is not None else DEMO_L3_SCORE_THRESHOLD_MIN
+    tdays    = time_stop_days     if time_stop_days     is not None else HISTORICAL_TIME_STOP_DAYS
+    l1       = l3_score_threshold_min    if l3_score_threshold_min    is not None else HISTORICAL_DEMO_L3_SCORE_THRESHOLD_MIN
     max_epd  = max_entries_per_day
-    max_pos  = l2_risk_max_positions_count      if l2_risk_max_positions_count      is not None else DEMO_L2_RISK_MAX_POSITIONS_COUNT
+    max_pos  = l2_risk_max_positions_count      if l2_risk_max_positions_count      is not None else HISTORICAL_DEMO_L2_RISK_MAX_POSITIONS_COUNT
     overflow_inc = l2_risk_overflow_step if l2_risk_overflow_step is not None else live_overflow_increment()
 
     start = date.fromisoformat(start_date)
@@ -321,7 +323,7 @@ def run(
     # $10,000 simulation: 1 %, five times stricter than live.
     from backend.config import L0_PORTFOLIO_LOSS_CAP_MAX   # L0's share (both books), one source
     loss_cap   = l0_portfolio_loss_cap_max if l0_portfolio_loss_cap_max is not None else L0_PORTFOLIO_LOSS_CAP_MAX * initial_balance
-    sector_max = l2_risk_sector_cap_max if l2_risk_sector_cap_max is not None else DEMO_L2_RISK_SECTOR_CAP_MAX
+    sector_max = l2_risk_sector_cap_max if l2_risk_sector_cap_max is not None else HISTORICAL_DEMO_L2_RISK_SECTOR_CAP_MAX
 
     balance      = initial_balance
     open_trades: list[dict] = []
@@ -513,20 +515,20 @@ def run(
             if kelly_factor is not None and _kelly > 0:
                 # ev_kelly sizes at f* × 0.50; a day's factor k replaces the 0.50 (missing day → 0.50).
                 _kelly = _kelly * kelly_factor.get(today_str, 0.5) / 0.5
-            alloc_pct = min(_kelly if _kelly > 0 else 0.10, DEMO_MAX_POSITION_SIZE)
+            alloc_pct = min(_kelly if _kelly > 0 else 0.10, HISTORICAL_DEMO_MAX_POSITION_SIZE)
             if size_fixed is not None:
                 alloc_pct = size_fixed
             if size_rng is not None:
                 alloc_pct = size_rng.choice(size_draw["fractions"])
             if exposure_factor is not None:
-                alloc_pct = min(alloc_pct * exposure_factor.get(today_str, 0.0), DEMO_MAX_POSITION_SIZE)
+                alloc_pct = min(alloc_pct * exposure_factor.get(today_str, 0.0), HISTORICAL_DEMO_MAX_POSITION_SIZE)
             if day_regime:
                 _scale = size_mult.get(sig["ticker"], 1.0)
                 if _scale != 1.0:
-                    alloc_pct = min(round(alloc_pct * _scale, 4), DEMO_MAX_POSITION_SIZE)
+                    alloc_pct = min(round(alloc_pct * _scale, 4), HISTORICAL_DEMO_MAX_POSITION_SIZE)
             amount    = balance * alloc_pct if size_usd is None else min(size_usd, balance)
             if first is not None:
-                amount = min(amount, DEMO_MAX_POSITION_SIZE * (balance + sum(t["amount"] for t in open_trades)) - first["amount"])
+                amount = min(amount, HISTORICAL_DEMO_MAX_POSITION_SIZE * (balance + sum(t["amount"] for t in open_trades)) - first["amount"])
             projected = sector_exposure.get(sector, 0.0) + (amount / exp_base)
             sector_cap = day_caps.get(sector, sector_max) if day_regime else sector_max
             if projected > sector_cap:

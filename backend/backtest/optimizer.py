@@ -279,8 +279,11 @@ NOISE_FLOOR = {
     "kept_sigma": 2.9,
     "discarded": [0] * 20,
     "roster": {"n_tickers": 103, "hash": "6fa09571"},   # scripts/noise_floor_runs.py roster(); not in the key
-    "objective_hash": "d8aaa67f",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14, 2026-12-15 x2, 2026-12-20, 2026-12-23 x2 (below)
+    "objective_hash": "3ed47199",   # set by _objective_hash() at measurement time; re-keyed 2026-12-14, 2026-12-15 x2, 2026-12-20, 2026-12-23 x2, 2026-12-25 (below)
 }
+# Re-keyed 2026-12-25 without a re-measurement (d8aaa67f -> 3ed47199): engine_fast's seven defaults moved from backend/config.py to
+# backtest/historical.py under names that say what they are (M12). Names alone: the module's AST with the new names mapped back and the
+# two import statements joined equals 106cc90's, and each of the seven values is the same (both compared 2026-12-25).
 # Re-keyed 2026-12-23 a second time without a re-measurement (7e07714e -> d8aaa67f): engine_fast._download_all asks unread.refuse()
 # first (R231 a: no test reads prices from 2026-12-28 on before 2027-03-29). It raises or does nothing, and no run it lets through differs.
 # Re-keyed 2026-12-23 without a re-measurement (544c137f -> 7e07714e): engine_fast gained S23's add_to_held, None by default

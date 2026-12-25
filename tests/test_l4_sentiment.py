@@ -1,0 +1,96 @@
+"""L4 SENTIMENT: Grok's answer against the book's own limit, and what counts as no answer (2026-12-25, its first tests).
+
+The limit is an argument with no default since that day (M12); demo's constant 0.1 stood in for it before. An answer without its score or
+its conviction is no answer: until then it read as a score of 0.0 and a low conviction, Grok's verdict on a name it had said nothing of."""
+import json
+
+import httpx
+import pytest
+
+from backend.gate import l4_sentiment as l4
+
+SIGNALS = {"company_name": "Nvidia", "news_titles": ["A", "B"], "analyst_mean": 1.8, "analyst_label": "buy", "analyst_count": 40, "price_target_mean": 220.0,
+           "current_price": 200.0, "upside_pct": 10.0, "short_pct_float": 0.16, "short_ratio": 1.5,
+           "recent_analyst_actions": [{"date": "2026-12-22", "firm": "F", "from": None, "to": "Buy", "target": 230.0}]}
+
+
+@pytest.fixture
+def grok(monkeypatch):
+    """What each call to Grok answers, in order; the last one again when they are out."""
+    asked, answers, slept = [], [], []
+
+    def post(url, headers, json, timeout):
+        asked.append(json["messages"][0]["content"])
+        a = answers[min(len(asked), len(answers)) - 1]
+        if isinstance(a, Exception):
+            raise a
+        return httpx.Response(a if isinstance(a, int) else 200, request=httpx.Request("POST", url), text=json_text(a))
+
+    def json_text(a):
+        return json.dumps({"choices": [{"message": {"content": a if isinstance(a, str) else json.dumps(a)}}]})
+
+    monkeypatch.setattr(l4, "XAI_API_KEY", "k")
+    monkeypatch.setattr(l4.httpx, "post", post)
+    monkeypatch.setattr(l4.time, "sleep", slept.append)
+    monkeypatch.setattr(l4, "fetch_market_signals", lambda t: SIGNALS)
+    monkeypatch.setattr(l4, "_fetch_rss", lambda t: ["B", "C"])
+    monkeypatch.setattr(l4, "get_prefetch_content", lambda t: "")
+    monkeypatch.setattr(l4, "_cache", {})
+    monkeypatch.setattr(l4, "_cb_failures", 0)
+    monkeypatch.setattr(l4, "_cb_open_until", 0.0)
+    return type("Grok", (), {"asked": asked, "answers": answers, "slept": slept})
+
+
+@pytest.mark.parametrize("score, conviction, limit, reason", [
+    (0.25, "high", 0.1, "pass"), (0.25, "high", 0.3, "score 0.25 <= 0.3"), (0.3, "medium", 0.3, "score 0.30 <= 0.3"), (0.9, "low", 0.1, "conviction too low")])
+def test_the_books_own_limit_judges_the_answer(grok, score, conviction, limit, reason):
+    grok.answers.append({"sentiment": "positive", "score": score, "conviction": conviction, "key_themes": ["x"], "summary": "s"})
+    r = l4.evaluate("NVDA", limit)
+    assert (r.passed, r.reason, r.lock_id) == (reason == "pass", reason, 4)
+    assert (r.data["score"], r.data["conviction"], r.data["summary"], r.data.get("unavailable")) == (score, conviction, "s", None)
+    if r.passed:
+        assert r.score == pytest.approx((score + 1) / 2)
+
+
+def test_one_answer_serves_both_books_each_with_its_own_limit(grok):
+    grok.answers.append({"score": 0.2, "conviction": "high"})
+    assert l4.evaluate("NVDA", 0.1).passed and not l4.evaluate("NVDA", 0.3).passed
+    assert len(grok.asked) == 1
+    l4._cache["NVDA"]["expires_at"] = 0
+    assert l4.evaluate("NVDA", 0.1).passed and len(grok.asked) == 2                              # an hour later it is asked again
+
+
+@pytest.mark.parametrize("answer", [{"conviction": "high"}, {"score": None, "conviction": "high"}, {"score": 0.8}, "no json", ["score"], 500, httpx.ConnectError("down")],
+                         ids=["no score", "null score", "no conviction", "no json", "a list", "http 500", "no connection"])
+def test_an_answer_without_its_score_is_no_answer(grok, answer):
+    grok.answers.append(answer)
+    r = l4.evaluate("NVDA", 0.1)
+    assert not r.passed and r.data["unavailable"] is True and r.data["score"] is None and "failing closed" in r.reason
+    assert len(grok.asked) == l4.MAX_ATTEMPTS and grok.slept == l4.RETRY_WAITS and l4._cache == {}
+
+
+def test_a_good_answer_after_a_bad_one_is_taken(grok):
+    grok.answers += [{"conviction": "high"}, {"score": "0.4", "conviction": "medium"}]
+    r = l4.evaluate("NVDA", 0.3)
+    assert r.passed and r.data["score"] == 0.4 and len(grok.asked) == 2 and l4._cb_failures == 0
+
+
+def test_three_failures_open_the_breaker_and_nobody_is_asked(grok):
+    grok.answers.append(500)
+    for t in ("A", "B", "C"):
+        l4.evaluate(t, 0.1)
+    n = len(grok.asked)
+    assert n == 3 * l4.MAX_ATTEMPTS and l4.evaluate("D", 0.1).data["unavailable"] and len(grok.asked) == n
+
+
+def test_without_a_key_nobody_is_asked(grok, monkeypatch):
+    monkeypatch.setattr(l4, "XAI_API_KEY", "")
+    assert l4.evaluate("NVDA", 0.1).data["unavailable"] and grok.asked == []
+
+
+def test_the_question_holds_what_was_fetched_and_nothing_for_what_was_not(grok):
+    full, bare = l4._build_prompt("NVDA", SIGNALS, ["B", "C"], "feed"), l4._build_prompt("NVDA", {}, [])
+    for part in ("Nvidia (NVDA)", "Consensus: 1.8/5 (buy) from 40", "+10.0% implied", "2026-12-22 F: ? → Buy @ $230", "16.0% of float short (high)", "1.5 days to cover",
+                 "- A\n- B\n- C", "PRE-FETCHED RSS CONTENT:\nfeed"):
+        assert part in full, part
+    assert not any(h in bare for h in ("ANALYST SIGNALS", "SHORT INTEREST", "RECENT NEWS", "PRE-FETCHED RSS CONTENT:\n")) and "conviction" in bare

@@ -219,6 +219,27 @@ def test_check40_fires_on_a_key_the_file_does_not_give(tmp_path, monkeypatch):
         "data/demo_config.json:stop_loss_pct", "data/live_config.json"]
 
 
+def test_check40_fires_on_a_second_value_in_the_code(tmp_path, monkeypatch):
+    """M12: until 2026-12-25 config.py held live's stop loss at 0.04 beside the file's 0.06, and 32 names more."""
+    from audit import _audit_core as core
+    from audit import checks_config as cc
+    for rel in ("backend/demo_config.py", "backend/live_config.py", "backend/config.py", "data/live_config.json", "data/demo_config.json"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / rel, tmp_path / rel)
+    monkeypatch.setattr(cc, "REPO", tmp_path)
+    monkeypatch.setattr(cc, "flag", core.flag)
+
+    def named():
+        monkeypatch.setattr(core, "findings", [])
+        cc.check40()
+        return [(f[2], f[3]) for f in core.findings if f[3].startswith("backend/config.py")]
+
+    assert named() == []
+    with open(tmp_path / "backend/config.py", "a") as f:
+        f.write('\nLIVE_STOP_LOSS_PCT = float(os.getenv("LIVE_STOP_LOSS_PCT", "0.04"))\nL1_ELIGIBILITY_VIX_MAX: float = 30.0\nGATE_PAUSE = 3\n')
+    assert named() == [("WARNING", "backend/config.py:L1_ELIGIBILITY_VIX_MAX"), ("WARNING", "backend/config.py:LIVE_STOP_LOSS_PCT")]
+
+
 # ── The starting balance: one value (2026-11-30, M12's remainder) ────────────────────────────────────────────────────
 # Until 2026-11-30 config.DEMO_STARTING_BALANCE (2000) stood beside the file's starting_balance (2000): L0 read the
 # file, the wallet, db and the weekly report read the constant, and no test held them equal. A Settings change to the

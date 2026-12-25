@@ -10,7 +10,7 @@ Arms
   capped     the composite as shipped until 2026-09-16 (Sharpe ceiling 2.0), frozen in score_capped
   uncapped   sharpe_score = max(sharpe, 0) / 2.0 with no ceiling — shipped as _composite_score
              on 2026-09-16 (case 1 on the corrected engine, see the note's Correction section)
-  incumbent  live config.py tunables (NOT optimizer._default_params — drifted)
+  incumbent  demo's tunables of May 2026 (historical.py; NOT optimizer._default_params — drifted)
   SPY        engine spy_return_pct per test window, reference only
 
 Criterion 1 (diagnostic): six cold-start runs per objective on the full
@@ -41,7 +41,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from backend import config
+from backend.backtest import historical
 from backend.backtest import optimizer as opt
 from backend.backtest.engine_fast import precompute, run as backtest_run
 from backend.json_io import write_json_atomic
@@ -95,14 +95,14 @@ OBJECTIVES = {"capped": score_capped, "uncapped": score_uncapped}
 
 
 def incumbent_params() -> dict:
-    """Live tunables from config.py — the arm the optimizer has to beat."""
+    """Demo's tunables of May 2026, which config.py held as the live ones — the arm the optimizer had to beat."""
     return dict(
-        l3_score_threshold_min=config.DEMO_L3_SCORE_THRESHOLD_MIN,
-        take_profit_pct=config.DEMO_TAKE_PROFIT_PCT,
-        stop_loss_pct=config.DEMO_STOP_LOSS_PCT,
+        l3_score_threshold_min=historical.HISTORICAL_DEMO_L3_SCORE_THRESHOLD_MIN,
+        take_profit_pct=historical.HISTORICAL_DEMO_TAKE_PROFIT_PCT,
+        stop_loss_pct=historical.HISTORICAL_DEMO_STOP_LOSS_PCT,
         trailing_stop_pct=None,
-        time_stop_days=config.TIME_STOP_DAYS,
-        l2_risk_max_positions_count=config.DEMO_L2_RISK_MAX_POSITIONS_COUNT,
+        time_stop_days=historical.HISTORICAL_TIME_STOP_DAYS,
+        l2_risk_max_positions_count=historical.HISTORICAL_DEMO_L2_RISK_MAX_POSITIONS_COUNT,
         l1_eligibility_vix_max=None,
     )
 

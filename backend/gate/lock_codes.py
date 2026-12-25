@@ -486,8 +486,8 @@ def config_key(owner: int, rule: str, kind: str) -> str:
 
 
 def constant_name(owner: int, rule: str, kind: str, book: str | None = None) -> str:
-    """"DEMO_L3_SCORE_THRESHOLD_MIN": the config.py constant of a rule's value, its key in capitals, carrying the
-    book's name when the value belongs to one book (Niclas 2026-11-01: "Skilj demo och live genom boknamn")."""
+    """"LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX": the config.py constant of a rule's value that no book's file holds, its key in
+    capitals, carrying the book's name when the value belongs to one book (Niclas 2026-11-01: "Skilj demo och live genom boknamn")."""
     name = config_key(owner, rule, kind).upper()
     return f"{book.upper()}_{name}" if book else name
 

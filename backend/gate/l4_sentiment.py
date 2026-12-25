@@ -13,7 +13,7 @@ Circuit breaker: after 3 consecutive API failures the circuit opens for
 
 Public API:
     from gate.l4_sentiment import evaluate
-    result = evaluate(ticker, sentiment_min=None)
+    result = evaluate(ticker, sentiment_min=cfg["l4_sentiment_grok_min"])
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 import httpx
 from loguru import logger
 
-from backend.config import GROK_CACHE_TTL, DEMO_L4_SENTIMENT_GROK_MIN, XAI_API_KEY
+from backend.config import GROK_CACHE_TTL, XAI_API_KEY
 from backend.data.fetcher_sentiment import fetch_market_signals
 from backend.gate.types import LockResult
 from backend.sentiment.sentiment_prefetch import (
@@ -210,6 +210,7 @@ def _call_grok(ticker: str, signals: dict, rss_headlines: list[str], prefetch: s
             resp.raise_for_status()
             content = resp.json()["choices"][0]["message"]["content"]
             result  = json.loads(content)
+            result["score"], result["conviction"] = float(result["score"]), str(result["conviction"])
             _record_success()
             return result
 
@@ -217,8 +218,8 @@ def _call_grok(ticker: str, signals: dict, rss_headlines: list[str], prefetch: s
             logger.warning(f"L4 SENTIMENT [{ticker}] attempt {attempt}: HTTP {e.response.status_code}")
         except httpx.RequestError as e:
             logger.warning(f"L4 SENTIMENT [{ticker}] attempt {attempt}: connection error — {e}")
-        except (json.JSONDecodeError, KeyError) as e:
-            logger.warning(f"L4 SENTIMENT [{ticker}] attempt {attempt}: bad response — {e}")
+        except (ValueError, KeyError, TypeError, IndexError) as e:      # no JSON, or an answer without its score: no answer, never a score of 0
+            logger.warning(f"L4 SENTIMENT [{ticker}] attempt {attempt}: bad response — {type(e).__name__}: {e}")
 
         if attempt < MAX_ATTEMPTS:
             wait = RETRY_WAITS[attempt - 1]
@@ -232,7 +233,7 @@ def _call_grok(ticker: str, signals: dict, rss_headlines: list[str], prefetch: s
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-def evaluate(ticker: str, sentiment_min: float | None = None) -> LockResult:
+def evaluate(ticker: str, sentiment_min: float) -> LockResult:
     """
     Evaluate sentiment for a ticker.
 
@@ -244,12 +245,11 @@ def evaluate(ticker: str, sentiment_min: float | None = None) -> LockResult:
 
     Args:
         ticker:        Stock ticker symbol
-        sentiment_min: Override minimum sentiment score (defaults to DEMO_L4_SENTIMENT_GROK_MIN)
+        sentiment_min: The book's own l4_sentiment_grok_min
 
     Returns:
         LockResult with lock_id=4
     """
-    effective_min = sentiment_min if sentiment_min is not None else DEMO_L4_SENTIMENT_GROK_MIN
     now = datetime.now(timezone.utc).timestamp()
 
     _cache_cleanup()
@@ -289,12 +289,11 @@ def evaluate(ticker: str, sentiment_min: float | None = None) -> LockResult:
             },
         )
 
-    score      = float(grok.get("score", 0.0))
-    conviction = grok.get("conviction", "low")
-    passed     = score > effective_min and conviction != "low"
+    score, conviction = grok["score"], grok["conviction"]          # _call_grok gives both or nothing
+    passed     = score > sentiment_min and conviction != "low"
 
     reason = "pass" if passed else (
-        f"score {score:.2f} <= {effective_min}" if score <= effective_min
+        f"score {score:.2f} <= {sentiment_min}" if score <= sentiment_min
         else "conviction too low"
     )
 

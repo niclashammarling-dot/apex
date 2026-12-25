@@ -428,12 +428,6 @@ def test_check51_fires_on_a_bayesian_field_the_prompt_does_not_scope_out(run):
     assert [s for s, _, _ in out] == ["WARNING"] and "regime_bayes_planted" in out[0][2], out
 
 
-def test_check53_flags_a_missing_near_term_key_instead_of_raising(run):
-    assert run("checks_gate", 53, CFGS) == []
-    out = run("checks_gate", 53, CFGS, {"data/demo_config.json": [('"l2_risk_earnings_near_days": 14', '"l2_risk_x": 14')]})
-    assert out == [("CRITICAL", "data/demo_config.json", "l2_risk_earnings_near_days missing from demo_config.json")], out
-
-
 # ── checks_sector ────────────────────────────────────────────────────────────
 
 def test_check27_fires_on_a_ticker_in_the_wrong_gics_sector(run):

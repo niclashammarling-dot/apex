@@ -23,11 +23,11 @@ from datetime import date, timedelta
 import pandas as pd
 from loguru import logger
 
-from backend.config import (
-    SPY_TICKER,
-    DEMO_STOP_LOSS_PCT,
-    DEMO_TAKE_PROFIT_PCT,
-    TIME_STOP_DAYS,
+from backend.config import SPY_TICKER
+from backend.backtest.historical import (
+    HISTORICAL_DEMO_STOP_LOSS_PCT,
+    HISTORICAL_DEMO_TAKE_PROFIT_PCT,
+    HISTORICAL_TIME_STOP_DAYS,
 )
 from backend.ticker_config import get_sectors
 
@@ -172,13 +172,13 @@ def _simulate_trades(
             pnl_pct   = (current - entry_price) / entry_price
             days_held = i + 1
 
-            if pnl_pct >= DEMO_TAKE_PROFIT_PCT:
+            if pnl_pct >= HISTORICAL_DEMO_TAKE_PROFIT_PCT:
                 outcome, exit_price = "WIN", current
                 break
-            elif pnl_pct <= -DEMO_STOP_LOSS_PCT:
+            elif pnl_pct <= -HISTORICAL_DEMO_STOP_LOSS_PCT:
                 outcome, exit_price = "LOSS", current
                 break
-            elif days_held >= TIME_STOP_DAYS:
+            elif days_held >= HISTORICAL_TIME_STOP_DAYS:
                 outcome, exit_price = "EXPIRED", current
                 break
 

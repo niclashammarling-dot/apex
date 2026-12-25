@@ -63,8 +63,10 @@ CONFIGS = ("data/live_config.json", "data/demo_config.json")
 # source, and a finished test's constants stand in none: they say how a test was made and are read in its note.
 #
 # First match wins, so a name stands before its file and a file before its folder. The same rule reads a config key
-# (`data/live_config.json:stop_loss_pct`) and its default in backend/config.py (`DEMO_STOP_LOSS_PCT`).
+# (`data/live_config.json:stop_loss_pct`) and a constant of the same name in the code.
 ACTS_IN = [(re.compile(p, re.I), q) for p, q in (
+    # what the engines take where a run names no value: the engine as a picture of the book, whatever the name says
+    (r"^backend/backtest/historical\.py", "Q-PAR"),
     # what is bought, and what stops a purchase for what it says of the name or the market
     (r"[:_](?:l1_eligibility_(?:macro|vix|market_trend)|l2_risk_(?:earnings|etf)|l3_|l4_sentiment_grok|l6_review_claude|names_added)", "Q-SIG"),
     # how much, how many at once, how soon again, and when it is sold

@@ -102,31 +102,32 @@ def test_a_live_shape_keeps_the_hash_it_had_before_the_rename():
     assert live_shape_hash(new) == hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest()[:8]
 
 
-def test_every_rule_key_has_its_constant_shared_or_by_book_and_both_files_give_it():
-    """A constant is its key in capitals; a value that belongs to one book carries the book's name (Niclas 2026-11-01:
-    "Var noga med att följa kodschemat: konsekvent, lätt att läsa och alla namn kan härledas"; "Skilj demo och live
-    genom boknamn"). Either every book shares the constant or each book has its own, never both. Until 2026-11-30 it
-    also read, from demo's _defaults() source, which constant demo paired with each key; demo's defaults left with
-    R162 a, so each file is checked to give the key instead."""
+def test_a_value_a_books_file_holds_stands_nowhere_else():
+    """M12, one value per live fact (Niclas 2026-11-13: "Det kan bara finnas ett rätt svar i live koden"). Neither book has defaults (live
+    since 2026-11-21, R090 a; demo since 2026-11-30, R162 a), so each file is its book's only source and gives every rule key. Until
+    2026-12-25 config.py still held 24 of the keys a second time, live's take-profit at 0.12 beside the file's 0.06 among them, and three
+    stood in for the book's own where a caller gave none."""
+    from audit.checks_config import second_values
     from backend import config
     from backend.demo_config import _KEYS as demo_keys
-    from backend.gate.lock_codes import constant_name
     from backend.live_config import _KEYS as live_keys
     for r in RULES:
         for k in r.config_keys:
-            if k in BORN_DERIVED:                      # born after the files became the only source (M12): no second value in config.py
-                assert k in live_keys and k in demo_keys and not hasattr(config, k.upper()), k
-                continue
-            kind = k.rsplit("_", 1)[1]
-            shared = constant_name(r.owner, r.name, kind)
-            own = {b: constant_name(r.owner, r.name, kind, b) for b in ("demo", "live")}
-            per_book = all(hasattr(config, n) for n in own.values())
-            assert hasattr(config, shared) != per_book, k
-            assert not any(hasattr(config, n) for n in own.values()) or per_book, k
-            # Neither book has defaults (live since 2026-11-21, R090 a; demo since 2026-11-30, R162 a): each file is
-            # its book's only source, so every rule key must be one both readers take from their file. Until 11-30
-            # this line also read which constant demo's _defaults() paired with the key.
             assert k in live_keys and k in demo_keys, k
+    assert second_values(vars(config), {*live_keys, *demo_keys}) == []
+    planted = ["LIVE_STOP_LOSS_PCT", "DEMO_L3_SCORE_THRESHOLD_MIN", "L1_ELIGIBILITY_VIX_MAX", "LIVE_L0_PORTFOLIO_HALT_M4_DRAWDOWN_MAX", "GATE_INTERVAL"]
+    assert second_values(planted, live_keys) == ["DEMO_L3_SCORE_THRESHOLD_MIN", "L1_ELIGIBILITY_VIX_MAX", "LIVE_STOP_LOSS_PCT"]      # control
+
+
+def test_the_gate_takes_the_books_value_and_has_none_of_its_own():
+    """The five places where a constant stood in for the book's own value when a caller gave none (until 2026-12-25)."""
+    import inspect
+
+    from backend import db
+    from backend.gate import l3_score, l4_sentiment, l6_review
+    for fn, name in ((db.get_l3_score_candidates, "threshold"), (l3_score.evaluate, "fallback"), (l3_score.bar, "fallback"),
+                     (l3_score._sector_threshold, "fallback"), (l4_sentiment.evaluate, "sentiment_min"), (l6_review.evaluate, "confidence_min")):
+        assert inspect.signature(fn).parameters[name].default is inspect.Parameter.empty, f"{fn.__module__}.{fn.__name__}({name})"
 
 
 def test_the_l0_rules_without_a_config_key_name_their_constants_by_rule_and_book():

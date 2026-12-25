@@ -3,7 +3,7 @@
 Vault: raw/notes/2026-11/2026-11-28-apex-get-config-readers-money-path-scope.md. Until 2026-11-28 get_live_config()
 returned the keys the file held, and the .get() readers on the money path fell to a second value without a word.
 Measured on a synthetic copy of the live file with one key removed: L3's threshold for an uncalibrated sector became
-DEMO_L3_SCORE_THRESHOLD_MIN 0.70 (file 0.65), L1's VIX maximum 25.0 (file 30), the exit pass's time stop went off with
+demo's constant 0.70 for the score (file 0.65), L1's VIX maximum 25.0 (file 30), the exit pass's time stop went off with
 no log line, and the canonical live sample started at "0000". Now a key absent or null makes the file unavailable on
 R090 a's path (entries halt with the cause on gate_cycles, one CRITICAL mail per cause, exits on the legs with the time
 stop and ratchet off), and every money-path reader subscripts.

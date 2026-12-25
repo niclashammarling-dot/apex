@@ -17,7 +17,11 @@ import sys
 from itertools import product
 
 from backend.backtest.engine import run
-from backend.config import DEMO_STOP_LOSS_PCT, DEMO_TAKE_PROFIT_PCT, TIME_STOP_DAYS
+from backend.backtest.historical import (
+    HISTORICAL_DEMO_STOP_LOSS_PCT,
+    HISTORICAL_DEMO_TAKE_PROFIT_PCT,
+    HISTORICAL_TIME_STOP_DAYS,
+)
 
 # ── Sweep config ───────────────────────────────────────────────────────────────
 
@@ -82,8 +86,8 @@ def main() -> None:
     print("=" * W)
     print("  PROFIT-LOCK TSL SWEEP")
     print(f"  Period: {START} → {END}")
-    print(f"  Base exits: TP={DEMO_TAKE_PROFIT_PCT:.0%}  SL={DEMO_STOP_LOSS_PCT:.0%}  "
-          f"TSL={TRAILING_STOP_PCT:.0%}  TIME={TIME_STOP_DAYS}d")
+    print(f"  Base exits: TP={HISTORICAL_DEMO_TAKE_PROFIT_PCT:.0%}  SL={HISTORICAL_DEMO_STOP_LOSS_PCT:.0%}  "
+          f"TSL={TRAILING_STOP_PCT:.0%}  TIME={HISTORICAL_TIME_STOP_DAYS}d")
     print("=" * W)
 
     # Baseline — TSL with no profit-lock

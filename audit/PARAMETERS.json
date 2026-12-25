@@ -1361,27 +1361,6 @@
       "tier": "ops",
       "source": "CHECK 99 (2026-11-14, Saturday order item 2): the shadow read's condition, Niclas 2026-11-14: 'minst 20 distinkta ticker-rapporter, med kandidatdagarna rapporterade bredvid' (count events, not candidate-days)."
     },
-    "backend/config.py::L2_RISK_EARNINGS_DAYS": {
-      "value": 2,
-      "kind": "chosen",
-      "tier": "money",
-      "source": "R065 a (Niclas 2026-11-14): demo, live and the default carry one value, 2, live's since 8935d97 (2026-05-22). 8935d97 reasoned from a post-report window the rule never blocks (it blocks 0..N days before the report). check_earnings's fallback reads this constant. Never fired in recorded history (the date source returned None for every ticker until 2026-11-14; L2_RISK_EARNINGS no_data on 553/553 live rows 10-19..11-13); shadow mode from 2026-11-14.",
-      "review": "INDEX \"APEX money parameter reviews (R132)\""
-    },
-    "backend/config.py::L2_RISK_EARNINGS_NEAR_DAYS": {
-      "value": 14,
-      "kind": "chosen",
-      "tier": "money",
-      "source": "Set with the three-tier gate in 6d9f497 (2026-06-09), no measurement recorded; demo and live carry the same 14. Never fired in recorded history (the date source returned None for every ticker until 2026-11-14; L2_RISK_EARNINGS no_data on 553/553 live rows 10-19..11-13); shadow mode from 2026-11-14.",
-      "review": "INDEX \"APEX money parameter reviews (R132)\""
-    },
-    "backend/config.py::L2_RISK_EARNINGS_NEAR_PENALTY": {
-      "value": 0.15,
-      "kind": "chosen",
-      "tier": "money",
-      "source": "Set with the three-tier gate in 6d9f497 (2026-06-09), no measurement recorded; demo and live carry the same 0.15. Never fired in recorded history (the date source returned None for every ticker until 2026-11-14; L2_RISK_EARNINGS no_data on 553/553 live rows 10-19..11-13); shadow mode from 2026-11-14.",
-      "review": "INDEX \"APEX money parameter reviews (R132)\""
-    },
     "backend/gate/gate_runner.py::DATA_PROBE_TIMEOUT_S": {
       "value": 3.0,
       "kind": "chosen",
@@ -1488,6 +1467,55 @@
       "tier": "ops",
       "date": "2026-11-21",
       "source": "The demo wallet's fixed daily loss cap (config.DEMO_L0_PORTFOLIO_LOSS_CAP_MAX, unregistered) that the archived backtest analyses and engine_sharpe ran with; moved here on 2026-11-21 when the demo book's cap became L0's share of equity (R067 a, R111 a), so those runs reproduce. No production reader."
+    },
+    "backend/backtest/historical.py::HISTORICAL_DEMO_L3_SCORE_THRESHOLD_MIN": {
+      "value": 0.7,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "What the engines take where a run names no value of its own: demo's as it stood in May 2026 (cc2aa23, 2026-04-01), in backend/config.py as DEMO_L3_SCORE_THRESHOLD_MIN until 2026-12-25, moved here so that no constant stands beside a book's file (M12). A run that asks about a book gives that book's own values; no production reader."
+    },
+    "backend/backtest/historical.py::HISTORICAL_DEMO_L2_RISK_MAX_POSITIONS_COUNT": {
+      "value": 4,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "What the engines take where a run names no value of its own: demo's as it stood in May 2026 (before 93426c9d's rename), in backend/config.py as DEMO_L2_RISK_MAX_POSITIONS_COUNT until 2026-12-25, moved here so that no constant stands beside a book's file (M12). A run that asks about a book gives that book's own values; no production reader."
+    },
+    "backend/backtest/historical.py::HISTORICAL_DEMO_L2_RISK_SECTOR_CAP_MAX": {
+      "value": 0.25,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "What the engines take where a run names no value of its own: demo's as it stood in May 2026 (before 93426c9d's rename), in backend/config.py as DEMO_L2_RISK_SECTOR_CAP_MAX until 2026-12-25, moved here so that no constant stands beside a book's file (M12). A run that asks about a book gives that book's own values; no production reader."
+    },
+    "backend/backtest/historical.py::HISTORICAL_DEMO_MAX_POSITION_SIZE": {
+      "value": 0.15,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "What the engines take where a run names no value of its own: demo's as it stood in May 2026 (before 93426c9d's rename), in backend/config.py as DEMO_MAX_POSITION_SIZE until 2026-12-25, moved here so that no constant stands beside a book's file (M12). A run that asks about a book gives that book's own values; no production reader."
+    },
+    "backend/backtest/historical.py::HISTORICAL_DEMO_TAKE_PROFIT_PCT": {
+      "value": 0.06,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "What the engines take where a run names no value of its own: demo's as it stood in May 2026 (92d8602c), in backend/config.py as DEMO_TAKE_PROFIT_PCT until 2026-12-25, moved here so that no constant stands beside a book's file (M12). A run that asks about a book gives that book's own values; no production reader."
+    },
+    "backend/backtest/historical.py::HISTORICAL_DEMO_STOP_LOSS_PCT": {
+      "value": 0.05,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "What the engines take where a run names no value of its own: demo's as it stood in May 2026 (92d8602c), in backend/config.py as DEMO_STOP_LOSS_PCT until 2026-12-25, moved here so that no constant stands beside a book's file (M12). A run that asks about a book gives that book's own values; no production reader."
+    },
+    "backend/backtest/historical.py::HISTORICAL_TIME_STOP_DAYS": {
+      "value": 40,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "What the engines take where a run names no value of its own: demo's as it stood in May 2026 (92d8602c), in backend/config.py as TIME_STOP_DAYS until 2026-12-25, moved here so that no constant stands beside a book's file (M12). A run that asks about a book gives that book's own values; no production reader."
     },
     "backend/backtest/earnings_source.py::EARNINGS_LIMIT": {
       "value": 60,
@@ -6186,13 +6214,6 @@
       "sample": "six windows 2000-2026 and the index as it was 2017-2026, fifteen books halted at 16 % and lifted after five sessions",
       "engine": "engine_fast through falls_2026_12",
       "source": "Sessions a halt by the drawdown stands before the system lifts it if nobody has (Niclas 2026-12-24: \"Kan vi ställa in så den öppnar sig efter max 5 dagar då\"). -0.05 % a year on our own list and +0.04 on the index against never halted. Vault raw/notes/2026-12/2026-12-24-apex-s41-when-the-whole-market-falls-signs-and-starting-again-preregistration.md § Result."
-    },
-    "backend/config.py::L0_PORTFOLIO_DRAWDOWN_GUARD_MAX": {
-      "value": 0.2,
-      "kind": "derived",
-      "tier": "ops",
-      "from": "data/live_config.json:l0_portfolio_drawdown_guard_max",
-      "source": "The key's constant by the naming scheme (tests/test_config_keys_derived.py); no code reads it, each book runs its file's value (R242 c, 2026-12-24)."
     },
     "backend/backtest/releases_2026_12.py::A_SECOND": {
       "value": 7,

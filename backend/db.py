@@ -893,7 +893,7 @@ def get_ticker_daily_scores(days: int = 180) -> list[dict]:
         conn.close()
 
 
-def get_l3_score_candidates(threshold: float | None = None,
+def get_l3_score_candidates(threshold: float,
                          sector_thresholds: dict | None = None,
                          stale_out: list | None = None,
                          now: datetime | None = None,
@@ -928,11 +928,9 @@ def get_l3_score_candidates(threshold: float | None = None,
     thresholds and its verdict (`added`: the shadow alone admits it; `removed`: the current alone). The candidates
     returned are the current threshold's only.
     """
-    from backend.config import DEMO_L3_SCORE_THRESHOLD_MIN
     from backend.gate.freshness import NO_SESSION, NOT_IN_UNIVERSE, session_for, stale_reason
     from backend.gate.l3_score import bar
     from backend.ticker_config import tradable_sectors
-    fallback = threshold if threshold is not None else DEMO_L3_SCORE_THRESHOLD_MIN
     conn = get_db()
     try:
         rows = conn.execute("""
@@ -950,12 +948,12 @@ def get_l3_score_candidates(threshold: float | None = None,
         conn.close()
 
     def current_threshold(c: dict) -> float:
-        return bar(c.get("sector", ""), sector_thresholds or {}, fallback, on_watchlist)
+        return bar(c.get("sector", ""), sector_thresholds or {}, threshold, on_watchlist)
 
     shadow_only: list[dict] = []
     if shadow_thresholds is not None and shadow_out is not None:
         shadow_only = [c for c in candidates if c["signal_score"] < current_threshold(c)
-                       and c["signal_score"] >= shadow_thresholds.get(c.get("sector", ""), fallback)]
+                       and c["signal_score"] >= shadow_thresholds.get(c.get("sector", ""), threshold)]
     under_bar = [c for c in candidates if c["signal_score"] < current_threshold(c)]
     candidates = [c for c in candidates if c["signal_score"] >= current_threshold(c)]
 
@@ -998,10 +996,10 @@ def get_l3_score_candidates(threshold: float | None = None,
             return {"ticker": c["ticker"], "sector": sector, "signal_score": c["signal_score"],
                     "timestamp": c.get("timestamp"), "verdict": verdict,
                     "threshold_current": current_threshold(c),
-                    "threshold_shadow": shadow_thresholds.get(sector, fallback),
+                    "threshold_shadow": shadow_thresholds.get(sector, threshold),
                     "shadow_fallback": sector not in shadow_thresholds}
         shadow_out.extend(shadow_row(c, "removed") for c in fresh
-                          if c["signal_score"] < shadow_thresholds.get(c.get("sector", ""), fallback))
+                          if c["signal_score"] < shadow_thresholds.get(c.get("sector", ""), threshold))
         shadow_out.extend(shadow_row(c, "added") for c in shadow_only if c["ticker"] in universe
                           and not stale_reason(c.get("timestamp"), c.get("bar_date"), session_date, open_utc))
     return fresh

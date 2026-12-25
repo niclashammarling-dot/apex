@@ -8,7 +8,7 @@ Pre-registered before any run: vault raw/notes/2026-12/2026-12-22-apex-r218-conf
 Every constant below is that note's; a change here is a change of the registered test and goes into the note first.
 
 The base is data/demo_config.json as the file stands (read as JSON: backend.demo_config writes a last-good copy on every
-read). Position size is `size_fixed`, since demo's entries sit on the key's value; the engine's DEMO_MAX_POSITION_SIZE caps
+read). Position size is `size_fixed`, since demo's entries sit on the key's value; the engine's HISTORICAL_DEMO_MAX_POSITION_SIZE caps
 the Bayesian scaling, so it is patched to the same value. Known gap: both books test each sector against its own calibrated
 score threshold, the engine tests one threshold for all (the config's fallback).
 
@@ -63,11 +63,11 @@ def demo_kwargs(cfg: dict) -> dict:
 def size_cap(value: float):
     """The engine's cap on a scaled position, for one run."""
     from backend.backtest import engine_fast as ef
-    old, ef.DEMO_MAX_POSITION_SIZE = ef.DEMO_MAX_POSITION_SIZE, value
+    old, ef.HISTORICAL_DEMO_MAX_POSITION_SIZE = ef.HISTORICAL_DEMO_MAX_POSITION_SIZE, value
     try:
         yield
     finally:
-        ef.DEMO_MAX_POSITION_SIZE = old
+        ef.HISTORICAL_DEMO_MAX_POSITION_SIZE = old
 
 
 def jobs(cfg: dict) -> list[tuple]:

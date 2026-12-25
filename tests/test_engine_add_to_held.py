@@ -8,7 +8,7 @@ from backend.backtest import engine_fast
 from tests.test_engine_flag_off_parity import END, RUN_KW, START, synthetic_precomputed
 
 PRE = synthetic_precomputed()
-CAP = engine_fast.DEMO_MAX_POSITION_SIZE
+CAP = engine_fast.HISTORICAL_DEMO_MAX_POSITION_SIZE
 
 
 def run(**x):

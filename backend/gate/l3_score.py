@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from loguru import logger
 
-from backend.config import DEMO_L3_SCORE_THRESHOLD_MIN, SECTOR_THRESHOLD_FLOORS
+from backend.config import SECTOR_THRESHOLD_FLOORS
 from backend.gate.types import LockResult
 
 LOCK_ID            = 3
@@ -46,8 +46,7 @@ def _discounted(threshold: float, on_watchlist: bool) -> float:
     return threshold * (1.0 - WATCHLIST_DISCOUNT) if on_watchlist else threshold
 
 
-def bar(sector: str, sector_thresholds: dict | None = None, fallback: float | None = None,
-        on_watchlist: bool = False) -> float:
+def bar(sector: str, sector_thresholds: dict | None, fallback: float, on_watchlist: bool = False) -> float:
     """The score a ticker of `sector` needs: its threshold (_sector_threshold), 15 % lower on the watchlist."""
     return _discounted(_sector_threshold(sector, sector_thresholds, fallback), on_watchlist)
 
@@ -58,7 +57,8 @@ def evaluate(
     signal_score:      float,
     on_watchlist:      bool       = False,
     sector_thresholds: dict | None = None,
-    fallback:          float | None = None,
+    *,
+    fallback:          float,
 ) -> LockResult:
     """
     Evaluate whether the ticker's signal score clears the quant threshold.
@@ -68,6 +68,7 @@ def evaluate(
         sector:       Apex sector name — used to look up sector threshold
         signal_score: Pre-computed score from signals/aggregator.py (0–1)
         on_watchlist: If True, applies 15% discount to threshold
+        fallback:     The book's own l3_score_threshold_min, for a sector with no calibrated threshold
 
     Returns:
         LockResult with lock_id=3
@@ -111,23 +112,22 @@ def evaluate(
 
 # ── Private helpers ───────────────────────────────────────────────────────────
 
-def _sector_threshold(sector: str, sector_thresholds: dict | None = None, fallback: float | None = None) -> float:
+def _sector_threshold(sector: str, sector_thresholds: dict | None, fallback: float) -> float:
     """
     Return the sector-specific L3 SCORE threshold. Uses the calibrated
     ticker_thresholds table as the base, then applies SECTOR_THRESHOLD_FLOORS
     as a floor so sweep-validated minimums survive recalibration runs.
     A sector with no calibrated entry, or an empty or unreadable table, falls back to `fallback`: the book's
     l3_score_threshold_min, passed by the chain from the runner's config, as the pre-filter
-    (db.get_l3_score_candidates) already does (2026-11-07; until then this read DEMO_L3_SCORE_THRESHOLD_MIN 0.70
-    in both books, so in live an uncalibrated sector passed the pre-filter at 0.65 and stopped at L3 at 0.70).
-    Without a fallback (callers outside the chain) the constant stays.
+    (db.get_l3_score_candidates) already does (2026-11-07; until then this read demo's constant 0.70 in both books, so
+    in live an uncalibrated sector passed the pre-filter at 0.65 and stopped at L3 at 0.70). Every caller gives it since
+    2026-12-25 (M12): no constant stands in for a book's own value.
 
     sector_thresholds: pre-fetched dict from the runner (eliminates a DB read
     per ticker per cycle). Falls back to a live DB fetch when None.
     """
-    default = DEMO_L3_SCORE_THRESHOLD_MIN if fallback is None else fallback
     if sector_thresholds is not None:
-        base = float(sector_thresholds.get(sector, default))
+        base = float(sector_thresholds.get(sector, fallback))
     else:
         try:
             from backend.db import get_ticker_thresholds
@@ -135,15 +135,15 @@ def _sector_threshold(sector: str, sector_thresholds: dict | None = None, fallba
             if not thresholds:
                 logger.warning(
                     f"L3 SCORE [{sector}]: get_ticker_thresholds() returned empty — "
-                    f"falling back to the book's threshold {default}. "
+                    f"falling back to the book's threshold {fallback}. "
                     "Calibration race or DB read failure."
                 )
-            base = float(thresholds.get(sector, default))
+            base = float(thresholds.get(sector, fallback))
         except Exception as exc:
             logger.warning(
                 f"L3 SCORE [{sector}]: get_ticker_thresholds() raised {exc!r} — "
-                f"falling back to the book's threshold {default}."
+                f"falling back to the book's threshold {fallback}."
             )
-            base = float(default)
+            base = float(fallback)
     floor = SECTOR_THRESHOLD_FLOORS.get(sector)
     return max(base, floor) if floor is not None and base > 0 else base     # 0: a book without a bar has no floor either

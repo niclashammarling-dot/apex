@@ -208,6 +208,7 @@ def asks(now: datetime) -> dict | None:
     """How a book without a score bar (S29) asked down its order over the last week: names asked and bought, how many of the bought
     stood under their sector's bar, and what ended the newest walk. None where no cycle has walked."""
     from backend.db import get_db, get_ticker_thresholds
+    from backend.demo_config import get_demo_exit_config
     from backend.gate.l3_score import bar
     since = (now - timedelta(days=ASKS_DAYS)).isoformat()
     conn = get_db()
@@ -220,9 +221,9 @@ def asks(now: datetime) -> dict | None:
         conn.close()
     if not walks:
         return None
-    bars = get_ticker_thresholds()
+    bars, own = get_ticker_thresholds(), get_demo_exit_config()["l3_score_threshold_min"]
     return {"days": ASKS_DAYS, "asked": sum(w["asked"] for w in walks), "bought": sum(w["bought"] for w in walks),
-            "under_bar": sum(r["signal_score"] < bar(r["sector"], bars) for r in bought), "ended": walks[-1]["ended"], "cause": walks[-1].get("cause")}
+            "under_bar": sum(r["signal_score"] < bar(r["sector"], bars, own) for r in bought), "ended": walks[-1]["ended"], "cause": walks[-1].get("cause")}
 
 
 def added() -> dict | None:

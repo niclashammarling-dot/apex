@@ -55,16 +55,16 @@ from backend.backtest.engine_fast import (
     _trading_days_count,
     window_days,
 )
-from backend.config import (
-    DEMO_L3_SCORE_THRESHOLD_MIN,
-    DEMO_MAX_POSITION_SIZE,
-    DEMO_L2_RISK_MAX_POSITIONS_COUNT,
-    DEMO_L2_RISK_SECTOR_CAP_MAX,
-    DEMO_STOP_LOSS_PCT,
-    DEMO_TAKE_PROFIT_PCT,
-    TIME_STOP_DAYS,
+from backend.backtest.historical import (
+    HISTORICAL_DEMO_L3_SCORE_THRESHOLD_MIN,
+    HISTORICAL_DEMO_MAX_POSITION_SIZE,
+    HISTORICAL_DEMO_L2_RISK_MAX_POSITIONS_COUNT,
+    HISTORICAL_DEMO_L2_RISK_SECTOR_CAP_MAX,
+    HISTORICAL_DEMO_STOP_LOSS_PCT,
+    HISTORICAL_DEMO_TAKE_PROFIT_PCT,
+    HISTORICAL_TIME_STOP_DAYS,
+    HISTORICAL_DEMO_LOSS_CAP_USD,
 )
-from backend.backtest.historical import HISTORICAL_DEMO_LOSS_CAP_USD   # 2026-11-21, R111 a
 from backend.gate.lock_codes import accepts_legacy_keys
 
 # ── Vol targeting helpers ─────────────────────────────────────────────────────
@@ -181,13 +181,13 @@ def run(
             "Call engine_fast.precompute(start, end) first and pass the result."
         )
 
-    tp   = take_profit_pct  if take_profit_pct  is not None else DEMO_TAKE_PROFIT_PCT
-    sl   = stop_loss_pct    if stop_loss_pct    is not None else DEMO_STOP_LOSS_PCT
+    tp   = take_profit_pct  if take_profit_pct  is not None else HISTORICAL_DEMO_TAKE_PROFIT_PCT
+    sl   = stop_loss_pct    if stop_loss_pct    is not None else HISTORICAL_DEMO_STOP_LOSS_PCT
     tsl  = trailing_stop_pct
-    tdays = time_stop_days  if time_stop_days   is not None else TIME_STOP_DAYS
-    l1   = l3_score_threshold_min  if l3_score_threshold_min  is not None else DEMO_L3_SCORE_THRESHOLD_MIN
+    tdays = time_stop_days  if time_stop_days   is not None else HISTORICAL_TIME_STOP_DAYS
+    l1   = l3_score_threshold_min  if l3_score_threshold_min  is not None else HISTORICAL_DEMO_L3_SCORE_THRESHOLD_MIN
     max_epd = max_entries_per_day
-    max_pos = l2_risk_max_positions_count if l2_risk_max_positions_count    is not None else DEMO_L2_RISK_MAX_POSITIONS_COUNT
+    max_pos = l2_risk_max_positions_count if l2_risk_max_positions_count    is not None else HISTORICAL_DEMO_L2_RISK_MAX_POSITIONS_COUNT
 
     # Unpack precomputed caches (identical structure to engine_fast)
     raw_data      = precomputed["raw_data"]
@@ -290,12 +290,12 @@ def run(
 
             # Vol-adjusted allocation using effective multiplier (vol + SPY regime)
             alloc_pct = _vol_adjusted_alloc(
-                sig["kelly_size"], sig["signal_score"], eff_vol_mult, DEMO_MAX_POSITION_SIZE
+                sig["kelly_size"], sig["signal_score"], eff_vol_mult, HISTORICAL_DEMO_MAX_POSITION_SIZE
             )
             amount = balance * alloc_pct
 
             projected = sector_exp.get(sector, 0.0) + (amount / initial_balance)
-            if projected > DEMO_L2_RISK_SECTOR_CAP_MAX:
+            if projected > HISTORICAL_DEMO_L2_RISK_SECTOR_CAP_MAX:
                 continue
 
             entry_price = price_cache.get((sig["ticker"], today_str))

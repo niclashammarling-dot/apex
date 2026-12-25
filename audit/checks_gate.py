@@ -1,6 +1,5 @@
 """
-Gate-domain mechanical checks — CHECKs 24, 25, 26, 28, 29, 38, 49, 51, 52,
-53, 54, 64, 66, 80.
+Gate-domain mechanical checks — CHECKs 24, 25, 26, 28, 29, 38, 49, 51, 54, 66, 80.
 
 Covers: chain-runner wiring integrity, gate_decision string parity,
 Pre-filter / L3 SCORE threshold-source parity, EXCLUDED_SECTORS wiring, live sector
@@ -593,28 +592,6 @@ def check51():
 # check with a different premise and gets a new number if built. The event
 # itself is CHECK 81 (persisted reason, event-severity CRITICAL).
 # Registry row moved to CHECKS.md → Retired Checks.
-
-
-def check53() -> None:
-    """CHECK 53 — Earnings near-term tier constants present in config and JSON configs.
-
-    2026-12-18 (control sweep): it raised AssertionError instead of flagging, so a finding would have stopped
-    checks_gate.run() and every check after it; and it read data/ next to the module instead of REPO. Each missing
-    key is now a CRITICAL finding."""
-    import json
-    import backend.config as cfg_module
-    name = "Earnings near-term tier config presence"
-    for const in ("L2_RISK_EARNINGS_NEAR_DAYS", "L2_RISK_EARNINGS_NEAR_PENALTY"):
-        if not hasattr(cfg_module, const):
-            flag(53, name, "CRITICAL", "backend/config.py", f"{const} missing from config.py")
-    for fname in ("demo_config.json", "live_config.json"):
-        path = REPO / "data" / fname
-        if not require_source(53, name, path):
-            continue
-        data = upgrade_keys(json.loads(path.read_text()))
-        for key in ("l2_risk_earnings_near_days", "l2_risk_earnings_near_penalty"):
-            if key not in data:
-                flag(53, name, "CRITICAL", f"data/{fname}", f"{key} missing from {fname}")
 
 
 # ── CHECK 54 — Gate funnel label/lock semantic parity ─────────────────────────
@@ -2961,7 +2938,6 @@ def run() -> None:
     check38()
     check49()
     check51()
-    check53()
     check54()
     check66()
     check80()
