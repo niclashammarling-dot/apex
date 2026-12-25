@@ -118,3 +118,13 @@ def test_another_models_answer_is_mailed_once_and_the_gate_goes_on(monkeypatch, 
     signed["model"] = "grok-10"
     monkeypatch.setattr(alerts, "_dispatch", lambda *a: 1 / 0)
     assert ask()                                                                               # a mail that fails stops no answer
+
+
+def test_the_question_asks_for_nothing_the_call_cannot_give(grok):
+    """R243 a: until 2026-12-25 it asked for a search of X and the web, and the call has never turned one on."""
+    from zoneinfo import ZoneInfo
+    grok.answers.append({"score": 0.5, "conviction": "high"})
+    l4.evaluate("NVDA", 0.1)
+    p = grok.asked[0]
+    assert p.startswith(f"Today is {l4.datetime.now(ZoneInfo('America/New_York')).date().isoformat()}.\nSentiment evaluation for Nvidia (NVDA).")
+    assert "Twitter" not in p and "search" not in p.lower() and "headlines and RSS (pre-fetched above) are pointing" in p

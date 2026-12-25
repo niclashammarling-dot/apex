@@ -2,8 +2,8 @@
 gate/l4_sentiment.py — L4 SENTIMENT
 
 Grok synthesizes quantitative signals (analyst consensus, short interest,
-recent analyst actions, news) fetched from yfinance, pre-fetched Reddit/RSS
-content, and a live X/Twitter search for breaking catalysts.
+recent analyst actions, news) fetched from yfinance and the day's pre-fetched
+RSS text. It searches nothing.
 
 Fail-closed: if Grok is unreachable after retries, the lock fails.
 Cache TTL: GROK_CACHE_TTL minutes per ticker (config.py).
@@ -21,6 +21,7 @@ import json
 import threading
 import time
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import httpx
 from loguru import logger
@@ -97,8 +98,10 @@ def _fetch_rss(ticker: str) -> list[str]:
 
 
 def _build_prompt(ticker: str, signals: dict, rss_headlines: list[str], prefetch: str = "") -> str:
+    """The question, in words that are true of the call (R243 a): no search is asked for, since none is turned on, and the day is told, since
+    Grok knows none. The sources its certainty is weighed over are those below it."""
     company = signals.get("company_name", ticker)
-    blocks  = [f"Sentiment evaluation for {company} ({ticker})."]
+    blocks  = [f"Today is {datetime.now(ZoneInfo('America/New_York')).date().isoformat()}.\nSentiment evaluation for {company} ({ticker})."]
 
     # ── Analyst signals ───────────────────────────────────────────────────────
     analyst_lines = []
@@ -163,11 +166,8 @@ def _build_prompt(ticker: str, signals: dict, rss_headlines: list[str], prefetch
 
     # ── Grok instruction ──────────────────────────────────────────────────────
     blocks.append(
-        "Also search X/Twitter and live web for any breaking news, unusual social "
-        "activity, or material catalysts about this ticker not captured above.\n\n"
-        "Synthesize all signals — analyst positioning, market structure, pre-fetched "
-        "RSS content (above), and your live X/Twitter search — into a sentiment "
-        "assessment. "
+        "Synthesize all signals — analyst positioning, market structure, and pre-fetched "
+        "RSS content (above) — into a sentiment assessment. "
         "Return a JSON object with exactly these keys:\n"
         "{\n"
         '  "sentiment": "positive" | "neutral" | "negative",\n'
@@ -176,11 +176,11 @@ def _build_prompt(ticker: str, signals: dict, rss_headlines: list[str], prefetch
         '  "key_themes": [list of 3 short strings],\n'
         '  "summary": "one sentence"\n'
         "}\n"
-        "conviction = cross-source alignment: assess whether analyst data, RSS "
-        "(pre-fetched above), and X/Twitter are pointing in the same direction. "
+        "conviction = cross-source alignment: assess whether analyst data, short interest, "
+        "headlines and RSS (pre-fetched above) are pointing in the same direction. "
         "high = strong agreement across multiple independent sources. "
         "medium = partial alignment or one source diverges. "
-        "low = conflicting signals, source-limited data, or X/Twitter contradicts analyst consensus. "
+        "low = conflicting signals, source-limited data, or the news contradicts analyst consensus. "
         "Only return the JSON. No preamble."
     )
 
@@ -256,9 +256,8 @@ def evaluate(ticker: str, sentiment_min: float) -> LockResult:
 
     Collects quantitative signals (analyst, short interest, news) from yfinance,
     the day's pre-fetched RSS text, then asks Grok for one judgement of it all. Nothing else is
-    known to Grok: the prompt asks it to search X and the web, and the call turns no search on
-    (xAI: "No access to realtime events without search tools enabled"; `num_sources_used` 0,
-    2026-12-25). Whether it is to have one is Niclas's to say.
+    known to Grok: the call turns no search on (xAI: "No access to realtime events without search
+    tools enabled"), and until R243 the prompt asked for one.
 
     Pass condition: score > sentiment_min AND conviction != "low".
 
