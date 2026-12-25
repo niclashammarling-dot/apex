@@ -692,11 +692,13 @@ _C74_REVIEWED: dict[str, tuple[str, str, str]] = {
         "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the cooloff rows are written at now; the absolute dates feed the funnel counts (2099) and "
         "decorate_rows, compared to nothing that reads the clock; re-reviewed 2026-12-18 after ed3690d added the market-trend row test: its 2026-12-11 and 2026-12-17 "
         "timestamps are compared to lock_codes.ADDED_CHECKS' fixed day (2026-12-17), not to a clock (no date change); re-reviewed 2026-12-23 after lock labels 4b M7 "
-        "moved the cooloff test's rows from signals to demo_gate_history (no date change)", "2027-06-10", "2144bae2f90f08d8"),
+        "moved the cooloff test's rows from signals to demo_gate_history (no date change); re-reviewed 2026-12-25 after e04ff92 moved the last stop first in L0 "
+        "(the one new date is in a comment; no date change)", "2027-06-10", "e03812dcd053f7c4"),
     "tests/test_phase4b_moves.py": (
         "reviewed 2026-12-23 (built the same day): the cooloff rows are written at now minus minutes; the candidate query is asked with an injected now of 2031-03-07 and "
         "its rows stand in that minute; the two fixed signal rows (2026-05-01, 2026-12-23) are all pruned whatever their age (keep_per_ticker 0); the two cycle times are "
-        "compared to each other by nobody, which is the test's point", "2027-06-23", "edd306610a4e5f83"),
+        "compared to each other by nobody, which is the test's point; re-reviewed 2026-12-25 after 8f2975e (two cycles given fixed times on 2026-12-23, read by "
+        "their number and against no clock) and ce14648 (insert_signals for insert_signal; no date change)", "2027-06-23", "47cb7e87c5592836"),
     "tests/test_demo_exit_catch_up.py": (
         "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the trade's timestamp is now minus at most 150 minutes against max_hold_days 25; the dated "
         "bars feed _walk_bars, which reads no clock", "2027-06-10", "d9ce476cb2910c9e"),
