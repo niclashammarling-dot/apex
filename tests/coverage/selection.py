@@ -4,8 +4,9 @@ build items c and c2; R185.3). Read by scripts/ci_local.sh --changed BASE.
 
 What runs, for the working tree against BASE:
   - the whole suite when a change reaches every test while the call map ties it to none: any conftest.py, pytest.ini,
-    pyproject.toml, setup.cfg, tox.ini, requirements*.txt, or tests/coverage/ (Niclas 2026-12-08: a selective run would
-    be green without having tried anything);
+    pyproject.toml, setup.cfg, tox.ini, requirements*.txt, or the code of tests/coverage/ (Niclas 2026-12-08: a selective run
+    would be green without having tried anything). Not its lists (2026-12-25): a line in unexercised.txt changes no test, the
+    ratchet reads it on every run, and it had made the whole suite run six times in one evening (12-24);
   - a changed test file, whole;
   - a shared helper under tests/ (tests/book_cfg.py: 27 importers at the prep): the test files that import it;
   - a tests/fixtures/ data file: the test files that name it, else the whole suite;
@@ -25,8 +26,14 @@ What runs, for the working tree against BASE:
     the map has not seen (a new file): the tests that listed its folder, or opened a file of the same kind beside it.
 A missing or unreadable map is said on stderr (MAP: missing), never skipped silently; the importers stand in.
 
+Against what (2026-12-25; Niclas 2026-12-24 on the suite's time): `--nearest BASE` prints the commit to select against, the one
+of BASE and the last commits that were green here (GREEN, a line for each, written by scripts/ci_local.sh in the clone's own
+folder, so every worktree reads it) that differs from the working tree in the fewest files. What was green need not be tried
+again, whatever branch it stood on: only the difference between the two trees can have broken anything. GitHub runs everything on
+every push, and the whole suite runs here at a session's close.
+
 Output on stdout: `FULL <reason>`, or one selection (test file or node id) per line. A summary line goes to stderr.
-Usage: python -m tests.coverage.selection BASE [MAP.json]
+Usage: python -m tests.coverage.selection BASE [MAP.json] | --nearest BASE
 """
 from __future__ import annotations
 
@@ -56,13 +63,36 @@ def changed_paths(base: str, root: Path = ROOT) -> list[str]:
     return out.stdout.split()
 
 
+GREEN, NEWEST = "apex-green", 30          # the record's name in the clone's own folder, and how many of its lines are read
+
+
+def green_file(root: Path = ROOT) -> Path:
+    out = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True, check=True)
+    return Path(out.stdout.strip()) / GREEN
+
+
+def nearest(base: str, root: Path = ROOT) -> str:
+    """BASE, or the commit among the last green ones with fewer changed files between it and the working tree."""
+    try:
+        lines = green_file(root).read_text(encoding="utf-8").splitlines()[-NEWEST:]
+    except OSError:
+        lines = []
+    best, least = base, len(changed_paths(base, root))
+    for c in dict.fromkeys(ln.split()[0] for ln in reversed(lines) if ln.strip()):
+        if subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{c}^{{commit}}"], capture_output=True, check=False).returncode == 0:
+            n = len(changed_paths(c, root))
+            if n < least:
+                best, least = c, n
+    return best
+
+
 def full_reason(path: str) -> str | None:
     name = path.rsplit("/", 1)[-1]
     if name in FULL_NAMES:
         return f"{path} reaches every test"
     if "/" not in path and re.fullmatch(r"requirements.*\.txt", name):
         return f"{path} changes the environment"
-    if path.startswith("tests/coverage/"):
+    if path.startswith("tests/coverage/") and path.endswith(".py"):
         return f"{path} is the selection or the recorder itself"
     return None
 
@@ -168,6 +198,9 @@ def main(argv: list[str]) -> int:
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip().split("Usage:")[-1].strip())
         return 0 if argv else 2
+    if argv[0] == "--nearest" and len(argv) > 1:
+        print(nearest(argv[1]))
+        return 0
     base = argv[0]
     map_path = Path(argv[1]) if len(argv) > 1 else ROOT / "logs" / "callmap.json"
     sel, info = select(base, map_path)

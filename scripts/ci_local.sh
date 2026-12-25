@@ -17,6 +17,13 @@
 # the recorder, the real-broker test exercised backend/brokers/alpaca.py::_client, which CI never runs, and the ratchet
 # failed "exercised now"; dropping the line would have turned CI red). The recorded pass sees what CI sees.
 #
+# In parts, and against what was green (2026-12-25; Niclas 2026-12-24: "En sak vi behöver fundera över är testsviten. Den ökar
+# markant nu både i storlek och tidsåtgång. Alternativ?"): the tests run in APEX_TEST_PARTS processes at once (four, or the
+# machine's cores when it has fewer; tests/coverage/parts.py), 12 minutes for the whole suite where one process took 28. And
+# --changed selects against the nearest green tree, BASE or a commit a run here has passed (selection.py --nearest), so a branch's
+# next commit is tried by what it changes and not by everything the branch has changed since master. The ratchet on changed functions
+# reads the same difference, since it asks what these tests ran; the reader-writer and book-pair gates still read all since BASE.
+#
 # Reuse (2026-12-12, same first run: the SSH connection to GitHub closed during a 15-min hook, so a whole run cannot sit
 # inside pre-push): a green run on a clean tree writes logs/ci_local_last (HEAD, mode, base); the hook reuses it for the
 # same HEAD. --changed BASE --no-full exits 3 instead of running the whole suite (the hook's form): run
@@ -39,6 +46,8 @@ logdir="$repo/logs"; mkdir -p "$logdir"
 out="$logdir/ci_local.out"
 t0=$(date +%s)
 summary() { grep -E '[0-9]+ (passed|failed|error)|no tests ran' "$out" | tail -1; }
+cores=$(nproc 2>/dev/null || echo 1)
+parts="${APEX_TEST_PARTS:-$(( cores < 4 ? cores : 4 ))}"
 opt_in() {  # the opt-in markers' pass, unrecorded; $@ = the selection (none: the whole suite)
     APEX_REAL_BROKER_TESTS=1 APEX_REAL_YAHOO_TESTS=1 APEX_CALLMON_OUT= APEX_CALLMAP_OUT= \
         "$py" -m pytest -q -rsfE -p no:cacheprovider -m "real_broker or real_yahoo" "$@" > "$logdir/ci_local_opt_in.out" 2>&1 < /dev/null \
@@ -52,6 +61,7 @@ finish() {  # $1 rc, $2 selection text, $3 ratchet rc
     { [ "$1" -eq 0 ] && [ "$3" -eq 0 ] && [ "$orcv" -eq 0 ]; } || ok=0
     if [ $ok -eq 1 ] && [ -z "$(git status --porcelain --untracked-files=no)" ]; then
         printf '%s %s %s\n' "$(git rev-parse HEAD)" "${mode#--}" "${base:-}" > "$logdir/ci_local_last"
+        printf '%s %s %s\n' "$(git rev-parse HEAD)" "${mode#--}" "$(date -Iseconds)" >> "$(git rev-parse --path-format=absolute --git-common-dir)/apex-green"
     fi
     [ $ok -eq 1 ]
 }
@@ -64,9 +74,7 @@ rw_gate() {  # $1 base: the reader-writer gate (a), 2026-12-21, as CI runs it af
     "$py" -m audit.book_pairs --base "$1" > "$logdir/ci_local_book_pairs.out" 2>&1 || { rrc=1; grep -E '^(FAIL|BOOK-PAIRS)' "$logdir/ci_local_book_pairs.out" >&2; }
 }
 run_full() {  # $1 change-gate base
-    "$py" -m pytest -q -rsfE -p no:cacheprovider \
-        > "$out" 2>&1 < /dev/null \
-        && prc=0 || prc=$?
+    "$py" -m tests.coverage.parts "$parts" > "$out" 2>&1 < /dev/null && prc=0 || prc=$?
     ( unset APEX_CALLMON_OUT APEX_CALLMAP_OUT; opt_in; exit $orc ) && orc=0 || orc=$?
     rrc=0
     "$py" -m tests.coverage.ratchet check --seen "$logdir/ci_local_seen.json" --base "$1" > "$logdir/ci_local_ratchet.out" 2>&1 || rrc=$?
@@ -83,12 +91,14 @@ case "$mode" in
     --changed)
         [ -n "$base" ] || { echo "ci_local: --changed needs BASE" >&2; exit 2; }
         git cat-file -e "$base^{commit}" 2>/dev/null || { echo "ci_local: base $base is not a commit here" >&2; exit 2; }
-        sel=$("$py" -m tests.coverage.selection "$base" "$logdir/callmap.json" 2>"$logdir/ci_local_selection.err") \
+        near=$("$py" -m tests.coverage.selection --nearest "$base") || near=$base
+        [ "$near" = "$base" ] || echo "ci_local: selected against ${near:0:7}, green here and nearer than ${base:0:7}" >&2
+        sel=$("$py" -m tests.coverage.selection "$near" "$logdir/callmap.json" 2>"$logdir/ci_local_selection.err") \
             || { cat "$logdir/ci_local_selection.err" >&2; echo "ci_local: the selection failed" >&2; exit 2; }
         cat "$logdir/ci_local_selection.err" >&2
         if [ "${sel%% *}" = "FULL" ]; then
             if [ "$nofull" = "--no-full" ]; then
-                echo "ci_local: ${sel#FULL } — the whole suite is needed (about 16 min); run scripts/ci_local.sh --changed $base, then push" >&2
+                echo "ci_local: ${sel#FULL } — the whole suite is needed (about 12 min); run scripts/ci_local.sh --changed $base, then push" >&2
                 exit 3
             fi
             echo "ci_local: ${sel#FULL } — the whole suite runs" >&2
@@ -101,12 +111,12 @@ case "$mode" in
         prc=0
         if [ "$n" -gt 0 ]; then
             mapfile -t args <<< "$sel"
-            APEX_CALLMON_OUT="$seen" "$py" -m pytest -q -rsfE -p no:cacheprovider "${args[@]}" > "$out" 2>&1 < /dev/null || prc=$?
+            APEX_CALLMON_OUT="$seen" "$py" -m tests.coverage.parts "$parts" "${args[@]}" > "$out" 2>&1 < /dev/null || prc=$?
             if [ "$prc" -eq 4 ]; then   # a node id the map knows no longer collects: run the files whole
                 echo "ci_local: a selected node id did not collect; running the selected files whole" >&2
                 mapfile -t args < <(printf '%s\n' "$sel" | sed 's/::.*//' | sort -u)
                 prc=0
-                APEX_CALLMON_OUT="$seen" "$py" -m pytest -q -rsfE -p no:cacheprovider "${args[@]}" > "$out" 2>&1 < /dev/null || prc=$?
+                APEX_CALLMON_OUT="$seen" "$py" -m tests.coverage.parts "$parts" "${args[@]}" > "$out" 2>&1 < /dev/null || prc=$?
             fi
             [ "$prc" -eq 5 ] && prc=0   # nothing collected is not a failure
             [ "$prc" -ne 0 ] && grep -a -E '^(FAILED|ERROR) ' "$out" | head -20 >&2
@@ -115,7 +125,7 @@ case "$mode" in
             echo "no tests ran (nothing selected)" > "$out"
         fi
         rrc=0
-        "$py" -m tests.coverage.ratchet check --changed --seen "$seen" --base "$base" > "$logdir/ci_local_ratchet.out" 2>&1 || rrc=$?
+        "$py" -m tests.coverage.ratchet check --changed --seen "$seen" --base "$near" > "$logdir/ci_local_ratchet.out" 2>&1 || rrc=$?
         grep -E '^(FAIL|RATCHET)' "$logdir/ci_local_ratchet.out" >&2
         rw_gate "$base"
         finish "$prc" "selected $n" "$rrc"; exit $? ;;

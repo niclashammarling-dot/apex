@@ -36,7 +36,7 @@ jobs:
           trap 'sudo date -s "21 days ago" > /dev/null; sudo timedatectl set-ntp true' EXIT
           sudo date -s '21 days'
           set +e
-          pytest -q -rsfE -p no:cacheprovider | tee pytest.out
+          python -m tests.coverage.parts "$(nproc)" | tee pytest.out
           status=${PIPESTATUS[0]}
           grep -E '^(FAILED|ERROR) ' pytest.out | head -50 | sed 's/^/::error title=three weeks ahead::/'
           exit $status

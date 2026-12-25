@@ -65,9 +65,10 @@ jobs:
         # unidentified one.
         # FAILED/ERROR lines also go out as ::error:: annotations (2026-11-14): annotations are readable
         # without a token, the job log is not (CI 326). pytest's exit code is kept through the pipe.
+        # In as many parts as the machine has cores (2026-12-25, tests/coverage/parts.py), dealt by tests/coverage/test_times.json.
         run: |
           set +e
-          pytest -q -rsfE -p no:cacheprovider | tee pytest.out
+          python -m tests.coverage.parts "$(nproc)" | tee pytest.out
           status=${PIPESTATUS[0]}
           grep -E '^(FAILED|ERROR) ' pytest.out | head -50 | sed 's/^/::error title=pytest::/'
           exit $status
