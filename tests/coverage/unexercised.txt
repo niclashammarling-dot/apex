@@ -287,9 +287,6 @@ backend/backtest/weekend_sweep.py::run_sweep	other
 backend/db.py::get_existing_snapshot_dates	money
 backend/db.py::get_existing_ticker_history_dates	money
 backend/db.py::get_rolling_win_rate	money
-backend/db.py::get_watchlist	money
-backend/db.py::prune_watchlist_auto	money
-backend/db.py::remove_watchlist	money
 backend/gate/l1_eligibility.py::_get_regime_result	money
 backend/gate/l1_eligibility.py::_get_vix	money
 backend/gate/l6_review.py::_get_anthropic	money
