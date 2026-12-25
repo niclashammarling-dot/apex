@@ -598,9 +598,12 @@ def recalibrate_thresholds() -> None:
 
 
 def send_weekly_report() -> None:
-    """Build and email/Slack the weekly performance report. Runs Friday at market close."""
+    """Build and email/Slack the weekly performance report, on the week's last NYSE session: Friday, or the day before a closed one."""
     try:
+        from backend.market_calendar import last_session_of_week
         from backend.weekly_report import send_weekly_report as _send
+        if (today := datetime.now(NY).date()) != last_session_of_week(today):
+            return
         _send()
     except Exception as e:
         logger.error(f"Weekly report failed: {e}")
@@ -968,21 +971,15 @@ def _check_missed_live_exits() -> None:
 
 def _check_missed_weekly_report() -> None:
     """
-    Fire the weekly report immediately on startup if the server was down
-    when it was scheduled (Friday 16:05 ET) and it hasn't been sent yet
-    this week.
+    Send the newest weekly report that should be out and is not, at any start: this week's after 16:05 ET on its last
+    session, else last week's (weekly_report.due). Until 2026-12-25 it asked only on Friday evenings and at weekends,
+    when no window starts the backend, so a missed week stayed missed.
     """
-    from backend.weekly_report import send_weekly_report, was_sent_this_week
-    now = datetime.now(NY)
-    # Only relevant if it's Friday after 16:05 or the weekend (Sat/Sun)
-    day = now.weekday()  # 0=Mon … 4=Fri, 5=Sat, 6=Sun
-    past_friday_close = (
-        (day == 4 and now.time() >= time(16, 5)) or
-        day in (5, 6)
-    )
-    if past_friday_close and not was_sent_this_week():
-        logger.warning("Weekly report was missed (server was down at scheduled time) — sending now")
-        send_weekly_report()
+    from backend.weekly_report import due, send_weekly_report, was_sent
+    at = due(datetime.now(NY))
+    if at and not was_sent(at):
+        logger.warning(f"Weekly report of {at:%G-W%V} was missed (due {at:%Y-%m-%d %H:%M} ET) — sending now")
+        send_weekly_report(as_of=at)
 
 
 def _check_missed_prune() -> None:
@@ -1177,7 +1174,7 @@ def start_scheduler() -> None:
     scheduler.add_job(
         send_weekly_report,
         "cron",
-        day_of_week="fri",
+        day_of_week="mon-fri",   # it sends on the week's last session alone: Friday 2026-12-25 and 2027-01-01 are closed
         hour=16,
         minute=5,           # 5 min after market close
         id="weekly_report",

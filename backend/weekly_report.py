@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
 from loguru import logger
@@ -28,20 +28,40 @@ from backend.gate.lock_codes import upgrade_keys
 _SENT_MARKER = Path(__file__).parent.parent / "data" / "weekly_report_sent.txt"
 
 
+# The moment the report speaks of: now, or for a week that was missed its own last evening (send_weekly_report's as_of).
+_AS_OF: datetime | None = None
+_SEND_AT = time(16, 5)                      # New York, on the week's last session (scheduler.send_weekly_report)
+
+
+def _now() -> datetime:
+    return _AS_OF or datetime.now(timezone.utc)
+
+
 def _this_week_label() -> str:
-    """ISO week string for the current week, e.g. '2026-W14'."""
-    now = datetime.now(timezone.utc)
-    return now.strftime("%G-W%V")
+    """ISO week string for the week the report speaks of, e.g. '2026-W14'."""
+    return _now().strftime("%G-W%V")
+
+
+def due(now: datetime) -> datetime | None:
+    """When the newest report that should be out by `now` was to be sent: 16:05 New York time on its week's last session. Until 2026-12-25
+    a report was due on Fridays, and a catch-up asked only on Friday evenings and at weekends, when no backend runs: the week of a closed
+    Friday (2026-12-25, 2027-01-01) had none, and neither had one whose evening the host was down."""
+    from backend.market_calendar import NY, last_session_of_week
+    today = now.astimezone(NY).date()
+    for day in (today, today - timedelta(days=7)):
+        last = last_session_of_week(day)
+        if last and (at := datetime.combine(last, _SEND_AT, NY)) <= now:
+            return at
+    return None
+
+
+def was_sent(at: datetime) -> bool:
+    return _SENT_MARKER.exists() and _SENT_MARKER.read_text().strip() >= at.astimezone(timezone.utc).strftime("%G-W%V")
 
 
 def _mark_sent() -> None:
     _SENT_MARKER.write_text(_this_week_label())
 
-
-def was_sent_this_week() -> bool:
-    if not _SENT_MARKER.exists():
-        return False
-    return _SENT_MARKER.read_text().strip() == _this_week_label()
 
 # Below this many trades or candidates the commentary may describe a count but
 # not call it a finding. Set by hand (Niclas, 2026-10-07) as a floor until the
@@ -73,7 +93,7 @@ _WF_PATH    = Path(__file__).parent.parent / "data" / "objective_walkforward.jso
 
 def _week_start_iso() -> str:
     """Monday 00:00:00 UTC of the current week."""
-    now = datetime.now(timezone.utc)
+    now = _now().astimezone(timezone.utc)
     monday = now - timedelta(days=now.weekday())
     return monday.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
 
@@ -1105,7 +1125,7 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
     else:
         since  = _week_start_iso()
         until  = (datetime.fromisoformat(since) + timedelta(days=7)).isoformat()
-        now    = datetime.now(timezone.utc)
+        now    = _now().astimezone(timezone.utc)
     week_label = now.strftime("Week ending %B %d, %Y")
     partials = _partial_sessions(since, until)
 
@@ -1592,7 +1612,18 @@ def _store_snapshot(capture: dict) -> None:
         logger.error(f"Weekly snapshot not stored: {e}")
 
 
-def send_weekly_report() -> None:
+def send_weekly_report(as_of: datetime | None = None) -> None:
+    """The week's report, stored, mailed and marked. `as_of`: for a week that was missed, the moment it was due; the report is of
+    that week, the prices of open positions are the latest there are."""
+    global _AS_OF
+    _AS_OF = as_of
+    try:
+        _send()
+    finally:
+        _AS_OF = None
+
+
+def _send() -> None:
     # Mark before sending — prevents duplicate sends on rapid server restarts.
     # Trade-off: a crash after marking but before sending skips that week's email.
     # This is preferable to sending 3 emails over a weekend restart loop.

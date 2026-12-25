@@ -1029,16 +1029,9 @@ def render_text(b: dict) -> str:
 def is_bundle_day(now: datetime | None = None) -> bool:
     """Today (ET) is the week's last NYSE session — Friday, or Thursday when Friday
     is a holiday — so the bundle is built from the week's last fresh state."""
-    from datetime import timedelta
-
-    import pandas_market_calendars as mcal
+    from backend.market_calendar import last_session_of_week
     d = (now or datetime.now(timezone.utc)).astimezone(NY).date()
-    sched = mcal.get_calendar("NYSE").schedule(start_date=d, end_date=d + timedelta(days=7))
-    days = list(sched.index.date)
-    if not days or days[0] != d:
-        return False
-    nxt = days[1] if len(days) > 1 else None
-    return nxt is None or nxt.isocalendar()[:2] != d.isocalendar()[:2]
+    return d == last_session_of_week(d)
 
 
 if __name__ == "__main__":

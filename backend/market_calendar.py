@@ -9,7 +9,7 @@ a holiday is one session old, not two.
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
@@ -80,6 +80,15 @@ def count_sessions(start: date, through: date) -> int:
         days = _nyse_year(y)
         n += bisect_right(days, through) - bisect_right(days, start)
     return n
+
+
+def last_session_of_week(day: date) -> date | None:
+    """The last NYSE session of `day`'s ISO week: Friday, or the day before a closed one (2026-12-25, 2027-01-01). None in a week
+    without a session. Raises if the calendar cannot be read, as _nyse_year does."""
+    monday = day - timedelta(days=day.weekday())
+    sunday = monday + timedelta(days=6)
+    held = [d for y in range(monday.year, sunday.year + 1) for d in _nyse_year(y) if monday <= d <= sunday]
+    return held[-1] if held else None
 
 
 def sessions_since(d: date) -> int:
