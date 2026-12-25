@@ -8,14 +8,20 @@ from its register, and each question rolls up to answered / partial / open. Noth
 state of its own: the map holds the questions, the registers hold the rows.
 
 Row states (QUESTIONS.md § Derivation):
-  S        signal register first status word; adopted/discarded answered
+  S        signal register first status word; adopted/discarded answered. `parked` waits for what its row names and is its own
+           state, not answered (2026-12-25). A word outside S_WORDS or GAP_WORDS is no state: unknown_words lists it, and
+           tests/test_question_map.py refuses it (S51 stood as "struck" on 12-24 and was read as open)
   GAP      PRODUCTION_GAP parity column first word; yes/closed/n/a answered; a row whose parity cell carries
            `kept: R-nnn (why)` reads "kept", answered (R183: a ruling accepted its measured bound)
   CHECK    audit/state/latest.json: evaluated with no WARNING/CRITICAL finding answered; `idle` (ran, nothing due to
-           judge, 2026-12-16) is its own state and open, never clean
-  PARAM    PARAMETERS.json kind (PARAM-<tier> or PARAM:<name>); reviews live on INDEX (R132). Answered by kind except a
-           money-tier chosen value (R183 a, 2026-12-09): "unmeasured", open, until its review records a measurement or
-           a ruling keeps it ("kept", answered; PARAMETERS.json `kept: "R-nnn (why)"`)
+           judge, 2026-12-16) is its own state and open, never clean. "clean, fired only in its test" (2026-12-25): answered, since
+           every check has a test that makes it fire, but no run since 2026-09-12 has seen it do so (audit/state/fired.json)
+  PARAM    every number something that runs steers by, in the layer it acts in (`PARAM-*`, audit/parameters.py ACTS_IN,
+           2026-12-25), of one tier (PARAM-money) or by name (PARAM:<name>). Its state is its PARAMETERS.json kind; reviews live on
+           INDEX (R132). Answered by kind except a money-tier chosen value (R183 a, 2026-12-09): "unmeasured", open, until its
+           review records a measurement or a ruling keeps it ("kept", answered; PARAMETERS.json `kept: "R-nnn (why)"`). One nobody
+           has written a source for is "no source", open; one that no code reads is "read by nothing", open. A finished test's
+           constants stand in no layer (finished_tests says how many).
   kept     where the vault's ruling-positions.tsv is reachable, each kept row is confirmed against it: the ruling is
            ruled and its row names the parameter or GAP row, else "kept-unconfirmed", open (R183: "kept ett svar och
            inte en stämpel"); unreachable, the map says so in kept_unread
@@ -29,7 +35,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from audit.parameters import KEPT
+from audit.parameters import KEPT, acts_in, applied, of_finished_tests, read_by_nothing
 
 REPO = Path(__file__).resolve().parent.parent
 MAP = REPO / "audit" / "QUESTIONS.md"
@@ -38,6 +44,7 @@ GAPS = REPO / "backend" / "backtest" / "PRODUCTION_GAP.md"
 CHECKS = REPO / "audit" / "CHECKS.md"
 STATE = REPO / "audit" / "state" / "latest.json"
 PARAMS = REPO / "audit" / "PARAMETERS.json"
+FIRED = REPO / "audit" / "state" / "fired.json"        # {check: the last day a run had a finding of it}, written by publish_state
 VAULT_NOTES = Path("/mnt/c/Users/Nix/Niclas-KB/raw/notes")
 RULINGS = Path("/mnt/c/Users/Nix/Niclas-KB/Vault/data/ruling-positions.tsv")
 
@@ -48,9 +55,12 @@ CARD_UNANSWERED = {"unanswered", "pending"}
 CARD_FIELDS_FROM = "2026-10-24"   # cards from the 10-24 backfill on carry the fields; older notes predate the rule
 
 S_ANSWERED = {"adopted", "discarded"}
+S_WORDS = S_ANSWERED | {"open", "parked"}
 GAP_ANSWERED = {"yes", "closed", "n/a"}
-PARAM_OPEN = {"unmeasured", "kept-unconfirmed"}
-REF = re.compile(r"^(S\d+|GAP-\d+b?|CHECK-\d+|CHECK-\*|PARAM-(?:money|ops)|Q-[A-Z]+|G\d|O3|M\d+)$")
+GAP_WORDS = GAP_ANSWERED | {"no", "partial", "off-both", "optional", "different", "engine-only", "kept"}
+PARAM_OPEN = {"unmeasured", "kept-unconfirmed", "no source", "read by nothing"}
+UNFIRED = "clean, fired only in its test"
+REF = re.compile(r"^(S\d+|GAP-\d+b?|CHECK-\d+|CHECK-\*|PARAM-(?:\*|money|ops)|Q-[A-Z]+|G\d|O3|M\d+)$")
 
 
 class RegisterUnread(Exception):
@@ -129,7 +139,15 @@ def check_ids(text: str) -> list[int]:
     return ids
 
 
-def check_states(state: dict, ids: list[int]) -> dict[str, str]:
+def fired_checks(path: Path = FIRED) -> dict[int, str] | None:
+    """{check: the last day a run had a WARNING or CRITICAL of it}, None when no publish has written it here."""
+    try:
+        return {int(k): v for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
+    except (OSError, ValueError):
+        return None
+
+
+def check_states(state: dict, ids: list[int], fired: dict[int, str] | None = None) -> dict[str, str]:
     evaluated = {int(x) for x in state.get("evaluated", [])}
     skipped = {int(x[0] if isinstance(x, list) else x) for x in state.get("skipped", [])}
     idle = {int(x[0]) for x in state.get("idle", [])}
@@ -148,14 +166,15 @@ def check_states(state: dict, ids: list[int]) -> dict[str, str]:
         elif n in idle:
             out[f"CHECK-{n}"] = "idle"      # ran, nothing due to judge: not answered (2026-12-16, guard-return class B)
         elif n in evaluated:
-            out[f"CHECK-{n}"] = "clean"
+            out[f"CHECK-{n}"] = "clean" if fired is None or n in fired else UNFIRED
         else:
             out[f"CHECK-{n}"] = "not run"
     return out
 
 
-def param_states(params: dict, today: date) -> dict[str, tuple[str, str]]:
-    """{name: (tier, state)}; state is the kind, except a money-tier chosen value: "unmeasured", or "kept" when a
+def param_states(params: dict, today: date, values: dict | None = None, finished=(), unread=()) -> dict[str, tuple[str, str]]:
+    """{name: (tier, state)} for every registered number and, with `values` (parameters.applied), for those without an entry
+    ("no source"); `finished` stand nowhere and `unread` are "read by nothing". State is the kind, except a money-tier chosen value: "unmeasured", or "kept" when a
     well-formed `kept` names the ruling that keeps it (R183 a). No review date is read here (R132, 2026-11-23): a
     money value's review is a dated INDEX line, which the opener, CAPACITY and the age reader read; PARAMETERS.json
     holds only a pointer, so the date exists in one place. `today` is kept for callers."""
@@ -163,7 +182,23 @@ def param_states(params: dict, today: date) -> dict[str, tuple[str, str]]:
         if p.get("tier") == "money" and p.get("kind") == "chosen":
             return "kept" if KEPT.fullmatch(f"kept: {p.get('kept', '')}") else "unmeasured"
         return p.get("kind", "")
-    return {name: (p.get("tier", ""), state(p)) for name, p in params.items()}
+    out = {name: (p.get("tier", ""), state(p)) for name, p in params.items()}
+    out |= {name: ("", "no source") for name in values or () if name not in params}
+    out |= {name: (out[name][0], "read by nothing") for name in unread if name in out}
+    return {name: v for name, v in out.items() if name not in finished}
+
+
+_OF_CHECK = re.compile(r"^audit/.*::_?C(?:HECK)?(\d+)_")
+
+
+def param_layers(names, questions: dict) -> dict[str, str]:
+    """{name: the layer it acts in}. The audit's own numbers stand where their CHECK stands in the map."""
+    at = {r: qid for qid, q in questions.items() if qid.startswith("Q-") for r in q["refs"] if r.startswith("CHECK-")}
+    out = {}
+    for name in names:
+        m = _OF_CHECK.match(name)
+        out[name] = at.get(f"CHECK-{m[1]}", "Q-OPS") if m else acts_in(name)
+    return out
 
 
 def _ruling_rows(path: Path) -> dict[str, str]:
@@ -220,7 +255,7 @@ def answered(ref: str, state: str) -> bool:
     if ref.startswith("GAP-"):
         return state in GAP_ANSWERED or state == "kept"
     if ref.startswith("CHECK-"):
-        return state == "clean"
+        return state in ("clean", UNFIRED)
     if ref.startswith("PARAM:"):
         return state not in PARAM_OPEN    # by its kind, but a money-tier chosen value is open until measured or kept
     return False
@@ -278,11 +313,14 @@ def derive(m: dict, rows: dict[str, str], checks_all: list[str], params: dict[st
     """Roll every question up from its rows. rows: {ref: state} for S, GAP and CHECK."""
     qs = m["questions"]
     named = {r for q in qs.values() for r in q["refs"] if r.startswith("CHECK-") and r != "CHECK-*"}
+    layers = param_layers(params, qs)
     unresolved = []
 
-    def expand(ref: str) -> list[tuple[str, str]]:
+    def expand(ref: str, qid: str) -> list[tuple[str, str]]:
         if ref == "CHECK-*":
             return [(c, rows[c]) for c in checks_all if c not in named]
+        if ref == "PARAM-*":
+            return [(f"PARAM:{n}", st) for n, (_, st) in params.items() if layers[n] == qid]
         if ref.startswith("PARAM-"):
             tier = ref.split("-", 1)[1]
             return [(f"PARAM:{n}", k) for n, (t, k) in params.items() if t == tier]
@@ -314,7 +352,7 @@ def derive(m: dict, rows: dict[str, str], checks_all: list[str], params: dict[st
                 children.append(ref)
                 roll(ref, seen + (qid,))
             else:
-                leaves += expand(ref)
+                leaves += expand(ref, qid)
         counts: dict[str, int] = {}
         for ref, st in leaves:
             key = f"{kind_of(ref)}:{st}"
@@ -358,11 +396,16 @@ def build(today: date | None = None) -> dict:
     gap_text = GAPS.read_text(encoding="utf-8")
     gaps = gap_states(gap_text)
     registry = json.loads(PARAMS.read_text())["parameters"]
-    params = param_states(registry, today)
+    values = applied()
+    finished = of_finished_tests(values)
+    params = param_states(registry, today, values, finished, read_by_nothing(values))
+    signals, fired = signal_states(SIGNALS.read_text(encoding="utf-8")), fired_checks()
+    out_of_words = {k: v for k, v in signals.items() if v not in S_WORDS} | {k: v for k, v in gaps.items() if v not in GAP_WORDS}
     kept_bad, kept_unread = confirm_kept(gap_text, registry, gaps, params)
-    rows = {**signal_states(SIGNALS.read_text(encoding="utf-8")), **gaps, **check_states(state, ids)}
+    rows = {**signals, **gaps, **check_states(state, ids, fired)}
     out = derive(m, rows, [f"CHECK-{n}" for n in ids], params)
     out["kept_unconfirmed"], out["kept_unread"] = kept_bad, kept_unread
+    out["finished_tests"], out["unknown_words"], out["fired_unread"] = len(finished), out_of_words, fired is None
     try:
         ci = card_index()
         for qid, q in out["questions"].items():

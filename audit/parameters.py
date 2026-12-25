@@ -32,6 +32,11 @@ Tiers (ruled 2026-10-14): money = compared against or multiplying something in t
 entry, size or exit chain, and any audit threshold whose action changes configuration;
 ops = timing or freshness only.
 
+Layers (2026-12-25): acts_in(key) is the question of audit/QUESTIONS.md a value bears on, of_finished_tests(keys) the
+constants of tests that are over, read_by_nothing(keys) those no line of code reads. audit/question_map.py draws the
+pyramid from all three, and an unregistered number is an open row there. scripts/demo_apply.py writes the entry of a value
+it puts in demo's file.
+
 Population, read without importing any module (AST literals, JSON): the same rule as
 the 2026-10-14 joint inventory — module-level UPPER_CASE names bound to numbers or
 containers of numbers.
@@ -41,12 +46,111 @@ from __future__ import annotations
 import ast
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 REGISTRY = REPO / "audit" / "PARAMETERS.json"
 CODE_ROOTS = ("backend", "audit")
 CONFIGS = ("data/live_config.json", "data/demo_config.json")
+
+# ── Where a parameter acts, and which are no parameters at all (2026-12-25) ──────────────────────────────────────────
+#
+# Niclas 2026-12-24: "Är vi klara med nedersta lagret q-ops? Vi såg flera checks som var gröna trots att de ej var testade, samma
+# med params. Ligger de alla i rätt lager?" They did not: Q-OPS read 644 of 649 answered, 611 of them parameters and most of those
+# the constants of finished tests, while the 258 values nobody has written a source for, the 48 the two books run with among
+# them, stood in no layer. So a parameter stands in the question its value bears on (QUESTIONS.md, `PARAM-*`), with or without a
+# source, and a finished test's constants stand in none: they say how a test was made and are read in its note.
+#
+# First match wins, so a name stands before its file and a file before its folder. The same rule reads a config key
+# (`data/live_config.json:stop_loss_pct`) and its default in backend/config.py (`DEMO_STOP_LOSS_PCT`).
+ACTS_IN = [(re.compile(p, re.I), q) for p, q in (
+    # what is bought, and what stops a purchase for what it says of the name or the market
+    (r"[:_](?:l1_eligibility_(?:macro|vix|market_trend)|l2_risk_(?:earnings|etf)|l3_|l4_sentiment_grok|l6_review_claude|names_added)", "Q-SIG"),
+    # how much, how many at once, how soon again, and when it is sold
+    (r"[:_](?:l0_portfolio|l1_eligibility_(?:cooloff|exit_cooloff|position_open)|l2_risk_|max_(?:hold|position)|stop_loss|take_profit|profit_lock|"
+     r"trailing_stop|time_stop|starting_balance|avg_(?:win|loss)_pct|base_win_rate|win_rate_min)", "Q-EXE"),
+    # waits, retries, workers and how long a thing is kept: whether the machinery runs
+    (r"timeout|(?:_ttl|_interval|_interval_\w+|_retry\w*|retry_\w+|_retries|_waits|_attempts|_workers|_cooldown|_poll_s|_readback_s|_wait_s|_step_s|"
+     r"_bound_s|cb_threshold|lock_id|_delay\w*)$", "Q-OPS"),
+    # the audit's own numbers stand where their CHECK stands (question_map.check_layer); the rest of audit/ watches the machinery
+    (r"^audit/", "Q-OPS"),
+    # the engine as a picture of the book, and the instruments that give a verdict
+    (r"^backend/backtest/(?:optimizer|weekend_sweep|objective_walkforward|profit_metrics)\.py", "Q-VER"),
+    (r"^backend/backtest/", "Q-PAR"),
+    # what is fetched, and how old it may be
+    (r"^backend/(?:data|sentiment)/|ipo_sentiment\.py::(?!IPO_)|_sanity_|::SECTOR_SCORE_MAX|^backend/(?:entry_order|name_list|ticker_config)\.py", "Q-DAT"),
+    # what the sectors, the scores and the locks say of a direction
+    (r"^backend/(?:regime|signals|sector_regime|sector_transitions)|^backend/gate/(?:l[13456]_|pcr_baseline|history_classify)|::VOL_|::PCR_", "Q-SIG"),
+    # sizes, caps, orders and stops
+    (r"^backend/(?:sector_caps|protection_health|wallet)\.py|::(?:LIVE_)?MIN_ORDER$|^backend/brokers/", "Q-EXE"),
+    (r"^backend/", "Q-OPS"),
+)]
+# A module named for its month is a finished test; so is an older sweep or analysis that nothing which runs imports.
+_DATED = re.compile(r"^backend/backtest/\w+_20\d\d_\d\d(?:_\d\d)?\.py$")
+
+
+def path_of(key: str) -> str:
+    return key.partition("::")[0] if "::" in key else key.partition(":")[0]
+
+
+def acts_in(key: str) -> str:
+    """The layer (QUESTIONS.md id) a parameter's value bears on; the lowest for a place no rule names."""
+    return next((q for p, q in ACTS_IN if p.search(key)), "Q-OPS")
+
+
+@lru_cache(maxsize=4)
+def _read_code(repo: Path, stamp: tuple) -> tuple[frozenset[str], frozenset[str]]:
+    """(the modules the serving code imports, directly or through one another; every name some line of the code reads)."""
+    from audit.clock_calls import imports
+    names: set[str] = set()
+    targets: dict[str, set[str]] = {}
+    for root in (*CODE_ROOTS, "scripts"):
+        for p in (repo / root).rglob("*.py"):
+            tree = ast.parse(p.read_text(errors="ignore"))
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
+                    names.add(n.id)
+                elif isinstance(n, ast.Attribute):
+                    names.add(n.attr)
+                elif isinstance(n, ast.ImportFrom):
+                    names |= {a.name for a in n.names}
+                elif isinstance(n, ast.Constant) and isinstance(n.value, str) and _NAME.fullmatch(n.value):
+                    names.add(n.value)                                  # getattr by name, a stub's target
+            if root == "backend":
+                parts = p.relative_to(repo).with_suffix("").parts
+                module = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+                targets[module] = set(imports(tree, module, parts[-1] == "__init__").values())
+    runs, todo = set(), ["backend.main"]
+    while todo:
+        m = todo.pop()
+        if m in targets and m not in runs:
+            runs.add(m)
+            for t in targets[m]:
+                parts = t.split(".")
+                todo += [".".join(parts[:k]) for k in range(1, len(parts) + 1)]
+    return frozenset(runs), frozenset(names)
+
+
+def _code(repo: Path) -> tuple[frozenset[str], frozenset[str]]:
+    """_read_code, read anew when a file has changed (the serving process asks for it on every view of the page)."""
+    files = [p.stat() for root in (*CODE_ROOTS, "scripts") for p in (repo / root).rglob("*.py")]
+    return _read_code(repo, (len(files), max((f.st_mtime_ns for f in files), default=0)))
+
+
+def of_finished_tests(keys, repo: Path = REPO) -> set[str]:
+    """The keys that belong to a finished test: a dated research module, or a backtest module that neither the serving code nor the
+    engine it calls imports."""
+    runs, _ = _code(repo)
+    return {k for k in keys if path_of(k).startswith("backend/backtest/")
+            and (_DATED.match(path_of(k)) or path_of(k)[:-3].replace("/", ".") not in runs)}
+
+
+def read_by_nothing(keys, repo: Path = REPO) -> set[str]:
+    """Constants whose name no line of backend/, audit/ or scripts/ reads: the number steers nothing, whatever its comment says."""
+    _, names = _code(repo)
+    return {k for k in keys if "::" in k and k.partition("::")[2] not in names}
+
 
 KINDS = {
     "measured":   ("source", "engine", "commit", "date", "sample"),

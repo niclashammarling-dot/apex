@@ -18,15 +18,25 @@ the questions themselves, and each go group's threshold status, which changes on
 
 ## References
 - `S<n>`: a signal-register row (`backend/backtest/SIGNAL_REGISTER.md`, on master since 2026-10-21). State from
-  the status column's first word: `open`, `adopted`, `discarded`.
+  the status column's first word: `open`, `parked`, `adopted`, `discarded`. Any other word is no state: the pyramid
+  lists it and `tests/test_question_map.py` refuses it (2026-12-25), here and in the gap table.
 - `GAP-<n>`: a numbered production-gap row (same file, § Live gate path). State from the parity
   column's first word: `yes` or `closed` (answered), `partial`, `no`, `off-both`, `engine-only`,
   `different`, `optional`, `n/a`. `backend/backtest/gap_bounds.py` lists every unanswered row on a result under
   the same rule, held equal by `tests/test_gap_bounds.py` (2026-11-23).
 - `CHECK-<n>`: a row in `audit/CHECKS.md`. State from the nightly run: clean, or a finding at its
-  severity. `CHECK-*` means every CHECK not named on another row.
+  severity. `CHECK-*` means every CHECK not named on another row. A clean check that no run has seen fire since the
+  runs were stored (2026-09-12) reads `clean, fired only in its test` (2026-12-25): answered, since every check has
+  a test that makes it fire, but told apart from one that has caught something.
 - `Q-<name>`, `G<n>`: another question in this map.
-- `PARAM-money`, `PARAM-ops`: every entry of `audit/PARAMETERS.json` in that tier, answered by its kind. Since
+- `PARAM-*`: every number something that runs steers by, whose value bears on this layer's question
+  (`audit/parameters.py` ACTS_IN; the audit's own numbers stand where their CHECK stands), with or without an entry
+  in `audit/PARAMETERS.json`. One without reads `no source`, and one no code reads `read by nothing`: both open. The
+  constants of finished tests stand in no layer; the page says how many they are. Until 2026-12-25 Q-OPS held every
+  ops entry (644 of 649 rows answered, 541 of them finished tests') and Q-EXE every money entry, while the 258
+  numbers nobody had written a source for, the 48 the books run with among them, stood nowhere (Niclas 2026-12-24:
+  "Vi såg flera checks som var gröna trots att de ej var testade, samma med params. Ligger de alla i rätt lager?").
+- `PARAM-money`, `PARAM-ops`: every entry of `audit/PARAMETERS.json` in that tier (G6 reads money), answered by its kind. Since
   R132 (2026-11-23) no review date is read here: a money value's review is a dated vault INDEX line ("APEX money
   parameter reviews (R132)") that its `review` field points to; an ops value is a record with no review.
   Except (R183 a, 2026-12-09, Niclas: "Ett mått som inte kan sjunka säger ingenting"): a money-tier **chosen**
@@ -58,9 +68,9 @@ the questions themselves, and each go group's threshold status, which changes on
 - The pyramid shows per question the count of rows per state; a break is an open question.
 - A test asserts that every reference resolves, every go group reaches at least one row, and every
   S-row and GAP row appears in this map.
-- Open (Niclas 2026-11-23, at R131): a parked S-row (status `open — **parked by …**`, a wake condition named)
-  still counts as open here, so every review re-reads it and parking saves nothing. Whether "parked" becomes its
-  own state is decided the next time this map changes, not before.
+- A parked S-row (its status begins with `parked`, and names what wakes it) is its own state since 2026-12-25: shown
+  apart from the open ones, so a review need not read it again, and not answered, so parking never lifts a share
+  (left open 2026-11-23, at R131, to the next time this map changed).
 
 ## Top
 
@@ -79,12 +89,12 @@ the questions themselves, and each go group's threshold status, which changes on
 
 | id | question | answers | answered by |
 |---|---|---|---|
-| Q-VER | Can each verdict below be trusted: rule written before the run, controls passed, enough power? | G1, G2, G3 | GAP-38, CHECK-76, CHECK-98, S9, S10, M1, M7, M10, M14, M19, CHECK-61 |
-| Q-EXE | Do exits and sizing deliver the expected value per trade that group 1 rests on? | G1, G2, G7 | S15, S23, S27, GAP-39, GAP-4, GAP-24, GAP-24b, GAP-25, GAP-31, GAP-44, CHECK-31, CHECK-39, CHECK-46, CHECK-47, CHECK-92, CHECK-93, CHECK-100, PARAM-money, M12, CHECK-3, CHECK-21, CHECK-29, CHECK-30, CHECK-37, CHECK-49, CHECK-50, CHECK-66, CHECK-72, CHECK-84, CHECK-89, CHECK-97 |
-| Q-PAR | Can a backtest verdict be trusted for live? | G2, G3, G4 | GAP-36, GAP-37, GAP-1, GAP-2, GAP-3, GAP-5, GAP-6, GAP-7, GAP-10, GAP-11, GAP-12, GAP-13, GAP-14, GAP-15, GAP-16, GAP-17, GAP-18, GAP-19, GAP-20, GAP-21, GAP-22, GAP-22b, GAP-23, GAP-26, GAP-27, GAP-30, GAP-32, GAP-33, GAP-34, GAP-41, GAP-42, GAP-43, CHECK-25, CHECK-26, CHECK-54, CHECK-76, CHECK-9, CHECK-112 |
-| Q-SIG | Which inputs carry a measured direction edge? | G1 | S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S17, S18, S19, S20, S21, S22, S23, S24, S25, S26, S28, S29, S30, S31, S32, S33, S34, S35, S36, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S47, S48, S49, S50, S51, PARAM:backend/gate/l5_positioning.py::VOL_ACCUM_THRESHOLD, M13, M15, M16, M18, CHECK-36, CHECK-44, CHECK-63, CHECK-65, CHECK-67, CHECK-68, CHECK-69, CHECK-80, CHECK-33, CHECK-51, CHECK-90 |
-| Q-DAT | Are the inputs there and true, live and in the tested period? | Q-SIG, Q-PAR | GAP-8, GAP-9, GAP-28, GAP-29, GAP-35, GAP-40, CHECK-10, CHECK-14, CHECK-15, CHECK-17, CHECK-22, CHECK-35, CHECK-55, CHECK-56, CHECK-75, CHECK-77, CHECK-78, CHECK-86, CHECK-87, CHECK-91, CHECK-106, CHECK-114, CHECK-27, CHECK-99, CHECK-101, PARAM:backend/gate/l5_positioning.py::VOL_ACCUM_THRESHOLD, M5, CHECK-16, CHECK-41, CHECK-42, CHECK-43, CHECK-48, CHECK-53, CHECK-57, CHECK-85 |
-| Q-OPS | Does the machinery run as built, every session? | G5 | CHECK-1, CHECK-2, CHECK-4, CHECK-6, CHECK-8, CHECK-11, CHECK-13, CHECK-18, CHECK-20, CHECK-24, CHECK-28, CHECK-32, CHECK-38, CHECK-40, CHECK-45, CHECK-58, CHECK-59, CHECK-60, CHECK-62, CHECK-74, CHECK-79, CHECK-81, CHECK-82, CHECK-83, CHECK-88, CHECK-94, CHECK-95, CHECK-96, CHECK-102, CHECK-103, CHECK-104, CHECK-105, CHECK-108, CHECK-109, CHECK-110, CHECK-111, CHECK-113, CHECK-*, PARAM-ops, M12 |
+| Q-VER | Can each verdict below be trusted: rule written before the run, controls passed, enough power? | G1, G2, G3 | GAP-38, CHECK-76, CHECK-98, S9, S10, M1, M7, M10, M14, M19, CHECK-61, PARAM-* |
+| Q-EXE | Do exits and sizing deliver the expected value per trade that group 1 rests on? | G1, G2, G7 | S15, S23, S27, GAP-39, GAP-4, GAP-24, GAP-24b, GAP-25, GAP-31, GAP-44, CHECK-31, CHECK-39, CHECK-46, CHECK-47, CHECK-92, CHECK-93, CHECK-100, PARAM-*, M12, CHECK-3, CHECK-21, CHECK-29, CHECK-30, CHECK-37, CHECK-49, CHECK-50, CHECK-66, CHECK-72, CHECK-84, CHECK-89, CHECK-97 |
+| Q-PAR | Can a backtest verdict be trusted for live? | G2, G3, G4 | GAP-36, GAP-37, GAP-1, GAP-2, GAP-3, GAP-5, GAP-6, GAP-7, GAP-10, GAP-11, GAP-12, GAP-13, GAP-14, GAP-15, GAP-16, GAP-17, GAP-18, GAP-19, GAP-20, GAP-21, GAP-22, GAP-22b, GAP-23, GAP-26, GAP-27, GAP-30, GAP-32, GAP-33, GAP-34, GAP-41, GAP-42, GAP-43, CHECK-25, CHECK-26, CHECK-54, CHECK-76, CHECK-9, CHECK-112, PARAM-* |
+| Q-SIG | Which inputs carry a measured direction edge? | G1 | S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S17, S18, S19, S20, S21, S22, S23, S24, S25, S26, S28, S29, S30, S31, S32, S33, S34, S35, S36, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S47, S48, S49, S50, S51, PARAM-*, M13, M15, M16, M18, CHECK-36, CHECK-44, CHECK-63, CHECK-65, CHECK-67, CHECK-68, CHECK-69, CHECK-80, CHECK-33, CHECK-51, CHECK-90 |
+| Q-DAT | Are the inputs there and true, live and in the tested period? | Q-SIG, Q-PAR | GAP-8, GAP-9, GAP-28, GAP-29, GAP-35, GAP-40, CHECK-10, CHECK-14, CHECK-15, CHECK-17, CHECK-22, CHECK-35, CHECK-55, CHECK-56, CHECK-75, CHECK-77, CHECK-78, CHECK-86, CHECK-87, CHECK-91, CHECK-106, CHECK-114, CHECK-27, CHECK-99, CHECK-101, PARAM-*, M5, CHECK-16, CHECK-41, CHECK-42, CHECK-43, CHECK-48, CHECK-53, CHECK-57, CHECK-85 |
+| Q-OPS | Does the machinery run as built, every session? | G5 | CHECK-1, CHECK-2, CHECK-4, CHECK-6, CHECK-8, CHECK-11, CHECK-13, CHECK-18, CHECK-20, CHECK-24, CHECK-28, CHECK-32, CHECK-38, CHECK-40, CHECK-45, CHECK-58, CHECK-59, CHECK-60, CHECK-62, CHECK-74, CHECK-79, CHECK-81, CHECK-82, CHECK-83, CHECK-88, CHECK-94, CHECK-95, CHECK-96, CHECK-102, CHECK-103, CHECK-104, CHECK-105, CHECK-108, CHECK-109, CHECK-110, CHECK-111, CHECK-113, CHECK-*, PARAM-*, M12 |
 
 Moved out of Q-OPS's `CHECK-*` on 2026-12-16 (the false-clear review, Niclas 12-12: "eventuellt flytta något som har hamnat i fel lager, bara genuint missplacerade saker"): checks that measure how a signal behaves, not whether the machinery runs, to Q-SIG (36 sub-check pass rates, 44 regime bucket thresholds, 63/67/68/69 composite dilution, 65 posterior saturation, 71 entry-floor breadth, 80 the PCR channel's pass rate); checks that read whether an input is there and true, to Q-DAT (27 sector classification, 99 the earnings date, 101 L5's input error share). Everything else under `CHECK-*` reads code, wiring, config, schedules or records: Q-OPS. `CHECK-*` stays the catch for a new check until it is placed.
 

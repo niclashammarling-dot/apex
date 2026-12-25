@@ -72,6 +72,8 @@ def files(world, monkeypatch):
     stored, wrote = dict(DEMO), []
     monkeypatch.setattr(da, "ROOT", world)
     monkeypatch.setattr(da, "LIST", data / "list.json")
+    monkeypatch.setattr(da, "PARAMS", data / "params.json")
+    (data / "params.json").write_text(json.dumps({"_doc": "d", "parameters": {"data/demo_config.json:stop_loss_pct": {"value": 0.08, "kind": "measured", "tier": "money", "source": "old"}}}))
     monkeypatch.setattr(da, "on_master", lambda c: True)
     monkeypatch.setattr(da.refusals, "__defaults__", (lambda c: True, da.week_came))
     monkeypatch.setattr(demo_config, "_KEYS", KEYS)
@@ -119,3 +121,27 @@ def test_what_waits_in_the_list_today_can_go_in(monkeypatch, tmp_path):
         note.write_text("x")
     monkeypatch.setattr(da, "VAULT", tmp_path)
     assert {r["key"]: da.refusals(r, demo, demo_config._KEYS, lambda c: True) for r in listed["next"]} == {r["key"]: [] for r in listed["next"]}
+
+
+def test_each_number_that_goes_in_takes_its_test_with_it(files):
+    """2026-12-25: a value with no source is an open row on the map, and a changed one keeps no other value's."""
+    put, _ = files
+    path = put({**ROW, "key": "stop_loss_pct", "demo": 0.10}, ROW)
+    assert da.main(["--day", "2026-12-26", "--write"]) == 0
+    got = json.loads((path.parent / "params.json").read_text())
+    entry = got["parameters"]["data/demo_config.json:stop_loss_pct"]
+    assert (entry["value"], entry["kind"], entry["commit"], entry["sample"]) == (0.10, "measured", "abc", "98 of 100") and "Risk: 5 points deeper" in entry["source"]
+    assert got["_doc"] == "d" and len(got["parameters"]) == 1                                         # a switch is no number
+    his = da.sourced({"parameters": {}}, [{**ROW, "key": "k", "demo": 3, "answer": "his word", "commit": None}])["parameters"]["data/demo_config.json:k"]
+    assert his["kind"] == "chosen" and his["review"].startswith("INDEX") and "commit" not in his       # open on the map until a test reads it
+
+
+def test_the_registry_is_whole_after_every_row_that_waits_has_gone_in():
+    from audit import parameters as P
+    listed = json.loads((ROOT / "data/config_book_differences.json").read_text(encoding="utf-8"))
+    registry, values = {"parameters": P.load_registry()}, P.applied()
+    for day in sorted({r["in"] for r in listed["next"]}):
+        rows = [r for r in listed["next"] if r["in"] == day]
+        registry = da.sourced(registry, rows)
+        values |= {f"data/demo_config.json:{r['key']}": r["demo"] for r in rows if not isinstance(r["demo"], bool) and isinstance(r["demo"], (int, float))}
+        assert P.problems(registry["parameters"], values) == [], day

@@ -5221,6 +5221,480 @@
       "tier": "ops",
       "source": "The serving window of scripts/market_window.sh, New York time: it starts from 08:15 and stops at 16:40; tests/test_check32_behind.py holds the two alike.",
       "date": "2026-12-25"
+    },
+    "data/live_config.json:l0_portfolio_drawdown_guard_max": {
+      "value": 0.2,
+      "kind": "measured",
+      "tier": "money",
+      "source": "R242 c (Niclas 2026-12-24: \"242: c tar vi\"): 20 % under the highest the account has had, lifted by a person alone, from 2026-12-28; until then counted from the start and told to Claude. Of the starts of 100 that meet it within three years: 7.5 for demo's form on our own list, 0 on the index, 0 for live's form; 25 % is met by none. vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md § Part C.",
+      "engine": "whole books on each book's form with the halt lifted after five sessions",
+      "commit": "57bef60",
+      "date": "2026-12-24",
+      "sample": "505 starts on our own list and 580 on the index; live's form 505"
+    },
+    "data/live_config.json:l1_eligibility_cooloff_hours": {
+      "value": 4,
+      "kind": "measured",
+      "tier": "money",
+      "source": "Four hours stay: of 247 noes from the sentiment asked again the same session 27 % got a yes, 18 % the next session and 10 % within the week. vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result.",
+      "engine": "the gate's stored rows and the sentiment's answers",
+      "commit": "2526872",
+      "date": "2026-12-23",
+      "sample": "247 noes asked again"
+    },
+    "data/live_config.json:l1_eligibility_exit_cooloff_hours": {
+      "value": 24,
+      "kind": "measured",
+      "tier": "money",
+      "source": "24 hours stay: a name just stopped out is no worse than another one, five or ten sessions on; five sessions' rest reads 40 and 93 of 100 on the two lists, ten 15 and 64. vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017; the same trades beside",
+      "commit": "0d82a59",
+      "date": "2026-12-23",
+      "sample": "our own list and the index as it was"
+    },
+    "data/live_config.json:l1_eligibility_exit_cooloff_win_hours": {
+      "value": 168,
+      "kind": "measured",
+      "tier": "money",
+      "source": "Seven days stay: 1, 3 and 14 days read 33, 80 and 88 of 100 that a year is better, 0, 40 and 64 after the looks. vault raw/notes/2026-12/2026-12-23-apex-s36-how-soon-again-and-how-many-names-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list",
+      "commit": "4ad1c74",
+      "date": "2026-12-23",
+      "sample": "our own list since 2001; not over the line, so the index was not asked"
+    },
+    "data/live_config.json:l1_eligibility_macro_event_days": {
+      "value": 1,
+      "kind": "measured",
+      "tier": "money",
+      "source": "The rule stays: names bought on the 516 blocked days since 2015 earn 0.15 points less a trade (10 of 100 that they earn more), on the index 0.18 less (11); the book without it 66 and 34 of 100. vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017; the same trades beside",
+      "commit": "2526872",
+      "date": "2026-12-23",
+      "sample": "516 blocked days since 2015"
+    },
+    "data/live_config.json:l1_eligibility_macro_pre_event_penalty": {
+      "value": 0.05,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Never measured by itself: the days it sits beside were (l1_eligibility_macro_event_days). It takes 5 % off a score the day before a CPI or jobs report, so it acts through the score's bar alone, which leaves demo on 2026-12-26 (R230 a) and live at the promotion.",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "data/live_config.json:l1_eligibility_vix_max": {
+      "value": 30,
+      "kind": "measured",
+      "tier": "money",
+      "source": "30 stays, for a year like 2008: the book without it earns more on both lists (77 and 99 of 100) and falls 33 % in place of 18 in 2008 to 2011; a limit of 25 is worse on both (2 and 6 of 100), 35 no better (47 and 61). vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result; vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017",
+      "commit": "0d82a59",
+      "date": "2026-12-23",
+      "sample": "our own list since 2001, the index since 2017"
+    },
+    "data/live_config.json:l2_risk_earnings_days": {
+      "value": 2,
+      "kind": "measured",
+      "tier": "money",
+      "source": "In shadow, it stops nothing (config.L2_RISK_EARNINGS_SHADOW). Bought in the last two sessions before a report: −0.24 points a trade on the index (2 of 100) and +0.23 on our own list (89); as a rule in whole books 8 and 73 of 100. The list turns it, so it stays off. vault raw/notes/2026-12/2026-12-23-apex-s3-the-days-around-a-report-as-trades-preregistration.md § Result; vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result.",
+      "engine": "the same trades by days to the report; whole books on demo's form, our own list since 2001 and the index as it was since 2017",
+      "commit": "65e5aa1",
+      "date": "2026-12-23",
+      "sample": "396 names outside our own list since 2017"
+    },
+    "data/live_config.json:l2_risk_earnings_near_days": {
+      "value": 14,
+      "kind": "measured",
+      "tier": "money",
+      "source": "In shadow, it stops nothing. A report expected in 3 to 14 days: −0.08 points a trade on the index (23 of 100), +0.21 on our own list (98). vault raw/notes/2026-12/2026-12-23-apex-s3-the-days-around-a-report-as-trades-preregistration.md § Result.",
+      "engine": "the same trades by days to the report",
+      "commit": "65e5aa1",
+      "date": "2026-12-23",
+      "sample": "396 names outside our own list since 2017"
+    },
+    "data/live_config.json:l2_risk_earnings_near_penalty": {
+      "value": 0.15,
+      "kind": "measured",
+      "tier": "money",
+      "source": "In shadow, it takes nothing off a score. The days it was meant for cost nothing that holds on both lists (l2_risk_earnings_near_days). vault raw/notes/2026-12/2026-12-23-apex-s3-the-days-around-a-report-as-trades-preregistration.md § Result.",
+      "engine": "the same trades by days to the report",
+      "commit": "65e5aa1",
+      "date": "2026-12-23",
+      "sample": "396 names outside our own list since 2017"
+    },
+    "data/live_config.json:l2_risk_etf_floor": {
+      "value": -1,
+      "kind": "measured",
+      "tier": "money",
+      "source": "Names whose sector fund fell 1 or 2 % that day earn 0.10 and 0.11 points less on our own list and 0.09 and 0.03 more on the index as it was: it turns with the list. It acts through the score's bar alone and stays with it. vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result.",
+      "engine": "the same trades, read by the fund's day",
+      "commit": "2526872",
+      "date": "2026-12-23",
+      "sample": "our own list since 2001, the index since 2017"
+    },
+    "data/live_config.json:l2_risk_etf_penalty": {
+      "value": 0.15,
+      "kind": "measured",
+      "tier": "money",
+      "source": "0.15 against none: no difference over the floors (Calmar +0.04 and +0.00), and what the penalty sees turns with the list. vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result; vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result.",
+      "engine": "engine_fast on demo's configuration of 2026-12-22; the same trades by the fund's day",
+      "commit": "9b2c92b",
+      "date": "2026-12-22",
+      "sample": "20 starts in two windows; our own list and the index beside (2526872)"
+    },
+    "data/live_config.json:l2_risk_max_positions_count": {
+      "value": 9,
+      "kind": "measured",
+      "tier": "money",
+      "source": "9 places read 0.09 Calmar under 10 on 19 of 20 starts, under the floor of 0.14, and 14 level with 10: no value is expressly better. 9 since 2026-09-29 (Niclas). vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result.",
+      "engine": "engine_fast on demo's configuration of 2026-12-22",
+      "commit": "9b2c92b",
+      "date": "2026-12-22",
+      "sample": "20 starts in 2019 to 2026 and in 2015 to 2018"
+    },
+    "data/live_config.json:l2_risk_overflow_step": {
+      "value": 0.05,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Never measured. Hand-set in 72ef685: each place over the count raises the score a name must have by 5 % of itself. A card was scoped 2026-10-26 (hard cap, 0.05, all four checks, a slot by its ATR) and never run (INDEX \"APEX overflow card: how the overflow slot is computed\"). It acts through the score's bar, which leaves demo on 2026-12-26 (R230 a).",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "data/live_config.json:l2_risk_sector_cap_max": {
+      "value": 0.3,
+      "kind": "measured",
+      "tier": "money",
+      "source": "30 % reads with 25, 40 and 50 % inside the floors: no cap is expressly better (50 against 40: Calmar +0.07 in 2019 to 2026, −0.05 in 2015 to 2018). vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result.",
+      "engine": "engine_fast on demo's configuration of 2026-12-22",
+      "commit": "9b2c92b",
+      "date": "2026-12-22",
+      "sample": "20 starts in two windows"
+    },
+    "data/live_config.json:l3_score_threshold_min": {
+      "value": 0.65,
+      "kind": "measured",
+      "tier": "money",
+      "source": "It acts on nothing: the value for a sector without a calibrated one, and all fifteen have one (R218). And the bar itself does not choose: on the index as it was names over it earn 0.12 points less a trade than those under it. It leaves demo on 2026-12-26 (R230 a) and live at the promotion. vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result; vault raw/notes/2026-12/2026-12-23-apex-s29-the-rules-read-once-on-the-index-as-it-was-preregistration.md § Result.",
+      "engine": "the same trades by the day's score",
+      "commit": "aae6c64",
+      "date": "2026-12-23",
+      "sample": "925,090 names and days since 2017"
+    },
+    "data/live_config.json:l4_sentiment_grok_min": {
+      "value": 0.1,
+      "kind": "measured",
+      "tier": "money",
+      "source": "A direction and no evidence: the ticker-days between 0.1 and 0.2, which live lets through and demo stops, lost in both books' own scores (24 trades, −21 % in all, and 26, −14 %). vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result.",
+      "engine": "the gate's stored rows",
+      "commit": "9b2c92b",
+      "date": "2026-12-22",
+      "sample": "24 and 26 trades"
+    },
+    "data/live_config.json:l6_review_claude_min": {
+      "value": 0.6,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Never measured: how sure Claude has to say it is. 78 of the 82 rejections in both books since 07-07 rested on the number of positions or a sector's cap, which left the prompt 2026-12-23 (R177 a), so what Claude adds can first be asked of rows after it (S10).",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "data/live_config.json:max_hold_days": {
+      "value": 25,
+      "kind": "measured",
+      "tier": "money",
+      "source": "25 sessions stand on a plateau: 20 lean better in whole books (88 and 90 of 100 on the two lists, +0.4 and +0.5 % a year) and not after the looks, 30 worse (38 and 30); on real prices 5 to 20 sessions show no direction on the index. vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result; vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017",
+      "commit": "e0128cb",
+      "date": "2026-12-23",
+      "sample": "1,150 whole books; 5,912 trades beside"
+    },
+    "data/live_config.json:max_position_size": {
+      "value": 0.15,
+      "kind": "measured",
+      "tier": "money",
+      "source": "15 % is a dial and not a peak: 12.5 and 17.5 % earn less and more in step with the money out, the same at an equal swing (72 and 71 of 100 on our own list). 15 against demo's old 20 %: no difference over the floors. vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result; vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017",
+      "commit": "e0128cb",
+      "date": "2026-12-23",
+      "sample": "1,150 whole books; 20 starts in two windows beside (9b2c92b)"
+    },
+    "data/live_config.json:profit_lock_trail_pct": {
+      "value": 0.01,
+      "kind": "measured",
+      "tier": "money",
+      "source": "1 % stands: on real five-minute prices 0.5 % under the highest gives 0.17 hundredths of a per cent a day held more (99 of 100, 67 after its 33 looks), asked once more of the unread quarter on 2027-03-29. vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md § Result.",
+      "engine": "stored trades on five-minute prices, 3,150 forms of the exits",
+      "commit": "6b87628",
+      "date": "2026-12-24",
+      "sample": "5,912 trades"
+    },
+    "data/live_config.json:profit_lock_trigger_pct": {
+      "value": 0.04,
+      "kind": "measured",
+      "tier": "money",
+      "source": "4 % stands on a plateau: beginning at 3 % reads 89 of 100 on our own list and 24 on the index, at 5 % 13 and 36. vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result; every form at once on real five-minute prices picks none over it, vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017; stored trades on five-minute prices",
+      "commit": "6b87628",
+      "date": "2026-12-24",
+      "sample": "1,150 whole books; 5,912 trades in 3,150 forms"
+    },
+    "data/live_config.json:starting_balance": {
+      "value": 10000,
+      "kind": "structural",
+      "tier": "money",
+      "source": "What the Alpaca paper account began with at its reset on 2026-07-07, 10,000 dollars: each book's own denominator, never promoted (backend/live_config.py _PROMOTE_EXCLUDE)."
+    },
+    "data/live_config.json:stop_loss_pct": {
+      "value": 0.06,
+      "kind": "measured",
+      "tier": "money",
+      "source": "6 % is the poorer: −0.10 points a trade against 8 % (−0.16 to −0.05), the same way in seven windows of seven. Live goes to 8 % on 2026-12-26 (Niclas 2026-12-22: \"Är riktningen entydig? Då är det bara att byta. Gör det på lördag\"). vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md § Result.",
+      "engine": "the same entries under two exits (wider_history_2026_12)",
+      "commit": "bb327e8",
+      "date": "2026-12-22",
+      "sample": "20,952 entries over seven windows, 2000 to 2026"
+    },
+    "data/live_config.json:take_profit_pct": {
+      "value": 0.06,
+      "kind": "measured",
+      "tier": "money",
+      "source": "6 % stands: a target of 5 % is worse on both lists (3 and 9 of 100 that a year is better), and on real five-minute prices nothing is won over 6 (7, 8, 10 % and none: 39, 6, 2 and 3 of 100; 5 % reads 92, a tenth of a hundredth of a per cent a day held). vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result; vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md § Result.",
+      "engine": "stored trades on five-minute prices, 3,150 forms of the exits",
+      "commit": "6b87628",
+      "date": "2026-12-24",
+      "sample": "5,912 trades; whole books beside: 690 on our own list, 460 on the index (e0128cb)"
+    },
+    "data/demo_config.json:l0_portfolio_drawdown_guard_max": {
+      "value": 0.2,
+      "kind": "measured",
+      "tier": "money",
+      "source": "R242 c (Niclas 2026-12-24: \"242: c tar vi\"): 20 % under the highest the account has had, lifted by a person alone, from 2026-12-28; until then counted from the start and told to Claude. Of the starts of 100 that meet it within three years: 7.5 for demo's form on our own list, 0 on the index, 0 for live's form; 25 % is met by none. vault raw/notes/2026-12/2026-12-24-apex-m4-the-days-cap-and-the-rule-after-forty-trades-preregistration.md § Part C.",
+      "engine": "whole books on each book's form with the halt lifted after five sessions",
+      "commit": "57bef60",
+      "date": "2026-12-24",
+      "sample": "505 starts on our own list and 580 on the index; live's form 505"
+    },
+    "data/demo_config.json:l1_eligibility_cooloff_hours": {
+      "value": 4,
+      "kind": "measured",
+      "tier": "money",
+      "source": "Four hours stay: of 247 noes from the sentiment asked again the same session 27 % got a yes, 18 % the next session and 10 % within the week. vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result.",
+      "engine": "the gate's stored rows and the sentiment's answers",
+      "commit": "2526872",
+      "date": "2026-12-23",
+      "sample": "247 noes asked again"
+    },
+    "data/demo_config.json:l1_eligibility_exit_cooloff_hours": {
+      "value": 24,
+      "kind": "measured",
+      "tier": "money",
+      "source": "24 hours stay: a name just stopped out is no worse than another one, five or ten sessions on; five sessions' rest reads 40 and 93 of 100 on the two lists, ten 15 and 64. vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017; the same trades beside",
+      "commit": "0d82a59",
+      "date": "2026-12-23",
+      "sample": "our own list and the index as it was"
+    },
+    "data/demo_config.json:l1_eligibility_exit_cooloff_win_hours": {
+      "value": 168,
+      "kind": "measured",
+      "tier": "money",
+      "source": "Seven days stay: 1, 3 and 14 days read 33, 80 and 88 of 100 that a year is better, 0, 40 and 64 after the looks. vault raw/notes/2026-12/2026-12-23-apex-s36-how-soon-again-and-how-many-names-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list",
+      "commit": "4ad1c74",
+      "date": "2026-12-23",
+      "sample": "our own list since 2001; not over the line, so the index was not asked"
+    },
+    "data/demo_config.json:l1_eligibility_macro_event_days": {
+      "value": 1,
+      "kind": "measured",
+      "tier": "money",
+      "source": "The rule stays: names bought on the 516 blocked days since 2015 earn 0.15 points less a trade (10 of 100 that they earn more), on the index 0.18 less (11); the book without it 66 and 34 of 100. vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017; the same trades beside",
+      "commit": "2526872",
+      "date": "2026-12-23",
+      "sample": "516 blocked days since 2015"
+    },
+    "data/demo_config.json:l1_eligibility_macro_pre_event_penalty": {
+      "value": 0.05,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Never measured by itself: the days it sits beside were (l1_eligibility_macro_event_days). It takes 5 % off a score the day before a CPI or jobs report, so it acts through the score's bar alone, which leaves demo on 2026-12-26 (R230 a) and live at the promotion.",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "data/demo_config.json:l1_eligibility_vix_max": {
+      "value": 30,
+      "kind": "measured",
+      "tier": "money",
+      "source": "30 stays, for a year like 2008: the book without it earns more on both lists (77 and 99 of 100) and falls 33 % in place of 18 in 2008 to 2011; a limit of 25 is worse on both (2 and 6 of 100), 35 no better (47 and 61). vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result; vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017",
+      "commit": "0d82a59",
+      "date": "2026-12-23",
+      "sample": "our own list since 2001, the index since 2017"
+    },
+    "data/demo_config.json:l2_risk_earnings_days": {
+      "value": 2,
+      "kind": "measured",
+      "tier": "money",
+      "source": "In shadow, it stops nothing (config.L2_RISK_EARNINGS_SHADOW). Bought in the last two sessions before a report: −0.24 points a trade on the index (2 of 100) and +0.23 on our own list (89); as a rule in whole books 8 and 73 of 100. The list turns it, so it stays off. vault raw/notes/2026-12/2026-12-23-apex-s3-the-days-around-a-report-as-trades-preregistration.md § Result; vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result.",
+      "engine": "the same trades by days to the report; whole books on demo's form, our own list since 2001 and the index as it was since 2017",
+      "commit": "65e5aa1",
+      "date": "2026-12-23",
+      "sample": "396 names outside our own list since 2017"
+    },
+    "data/demo_config.json:l2_risk_earnings_near_days": {
+      "value": 14,
+      "kind": "measured",
+      "tier": "money",
+      "source": "In shadow, it stops nothing. A report expected in 3 to 14 days: −0.08 points a trade on the index (23 of 100), +0.21 on our own list (98). vault raw/notes/2026-12/2026-12-23-apex-s3-the-days-around-a-report-as-trades-preregistration.md § Result.",
+      "engine": "the same trades by days to the report",
+      "commit": "65e5aa1",
+      "date": "2026-12-23",
+      "sample": "396 names outside our own list since 2017"
+    },
+    "data/demo_config.json:l2_risk_earnings_near_penalty": {
+      "value": 0.15,
+      "kind": "measured",
+      "tier": "money",
+      "source": "In shadow, it takes nothing off a score. The days it was meant for cost nothing that holds on both lists (l2_risk_earnings_near_days). vault raw/notes/2026-12/2026-12-23-apex-s3-the-days-around-a-report-as-trades-preregistration.md § Result.",
+      "engine": "the same trades by days to the report",
+      "commit": "65e5aa1",
+      "date": "2026-12-23",
+      "sample": "396 names outside our own list since 2017"
+    },
+    "data/demo_config.json:l2_risk_etf_floor": {
+      "value": -1,
+      "kind": "measured",
+      "tier": "money",
+      "source": "Names whose sector fund fell 1 or 2 % that day earn 0.10 and 0.11 points less on our own list and 0.09 and 0.03 more on the index as it was: it turns with the list. It acts through the score's bar alone and stays with it. vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result.",
+      "engine": "the same trades, read by the fund's day",
+      "commit": "2526872",
+      "date": "2026-12-23",
+      "sample": "our own list since 2001, the index since 2017"
+    },
+    "data/demo_config.json:l2_risk_etf_penalty": {
+      "value": 0.15,
+      "kind": "measured",
+      "tier": "money",
+      "source": "0.15 against none: no difference over the floors (Calmar +0.04 and +0.00), and what the penalty sees turns with the list. vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result; vault raw/notes/2026-12/2026-12-23-apex-the-old-rules-on-demos-new-form-macro-days-vix-the-sectors-fund-and-the-rest-preregistration.md § Result.",
+      "engine": "engine_fast on demo's configuration of 2026-12-22; the same trades by the fund's day",
+      "commit": "9b2c92b",
+      "date": "2026-12-22",
+      "sample": "20 starts in two windows; our own list and the index beside (2526872)"
+    },
+    "data/demo_config.json:l2_risk_max_positions_count": {
+      "value": 14,
+      "kind": "measured",
+      "tier": "money",
+      "source": "14 places stand on a plateau: 12 read 3 and 23 of 100 that a year is better, 16 read 81 and 36, and at an equal swing neither is (30, 74, 34, 5). 20 names of 10 % and 28 of 7.5 % earn the same and swing less on our own list, not after the looks (S36). vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result; vault raw/notes/2026-12/2026-12-23-apex-s36-how-soon-again-and-how-many-names-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017",
+      "commit": "e0128cb",
+      "date": "2026-12-23",
+      "sample": "1,150 whole books"
+    },
+    "data/demo_config.json:l2_risk_overflow_step": {
+      "value": 0.05,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Never measured. Hand-set in 72ef685: each place over the count raises the score a name must have by 5 % of itself. A card was scoped 2026-10-26 (hard cap, 0.05, all four checks, a slot by its ATR) and never run (INDEX \"APEX overflow card: how the overflow slot is computed\"). It acts through the score's bar, which leaves demo on 2026-12-26 (R230 a).",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "data/demo_config.json:l2_risk_sector_cap_max": {
+      "value": 0.5,
+      "kind": "measured",
+      "tier": "money",
+      "source": "50 % read best of 25, 30, 40 and 50 % and not expressly (Calmar +0.07 in 2019 to 2026, −0.05 in 2015 to 2018; floors 0.14 and 0.22). vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result.",
+      "engine": "engine_fast on demo's configuration of 2026-12-22",
+      "commit": "9b2c92b",
+      "date": "2026-12-22",
+      "sample": "20 starts in two windows"
+    },
+    "data/demo_config.json:l3_score_threshold_min": {
+      "value": 0.6,
+      "kind": "measured",
+      "tier": "money",
+      "source": "It acts on nothing: the value for a sector without a calibrated one, and all fifteen have one (R218). And the bar itself does not choose: on the index as it was names over it earn 0.12 points less a trade than those under it. It leaves demo on 2026-12-26 (R230 a) and live at the promotion. vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result; vault raw/notes/2026-12/2026-12-23-apex-s29-the-rules-read-once-on-the-index-as-it-was-preregistration.md § Result.",
+      "engine": "the same trades by the day's score",
+      "commit": "aae6c64",
+      "date": "2026-12-23",
+      "sample": "925,090 names and days since 2017"
+    },
+    "data/demo_config.json:l4_sentiment_grok_min": {
+      "value": 0.2,
+      "kind": "measured",
+      "tier": "money",
+      "source": "A direction and no evidence: 0.2 against 0.3 is ten trades apart, −2 % (−25 to +20); demo goes to 0.3 on 2026-12-26 (R218). vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result.",
+      "engine": "the gate's stored rows",
+      "commit": "9b2c92b",
+      "date": "2026-12-22",
+      "sample": "10 trades"
+    },
+    "data/demo_config.json:l6_review_claude_min": {
+      "value": 0.6,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Never measured: how sure Claude has to say it is. 78 of the 82 rejections in both books since 07-07 rested on the number of positions or a sector's cap, which left the prompt 2026-12-23 (R177 a), so what Claude adds can first be asked of rows after it (S10).",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "data/demo_config.json:max_hold_days": {
+      "value": 25,
+      "kind": "measured",
+      "tier": "money",
+      "source": "25 sessions stand on a plateau: 20 lean better in whole books (88 and 90 of 100 on the two lists, +0.4 and +0.5 % a year) and not after the looks, 30 worse (38 and 30); on real prices 5 to 20 sessions show no direction on the index. vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result; vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017",
+      "commit": "e0128cb",
+      "date": "2026-12-23",
+      "sample": "1,150 whole books; 5,912 trades beside"
+    },
+    "data/demo_config.json:max_position_size": {
+      "value": 0.15,
+      "kind": "measured",
+      "tier": "money",
+      "source": "15 % is a dial and not a peak: 12.5 and 17.5 % earn less and more in step with the money out, the same at an equal swing (72 and 71 of 100 on our own list). 15 against demo's old 20 %: no difference over the floors. vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result; vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017",
+      "commit": "e0128cb",
+      "date": "2026-12-23",
+      "sample": "1,150 whole books; 20 starts in two windows beside (9b2c92b)"
+    },
+    "data/demo_config.json:profit_lock_trail_pct": {
+      "value": 0.01,
+      "kind": "measured",
+      "tier": "money",
+      "source": "1 % stands: on real five-minute prices 0.5 % under the highest gives 0.17 hundredths of a per cent a day held more (99 of 100, 67 after its 33 looks), asked once more of the unread quarter on 2027-03-29. vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md § Result.",
+      "engine": "stored trades on five-minute prices, 3,150 forms of the exits",
+      "commit": "6b87628",
+      "date": "2026-12-24",
+      "sample": "5,912 trades"
+    },
+    "data/demo_config.json:profit_lock_trigger_pct": {
+      "value": 0.04,
+      "kind": "measured",
+      "tier": "money",
+      "source": "4 % stands on a plateau: beginning at 3 % reads 89 of 100 on our own list and 24 on the index, at 5 % 13 and 36. vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result; every form at once on real five-minute prices picks none over it, vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017; stored trades on five-minute prices",
+      "commit": "6b87628",
+      "date": "2026-12-24",
+      "sample": "1,150 whole books; 5,912 trades in 3,150 forms"
+    },
+    "data/demo_config.json:starting_balance": {
+      "value": 2000,
+      "kind": "structural",
+      "tier": "money",
+      "source": "What demo's own ledger began with, 2,000 dollars (cc2aa23, 2026-04-01); 10,000, live's, from 2026-12-26 when its new series begins (R234 a). Each book's own denominator, never promoted."
+    },
+    "data/demo_config.json:stop_loss_pct": {
+      "value": 0.08,
+      "kind": "measured",
+      "tier": "money",
+      "source": "8 % stands: 7 % is worse on both lists (1 and 7 of 100 that a year is better), 9 % leans better (48 and 89) and is not over the line; 6 % costs 0.10 points a trade in seven windows of seven. vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result; vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md § Result.",
+      "engine": "whole books on demo's form, our own list since 2001 and the index as it was since 2017",
+      "commit": "e0128cb",
+      "date": "2026-12-23",
+      "sample": "1,150 whole books; 20,952 entries beside"
+    },
+    "data/demo_config.json:take_profit_pct": {
+      "value": 0.06,
+      "kind": "measured",
+      "tier": "money",
+      "source": "6 % stands: a target of 5 % is worse on both lists (3 and 9 of 100 that a year is better), and on real five-minute prices nothing is won over 6 (7, 8, 10 % and none: 39, 6, 2 and 3 of 100; 5 % reads 92, a tenth of a hundredth of a per cent a day held). vault raw/notes/2026-12/2026-12-23-apex-m2-does-demos-new-form-stand-on-a-plateau-preregistration.md § Result; vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md § Result.",
+      "engine": "stored trades on five-minute prices, 3,150 forms of the exits",
+      "commit": "6b87628",
+      "date": "2026-12-24",
+      "sample": "5,912 trades; whole books beside: 690 on our own list, 460 on the index (e0128cb)"
     }
   }
 }

@@ -63,7 +63,7 @@ def _is_clock(call: ast.Call) -> bool:
     return isinstance(call.func, ast.Attribute) and bool(CLOCK.search(ast.unparse(call.func)))
 
 
-def _imports(tree: ast.AST, module: str, is_package: bool) -> dict[str, str]:
+def imports(tree: ast.AST, module: str, is_package: bool) -> dict[str, str]:
     """{name in the file: dotted target} for every import in it, those inside a function too."""
     out = {}
     for n in ast.walk(tree):
@@ -103,7 +103,7 @@ class Calls:
             package_file = parts[-1] == "__init__"
             module = ".".join(parts[:-1] if package_file else parts)
             self.modules.add(module)
-            self.names[module] = _imports(tree, module, package_file)
+            self.names[module] = imports(tree, module, package_file)
             self._collect(tree, module, module, None, set(), {})
 
     def _collect(self, node, module, prefix, cls, own, inside):
@@ -221,7 +221,7 @@ class Calls:
         if (test, text) in self._read:
             return self._read[test, text]
         tree = ast.parse(text)
-        names = _imports(tree, test.stem, False)
+        names = imports(tree, test.stem, False)
         own = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
         own |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
         own |= {a.arg for n in ast.walk(tree) if isinstance(n, ast.arguments) for a in (*n.posonlyargs, *n.args, *n.kwonlyargs)}

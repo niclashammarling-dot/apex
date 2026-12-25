@@ -17,7 +17,8 @@ A row in `next` is refused, and then nothing is written, when
 Usage: venv/bin/python scripts/demo_apply.py [--day YYYY-MM-DD] [--write]
   (no --write)  what would change, and what is refused; nothing is written
   --write       demo's file through demo_config.set_demo_config (atomic, one config_changes row a key), the list brought along,
-                and the lines for the commit message printed; run while the backend is stopped, then commit both files together
+                what audit/PARAMETERS.json says of each number changed (its test, odds and risk; 2026-12-25), and the lines for the
+                commit message printed; run while the backend is stopped, then commit the three files together
   exit 0, 1 on a refusal, 2 when nothing waits for that day
 """
 from __future__ import annotations
@@ -33,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 LIST = ROOT / "data" / "config_book_differences.json"
+PARAMS = ROOT / "audit" / "PARAMETERS.json"
 VAULT = Path(os.environ.get("VAULT", "/mnt/c/Users/Nix/Niclas-KB"))
 NEED = ("in", "key", "demo", "why", "test", "answer", "odds", "risk", "counts", "out")
 ANSWERS = ("sure", "probable", "his word")
@@ -91,6 +93,26 @@ def brought_along(listed: dict, rows: list[dict], live: dict) -> dict:
     return out
 
 
+def sourced(registry: dict, rows: list[dict]) -> dict:
+    """The parameter registry with what the row says of each number that goes in. A value read by a test is measured, one on his word
+    alone is chosen and stands open on the map until it is read; what a number is given from outside (a starting balance) stays so."""
+    params = dict(registry["parameters"])
+    for r in rows:
+        if isinstance(r["demo"], bool) or not isinstance(r["demo"], (int, float)):
+            continue
+        name = f"data/demo_config.json:{r['key']}"
+        entry = {"value": r["demo"], "kind": "measured", "tier": "money",
+                 "source": f"{r['why']}. Odds: {r['odds']}. Risk: {r['risk']}. Out by: {r['out']}. Vault {r['test']}."}
+        if params.get(name, {}).get("kind") == "structural":
+            entry["kind"] = "structural"
+        elif r["answer"] in TESTED:
+            entry |= {"engine": "the test the source names", "commit": r["commit"], "date": r["in"], "sample": r["odds"]}
+        else:
+            entry |= {"kind": "chosen", "review": 'INDEX "APEX money parameter reviews (R132)"'}
+        params[name] = entry
+    return {**registry, "parameters": params}
+
+
 def message(rows: list[dict], demo: dict) -> list[str]:
     """The lines a config commit must hold (CHECK 13 reads every changed key by its name)."""
     return ["config: demo's file from the list, per key", *(f"  {r['key']} {json.dumps(demo[r['key']])} -> {json.dumps(r['demo'])}: {r['why']} (odds {r['odds']}; {r['test']})" for r in rows)]
@@ -125,8 +147,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     demo_config.set_demo_config({r["key"]: r["demo"] for r in rows}, source=f"the list, {a.day}")
     LIST.write_text(json.dumps(brought_along(listed, rows, live), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    text = PARAMS.read_text(encoding="utf-8")
+    PARAMS.write_text(json.dumps(sourced(json.loads(text), rows), indent=2, ensure_ascii=False) + ("\n" if text.endswith("\n") else ""), encoding="utf-8")
     print("\n".join(message(rows, demo)))
-    print(f"DEMO-APPLY: {len(rows)} key(s) written; commit data/demo_config.json and data/config_book_differences.json together, with the lines above")
+    print(f"DEMO-APPLY: {len(rows)} key(s) written; commit data/demo_config.json, data/config_book_differences.json and audit/PARAMETERS.json together, with the lines above")
     return 0
 
 

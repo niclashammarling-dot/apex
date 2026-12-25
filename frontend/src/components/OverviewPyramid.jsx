@@ -80,6 +80,21 @@ function Cards({ q }) {
   );
 }
 
+// What the layers' counts leave out or could not read (2026-12-25): the constants of finished tests, a register word the map does not
+// know, and the record of which checks have fired outside their tests.
+export function notes(data) {
+  const out = [];
+  if (data.finished_tests) out.push(`${data.finished_tests} numbers of finished tests stand in no layer: they say how a test was made, and its note holds them`);
+  const words = Object.entries(data.unknown_words || {});
+  if (words.length) out.push(`status words the map does not know, read as open: ${words.map(([row, w]) => `${row} "${w}"`).join(", ")}`);
+  if (data.fired_unread) out.push("which checks have fired outside their tests is not written yet: the next audit run writes it");
+  return out;
+}
+
+function Notes({ data }) {
+  return notes(data).map((t) => <div key={t} className="t-meta" style={{ color: "var(--t-text-3)" }}>{t}</div>);
+}
+
 function Band({ i, n, open, onToggle, title, q, children }) {
   // Width grows toward the base: top 40 %, base 100 %.
   const w = 40 + (60 * i) / (n - 1);
@@ -186,6 +201,7 @@ export default function OverviewPyramid() {
             <div className="t-meta" style={{ color: "var(--t-text-3)" }}>
               Layers whose cards are all unanswered: {LAYERS.filter(([id]) => Q[id] && Q[id].card_break).map(([, name]) => name).join(", ") || "none"}
             </div>
+            <Notes data={data} />
             {data.cards_unread && <div className="t-meta" style={{ color: "var(--t-sev-medium, var(--t-text-1))" }}>cards unread: {data.cards_unread}</div>}
             {data.cards_invalid && data.cards_invalid.length > 0 && (
               <div className="t-meta">cards with a malformed frontmatter: {data.cards_invalid.map((c) => c.slug).join(", ")}</div>)}

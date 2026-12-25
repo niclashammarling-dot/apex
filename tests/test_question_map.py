@@ -238,7 +238,115 @@ def test_real_registers_vol_accum_is_open_and_gap29_is_kept():
     """Founding rows (R183): VOL_ACCUM_THRESHOLD 1.2 was read off the universe, not the L5 rows, and counted answered;
     GAP-29's 11-23 bound was ruled and counted open."""
     out = qm.build(date(2026, 12, 9))
-    rows = {r["ref"]: r for r in out["questions"]["Q-DAT"]["rows"]}
+    rows = {r["ref"]: r for q in ("Q-DAT", "Q-SIG") for r in out["questions"][q]["rows"]}
     assert rows["PARAM:backend/gate/l5_positioning.py::VOL_ACCUM_THRESHOLD"]["state"] == "unmeasured"
     assert rows["GAP-29"]["state"] in ("kept", "kept-unconfirmed") and out["kept_unconfirmed"] == []
     assert rows["GAP-29"]["answered"] is (rows["GAP-29"]["state"] == "kept")
+
+
+# ── 2026-12-25 (Niclas 2026-12-24: "Är vi klara med nedersta lagret q-ops? Vi såg flera checks som var gröna trots att de ej var
+#    testade, samma med params. Ligger de alla i rätt lager?") ───────────────────────────────────────────────────────────────
+
+LAYERS = ("Q-OPS", "Q-DAT", "Q-SIG", "Q-PAR", "Q-EXE", "Q-VER")
+
+
+@pytest.mark.parametrize("name, layer", [
+    ("data/live_config.json:stop_loss_pct", "Q-EXE"), ("backend/config.py::DEMO_STOP_LOSS_PCT", "Q-EXE"), ("data/demo_config.json:max_hold_days", "Q-EXE"),
+    ("data/demo_config.json:l1_eligibility_vix_max", "Q-SIG"), ("data/demo_config.json:l1_eligibility_exit_cooloff_hours", "Q-EXE"),
+    ("data/live_config.json:l2_risk_sector_cap_max", "Q-EXE"), ("data/live_config.json:l2_risk_etf_penalty", "Q-SIG"),
+    ("data/demo_config.json:l6_review_claude_min", "Q-SIG"), ("backend/regime/regime_bayes.py::POSTERIOR_DECAY", "Q-SIG"),
+    ("backend/gate/l5_positioning.py::_YF_CALL_TIMEOUT_S", "Q-OPS"), ("backend/gate/l5_positioning.py::PCR_THRESHOLD", "Q-SIG"),
+    ("backend/regime/ipo_sentiment.py::MAX_FILINGS", "Q-DAT"), ("backend/regime/ipo_sentiment.py::IPO_LAPLACE_ALPHA", "Q-SIG"),
+    ("backend/backtest/exit_rules.py::STOP_SLIP_GAP_PCT", "Q-PAR"), ("backend/backtest/optimizer.py::W_SHARPE", "Q-VER"),
+    ("backend/config.py::GATE_INTERVAL", "Q-OPS"), ("backend/scheduler.py::EOD_RETRY_MINUTES", "Q-OPS")])
+def test_a_number_stands_in_the_layer_its_value_bears_on(name, layer):
+    from audit.parameters import acts_in
+    assert acts_in(name) == layer
+
+
+def test_every_number_the_books_run_with_is_a_question_of_what_is_bought_or_how_it_is_sold():
+    from audit.parameters import acts_in, applied
+    keys = [k for k in applied() if k.startswith("data/")]
+    assert len(keys) > 50 and {acts_in(k) for k in keys} == {"Q-SIG", "Q-EXE"}
+
+
+def test_the_audits_own_numbers_stand_where_their_check_stands():
+    m = qm.parse_map(MAP.replace("S1, S2, GAP-1", "S1, CHECK-2, PARAM-*").replace("| Q-B | runs? | G2 | CHECK-*, PARAM-ops |", "| Q-OPS | runs? | G2 | CHECK-*, PARAM-* |").replace("Q-B", "Q-OPS"))
+    names = ("audit/checks_gate.py::_C2_DAYS", "audit/checks_sector.py::CHECK2_FLOOR", "audit/checks_gate.py::_C1_DAYS", "audit/bundle.py::QUIET_DAYS")
+    assert qm.param_layers(names, m["questions"]) == dict(zip(names, ("Q-A", "Q-A", "Q-OPS", "Q-OPS")))
+    o = qm.derive(m, {"S1": "open", "CHECK-1": "clean", "CHECK-2": "clean"}, ["CHECK-1", "CHECK-2"], {n: ("ops", "chosen") for n in names})["questions"]
+    assert [r["ref"] for r in o["Q-A"]["rows"]] == ["S1", "CHECK-2", *(f"PARAM:{n}" for n in names[:2])] and len(o["Q-OPS"]["rows"]) == 3
+
+
+def test_a_number_without_a_source_is_an_open_row_and_a_finished_tests_is_none():
+    """Until 12-25 the 258 without a source, the 48 the books ran with among them, stood in no layer, and Q-OPS read 644 of 649."""
+    values = {"a.py::KNOWN": 1, "a.py::BARE": 2, "a.py::DEAD": 3, "t.py::SEED": 4}
+    got = qm.param_states({"a.py::KNOWN": {"kind": "measured", "tier": "money"}, "a.py::DEAD": {"kind": "structural", "tier": "ops"}, "t.py::SEED": {"kind": "structural", "tier": "ops"}},
+                          date(2026, 12, 25), values, finished={"t.py::SEED"}, unread={"a.py::DEAD"})
+    assert got == {"a.py::KNOWN": ("money", "measured"), "a.py::BARE": ("", "no source"), "a.py::DEAD": ("ops", "read by nothing")}
+    assert [qm.answered(f"PARAM:{k}", s) for k, (_, s) in got.items()] == [True, False, False]
+
+
+def _code(tmp_path, **files):
+    for name, text in files.items():
+        p = tmp_path / (name.replace("__", "/") + ".py")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+    return tmp_path
+
+
+def test_which_constants_belong_to_a_finished_test_and_which_nobody_reads(tmp_path):
+    from audit import parameters as P
+    root = _code(tmp_path, backend__main="from backend.backtest import engine\n", backend__backtest__engine="from backend.backtest.exits import SLIP\nNEVER = 3\n",
+                 backend__backtest__exits="SLIP = 0.1\n", backend__backtest__old_sweep="GRID = 4\nprint(GRID)\n", backend__backtest__stops_2026_12="SEED = 7\nprint(SEED)\n",
+                 backend__gate="LIMIT = 5\n", audit__checks="from backend import gate\nprint(gate.LIMIT, 'NAMED')\n", scripts__run="NAMED = 1\n")
+    keys = P.applied(root)
+    assert P.of_finished_tests(keys, root) == {"backend/backtest/old_sweep.py::GRID", "backend/backtest/stops_2026_12.py::SEED"}
+    assert P.read_by_nothing(keys, root) == {"backend/backtest/engine.py::NEVER"}
+    (root / "scripts/late.py").write_text("from backend.backtest.engine import NEVER\n")           # read anew when a file is added
+    assert P.read_by_nothing(keys, root) == set()
+
+
+def test_a_check_no_run_has_seen_fire_says_so_and_is_answered():
+    state = {"evaluated": [1, 2, 3], "findings": [[3, "y", "WARNING", "", ""]]}
+    assert qm.check_states(state, [1, 2, 3], {1: "2026-12-01"}) == {"CHECK-1": "clean", "CHECK-2": qm.UNFIRED, "CHECK-3": "warning"}
+    assert qm.check_states(state, [1, 2, 3], None)["CHECK-2"] == "clean"                            # nobody has written which have: not guessed
+    assert qm.answered("CHECK-2", qm.UNFIRED) and not qm.answered("CHECK-3", "warning")
+
+
+def test_the_day_each_check_last_fired_is_written_and_read(tmp_path, monkeypatch):
+    from audit import bundle, publish_state
+    monkeypatch.setattr(qm, "FIRED", tmp_path / "fired.json")
+    assert qm.fired_checks(qm.FIRED) is None
+    monkeypatch.setattr(bundle, "_state_history_last", lambda: {32: "2026-12-24", 74: "2026-12-24"})
+    monkeypatch.setattr(bundle, "_registry_rows", lambda: [{"num": 32, "last": "2026-06-27"}, {"num": 5, "last": "2026-06-01"}, {"num": 6, "last": None}])
+    publish_state.write_fired()
+    assert qm.fired_checks(qm.FIRED) == {5: "2026-06-01", 32: "2026-12-24", 74: "2026-12-24"}
+
+
+def test_every_status_word_in_the_registers_is_one_the_map_knows():
+    """S51 stood as "struck" on 2026-12-24, S7 as "set aside" and S45 as "found": each was read as open, and nothing said so."""
+    s, g = qm.signal_states(qm.SIGNALS.read_text(encoding="utf-8")), qm.gap_states(qm.GAPS.read_text(encoding="utf-8"))
+    bad = {k: v for k, v in s.items() if v not in qm.S_WORDS} | {k: v for k, v in g.items() if v not in qm.GAP_WORDS}
+    assert not bad, f"the first word of the status cell is one of {sorted(qm.S_WORDS)} (signals) or {sorted(qm.GAP_WORDS)} (gaps): {bad}"
+    assert qm.build(date(2026, 12, 25))["unknown_words"] == {}
+
+
+def test_a_word_the_map_does_not_know_is_listed(tmp_path, monkeypatch):
+    text = qm.SIGNALS.read_text(encoding="utf-8")
+    line = next(ln for ln in text.splitlines() if ln.startswith("| S7 |"))
+    (tmp_path / "s.md").write_text(text.replace(line, line.replace("| parked", "| struck", 1)), encoding="utf-8")
+    monkeypatch.setattr(qm, "SIGNALS", tmp_path / "s.md")
+    out = qm.build(date(2026, 12, 25))
+    assert out["unknown_words"] == {"S7": "struck"} and not qm.answered("S7", "struck") and not qm.answered("S8", "parked")
+
+
+def test_on_the_real_map_every_number_stands_once_and_the_books_values_have_their_test():
+    from audit import parameters as P
+    out = qm.build(date(2026, 12, 25))
+    at = [r["ref"][6:] for q in LAYERS for r in out["questions"][q]["rows"] if r["ref"].startswith("PARAM:")]
+    values = P.applied()
+    assert len(at) == len(set(at)) == len(values) - out["finished_tests"] and out["finished_tests"] > 500
+    state = {r["ref"][6:]: r["state"] for q in LAYERS for r in out["questions"][q]["rows"]}
+    bare = [k for k in values if k.startswith("data/") and state[k] == "no source"]
+    assert bare == [], f"a value a book runs with has no source: {bare}"

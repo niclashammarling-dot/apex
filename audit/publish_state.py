@@ -29,6 +29,7 @@ scheduler logs it.
 """
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -298,6 +299,17 @@ def write_fill_reconcile() -> None:
         print(f"(fill reconcile failed: {e!r})", file=sys.stderr)
 
 
+def write_fired() -> None:
+    """The last day each check had a WARNING or CRITICAL, for the pyramid (question_map.fired_checks, 2026-12-25): the stored runs, and
+    CHECKS.md's own dates from before they began (2026-09-12)."""
+    from audit import bundle, question_map
+    last = {r["num"]: r["last"] for r in bundle._registry_rows() if r["last"]}
+    for n, day in bundle._state_history_last().items():
+        last[n] = max(last.get(n, ""), day)
+    question_map.FIRED.parent.mkdir(parents=True, exist_ok=True)
+    question_map.FIRED.write_text(json.dumps({str(n): last[n] for n in sorted(last)}, indent=1) + "\n", encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="python -m audit.publish_state")
@@ -312,6 +324,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Published {STATE_FILE.relative_to(REPO)} → origin/{BRANCH} @ {commit[:8]} ({'midday' if args.midday else 'evening'} run)")
     route_criticals()
     write_critical_ledger()
+    try:
+        write_fired()
+    except Exception as e:  # the pyramid says that it is unread; the publish has already gone out
+        print(f"(which checks have fired was not written: {e!r})", file=sys.stderr)
     if args.midday:
         print("Midday run: weekend bundle and watcher counter-check are evening-only, skipped")
         return 0
