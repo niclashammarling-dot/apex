@@ -2414,7 +2414,7 @@ def get_config_changes(limit: int = 20, since: str | None = None) -> list[dict]:
     conn = get_db()
     try:
         rows = conn.execute(
-            "SELECT ts, file, source, key, old, new FROM config_changes WHERE ts >= ? ORDER BY ts DESC, id DESC LIMIT ?",
+            "SELECT ts, file, source, key, old, new FROM config_changes WHERE ts >= ? ORDER BY id DESC LIMIT ?",       # not by ts: the host's clock steps back
             (since or "", limit)).fetchall()
         return [dict(r) for r in rows]
     finally:

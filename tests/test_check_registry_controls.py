@@ -71,3 +71,16 @@ def test_no_retired_row_stays_in_the_active_table():
     founding = registry_cells("| 7 | Demo/live gate runner parity | 2026-03-25 | Retired 2026-11-21 into M9 | f "
                               "| 2026-11-21 | | t |")
     assert _retired_in_active([founding]) == ["7"]
+
+
+def test_no_two_checks_share_a_number_and_each_has_its_row():
+    """Two functions were CHECK 49 until 2026-12-25; the one without a row had stood unread and untested since 2026-06-03."""
+    import re
+    root = Path(__file__).resolve().parent.parent
+    found: dict[int, list[str]] = {}
+    for p in sorted((root / "audit").glob("*.py")):
+        for n in re.findall(r"^def check(\d+)\(", p.read_text(encoding="utf-8"), re.M):
+            found.setdefault(int(n), []).append(p.name)
+    assert len(found) > 90 and {n: f for n, f in found.items() if len(f) > 1} == {}
+    rows = {int(n) for n in re.findall(r"^\| (\d+) \|", (root / "audit/CHECKS.md").read_text(encoding="utf-8").split("## Retired Checks")[0], re.M)}
+    assert set(found) - rows == set() and rows - set(found) == {116}                # 116 is the publisher's own (stamp_alert_channel)

@@ -192,7 +192,7 @@ def main() -> None:
     print(f"diff: {diff_path}")
     print(f"mode: {'APPLIED to ' + str(prod_db) if args.apply else 'DRY RUN on ' + str(target_db)}")
     if args.apply:
-        print("NOTE: the running backend holds the pre-replay state in memory — restart it (or touch a backend file under --reload)")
+        print("NOTE: the running backend holds the pre-replay state in memory — it runs without --reload, so restart it")
 
 
 def _release_lock():

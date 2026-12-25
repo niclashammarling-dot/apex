@@ -165,7 +165,7 @@ def test_stamped_records_start_end_and_ok():
     assert seen[0][0] and seen[0][1] is None           # started, not finished, while running
     started, finished, outcome = _job_row("t_ok")
     assert outcome == "ok", (started, finished, outcome)
-    assert datetime.fromisoformat(finished) >= datetime.fromisoformat(started), (started, finished)
+    assert abs((datetime.fromisoformat(finished) - datetime.fromisoformat(started)).total_seconds()) < 60      # near, not after: the host's clock steps back
 
 
 def test_stamped_records_error_and_reraises():

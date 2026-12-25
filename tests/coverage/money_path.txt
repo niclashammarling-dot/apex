@@ -13,6 +13,9 @@ other scripts/noise_floor_runs.py          # research measurement: writes only i
 other scripts/noise_floor_roster_test.py   # research measurement: patches the optimizer in-process, writes only its OUTDIR and the engine cache (2026-11-10)
 other scripts/ask_l6_again.py              # read-only measurement: a copy of the database, questions to the model, writes only its answers (2026-12-24)
 other scripts/idle_pass.py                 # read-only on the repository and data/apex.db (mode=ro): faults go into a worktree in a temporary folder, removed after (2026-12-22)
+other scripts/migrate_gate_codes.py        # done 2026-10-31; backend/gate/history_migrate.py holds the migration and its way back, both tested
+other scripts/finding1_snapshot_test.py    # read-only replay of a finding of 2026-10-09; its data is in data/backups/ (README there)
+other scripts/flag_live_signal_class.py    # done 2026-10-09: wrote signal_class for the history once; a dry run unless it is told --apply
 other scripts/gap29_snapshot_parity.py     # read-only measurement: data/apex.db opened mode=ro, writes only its --out and the engine cache (2026-11-23)
 other backend/weekly_report.py       # report module
 

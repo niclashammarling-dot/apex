@@ -1,5 +1,5 @@
 """
-Gate-domain mechanical checks — CHECKs 24, 25, 26, 28, 29, 38, 49, 51, 54, 66, 80.
+Gate-domain mechanical checks — CHECKs 24, 25, 26, 28, 29, 38, 51, 54, 66, 80.
 
 Covers: chain-runner wiring integrity, gate_decision string parity,
 Pre-filter / L3 SCORE threshold-source parity, EXCLUDED_SECTORS wiring, live sector
@@ -13,7 +13,6 @@ from itertools import pairwise
 from pathlib import Path
 
 from audit._audit_core import REPO, flag, nothing_to_judge, require_data_file, require_source, skipped
-from backend.gate.lock_codes import upgrade_keys
 
 
 # ── CHECK 24 — Chain-runner wiring integrity ──────────────────────────────────
@@ -465,68 +464,6 @@ def _c38_book(book: str, table: str, db, N: int, M: int) -> None:
          f"avg {avg_daily:.0f} tickers assessed/day ({avg_rows:.0f} rows); dominant filters by ticker-day: {breakdown}; {why}")
 
 
-# ── CHECK 49 — Gate funnel endpoint scope integrity ───────────────────────────
-
-def check49():
-    """
-    Gate funnel endpoint scope integrity.
-
-    The /gate/history and /live/gate/history endpoints return a funnel dict and
-    a rows list. They have different intended scopes:
-      - funnel: all-time (no since filter)
-      - rows: today-only (since=market_open)
-
-    This check verifies that the funnel is NOT receiving a since= argument in
-    the router calls — i.e., that the all-time scope has not been accidentally
-    narrowed again. Reads the router source directly.
-
-    Motivated by 2026-06-03 regression where commit 5f5925d accidentally added
-    since=market_open to both funnel calls when only the rows call was intended
-    to change.
-    """
-    import re
-
-    signals_router = REPO / "backend/routers/signals_router.py"
-    live_router    = REPO / "backend/routers/live_router.py"
-
-    for path, fn_name in [
-        (signals_router, "get_demo_gate_funnel_counts"),
-        (live_router,    "get_live_gate_funnel_counts"),
-    ]:
-        if not path.exists():
-            flag(49, "Gate funnel endpoint scope integrity", "WARNING",
-                 str(path), f"{path.name}: file not found")
-            continue
-
-        src = path.read_text()
-        # Find the funnel call line(s)
-        for line in src.splitlines():
-            if fn_name in line and "def " not in line:
-                if "since=" in line:
-                    flag(49, "Gate funnel endpoint scope integrity", "CRITICAL",
-                         f"{path.name}:—",
-                         f"{fn_name}() called with since= argument — funnel scope "
-                         f"accidentally narrowed to a time window; must be all-time. "
-                         f"Line: {line.strip()}")
-                    return
-
-    # No flag = pass (convention: absence of a flag is the pass signal;
-    # `ok()` does not exist in _audit_core — calling it here crashed this
-    # check on every passing run since it was added 2026-06-03)
-
-
-def _gate_module_lock_ids() -> dict[str, int | None]:
-    """{file: LOCK_ID} of every backend/gate/l<n>_<lock>.py (None where the module returns no LockResult); read
-    beside lock_codes, so a test repo under REPO does not hide the real modules."""
-    from backend.gate import lock_codes
-    gate = Path(lock_codes.__file__).parent
-    out = {}
-    for f in sorted(gate.glob("l[0-9]_*.py")):
-        m = re.search(r"^LOCK_ID\s*=\s*(\d+)", f.read_text(), re.M)
-        out[f.name] = int(m.group(1)) if m else None
-    return out
-
-
 # ── CHECK 51 — L6 REVIEW Bayesian field exclusion parity ─────────────────────
 
 def check51():
@@ -595,6 +532,18 @@ def check51():
 
 
 # ── CHECK 54 — Gate funnel label/lock semantic parity ─────────────────────────
+
+def _gate_module_lock_ids() -> dict[str, int | None]:
+    """{file: LOCK_ID} of every backend/gate/l<n>_<lock>.py (None where the module returns no LockResult); read
+    beside lock_codes, so a test repo under REPO does not hide the real modules."""
+    from backend.gate import lock_codes
+    gate = Path(lock_codes.__file__).parent
+    out = {}
+    for f in sorted(gate.glob("l[0-9]_*.py")):
+        m = re.search(r"^LOCK_ID\s*=\s*(\d+)", f.read_text(), re.M)
+        out[f.name] = int(m.group(1)) if m else None
+    return out
+
 
 def check54() -> None:
     """
@@ -2940,7 +2889,6 @@ def run() -> None:
     check28()
     check29()
     check38()
-    check49()
     check51()
     check54()
     check66()

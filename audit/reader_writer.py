@@ -110,7 +110,10 @@ _WORD = re.compile(r"\b[a-z_][a-z0-9_]*\b")
 _CONSTRAINT = {"primary", "unique", "foreign", "check", "constraint"}
 
 # A removed writer name whose remaining readers are intended, each with its reason.
-LEGACY: dict[str, str] = {}
+LEGACY: dict[str, str] = {
+    "medium": "a conviction Grok answers with (the prompt in backend/gate/l4_sentiment.py), written by no code; the key that went "
+              "was a colour table in scripts/batch_sentiment_test.py, removed 2026-12-25",
+}
 
 
 def _ref_files(ref: str, dirs: tuple[str, ...], root: Path = ROOT,

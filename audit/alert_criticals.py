@@ -10,7 +10,6 @@ Environment variables (same as ALERT_* in .env, passed as GitHub secrets):
   ALERT_SMTP_PORT  (default: 587)
 """
 import os
-import re
 import smtplib
 import sys
 from datetime import date

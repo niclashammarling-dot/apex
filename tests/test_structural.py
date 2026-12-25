@@ -3,7 +3,7 @@ Structural integrity tests — assert that key component boundaries stay in sync
 
 These catch config/code drift that unit tests miss: mismatched key sets,
 naming divergences, and context shape gaps between demo and live pipelines.
-Run automatically on Saturdays via the scheduler; also part of CI.
+Run on every push.
 """
 from backend.maintenance import (
     check_config_parity,

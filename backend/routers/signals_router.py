@@ -189,8 +189,9 @@ def sectors_rotation_leaderboard(limit: int = 10):
         forecast         = get_rotation_forecast()
         watching_sectors = {w["sector"] for w in forecast.get("watching", [])} \
                            if forecast.get("available") else set()
-    except Exception:
-        watching_sectors = set()
+    except Exception as e:
+        logger.warning(f"rotation forecast not read, pre-rotation is not told: {type(e).__name__}: {e}")
+        watching_sectors = None
 
     rows = []
     for ticker, score in rotation_scores.items():
@@ -203,7 +204,7 @@ def sectors_rotation_leaderboard(limit: int = 10):
             "velocity":       tk.get("velocity"),
             "velocity_5d":    round(tk["velocity_5d"], 4) if tk.get("velocity_5d") is not None else None,
             "rotation_score": score,
-            "pre_rotation":   tk.get("sector", "") in watching_sectors,
+            "pre_rotation":   None if watching_sectors is None else tk.get("sector", "") in watching_sectors,
         })
 
     rows.sort(key=lambda r: r["rotation_score"], reverse=True)
@@ -554,8 +555,9 @@ def get_watchlist():
         forecast         = get_rotation_forecast()
         watching_sectors = {w["sector"] for w in forecast.get("watching", [])} \
                            if forecast.get("available") else set()
-    except Exception:
-        watching_sectors = set()
+    except Exception as e:
+        logger.warning(f"rotation forecast not read, pre-rotation is not told: {type(e).__name__}: {e}")
+        watching_sectors = None
 
     # Build current score map from latest signals
     latest = {s["ticker"]: s["signal_score"] for s in latest_signals(limit=500)}
@@ -587,7 +589,7 @@ def get_watchlist():
             "velocity":       tk.get("velocity"),           # accelerating/decelerating/flat
             "velocity_5d":    tk.get("velocity_5d"),        # raw 5d score delta
             "rotation_score": rotation_scores.get(ticker),  # composite 0–1 rotation score
-            "pre_rotation":   e["sector"] in watching_sectors,  # in a predicted-next sector
+            "pre_rotation":   None if watching_sectors is None else e["sector"] in watching_sectors,  # in a predicted-next sector; None: not told
         })
     return result
 

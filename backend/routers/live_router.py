@@ -189,8 +189,9 @@ def live_gate_history():
                 blocked_reason = f"L0 {l0['reason']} — realised drawdown {l0['drawdown']['drawdown']:.1%}"
             elif acct.get("trading_blocked") or acct.get("account_blocked"):
                 blocked_reason = "Alpaca account blocked"
-        except Exception:
-            pass
+        except Exception as e:      # the gate cannot buy without the broker either; None would say that nothing stops it
+            logger.warning(f"live_gate_history: what stops the gate could not be read: {type(e).__name__}: {e}")
+            blocked_reason = f"not told: the broker or the book's file could not be read ({type(e).__name__})"
 
     from backend.gate.lock_codes import as_api, decorate_rows
     return {"rows": decorate_rows(rows, "live"), "funnel": funnel, "blocked_reason": blocked_reason, "locks": as_api()}

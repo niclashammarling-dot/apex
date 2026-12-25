@@ -1,13 +1,11 @@
 """
-Structural integrity checks — run Saturday morning before the weekend sweep.
+Structural integrity checks — read by tests/test_structural.py on every push.
 
-Each check returns a list of issue strings (empty = OK). This lets them be
-used both by the scheduler (run_structural_checks) and as pytest assertions
-in tests/test_structural.py without any test framework dependency.
+Each check returns a list of issue strings (empty = OK). The scheduler ran them
+on Saturdays at 06:00 ET, when the host is down, and never once did; the job
+left on 2026-09-13 and its runner, with the mail it would have sent, on 2026-12-25.
 """
 import re
-
-from loguru import logger
 
 # ── Individual checks ─────────────────────────────────────────────────────────
 
@@ -216,66 +214,3 @@ def check_exit_behavior_parity() -> list[str]:
         if key in demo_src and key not in live_src:
             issues.append(f"Exit config key '{key}' used in wallet.py but missing from live_trades_tracker.py")
     return issues
-
-
-# ── Scheduler entry point ─────────────────────────────────────────────────────
-
-_CHECKS = [
-    ("config_parity",        check_config_parity),
-    ("sector_names",         check_sector_names),
-    ("context_parity",       check_context_parity),
-    ("promote_exclusions",   check_promote_exclusions),
-    ("gate_insert_fields",          check_gate_insert_fields),
-    ("exit_behavior_parity",        check_exit_behavior_parity),
-    ("engine_fast_exit_parity",     check_engine_fast_exit_parity),
-]
-
-
-def run_structural_checks() -> bool:
-    """
-    Run all structural checks. Logs each result and sends an alert if any fail.
-    Returns True if all checks pass, False otherwise.
-    Called by the scheduler every Saturday at 06:00 ET.
-    """
-    logger.info("Structural checks: starting")
-    failures: list[str] = []
-
-    for name, fn in _CHECKS:
-        try:
-            issues = fn()
-            if issues:
-                for issue in issues:
-                    logger.error(f"Structural check [{name}] FAIL: {issue}")
-                    failures.append(f"[{name}] {issue}")
-            else:
-                logger.info(f"Structural check [{name}]: OK")
-        except Exception as e:
-            msg = f"[{name}] raised: {e}"
-            logger.error(f"Structural check error: {msg}")
-            failures.append(msg)
-
-    if failures:
-        logger.error(f"Structural checks: {len(failures)} issue(s) found")
-        _alert_failures(failures)
-        return False
-
-    logger.info("Structural checks: all passed")
-    return True
-
-
-def _alert_failures(failures: list[str]) -> None:
-    try:
-        from backend.alerts import _cfg, _send_email, _send_slack
-        cfg   = _cfg()
-        title = "[APEX] Structural Check Failed"
-        body  = (
-            f"{len(failures)} issue(s) detected during Saturday maintenance check.\n\n"
-            + "\n".join(f"• {f}" for f in failures)
-            + "\n\nReview and fix before Monday's market open."
-        )
-        if cfg["slack_url"]:
-            _send_slack(cfg["slack_url"], title, body)
-        if cfg["email_to"] and cfg["smtp_user"] and cfg["smtp_pass"]:
-            _send_email(cfg, title, body)
-    except Exception as e:
-        logger.warning(f"Structural check alert failed to send: {e}")

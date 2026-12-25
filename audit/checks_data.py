@@ -936,7 +936,7 @@ def check77():
     CRITICAL when the cumulative missing share exceeds 10%. Sessions come
     from the NYSE calendar, not from the data.
     """
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timezone
     from zoneinfo import ZoneInfo
     NY = ZoneInfo("America/New_York")
     name = "Posterior history provenance and gap count"

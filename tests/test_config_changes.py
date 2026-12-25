@@ -120,8 +120,8 @@ def test_a_clock_step_back_between_the_writes_still_finds_the_demo_row(book, tmp
             return real.now(tz).replace(year=2000)
     monkeypatch.setattr(db, "datetime", Back)
     dc.set_demo_config({"l3_score_threshold_min": dc.get_demo_config()["l3_score_threshold_min"] + 0.01})
-    top = _rows()[0]                                   # the seed's rows are now newest: the old global read fails
-    assert (top["file"], top["key"], top["source"]) != ("demo_config.json", "l3_score_threshold_min", "settings")
+    top = _rows()[0]                                   # by their number since 2026-12-25; by time the seed's rows came first
+    assert (top["file"], top["key"], top["source"]) == ("demo_config.json", "l3_score_threshold_min", "settings")
     _assert_demo_row_recorded()
 
 

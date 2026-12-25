@@ -57,8 +57,16 @@ def run_checks() -> None:
     print(r.stdout.strip().splitlines()[-1])
 
 
+CHANNEL_CHECK, CHANNEL_NAME = 116, "The mail can be sent"
+
+
 def stamp_alert_channel() -> None:
-    """Add a live proof of the alert channel to the state file (no email sent)."""
+    """CHECK 116: log in where the app's mail is sent from, send nothing, and say in the state file whether it went (2026-12-25).
+
+    The proof has been written twice a day since 2026-09, after eight days when a dead password sent every mail nowhere and the app logged each
+    as harmless. Its reader was CHECK 73, in the CI audit; that was retired on 2026-11-07 (R011), and from then on nobody read it. A
+    CRITICAL cannot be mailed when it is the mail that is down, so it is read where the state is: the page's audit card, the layer gate, and
+    the line each finding gets in the next order (vault Vault/scripts/finding_lines.py, named on the next message to Claude)."""
     import json
     sys.path.insert(0, str(REPO))
     try:
@@ -69,6 +77,12 @@ def stamp_alert_channel() -> None:
     payload = json.loads(STATE_FILE.read_text())
     payload["alert_channel"] = {"ok": ok, "detail": detail,
                                 "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    payload["evaluated"] = sorted({*payload.get("evaluated", []), CHANNEL_CHECK})
+    if not ok:
+        payload.setdefault("findings", []).append([
+            CHANNEL_CHECK, CHANNEL_NAME, "CRITICAL", "backend/alerts.py:verify_email_channel",
+            f"{detail}: every mail the app sends goes nowhere (a halt, an unprotected position, a new critical, the weekly report). Most often "
+            f"the app password: make a new one and put it in ALERT_SMTP_PASS in the host's .env."])
     STATE_FILE.write_text(json.dumps(payload, indent=1))
     print(f"Alert channel: {'ok' if ok else 'DEAD'} — {detail}", file=None if ok else sys.stderr)
 

@@ -13,7 +13,7 @@ read against the vault INDEX tag it quotes.
 import re
 from pathlib import Path
 
-from audit._audit_core import REPO, flag, nothing_to_judge, require_data_file, require_source, run_tool
+from audit._audit_core import REPO, flag, require_data_file, require_source, run_tool
 
 
 # ── CHECK 3 — Fractional qty ──────────────────────────────────────────────────
