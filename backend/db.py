@@ -777,17 +777,6 @@ def insert_signals(rows: list[dict]) -> int:
         conn.close()
 
 
-def insert_signal(row: dict) -> int:
-    """One row; its id."""
-    conn = get_db()
-    try:
-        cur = conn.execute(f"INSERT INTO signals ({', '.join(_SIGNAL)}) VALUES ({', '.join(':' + k for k in _SIGNAL)})", {**dict.fromkeys(_SIGNAL_LATER), **row})
-        conn.commit()
-        return cur.lastrowid
-    finally:
-        conn.close()
-
-
 _PRICE_POLL = ("at", "source", "names", "scored", "added", "added_scored", "put_back", "lacking", "beside", "first_same", "other_side", "price_apart",
                "score_apart", "cause")
 

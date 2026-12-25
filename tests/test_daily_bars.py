@@ -263,11 +263,11 @@ def test_the_stored_score_keeps_both_counts(tmp_path):
     from backend import db as store
     store.init_db()
     row = dict.fromkeys(("price", "ma20", "rsi", "volume", "volume_ratio", "signal_score", "momentum_score", "volume_score", "ev", "kelly_size", "atr_pct", "trend_score", "ma50", "rs_score"), 0.5)
-    i = store.insert_signal({**row, "timestamp": TODAY.isoformat(), "ticker": "AAA", "sector": "Technology", "bars_put_back": 1, "bars_lacking": 2})
-    j = store.insert_signal({**row, "timestamp": TODAY.isoformat(), "ticker": "AAA", "sector": "Technology"})
+    counted = {**row, "timestamp": TODAY.isoformat(), "ticker": "AAA", "sector": "Technology", "bars_put_back": 1, "bars_lacking": 2}
+    store.insert_signals([counted, {**row, "timestamp": TODAY.isoformat(), "ticker": "AAA", "sector": "Technology"}])
     c = store.get_db()
     try:
-        assert [tuple(r) for r in c.execute("SELECT bars_put_back, bars_lacking FROM signals WHERE id IN (?,?) ORDER BY id", (i, j))] == [(1, 2), (None, None)]
+        assert [tuple(r) for r in c.execute("SELECT bars_put_back, bars_lacking FROM signals ORDER BY id DESC LIMIT 2")] == [(None, None), (1, 2)]
     finally:
         c.close()
 

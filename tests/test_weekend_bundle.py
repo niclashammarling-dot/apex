@@ -493,3 +493,28 @@ def test_the_snapshot_is_the_two_files_and_the_code_no_file_holds():
     assert set(snap) == {"SECTOR_THRESHOLD_FLOORS", "EXCLUDED_SECTORS", "LIVE_TICKER_BLOCKLIST", "ENFORCE_BAR_DATE", "live_config", "demo_config"}
     for name in ("live_config", "demo_config"):
         assert snap[name] == json.loads((bundle.REPO / "data" / f"{name}.json").read_text())
+
+
+def test_the_scan_knows_what_it_called_unused_and_was_not(tmp_path, monkeypatch):
+    """2026-12-24's bundle listed eleven: a route the page asks with the book's name in it, a column this file reads, seven of vitest's files,
+    and a plugin's two hooks. What a test alone uses is still unused."""
+    files = {
+        "backend/db.py": "def get_l3_score_candidates():\n    pass\n", "backend/other.py": "from backend.db import get_l3_score_candidates\nsignal_score = 1\n",
+        "backend/routers/r.py": 'router = APIRouter(prefix="/api")\n@router.get("/demo/calendar")\ndef a(): pass\n@router.get("/demo/unasked")\ndef b(): pass\n@router.get("/sectors")\ndef c(): pass\n',
+        "frontend/src/App.jsx": 'import A from "./ApexTerminal"\nfetch(`/api/${book}/calendar`); fetch("/api/sectors")\n',
+        "frontend/src/ApexTerminal.jsx": "", "frontend/src/Lonely.jsx": "", "frontend/src/__tests__/a.test.jsx": 'import L from "../Lonely"\n',
+        "scripts/plugin.py": "def pytest_configure(config):\n    pass\n\ndef left_over():\n    pass\n", "audit/x.py": ""}
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    db = tmp_path / "t.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE trades (id INTEGER, exit_catch_up INTEGER, nobody_reads INTEGER)")
+    con.commit()
+    con.close()
+    monkeypatch.setattr(bundle, "REPO", tmp_path)
+    keys = {i["key"] for i in bundle.parity_items(db)}
+    assert not [k for k in keys if "scan_broken" in k], keys
+    assert {k for k in keys if ":table:" not in k} == {"parity:route:GET /api/demo/unasked", "parity:component:frontend/src/Lonely.jsx",
+                                                        "parity:function:scripts/plugin.py:left_over", "parity:column:trades.nobody_reads"}
+

@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from backend import wallet
-from backend.db import DB_PATH, close_trade, get_equity_curve, get_open_trades, init_db, insert_signal, insert_trade
+from backend.db import DB_PATH, close_trade, get_db, get_equity_curve, get_open_trades, init_db, insert_signals, insert_trade
 from backend.demo_config import starting_balance
 
 init_db()
@@ -47,13 +47,13 @@ def _open(ticker, price=100.0, amount=1800.0, ts=None, sector="Energy"):
 
 
 def _gate_result(ticker, sector, price):
-    sid = insert_signal({
+    insert_signals([{
         "timestamp": _now(), "ticker": ticker, "sector": sector, "price": price, "ma20": price * 0.97, "rsi": 64.0,
         "volume": 20_000_000, "avg_vol_30d": 10_000_000, "volume_ratio": 2.0, "signal_score": 0.74,
         "momentum_score": 0.70, "volume_score": 0.82, "ev": 0.09, "kelly_size": 0.18, "high_60d": price * 1.10,
         "low_60d": price * 0.90, "atr_pct": 0.015, "effective_sl": 0.05, "trend_score": 0.65, "macd_hist": 0.02,
-        "ma50": price * 0.99, "rs_score": 0.55})
-    return {"id": sid, "ticker": ticker, "sector": sector, "signal_score": 0.74,
+        "ma50": price * 0.99, "rs_score": 0.55}])
+    return {"id": get_db().execute("SELECT MAX(id) FROM signals").fetchone()[0], "ticker": ticker, "sector": sector, "signal_score": 0.74,
             "l3_score": {"passed": True, "score": 0.74}, "l4_sentiment": None,
             "l6_review": {"passed": True, "decision": "BUY", "confidence": 0.8, "position_size_pct": 0.18,
                           "reasoning": "test"},

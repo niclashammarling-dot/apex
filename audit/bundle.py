@@ -105,6 +105,14 @@ EXCEPTIONS: dict[str, tuple[str, str]] = {
     **{f"parity:column:gate_code_migration.{c}": (
         "migration record: what each history row held before the 2026-10-31 rewrite", "2027-04-10")
        for c in ("new_code", "old_pass_flags")},
+    # What the calibration's shadow stored of each name the two sets of bars judged differently. Its question (does a book with a bar take its
+    # bars from the account's own rows) is set aside until the promotion's read (Niclas 2026-12-24), which reads or strikes it.
+    **{f"parity:column:l3_shadow.{c}": ("the calibration shadow's rows wait for the promotion's read of 2027-03-29", "2027-04-10")
+       for c in ("threshold_current", "threshold_shadow", "shadow_fallback")},
+    "parity:function:backend/data/daily_bars.py:forget": (
+        "the suite's: empties the kept bars between two tests (tests/conftest.py)", "2027-12-31"),
+    "parity:function:audit/reader_writer.py:writers_with_no_reader": (
+        "the rule of tests/test_writers_have_readers.py, which runs it on every push", "2027-12-31"),
     "parity:column:trades.wallet_balance_after": (
         "left the schema 2026-04-01 (cc2aa23), never written; column survives in old DBs", "2027-04-10"),
 }
@@ -206,9 +214,9 @@ def todo_items() -> list[dict]:
 
 # ── parity ────────────────────────────────────────────────────────────────────
 
-def _refs(texts: dict[Path, str], word: str, exclude: tuple[Path, ...] = ()) -> list[Path]:
-    rx = re.compile(r"\b%s\b" % re.escape(word))
-    return [p for p, t in texts.items() if p not in exclude and rx.search(t)]
+def _refs(words: dict[Path, set[str]], word: str, exclude: tuple[Path, ...] = ()) -> list[Path]:
+    """The files that hold the word. Each file's words are taken once: one search a word through every file took the scan minutes."""
+    return [p for p, w in words.items() if p not in exclude and word in w]
 
 
 def _control(name: str, ok: bool) -> list[dict]:
@@ -247,8 +255,9 @@ def _db_read_tokens(db_text: str) -> set[str]:
 def parity_items(db: Path | None = None) -> list[dict]:
     me = Path(__file__).resolve()
     texts = {p: p.read_text(errors="ignore") for p in _code_files({".py", ".jsx", ".js"}) if p.resolve() != me}
+    words = {p: set(re.findall(r"\w+", t)) for p, t in texts.items()}
     db_py = REPO / "backend" / "db.py"
-    db_reads = _db_read_tokens(texts.get(db_py, ""))
+    db_reads = _db_read_tokens(texts.get(db_py, "")) | _db_read_tokens(me.read_text(errors="ignore"))     # this file reads the database too
     out: list[dict] = []
 
     # columns written but never read outside backend/db.py
@@ -257,20 +266,20 @@ def parity_items(db: Path | None = None) -> list[dict]:
         out.append(_item("parity:columns:db_missing", "parity", "WARNING", "data/apex.db",
                          "apex.db missing — column scan unread"))
     else:
-        out += _control("columns", bool(_refs(texts, "signal_score", (db_py,))))
+        out += _control("columns", bool(_refs(words, "signal_score", (db_py,))))
         generic = {"id", "timestamp", "ticker", "sector", "price", "outcome", "pnl", "score", "date",
                    "day", "key", "value", "job", "name", "status", "created_at", "updated_at"}
         c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         tables = [r[0] for r in c.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
         for t in tables:
-            if not _refs(texts, t, (db_py,)) and t not in db_reads:
+            if not _refs(words, t, (db_py,)) and t not in db_reads:
                 out.append(_item(f"parity:table:{t}", "parity", "WARNING", f"data/apex.db:{t}",
                                  f"table {t}: no reference outside backend/db.py"))
             for col in [r[1] for r in c.execute(f"PRAGMA table_info({t})")]:
                 if col in generic:
                     continue
-                r = _refs(texts, col, (db_py,))
+                r = _refs(words, col, (db_py,))
                 if len(r) <= 1 and col not in db_reads:
                     out.append(_item(f"parity:column:{t}.{col}", "parity", "WARNING", f"data/apex.db:{t}",
                                      f"column {t}.{col}: " + (f"only {_rel(r[0])} (its writer?)" if r
@@ -286,7 +295,8 @@ def parity_items(db: Path | None = None) -> list[dict]:
         rp = re.sub(r"\{[^}]+\}", "*", path).rstrip("/")
         rx = "^" + re.escape(rp).replace(r"\*", "[^/]+") + "$"
         return any(re.match(rx, u) or u == rp for u in used) or \
-            any(u.endswith("*") and rp.startswith(u[:-1]) for u in used)
+            any(u.endswith("*") and rp.startswith(u[:-1]) for u in used) or \
+            any("*" in u and re.fullmatch(re.escape(u).replace(r"\*", "[^/]+"), rp) for u in used)      # `/api/${book}/pnl_calendar`
 
     out += _control("routes", called("/api/sectors"))
     for p in (REPO / "backend" / "routers").glob("*.py"):
@@ -300,7 +310,8 @@ def parity_items(db: Path | None = None) -> list[dict]:
                                  f"{m.group(1).upper()} {path}: no frontend caller"))
 
     # components imported nowhere
-    jsx = [p for p in texts if p.suffix in (".jsx", ".js") and _rel(p).startswith("frontend/")]
+    # A test file is vitest's to run and no page's to import; a component that a test alone imports is still nowhere.
+    jsx = [p for p in texts if p.suffix in (".jsx", ".js") and _rel(p).startswith("frontend/") and "__tests__" not in p.parts]
     out += _control("components", any(re.search(r"from\s+['\"][./\w-]*ApexTerminal(\.jsx)?['\"]", texts[x])
                                       for x in jsx))
     for p in jsx:
@@ -323,7 +334,7 @@ def parity_items(db: Path | None = None) -> list[dict]:
                              f"reads {target}, which does not exist"))
 
     # top-level functions referenced nowhere but their definition
-    out += _control("functions", bool([x for x in _refs(texts, "get_l3_score_candidates")
+    out += _control("functions", bool([x for x in _refs(words, "get_l3_score_candidates")
                                        if x != db_py]))
     for p in [x for x in texts if x.suffix == ".py"]:
         try:
@@ -332,8 +343,8 @@ def parity_items(db: Path | None = None) -> list[dict]:
             continue
         for n in tree.body:
             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and not n.decorator_list \
-                    and n.name != "main":
-                if not [x for x in _refs(texts, n.name) if x != p] and \
+                    and n.name != "main" and not n.name.startswith("pytest_"):              # a plugin's hooks are called by their names
+                if not [x for x in _refs(words, n.name) if x != p] and \
                         len(re.findall(r"\b%s\b" % re.escape(n.name), texts[p])) <= 1:
                     out.append(_item(f"parity:function:{_rel(p)}:{n.name}", "parity", "WARNING",
                                      f"{_rel(p)}:{n.lineno}", f"function {n.name} referenced nowhere"))

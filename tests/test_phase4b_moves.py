@@ -52,7 +52,7 @@ def test_m7_a_signal_still_lands_in_the_production_table_with_the_old_columns(fr
         conn.commit()
     keys = ("timestamp", "ticker", "sector", "price", "ma20", "rsi", "volume", "volume_ratio", "signal_score", "momentum_score", "volume_score",
             "ev", "kelly_size", "atr_pct", "trend_score", "ma50", "rs_score")
-    db.insert_signal({**dict.fromkeys(keys), "timestamp": "2026-12-23T15:00:00+00:00", "ticker": "NEW", "sector": "Energy", "signal_score": 0.7})
+    db.insert_signals([{**dict.fromkeys(keys), "timestamp": "2026-12-23T15:00:00+00:00", "ticker": "NEW", "sector": "Energy", "signal_score": 0.7}])
     db.prune_signals(keep_per_ticker=0)                      # no history yet: both are undecided rows
     with closing(db.get_db()) as conn:
         assert conn.execute("SELECT COUNT(*) FROM signals").fetchone()[0] == 0
