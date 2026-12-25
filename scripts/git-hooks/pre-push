@@ -44,6 +44,17 @@ ci_runs() {  # $1 = sha
         *)  curl -s --max-time 6 "$api?head_sha=$1&per_page=20" 2>/dev/null ;;
     esac
 }
+# A commit GitHub found red was called green here by a selection that missed a test (2026-12-25, run 596), and the next selection is made
+# against the nearest green one (tests/coverage/selection.py --nearest): it, and what was tried on top of it, leave the record.
+not_green() {  # $1 = the red commit
+    local f="${APEX_GREEN:-$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)/apex-green}" c rest keep
+    [ -f "$f" ] || return 0
+    keep=$(mktemp "${TMPDIR:-/tmp}/apex-green.XXXXXX") || return 0
+    while read -r c rest; do
+        git -C "$repo" merge-base --is-ancestor "$1" "$c" 2>/dev/null || printf '%s %s\n' "$c" "$rest"
+    done < "$f" > "$keep"
+    cat "$keep" > "$f"; rm -f "$keep"
+}
 # Data branches carry orphan commits with one JSON file and no workflow, so no CI run exists for their tips; the
 # guard skips them (2026-11-24: once warnings were recorded, every 14:25 heartbeat push would have logged a false
 # "CI state unknown"). Names: scripts/push_heartbeat.py BRANCH, audit/publish_state.py BRANCH and WATCH_BRANCH; a
@@ -71,6 +82,7 @@ else:
     case "$1" in
         success) ;;
         failure|cancelled|timed_out)
+            [ "$1" = failure ] && not_green "$rsha"
             if [ "${APEX_CI_RED_OK:-}" = "$2" ]; then
                 echo "pre-push: CI run $2 on ${rsha:0:7} ($_rref) is $1 — pushed on top with APEX_CI_RED_OK=$2" >&2
                 record 0 0 "CI guard: pushed on red run $2 (acknowledged)"

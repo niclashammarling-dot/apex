@@ -14,6 +14,10 @@ What runs, for the working tree against BASE:
     ci_local.sh --full) lists for it, old key included when it was removed; a changed function the map does not know
     (new, or the map is older): the test files that import its module. A function nothing reaches is then the
     ratchet's (check --changed), which fails it if it is a money function;
+  - a changed name at a module's own level, a constant, an import or a class's own part (2026-12-25, tests/coverage/names.py): the tests
+    the call map lists for every function that reads it, in whatever module and through whatever is built from it, and the test files
+    that read it themselves; for a module that holds no function (backend/config.py) every test file that imports it, since one may ask
+    for a name by text. Until then a constant's change took the tests that name the file, and CI 596 fell on one that did not;
   - any changed path: the test files that name it (R185.3, 2026-12-10: a test reading CHECKS.md, PARAMETERS.json or
     QUESTIONS.md as data is selected).
   - a file whose bytes engine_fast._signal_code_hash reads (engine_fast.py and backend/signals/*.py): the test files that
@@ -43,6 +47,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from tests.coverage import names
 from tests.coverage import ratchet as r
 
 ROOT = r.ROOT
@@ -180,6 +185,22 @@ def select(base: str, map_path: Path, root: Path = ROOT) -> tuple[list[str], lis
             src = r.source_at(base, p, root)
             old = r.functions_in(src) if src else {}
             removed |= {(p, q) for q in old if (p, q) not in funcs}
+    given: set[str] = set()
+    for p in paths:
+        if p.endswith(".py") and p.startswith(r.SCOPE):
+            new = (root / p).read_text(encoding="utf-8", errors="replace") if (root / p).exists() else None
+            here = names.changed_names(p, r.source_at(base, p, root), new)
+            given |= here
+            if here and new is not None and not r.functions_in(new):
+                sel |= importers(p, tests)
+    if given:
+        code = names.modules(sorted({f for f, _ in funcs} | {p for p in paths if p.endswith(".py")}), root)
+        given = names.with_built(given, code)
+        by_path = {m.path: m for m in code}
+        for (f, q), node in funcs.items():
+            if f in by_path and (f, q) not in ch and by_path[f].reads(node) & given:
+                sel |= {cmap["tests"][i] for i in cmap["map"].get(f"{f}::{q}", ())} if cmap else importers(f, tests)
+        sel |= {m.path for m in names.modules(tests, root) if m.reads(m.tree) & given}
     nomap = []
     for f, q in sorted(ch | removed):
         hits = (cmap or {}).get("map", {}).get(f"{f}::{q}") if cmap else None
@@ -189,7 +210,7 @@ def select(base: str, map_path: Path, root: Path = ROOT) -> tuple[list[str], lis
             nomap.append(f)
             sel |= importers(f, tests)
     sel = {x for x in sel if (root / x.split("::")[0]).exists()}   # a map entry for a test file since removed
-    info.append(f"changed paths {len(paths)}, changed functions {len(ch)}, removed {len(removed)}, "
+    info.append(f"changed paths {len(paths)}, changed functions {len(ch)}, removed {len(removed)}, names {len(given)}, "
                 f"without a map entry {len(nomap)}, selected {len(sel)}")
     return sorted(sel), info
 

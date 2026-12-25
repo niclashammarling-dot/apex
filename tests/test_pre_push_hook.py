@@ -25,6 +25,7 @@ def _stub_ci_local(tmp_path, monkeypatch):
     stub.chmod(0o755)
     monkeypatch.setenv("APEX_CI_LOCAL", str(stub))
     monkeypatch.setenv("APEX_CI_LOCAL_LAST", str(tmp_path / "ci_local_last"))   # never the host's logs/
+    monkeypatch.setenv("APEX_GREEN", str(tmp_path / "apex-green"))              # nor the clone's own record
     monkeypatch.delenv("APEX_CI_LOCAL_ACTIVE", raising=False)
     return stub
 
@@ -88,6 +89,29 @@ def test_a_push_on_top_of_a_red_tip_is_blocked_and_named(tmp_path):
     r, hist = _guard(tmp_path, RED)
     assert r.returncode == 1 and "CI run 290" in r.stderr and "push blocked" in r.stderr
     assert "APEX_CI_RED_OK=290" in r.stderr and "CI guard: blocked on red run 290" in hist
+
+
+def test_what_github_found_red_and_what_stands_on_it_leave_the_record_of_green_trees(tmp_path):
+    """Run 596 (2026-12-25): a selection missed a test, and the next one would have been made against the commit it called green."""
+    root = tmp_path / "clone"
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    shas = []
+    for n in range(3):
+        subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", str(n)], check=True)
+        shas.append(subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip())
+    runs, green = tmp_path / "runs", tmp_path / "apex-green"
+    runs.mkdir()
+    env = dict(os.environ, APEX_PRE_PUSH_HISTORY=str(tmp_path / "h.log"), APEX_CI_API=str(runs))
+    env.pop("APEX_CI_RED_OK", None)
+
+    def push_on(conclusion):
+        green.write_text("".join(f"{s} changed 2026-12-25\n" for s in shas))
+        (runs / f"{shas[1]}.json").write_text(json.dumps({"workflow_runs": [{"name": "APEX Tests", "run_number": 596, "conclusion": conclusion, "status": "completed"}]}))
+        subprocess.run(["bash", str(HOOK)], cwd=root, capture_output=True, text=True, timeout=60, env=env, input=f"refs/heads/master {shas[2]} refs/heads/master {shas[1]}\n")
+        return [ln.split()[0] for ln in green.read_text().splitlines()]
+
+    assert push_on("failure") == [shas[0]]
+    assert push_on("cancelled") == shas and push_on("success") == shas              # neither says a test fell
 
 
 def test_a_fix_on_top_of_red_passes_when_it_names_the_run(tmp_path):

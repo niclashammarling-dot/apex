@@ -96,6 +96,33 @@ def test_a_changed_function_takes_its_mapped_tests_and_an_unmapped_one_its_impor
     assert "tests/test_other.py" in s                              # d is unmapped: the module's importers
 
 
+def test_a_changed_constant_takes_the_tests_of_what_reads_it(repo):
+    """CI 596 (2026-12-25): backend/config.py lost a name, and the test that asked for it by text was not selected; a changed value was tried
+    by nothing at all, since no function had changed."""
+    files = {
+        "backend/config.py": "PAUSE = 5\nLIMIT = 0.1\nOTHER = 1\n",
+        "backend/book.py": "from backend.config import LIMIT\n\nBOOK = {'limit': LIMIT}\n\n\ndef judge(x):\n    return x < BOOK['limit']\n\n\ndef untouched():\n    return 1\n",
+        "backend/run.py": "from backend import config\n\n\ndef wait():\n    return config.PAUSE\n",
+        "tests/test_by_text.py": "import backend.config as c\n\ndef test_t():\n    assert getattr(c, 'other'.upper())\n",
+        "tests/test_reads.py": "from backend import book\n\ndef test_r():\n    assert book.BOOK\n",
+    }
+    for p, t in files.items():
+        (repo / p).write_text(t)
+    _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "constants")
+    tests = ["tests/test_mod.py::judges", "tests/test_mod.py::waits", "tests/test_mod.py::untouched", "tests/test_reads.py", "tests/test_by_text.py"]
+    cmap = {"tests": tests, "map": {"backend/book.py::judge": [0], "backend/run.py::wait": [1], "backend/book.py::untouched": [2]}}
+    (repo / "backend/config.py").write_text("PAUSE = 5\nLIMIT = 0.2\nOTHER = 1\n")
+    s, info = _select(repo, cmap)
+    assert s == ["tests/test_by_text.py", "tests/test_mod.py::judges", "tests/test_reads.py"] and "names 3" in info[-1]     # LIMIT, book's import of it, BOOK
+    (repo / "backend/config.py").write_text("PAUSE = 6\nLIMIT = 0.1\nOTHER = 1\n")
+    assert _select(repo, cmap)[0] == ["tests/test_by_text.py", "tests/test_mod.py::waits"]
+    (repo / "backend/config.py").write_text("PAUSE = 5  # minutes\nLIMIT = 0.1\nOTHER = 1\n")
+    assert _select(repo, cmap)[0] == []                                                        # a comment gives no name another value
+    (repo / "backend/config.py").write_text("PAUSE = 5\nLIMIT = 0.1\n")
+    assert _select(repo, cmap)[0] == ["tests/test_by_text.py"]                                   # CI 596's own shape: a name gone, asked for by text
+
+
 def test_a_test_that_reads_a_whole_folder_is_selected_when_a_file_in_it_changes(repo):
     """Item 7 of the 12-23 order. The two faults of CI 539 and the two found by hand the same evening: a reader of
     frontend/src, one of tests/, one of every tracked file, and one that reads a register through a module's constant."""
