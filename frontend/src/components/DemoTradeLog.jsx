@@ -74,7 +74,8 @@ function TradeRow({ t }) {
   );
 }
 
-export default function DemoTradeLog({ trades = [] }) {
+// `since`: the first trade the figures hold, as live's own log says it (2026-12-26).
+export default function DemoTradeLog({ trades = [], since }) {
   const [open, setOpen] = useState(false);
 
   const sorted = useMemo(() => {
@@ -99,6 +100,7 @@ export default function DemoTradeLog({ trades = [] }) {
             <>
               <span className="t-pos" style={{ fontFamily: "var(--mono)", fontSize: 11 }}>{wins}W</span>
               <span className="t-neg" style={{ fontFamily: "var(--mono)", fontSize: 11 }}>{losses}L</span>
+              {since && <span className="t-meta">SINCE {since}</span>}
               {openN > 0 && <span className="t-meta">{openN} OPEN</span>}
             </>
           )}

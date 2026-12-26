@@ -187,10 +187,11 @@ function Wallet({ D, mode }) {
   const book = bookOf(D, mode);
   if (book.offline) return <OfflineCard title="WALLET" book={book} />;
   const w = book.wallet;
-  if (!w) return null;
+  if (!w) return <OfflineCard title="WALLET" book={{ ...book, offline: "no answer from the account yet" }} />;
   // The account's change, so the amount and the percent beside it are one fact; until 2026-12-22 the amount was realized
   // plus unrealized (553.39 beside +5.60 %, which is 560.12). Without a known start the trades' sum is what there is.
   const total = w.starting ? w.balance - w.starting : (w.unrealized ?? 0) + (w.realized ?? 0);
+  const known = (v, text) => v == null ? "—" : text(v);      // no statistics is not a record of zero (M12)
   return (
     <div className="t-card">
       <div className="t-card-head">
@@ -207,11 +208,11 @@ function Wallet({ D, mode }) {
           <KV k="CASH"       v={fmt$(w.cash ?? 0)} />
           <KV k="INVESTED"   v={fmt$(w.invested ?? 0)} />
           <div title={book.kind !== "sim" ? undefined : "The simulator charges no fees; live shows its broker fees as FEES, not netted into REALIZED"}>
-            <KV k={book.kind !== "sim" ? "REALIZED" : "REALIZED · PRE-FEE"} v={<span className={(w.realized ?? 0) >= 0 ? "t-pos" : "t-neg"}>{fmtSigned(w.realized ?? 0)}</span>} />
+            <KV k={book.kind !== "sim" ? "REALIZED" : "REALIZED · PRE-FEE"} v={known(w.realized, v => <span className={v >= 0 ? "t-pos" : "t-neg"}>{fmtSigned(v)}</span>)} />
           </div>
           <KV k="UNREALIZED" v={<span className={(w.unrealized ?? 0) >= 0 ? "t-pos" : "t-neg"}>{fmtSigned(w.unrealized ?? 0)}</span>} />
-          <KV k="WIN RATE"   v={((w.winRate ?? 0) * 100).toFixed(0) + "%"} />
-          <KV k="TRADES"     v={w.trades ?? 0} />
+          <KV k="WIN RATE"   v={known(w.winRate, v => (v * 100).toFixed(0) + "%")} />
+          <KV k="TRADES"     v={known(w.trades, v => v)} />
           {/* Every book shows the in-session rows (2026-12-21): "—" where the book has no in-session closed trade. */}
           <KV k="IN-SESSION WR" v={w.inSession ? `${((w.inSession.win_rate ?? 0) * 100).toFixed(0)}% · n ${w.inSession.trades}` : "—"} />
           <KV k="IN-SESSION PF" v={w.inSession?.profit_factor != null ? w.inSession.profit_factor.toFixed(2) : "—"} />
@@ -860,10 +861,10 @@ export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromo
               {(() => {
                 const book = bookOf(D, mode);
                 if (book.kind === "paper") return <LiveTradeLog trades={book.trades || []} stats={book.stats} />;
-                if (book.kind === "sim") return <DemoTradeLog trades={book.trades || []} />;
+                if (book.kind === "sim") return <DemoTradeLog trades={book.trades || []} since={book.stats?.since} />;
                 return null;            // REAL phase 1 books no trades
               })()}
-              {bookOf(D, mode).orders && <LiveOrderLog orders={bookOf(D, mode).orders} />}
+              {bookOf(D, mode).orders && <LiveOrderLog orders={bookOf(D, mode).orders} label={bookOf(D, mode).label} />}
             </div>
             <div className="t-col-side">
               <Wallet D={D} mode={mode} />

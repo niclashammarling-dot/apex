@@ -302,11 +302,8 @@ function adaptWallet(wallet, equityPoints, demoStats) {
 // unverified rows excluded, and split by signal_class so the in-session figure is
 // shown beside the all-input one (Finding 1, 2026-10-10). Computed here from raw
 // rows until 2026-10-10, with its own copy of the reset date and filters.
-function adaptLiveWallet(account, livePositions, settings, equityPoints, liveStats) {
-  const starting = settings?.live?.starting_balance ?? null;   // one value per fact (M12): the file's, or unknown
-  if (!account) {
-    return { balance: 0, starting, cash: 0, invested: 0, realized: 0, unrealized: 0, winRate: 0, trades: 0, avgWin: 0, avgLoss: 0, drawdown: 0 };
-  }
+function adaptLiveWallet(account, livePositions, starting, equityPoints, liveStats) {
+  if (!account) return null;                                      // an account that has not answered is not one with nothing in it
   const unrealized = (livePositions || []).reduce((s, p) => s + (p.unrealized_pnl ?? 0), 0);
   const o  = liveStats?.overall || {};
   const is = liveStats?.by_class?.in_session || null;
@@ -315,10 +312,10 @@ function adaptLiveWallet(account, livePositions, settings, equityPoints, liveSta
     starting,
     cash:       account.cash ?? 0,
     invested:   (account.equity ?? 0) - (account.cash ?? 0),
-    realized:   o.realized ?? 0,
+    realized:   o.realized ?? null,   // no statistics (REAL books no trades yet, or the answer did not come) is not a trade record of zero (2026-12-26)
     unrealized,
-    winRate:    o.win_rate ?? 0,   // fraction, like the demo wallet
-    trades:     o.trades ?? 0,
+    winRate:    o.win_rate ?? null,   // fraction, like the demo wallet
+    trades:     o.trades ?? null,
     avgWin:     o.avg_win ?? 0,
     avgLoss:    o.avg_loss ?? 0,
     inSession:  is,                // { trades, wins, win_rate, profit_factor, ... } or null
@@ -352,15 +349,16 @@ export function buildTerminalData(s) {
       demo: { label: "DEMO", kind: "sim", offline: null, equity: eq,
               wallet: adaptWallet(s.wallet, eq, s.demoStats), funnel: adaptFunnel(s.gateHist?.funnel),
               positions: adaptPositions(s.wallet?.open_positions ?? []), gateRows: adaptGateRows(s.gateHist?.rows),
-              gateBlocked: null, trades: s.demoTrades, stats: null, orders: null },
+              gateBlocked: null, trades: s.demoTrades, stats: s.demoStats ?? null, orders: null },
       live: { label: "LIVE", kind: "paper", offline: null, equity: liveEq,
-              wallet: adaptLiveWallet(s.liveAccount, s.livePositions, s.settings, liveEq, s.liveStats),
+              wallet: adaptLiveWallet(s.liveAccount, s.livePositions, s.settings?.live?.starting_balance ?? null, liveEq, s.liveStats),     // the file's, or unknown (M12)
               funnel: adaptFunnel(s.liveGateHist?.funnel), positions: adaptPositions(s.livePositions),
               gateRows: adaptGateRows(s.liveGateHist?.rows), gateBlocked: s.liveGateHist?.blocked_reason || null,
               trades: s.liveTrades, stats: s.liveStats, orders: s.liveOrders },
-      // Phase 1 reads only: no gate, no booked trades. Starting balance unknown (live's is not real's).
+      // Phase 1 reads only: no gate, no booked trades. No file says what the account began with, so it is where its own curve begins, as the card
+      // above the wallet says; until 2026-12-26 the two gave one account's change as +$50.00 and +$30.00 (tests: bookFields.test.jsx).
       real: { label: "REAL", kind: "real", offline: realOffline, equity: realOffline ? null : realEq,
-              wallet: realOffline ? null : adaptLiveWallet(s.realAccount, s.realPositions, null, realEq, null),
+              wallet: realOffline ? null : adaptLiveWallet(s.realAccount, s.realPositions, realEq[0]?.value ?? null, realEq, null),
               funnel: null, positions: realOffline ? null : adaptPositions(s.realPositions),
               gateRows: null, gateBlocked: null, trades: null, stats: null,
               orders: realOffline ? null : s.realOrders },

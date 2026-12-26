@@ -65,13 +65,14 @@ function OrderRow({ o }) {
   );
 }
 
-export default function LiveOrderLog({ orders = [] }) {
+// The orders of a book at the broker, live's or real's; until 2026-12-26 real's stood under live's name.
+export default function LiveOrderLog({ orders = [], label }) {
   const [open, setOpen] = useState(false);
 
   return (
     <div className="t-card">
       <div className="t-card-head" style={{ cursor: "pointer", userSelect: "none" }} onClick={() => setOpen(v => !v)}>
-        <div className="t-card-title">ORDER HISTORY · LIVE</div>
+        <div className="t-card-title">ORDER HISTORY · {label}</div>
         <div className="t-row" style={{ gap: 10 }}>
           <span className="t-meta">{orders.length} ORDERS</span>
           <span className="t-meta">{open ? "▲" : "▼"}</span>
