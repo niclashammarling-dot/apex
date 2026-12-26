@@ -1663,11 +1663,14 @@ def check118(today: date | None = None, folder: Path | None = None, copies: Path
     if not require_data_file(118, name, folder):
         return
     days, saturday = forecasts.kept(folder), forecasts.last_saturday(today)
+    if not days and (today - saturday).days < C118_PATIENCE:
+        nothing_to_judge(118, name, where, f"no week kept yet; that of Saturday {saturday} has until Monday")
+        return
     if (not days or days[-1] < saturday) and (today - saturday).days >= C118_PATIENCE:
         flag(118, name, "WARNING", where, f"no forecasts kept since Saturday {saturday}" + (f", the newest are of {days[-1]}" if days else "") + ": logs/audit_publish_<day>.log says why, "
              "and `venv/bin/python -m backend.data.forecasts --fetch` asks again")
     if not days:
-        return
+        return  # clean: said above
     file, synced = folder / f"{days[-1]}.parquet", copies or OFFHOST_DIR
     if synced.is_dir() and not (synced / forecasts.FOLDER.name / file.name).exists():
         flag(118, name, "WARNING", where, f"{file.name} has no copy in {synced / forecasts.FOLDER.name}: it is on one disk alone, and Yahoo does not give it again")

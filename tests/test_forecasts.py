@@ -130,6 +130,8 @@ def test_a_week_nobody_kept_is_told_from_monday(monkeypatch, tmp_path):
     folder, away = tmp_path / "forecasts", tmp_path / "no-such-folder"
     assert _check(monkeypatch, folder, SATURDAY, away) == []                                   # never run here: skipped by name
     folder.mkdir()
+    assert _check(monkeypatch, folder, SATURDAY, away) == []                                   # the first Saturday: nothing to judge yet
+    assert "no forecasts kept since Saturday 2026-12-26: " in _check(monkeypatch, folder, date(2026, 12, 28), away)[0][1]
     monkeypatch.setattr(forecasts, "FOLDER", folder)
     forecasts.keep(forecasts.rows_of("AAA", [_period()]), date(2026, 12, 19), datetime(2026, 12, 19, 12, tzinfo=UTC))
     kept = [("INFO", "1 week(s) kept, the newest 2026-12-19 with 1 names")]

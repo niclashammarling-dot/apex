@@ -3163,6 +3163,13 @@
       "source": "S37 C, pre-registered 2026-12-23. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-23"
     },
+    "audit/checks_data.py::C118_PATIENCE": {
+      "value": 2,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Days after Saturday before a missing week is told: the run has then asked at Saturday's and at Sunday's noon, and Yahoo still says what each forecast was a week before.",
+      "date": "2026-12-26"
+    },
     "audit/checks_data.py::C114_MAX_LACKING": {
       "value": 0.1,
       "kind": "structural",
@@ -6378,6 +6385,41 @@
       "tier": "ops",
       "date": "2026-12-25",
       "source": "R189 (Niclas 2026-12-13: \"vi kan vara snäppet mer generösa och ge 3 nätter i rad max\"): a warning may stand three days before it closes the layers above it; the bundle marks a finding nobody has decided on from the day after. Vault Vault/scripts/layer_gate.py MAX_DAYS holds the same number."
+    },
+    "backend/data/forecasts.py::ENOUGH": {
+      "value": 0.95,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Share of the names that must come or nothing is written. 504 of 505 came 2026-12-26, the one without followed by nobody; a week that lacks more than one name in twenty is a source that failed, and the next noon asks again.",
+      "date": "2026-12-26"
+    },
+    "backend/data/forecasts.py::PAUSE": {
+      "value": 0.2,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Seconds between two names. Yahoo answers in 0.2 to 0.5 seconds and let 505 questions in a row through at this pace 2026-12-26; a slower one is not needed on a Saturday, when nothing else asks.",
+      "date": "2026-12-26"
+    },
+    "backend/data/forecasts.py::REFUSED": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Failures in a row that mean Yahoo has stopped answering: a single name fails by itself, ten after each other do not. Hand-set.",
+      "date": "2026-12-26"
+    },
+    "backend/data/forecasts.py::REST": {
+      "value": 120,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Seconds before what failed is asked once more. Hand-set; how long Yahoo's refusals last is not measured here, and the next noon is the way out when it is not enough.",
+      "date": "2026-12-26"
+    },
+    "backend/data/forecasts.py::SATURDAY": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The weekday Python counts as Saturday: the week's prices are closed and no other job asks Yahoo.",
+      "date": "2026-12-26"
     },
     "backend/data/fetcher_rss.py::NEWS_DAYS": {
       "value": 14,
