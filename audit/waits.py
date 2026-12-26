@@ -6,7 +6,7 @@ happened. So the row says what it waits for in a form this file can ask, `wakes(
 all must hold.
 
   rows GAP-8, GAP-9, M5       each is answered on the map (audit/question_map.py); a missing row (M) is, once it has left the map
-  count <table> <where> >= N  so many rows in data/apex.db, read-only
+  count <table> <where> >= N  so many rows in data/apex.db, read-only; a table backend/db.py makes at its next start holds none yet
   file <repo>:<path>:<regex>  the text is there (repo: apex or vault); `absent` the text, or the file, is gone
   date "<INDEX title>"        a day on that INDEX row, which has its own readers: it never wakes here, and is unread when the row is gone
   words <what>                no machine can tell: listed, and read at the Monday planning
@@ -52,12 +52,20 @@ def _rows(what: str, states: dict[str, bool]) -> tuple[str, str]:
     return ("waiting", f"{len(names) - len(left)} of {len(names)} answered, left: {', '.join(left)}") if left else ("woken", f"{', '.join(names)} answered")
 
 
+def _made() -> str:
+    """The code that makes the tables."""
+    file = REPO / "backend/db.py"
+    return file.read_text(encoding="utf-8") if file.exists() else ""
+
+
 def _count(what: str, db: Path) -> tuple[str, str]:
     m = re.fullmatch(r"(\w+) (.+) >= (\d+)", what.strip())
     if not m:
         return "unreadable", f"`count {what}` is not `<table> <where> >= N`"
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
+        if not con.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (m[1],)).fetchone() and f"CREATE TABLE IF NOT EXISTS {m[1]} (" in _made():
+            return "waiting", f"0 of {m[3]}, and no table before the backend's next start"
         n = con.execute(f"SELECT COUNT(*) FROM {m[1]} WHERE {m[2]}").fetchone()[0]
     finally:
         con.close()

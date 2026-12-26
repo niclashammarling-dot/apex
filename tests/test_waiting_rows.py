@@ -16,6 +16,8 @@ def world(tmp_path, monkeypatch):
     (tmp_path / "apex/data").mkdir(parents=True)
     (tmp_path / "vault/notes").mkdir(parents=True)
     (tmp_path / "apex/config.py").write_text("PAUSED = True\n")
+    (tmp_path / "apex/backend").mkdir()
+    (tmp_path / "apex/backend/db.py").write_text("            CREATE TABLE IF NOT EXISTS new_ (\n                passed INTEGER);")
     (tmp_path / "vault/notes/x.md").write_text("## Result\n")
     con = sqlite3.connect(tmp_path / "apex/data/apex.db")
     con.execute("CREATE TABLE rows_ (code TEXT)")
@@ -35,6 +37,7 @@ def world(tmp_path, monkeypatch):
     ("wakes(count rows_ code='CLAUDE' >= 30)", "waiting", "5 of 30"),
     ("wakes(count rows_ code='CLAUDE' >= 5)", "woken", "5 of 5"),
     ("wakes(count gone code='CLAUDE' >= 5)", "unreadable", "no such table"),
+    ("wakes(count new_ passed = 0 AND settled = 1 >= 30)", "waiting", "0 of 30, and no table before the backend's next start"),
     ("wakes(count rows_)", "unreadable", "is not"),
     ("wakes(file apex:config.py:^PAUSED = False)", "waiting", "does not stand in config.py"),
     ("wakes(file vault:notes/x.md:^## Result)", "woken", "stands in notes/x.md"),
