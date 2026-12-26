@@ -38,6 +38,10 @@ BY_CHECK: dict[int, str] = {
           "print(p.clock_ahead())\"`). Off by minutes → `timedatectl` (is it synchronized?), then `wsl --shutdown` in Windows with no session under "
           "way, and read what was written meanwhile: gate cycles, exits and rows since the last run that was well carry wrong times. Nobody "
           "answered → the line out of the computer, not the clock. ~10 min."),
+    118: ("A week's forecasts are not kept. Scope: logs/audit_publish_<Saturday>.log and the two days after it, the line after `forecasts:`. Yahoo "
+          "refused (429) or a name changed its answer's form → `venv/bin/python -m backend.data.forecasts --fetch` in ~/apex; under 95 of 100 names "
+          "nothing is written, by intention. No copy → is Drive for desktop syncing the folder? A week missed for good costs one point of a series "
+          "nobody reads before June. ~10 min."),
     106: ("A backtest window's census. Stale → the caches' code has changed: run engine_fast.precompute for both of battery_2026_10.WINDOWS "
           "in ~/apex (1 to 7 min a window; it writes data/backtest_coverage/). A gap with no treatment, or a value that differs from the stated "
           "one → read what the consumer holds on the gap days, state it in backend/backtest/coverage_treatments.json with its PRODUCTION_GAP "

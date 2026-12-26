@@ -17,6 +17,8 @@
 #     happen and a run that failed read differently. The reader of a missed run: vault layer_gate.py reads a newest
 #     day older than yesterday as stale (Q-OPS unclean at the opener), since this task makes a run every day.
 #   - StartWhenAvailable: a run missed while the host slept starts at wake; a late run still stamps midday.
+#   - After Saturday's audit, or the first one after it, the analysts' forecasts of the week (backend/data/forecasts.py, 2026-12-26): Yahoo
+#     keeps them for ninety days alone. On other days it says "not due". It comes last and its failure is never the audit's; CHECK 118 reads it.
 set -u
 APEX=${APEX_ROOT:-/home/promenix/apex}
 PY=${APEX_PYTHON:-$APEX/venv/bin/python}
@@ -34,4 +36,6 @@ cd "$APEX" || { log "cannot cd $APEX"; exit 1; }
 "$PY" -u -m audit.publish_state --midday >> "$LOG" 2>&1
 rc=$?
 log "end: rc=$rc"
+timeout 1200 "$PY" -u -m backend.data.forecasts --if-due >> "$LOG" 2>&1
+log "forecasts: rc=$?"
 exit $rc

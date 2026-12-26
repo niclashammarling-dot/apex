@@ -10,6 +10,7 @@ consecutive-zero detection, and EDGAR S-1 search API health.
 import json
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import requests
 
@@ -1643,6 +1644,42 @@ def check114(day: date | None = None) -> None:
          f"{max(r[4] for r in laid)} names" if laid else "Yahoo's series held every finished session"))
 
 
+C118_PATIENCE = 2           # days after Saturday: its own noon and Sunday's have then both asked
+
+
+def check118(today: date | None = None, folder: Path | None = None, copies: Path | None = None) -> None:
+    """
+    CHECK 118 — the analysts' forecasts of the week are kept (2026-12-26; backend/data/forecasts.py, asked for by Niclas 2026-12-24: "ändrade
+    vinstprognoser"). Yahoo says what a forecast was for ninety days and no further back, so what nobody has kept is gone.
+      WARNING  no file since the last Saturday, from the Monday after it
+      WARNING  the newest file has no copy off the computer, where there is a folder for one
+      INFO     how many weeks are kept, the newest, and how many names are in it
+    SKIPPED where no week has been kept (CI). `today`, `folder`, `copies`: for tests.
+    """
+    from backend.data import forecasts
+    from backend.db_backup import OFFHOST_DIR
+    name, where = "the week's forecasts are kept", "data/forecasts"
+    folder, today = folder or forecasts.FOLDER, today or datetime.now().date()
+    if not require_data_file(118, name, folder):
+        return
+    days, saturday = forecasts.kept(folder), forecasts.last_saturday(today)
+    if (not days or days[-1] < saturday) and (today - saturday).days >= C118_PATIENCE:
+        flag(118, name, "WARNING", where, f"no forecasts kept since Saturday {saturday}" + (f", the newest are of {days[-1]}" if days else "") + ": logs/audit_publish_<day>.log says why, "
+             "and `venv/bin/python -m backend.data.forecasts --fetch` asks again")
+    if not days:
+        return
+    file, synced = folder / f"{days[-1]}.parquet", copies or OFFHOST_DIR
+    if synced.is_dir() and not (synced / forecasts.FOLDER.name / file.name).exists():
+        flag(118, name, "WARNING", where, f"{file.name} has no copy in {synced / forecasts.FOLDER.name}: it is on one disk alone, and Yahoo does not give it again")
+    try:
+        import pandas as pd
+        names = pd.read_parquet(file, columns=["ticker"])["ticker"].nunique()
+    except Exception as e:  # noqa: BLE001 — a file that cannot be read is no week kept
+        flag(118, name, "WARNING", where, f"{file.name} could not be read: {type(e).__name__}: {e}")
+        return
+    flag(118, name, "INFO", where, f"{len(days)} week(s) kept, the newest {days[-1]} with {names} names")
+
+
 def run() -> None:
     check14()
     check15()
@@ -1663,3 +1700,4 @@ def run() -> None:
     check95()
     check99()
     check114()
+    check118()

@@ -70,6 +70,8 @@ data/fill_reconcile.json
 # Host-published audit state — lives on the orphan branch audit-state, never on master
 audit/state/
 data/sweep_results.json
+# A week's forecasts by file (backend/data/forecasts.py, 2026-12-26): Yahoo's figures, and this repository is public. The copy is in the synced folder
+data/forecasts/
 data/optimizer_results.json
 data/objective_walkforward.json
 

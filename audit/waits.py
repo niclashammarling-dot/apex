@@ -7,6 +7,7 @@ all must hold.
 
   rows GAP-8, GAP-9, M5       each is answered on the map (audit/question_map.py); a missing row (M) is, once it has left the map
   count <table> <where> >= N  so many rows in data/apex.db, read-only; a table backend/db.py makes at its next start holds none yet
+  files <glob> >= N           so many files under the repository
   file <repo>:<path>:<regex>  the text is there (repo: apex or vault); `absent` the text, or the file, is gone
   date "<INDEX title>"        a day on that INDEX row, which has its own readers: it never wakes here, and is unread when the row is gone
   words <what>                no machine can tell: listed, and read at the Monday planning
@@ -23,7 +24,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 REGISTER = "backend/backtest/SIGNAL_REGISTER.md"
-FORM = re.compile(r"wakes\((rows|count|file|absent|date|words) ([^()]*)\)")
+FORM = re.compile(r"wakes\((rows|count|files|file|absent|date|words) ([^()]*)\)")
 GATE = re.compile(r"`\[gate:.*?\]`")
 OVER = re.compile(r"→ (?:woke|opened|resolved|superseded|done|dropped|struck|answered|closed)")
 
@@ -72,6 +73,14 @@ def _count(what: str, db: Path) -> tuple[str, str]:
     return ("woken" if n >= int(m[3]) else "waiting"), f"{n} of {m[3]}"
 
 
+def _files(what: str) -> tuple[str, str]:
+    m = re.fullmatch(r"(\S+) >= (\d+)", what)
+    if not m:
+        return "unreadable", f"`files {what}` is not `<glob> >= N`"
+    n = sum(1 for _ in REPO.glob(m[1]))
+    return ("woken" if n >= int(m[2]) else "waiting"), f"{n} of {m[2]} files"
+
+
 def _text(form: str, what: str, vault: Path) -> tuple[str, str]:
     repo, path, pattern = what.split(":", 2)
     file = {"apex": REPO, "vault": vault}[repo] / path
@@ -91,6 +100,8 @@ def state(text: str, *, states: dict[str, bool], db: Path, vault: Path, titles: 
                 said.append(_rows(what, states))
             elif form == "count":
                 said.append(_count(what, db))
+            elif form == "files":
+                said.append(_files(what))
             elif form in ("file", "absent"):
                 said.append(_text(form, what, vault))
             elif form == "date":
