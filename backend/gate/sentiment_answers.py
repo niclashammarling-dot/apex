@@ -13,6 +13,7 @@ from collections import Counter
 SOURCES = {"analysts": lambda r: r["analysts"] > 0, "short interest": lambda r: r["short_interest"] is not None,
            "Alpaca": lambda r: r["alpaca"] is not None, "Yahoo Finance": lambda r: r["yahoo"] is not None, "Seeking Alpha": lambda r: r["seeking_alpha"] is not None}
 TITLES = {"Alpaca": "alpaca", "Yahoo Finance": "yahoo", "Seeking Alpha": "seeking_alpha"}
+FIRST = "2026-12-28"       # the first session whose questions are kept
 FEWEST = 5                 # questions before a share of them says anything
 NEVER_A_TITLE = 10         # as many questions in a row without one title from a source that answers: no such market has been seen
 

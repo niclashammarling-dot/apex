@@ -115,7 +115,7 @@ def check17(now: datetime | None = None):
     if not require_data_file(17, name, db):
         return
     from backend.gate.news_judged import beside_faults
-    from backend.gate.sentiment_answers import FEWEST, faults
+    from backend.gate.sentiment_answers import FEWEST, FIRST, faults
     since = ((now or datetime.now(timezone.utc)) - timedelta(days=7)).isoformat()
     try:
         conn = _ro(db)
@@ -124,7 +124,7 @@ def check17(now: datetime | None = None):
             began = conn.execute("SELECT MIN(at) FROM sentiment_answers").fetchone()[0]
             rows  = [dict(r) for r in conn.execute("SELECT * FROM sentiment_answers WHERE at >= ? ORDER BY id", (since,))]
             acted = {(r[0], r[1][:10]) for t in ("live_gate_history", "demo_gate_history") for r in conn.execute(
-                f"SELECT ticker, timestamp FROM {t} WHERE l4_sentiment_score IS NOT NULL AND timestamp >= ?", (max(since, began or "9999"),))}
+                f"SELECT ticker, timestamp FROM {t} WHERE l4_sentiment_score IS NOT NULL AND timestamp >= ?", (max(since, began or FIRST),))}
             beside = [dict(r) for r in conn.execute("SELECT ticker, question, alpaca, yahoo, items FROM news_answers WHERE at >= ? ORDER BY id", (since,))]
         finally:
             conn.close()

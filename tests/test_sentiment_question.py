@@ -80,6 +80,8 @@ def test_check17_asks_for_the_answers_the_gate_acted_on(check17):
     assert check17(rows, [("N1", at), ("LOST", (NOW - timedelta(days=5)).isoformat())]) == ([], [])       # before the first kept question nothing is lost
     found, _ = check17(rows, [("N1", at), ("LOST", at)])
     assert len(found) == 1 and found[0].startswith("1 answers the gate acted on are not kept (LOST 2026-12-30)")
+    found, _ = check17([], [("N1", at), ("BEFORE", "2026-12-24T15:00:00+00:00")])                         # none has ever been kept: until 2026-12-26 that was silence
+    assert len(found) == 1 and found[0].startswith("1 answers the gate acted on are not kept (N1 2026-12-30)")
 
 
 def test_check17_says_when_nothing_is_judged_beside_the_lock(check17):
