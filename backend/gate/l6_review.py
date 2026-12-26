@@ -31,6 +31,7 @@ Public API:
 from __future__ import annotations
 
 import json
+import time
 from itertools import product
 from typing import Any
 
@@ -43,6 +44,9 @@ from backend.gate.types import L5_UNAVAILABLE_PREFIX, LockResult
 LOCK_ID = 6
 
 _SONNET_MODEL = "claude-sonnet-4-6"
+
+# The instruction's name, the day it ships: answers to two wordings are not one sample (tests/test_l6_review_prompt.py holds the words to it).
+FORM = "2026-12-28"
 
 _anthropic_client: anthropic.Anthropic | None = None
 
@@ -176,8 +180,16 @@ def evaluate(
         LockResult with lock_id=6. data contains decision, confidence,
         position_size_pct, reasoning, and model used.
     """
-    payload       = _build_context_payload(ticker, sector, lock_results, context)
+    payload = _build_context_payload(ticker, sector, lock_results, context)
+    began   = time.monotonic()
+    result  = _judged(ticker, payload, confidence_min)
+    result.data["asked"] = {"payload": payload, "seconds": round(time.monotonic() - began, 1), "tokens_in": result.data.get("input_tokens"),
+                            "tokens_out": result.data.get("output_tokens")}                                        # for review_answers.keep
+    return result
 
+
+def _judged(ticker: str, payload: dict, confidence_min: float) -> LockResult:
+    """Claude's verdict on the payload, or the lock closed with its cause."""
     if not ANTHROPIC_API_KEY:
         logger.error(f"L6 REVIEW [{ticker}]: ANTHROPIC_API_KEY not set — failing closed")
         return _fail_closed("no_api_key")
@@ -188,7 +200,7 @@ def evaluate(
         logger.error(f"L6 REVIEW [{ticker}]: Sonnet failed ({e}) — failing closed")
         return _fail_closed(_classify_api_error(e))
     stop = rest[0] if rest else None
-    out  = usage.get("output_tokens") if isinstance(usage, dict) else getattr(usage, "output_tokens", None)
+    into, out = (usage.get(k) if isinstance(usage, dict) else getattr(usage, k, None) for k in ("input_tokens", "output_tokens"))
     try:
         result = _parse_to_result(raw, confidence_min, ticker, _SONNET_MODEL)
     except Exception as e:
@@ -198,7 +210,7 @@ def evaluate(
     # R215 a (vault, 2026-12-20, Niclas: "a med review om 6 veckor då. Samla observationer tills dess"): every usable
     # reply's output tokens and stop reason are logged and kept in the lock's data, so the 2027-01-31 review reads how
     # close replies come to L6_REVIEW_MAX_TOKENS, not only whether one failed (0 of 35 unusable 11-21..12-18).
-    result.data["output_tokens"], result.data["stop_reason"] = out, stop
+    result.data["output_tokens"], result.data["stop_reason"], result.data["input_tokens"] = out, stop, into
     logger.info(f"L6 REVIEW [{ticker}]: output_tokens={out} of {L6_REVIEW_MAX_TOKENS}, stop_reason={stop}")
     return result
 
@@ -298,6 +310,11 @@ def _build_context_payload(
 L6_REVIEW_MAX_TOKENS = 2048
 
 
+def question(payload: dict) -> str:
+    """The payload as Claude is given it, and as review_answers keeps it."""
+    return json.dumps(payload, indent=2, default=str)
+
+
 def _call_anthropic(payload: dict, model: str) -> tuple[str, object, str | None]:
     """(reply text, usage, stop_reason)."""
     client   = _get_anthropic()
@@ -305,7 +322,7 @@ def _call_anthropic(payload: dict, model: str) -> tuple[str, object, str | None]
         model      = model,
         max_tokens = L6_REVIEW_MAX_TOKENS,
         system     = instruction(payload),
-        messages   = [{"role": "user", "content": json.dumps(payload, indent=2, default=str)}],
+        messages   = [{"role": "user", "content": question(payload)}],
     )
     return response.content[0].text.strip(), response.usage, getattr(response, "stop_reason", None)
 

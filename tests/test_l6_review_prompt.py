@@ -143,6 +143,16 @@ def test_dependency_note_is_in_the_prompt():
     assert "agreement among them is one piece of evidence, not three" in SYSTEM_PROMPT
 
 
+def test_the_words_have_a_name_of_their_own():
+    """Answers to two wordings are not one sample. If this falls, the instruction was reworded: give l6_review.FORM the day it ships, write the new
+    digest here, and add the change to CHECK 90's _C90_CHANGES."""
+    import hashlib
+
+    from backend.gate import l6_review
+    every = "\n".join(l6_review._INSTRUCTIONS[k] for k in sorted(l6_review._INSTRUCTIONS))
+    assert (l6_review.FORM, hashlib.sha256(every.encode()).hexdigest()[:12]) == ("2026-12-28", "aebfe0770c89")
+
+
 def test_claude_answers_whether_the_price_can_rise_so_far_before_its_verdict(monkeypatch):
     """R245: a question before the verdict, with the numbers the book sells at, and not a sentence that gives the verdict. Tried 2026-12-25 on six
     names and eight kinds of news: 42 right of 42, where the sentence was right in 30 and stopped five rumours of six."""

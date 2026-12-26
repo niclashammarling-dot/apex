@@ -1076,6 +1076,14 @@ def get_sentiment_answers(days: int = 90):
     return {**sentiment_answers.overview(days), "beside": news_judged.overview(days)}
 
 
+@router.get("/ops/review")
+def get_review_answers(days: int = 90):
+    """What Claude was asked in L6 REVIEW, what it answered, which purchases its answer settled either way, and how the share has moved since
+    (backend/gate/review_answers.py)."""
+    from backend.gate import review_answers
+    return review_answers.overview(max(1, min(days, 365)))
+
+
 @router.get("/ops/critical-ledger")
 def get_critical_ledger():
     """

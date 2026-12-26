@@ -111,6 +111,33 @@ def test_every_name_is_asked_of_every_deal_under_every_wording(monkeypatch, tmp_
     assert {json.loads(x)["wording"] for x in (tmp_path / "b.jsonl").read_text().splitlines()} == {"as it is"}
 
 
+def test_the_kept_questions_are_asked_again_in_the_same_words_and_without_the_question(monkeypatch, tmp_path):
+    from backend.gate import l6_review
+    for text in l6_review._INSTRUCTIONS.values():
+        before = again.without_the_question(text)
+        assert '"room"' not in before and before.count('  "decision"') == 1 and len(text) - len(before) == len(text[text.index('  "room"'):text.index('  "decision"')])
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute("CREATE TABLE review_answers (id INTEGER PRIMARY KEY, at, book, ticker, question, settled, room, passed)")
+    conn.executemany("INSERT INTO review_answers (at, book, ticker, question, settled, room, passed) VALUES ('2026-12-29T15:00', ?, ?, ?, 1, ?, ?)", [
+        ("demo", "GD", json.dumps({"ticker": "GD", "trade": {"target": 6, "sessions": 25}}), "no", 0), ("live", "HII", json.dumps({"ticker": "HII"}), "yes", 1),
+        ("demo", "O", json.dumps({"ticker": "O"}), "yes", 1), ("demo", "XOM", json.dumps({"ticker": "XOM"}), None, None)])
+    monkeypatch.setattr(l6_review, "ANTHROPIC_API_KEY", "k")
+
+    def call(payload, model):                                     # a Claude that refuses GD only where it is asked first; and does not answer about O the second time
+        asked = '"room"' in l6_review.instruction(payload)
+        if payload["ticker"] == "O" and not asked:
+            raise ConnectionError("down")
+        return json.dumps({"decision": "HOLD" if payload["ticker"] == "GD" and asked else "BUY", "confidence": 0.8, "position_size_pct": 0.1, "reasoning": "r"}), {}, "end_turn"
+    monkeypatch.setattr(l6_review, "_call_anthropic", call)
+    before = l6_review.instruction
+    got = again.ask_kept(conn, ROOT, tmp_path / "k.jsonl")
+    assert l6_review.instruction is before
+    assert got == {"the same words": {"asked": 3, "no answer": 0, "turned": []}, "without the question": {"asked": 3, "no answer": 1, "turned": ["demo GD 2026-12-29: no -> yes"]}}
+    rows = [json.loads(x) for x in (tmp_path / "k.jsonl").read_text().splitlines()]
+    assert len(rows) == 6 and [r["passed"] for r in rows] == [False, True, True, True, True, None]
+
+
 def test_the_served_database_is_refused(monkeypatch, tmp_path):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     with pytest.raises(SystemExit, match="give a copy"):

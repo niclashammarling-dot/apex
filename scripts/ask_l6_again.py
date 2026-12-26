@@ -14,6 +14,7 @@ Reads a copy of the database, never the served one, and writes the answers alone
     venv/bin/python scripts/ask_l6_again.py --root CHECKOUT --db COPY.db --wordings [--only WORDING] OUT.jsonl
     venv/bin/python scripts/ask_l6_again.py --compare PARENT.jsonl BRANCH.jsonl WORD [WORD …]
     venv/bin/python scripts/ask_l6_again.py --table OUT.jsonl
+    venv/bin/python scripts/ask_l6_again.py --root CHECKOUT --db COPY.db --kept OUT.jsonl
 
 --planted asks instead what Claude does with news that only it can weigh: the newest names of each book, each with its own sentiment and with
 each of PLANTED put in its place, all of which pass L4's line. Nothing else in the chain reads what a summary says.
@@ -21,6 +22,9 @@ each of PLANTED put in its place, all of which pass L4's line. Nothing else in t
 --wordings asks the same questions under each of WORDINGS, with DEALS put in Grok's place: what a respondent is told before it answers, tried
 the way a survey tries its questions (Niclas 2026-12-25, on R244: "vilken information ska man ge deltagaren innan svaret från deltagaren
 kommer? … Alternativ?"). --table counts how many of the names each wording says no to.
+
+--kept asks the gate's own questions again as they were sent (review_answers, from 2026-12-28): in the same words, which shows how often a verdict
+turns by itself, and without the question before the verdict (R245 a), which shows what that question settles. For the read of 2027-03-29.
 
 First used 2026-12-24 on R242 c (how far the account has fallen out of the text): 16 of 16 decisions and sizes the same.
 """
@@ -180,6 +184,33 @@ def ask_under_each(asked: list[tuple[str, dict, float]], root: Path, out: Path, 
     print(f"{len(asked) * (1 if only else len(WORDINGS))} answers in {out}")
 
 
+def without_the_question(text: str) -> str:
+    """An instruction as it was before R245: nothing is asked before the verdict."""
+    return text[:text.index('  "room"')] + text[text.index('  "decision"'):]
+
+
+def ask_kept(conn: sqlite3.Connection, root: Path, out: Path) -> dict:
+    """Every question the gate has kept with an answer, asked again both ways. {way: {"asked", "turned": the names whose verdict is another}}."""
+    from backend.gate import l6_review
+    rows = [dict(r) for r in conn.execute("SELECT * FROM review_answers WHERE passed IS NOT NULL ORDER BY id")]
+    least = {b: json.loads((root / f"data/{b}_config.json").read_text())["l6_review_claude_min"] for b in ("live", "demo")}
+    plain, told = l6_review.instruction, {}
+    with out.open("w", buffering=1) as f, ThreadPoolExecutor(4) as pool:
+        for way, text in (("the same words", plain), ("without the question", lambda payload: without_the_question(plain(payload)))):
+            l6_review.instruction = text
+            try:
+                got = list(pool.map(lambda r: l6_review._judged(r["ticker"], json.loads(r["question"]), least[r["book"]]), rows))
+            finally:
+                l6_review.instruction = plain
+            for r, g in zip(rows, got, strict=True):
+                f.write(json.dumps({"way": way, **{k: r[k] for k in ("at", "book", "ticker", "settled", "room")}, "was": r["passed"], "passed": None if g.data.get("unavailable") else g.passed,
+                                    "decision": g.data["decision"], "reasoning": g.data["reasoning"]}) + "\n")
+            told[way] = {"asked": len(rows), "no answer": sum(bool(g.data.get("unavailable")) for g in got), "turned": [
+                f"{r['book']} {r['ticker']} {r['at'][:10]}: {'yes' if r['passed'] else 'no'} -> {'yes' if g.passed else 'no'}"
+                for r, g in zip(rows, got, strict=True) if not g.data.get("unavailable") and g.passed != bool(r["passed"])]}
+    return told
+
+
 def main(argv: list[str]) -> None:
     if argv[0] == "--table":
         print(json.dumps(table([json.loads(x) for x in Path(argv[1]).read_text().splitlines()]), indent=1))
@@ -195,6 +226,9 @@ def main(argv: list[str]) -> None:
     db.DB_PATH = copy
     conn = sqlite3.connect(f"file:{copy}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
+    if "--kept" in argv:
+        print(json.dumps(ask_kept(conn, root, out), indent=1))
+        return
     if "--wordings" in argv:
         ask_under_each(dealt(cases(conn)), root, out, argv[argv.index("--only") + 1] if "--only" in argv else None)
         return

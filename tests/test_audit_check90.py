@@ -10,12 +10,12 @@ def _run90(tmp_path, monkeypatch, gate_rows, trade_rows, today, demo_gate=(), de
     (repo / "data").mkdir(parents=True, exist_ok=True)
     (repo / "data/apex.db").unlink(missing_ok=True)
     conn = sqlite3.connect(repo / "data/apex.db")
-    conn.execute("CREATE TABLE live_gate_history (timestamp TEXT, l6_review_pass INTEGER, stop_code TEXT, ticker TEXT)")
-    conn.execute("CREATE TABLE demo_gate_history (timestamp TEXT, l6_review_pass INTEGER, stop_code TEXT, ticker TEXT)")
+    conn.execute("CREATE TABLE live_gate_history (timestamp TEXT, l6_review_pass INTEGER, stop_code TEXT, ticker TEXT, cycle_started_at TEXT)")
+    conn.execute("CREATE TABLE demo_gate_history (timestamp TEXT, l6_review_pass INTEGER, stop_code TEXT, ticker TEXT, cycle_started_at TEXT)")
     conn.execute("CREATE TABLE live_trades (timestamp TEXT, notional REAL)")
     conn.execute("CREATE TABLE trades (timestamp TEXT, amount REAL)")
     for table, rows in (("live_gate_history", gate_rows), ("demo_gate_history", demo_gate)):
-        conn.executemany(f"INSERT INTO {table} VALUES (?, ?, ?, ?)",
+        conn.executemany(f"INSERT INTO {table} (timestamp, l6_review_pass, stop_code, ticker) VALUES (?, ?, ?, ?)",
                          [r if len(r) == 4 else (*r, f"T{i}") for i, r in enumerate(rows)])   # one ticker per row unless named
     conn.executemany("INSERT INTO live_trades VALUES (?, ?)", trade_rows)
     conn.executemany("INSERT INTO trades VALUES (?, ?)", demo_trades)

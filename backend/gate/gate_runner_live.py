@@ -33,7 +33,7 @@ from backend.db import (
 )
 from backend.gate.chain import build_base_context, evaluate_chain
 from backend.gate.cycle import GateCycle, evaluated_reason, record_refused, record_stale
-from backend.gate import lock_codes
+from backend.gate import lock_codes, review_answers
 from backend.gate.gate_runner import (
     _chain_to_gate_result,
     _size_in_a_weak_market,
@@ -42,6 +42,7 @@ from backend.gate.gate_runner import (
     _alert_unknown,
     _compute_bayesian_multipliers,
     _finalize,
+    _full_size,
     _overflow_state,
     _persist_multiplier_stats,
     _pre_chain_result,
@@ -826,6 +827,8 @@ def _run(cycle: GateCycle) -> list[dict]:
                                                                    cash_left, open_count, open_tickers)
 
         _write_live(signal, result, ts, unknown, order_id)
+        review_answers.keep("live", signal, result, ts, lambda s=signal, r=result, cash=cash_left: _would_refuse(
+            s, _order_notional(cash, _full_size(r, bayesian_multipliers.get(s["ticker"], 1.0), cfg), cfg), sector_exposure_live, dynamic_caps_live, cfg))
 
         _log_summary(ticker, result)
         results.append(result)
@@ -1056,6 +1059,13 @@ def _sector_cap_check(sector: str, notional: float, exposure: dict[str, float],
         "over_cap":  projected > cap,
         "over_flat": projected > flat_cap,
     }
+
+
+def _would_refuse(signal: dict, notional: float, exposure: dict[str, float], dynamic_caps: dict[str, float], cfg: dict) -> str | None:
+    """The rule that would have stopped an order Claude refused, by the tests the loop puts to one it approves; None when it would have been sent."""
+    sector = signal.get("sector", "")
+    return (_affordability({}, notional, signal.get("price"), min_notional=LIVE_MIN_ORDER, whole_shares=True)
+            or ("sector_cap" if _sector_cap_check(sector, notional, exposure, dynamic_caps, cfg["l2_risk_sector_cap_max"], cfg["starting_balance"])["over_cap"] else None))
 
 
 def _record_live_trade(signal: dict, notional: float, order_id: str, cfg: dict,

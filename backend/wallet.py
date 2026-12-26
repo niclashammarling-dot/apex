@@ -60,6 +60,18 @@ def may_add(open_trades: list[dict], candidates: list[dict], count: int, had: di
     return out
 
 
+def would_refuse(sector: str, position: float, price: float | None, dynamic_caps: dict | None, cfg: dict, add_to: dict | None = None) -> str | None:
+    """The check of execute_trade's that would stop a purchase of `position` of the cash, which is not made; None when it would be booked. For what
+    Claude has refused (review_answers): was it Claude alone? Held to execute_trade's own answers by tests/test_review_answers.py."""
+    p, most = get_portfolio_summary(), cfg["max_position_size"]
+    amount = p["cash"] * min(position, most)
+    if add_to is not None:
+        amount = min(amount, max(most * (p["cash"] + sum(t["amount"] for t in get_open_trades())) - add_to["amount"], 0.0))
+    if p["sector_exposure"].get(sector, 0.0) + amount / float(cfg["starting_balance"]) > (dynamic_caps or {}).get(sector, cfg["l2_risk_sector_cap_max"]):
+        return "sector_cap"
+    return "notional_too_small" if amount < MIN_ORDER else None if price else "price_missing"
+
+
 def execute_trade(gate_result: dict, price: float, dynamic_caps: dict | None = None,
                   overflow: bool = False, cfg: dict | None = None, add_to: dict | None = None) -> dict | None:
     """

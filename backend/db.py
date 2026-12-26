@@ -450,6 +450,31 @@ def init_db(allow_production: bool = False) -> None:
                 tokens_out     INTEGER
             );
             CREATE INDEX IF NOT EXISTS idx_sentiment_answers_at ON sentiment_answers(at);
+            CREATE TABLE IF NOT EXISTS review_answers (
+                id             INTEGER PRIMARY KEY,
+                at             TEXT NOT NULL,
+                cycle          TEXT,
+                book           TEXT NOT NULL,
+                ticker         TEXT NOT NULL,
+                sector         TEXT,
+                price          REAL,
+                form           TEXT NOT NULL,
+                question       TEXT NOT NULL,
+                passed         INTEGER,
+                room           TEXT,
+                decision       TEXT,
+                confidence     REAL,
+                size           REAL,
+                reasoning      TEXT,
+                bought         INTEGER NOT NULL,
+                settled        INTEGER,
+                rule           TEXT,
+                model          TEXT,
+                seconds        REAL,
+                tokens_in      INTEGER,
+                tokens_out     INTEGER
+            );
+            CREATE INDEX IF NOT EXISTS idx_review_answers_at ON review_answers(at);
 
             CREATE TABLE IF NOT EXISTS job_runs (
                 job         TEXT PRIMARY KEY,
@@ -882,6 +907,29 @@ def get_news_answers(since: str = "") -> list[dict]:
     conn = get_db()
     try:
         return [dict(r) for r in conn.execute("SELECT * FROM news_answers WHERE at >= ? ORDER BY id", (since,))]
+    finally:
+        conn.close()
+
+
+_REVIEW_ANSWER = ("at", "cycle", "book", "ticker", "sector", "price", "form", "question", "passed", "room", "decision", "confidence", "size", "reasoning",
+                  "bought", "settled", "rule", "model", "seconds", "tokens_in", "tokens_out")
+
+
+def insert_review_answer(row: dict) -> None:
+    """One question to Claude, its answer, and whether it settled the purchase (backend/gate/review_answers.keep)."""
+    conn = get_db()
+    try:
+        conn.execute(f"INSERT INTO review_answers ({', '.join(_REVIEW_ANSWER)}) VALUES ({', '.join('?' * len(_REVIEW_ANSWER))})", [row.get(k) for k in _REVIEW_ANSWER])
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_review_answers(since: str = "") -> list[dict]:
+    """review_answers from `since` (UTC, ISO), oldest first."""
+    conn = get_db()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM review_answers WHERE at >= ? ORDER BY id", (since,))]
     finally:
         conn.close()
 

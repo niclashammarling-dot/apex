@@ -9,6 +9,7 @@ import MarketWindowPanel from "./MarketWindowPanel.jsx";
 import LiveRejectionsPanel from "./LiveRejectionsPanel.jsx";
 import SignalFreshnessPanel from "./SignalFreshnessPanel.jsx";
 import SentimentPanel from "./SentimentPanel.jsx";
+import ReviewPanel from "./ReviewPanel.jsx";
 import L3ShadowPanel from "./L3ShadowPanel.jsx";
 import PnlCalendar from "./PnlCalendar.jsx";
 import ExceptionCensusPanel from "./ExceptionCensusPanel.jsx";
@@ -642,6 +643,7 @@ const TEST_CARDS = [
   { layer: "Q-DAT", title: "SIGNAL FRESHNESS", meta: "SESSION BOUND · CHECK 87", checks: [87], body: () => <SignalFreshnessPanel /> },
   { layer: "Q-DAT", title: "SENTIMENT'S QUESTION", meta: "WHAT GROK WAS GIVEN AND ANSWERED · CHECK 17", checks: [17], body: () => <SentimentPanel /> },
   { layer: "Q-DAT", title: "ROSTER", meta: "DATA/TICKERS.JSON IS THE ONLY SOURCE · UNREADABLE RUNS ON THE LAST GOOD COPY, NEITHER RAISES (R176)", checks: [], body: () => <RosterPanel /> },
+  { layer: "Q-SIG", title: "CLAUDE'S ANSWERS", meta: "WHICH PURCHASES L6 SETTLED, BOUGHT OR NOT · CHECK 90", checks: [90], body: () => <ReviewPanel /> },
   { layer: "Q-SIG", title: "SCORE SHADOW", meta: "SCORE THRESHOLDS FROM 07-07 · R088 A", checks: [], body: () => <L3ShadowPanel /> },
   { layer: "Q-SIG", title: "ROTATION FORECAST", meta: "NOT MEASURED YET · MOST TICKERS SHARE ONE SCORE", checks: [], body: () => <RotationForecast /> },
   { layer: "Q-SIG", title: "BACKTEST ENGINE", meta: "SECTOR-FILTERED · KELLY SIZING", checks: [], backtest: true },

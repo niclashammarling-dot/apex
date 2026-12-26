@@ -29,7 +29,7 @@ from backend.db import (
 )
 from backend.gate.chain import ChainResult, build_base_context, evaluate_chain, verdict_states
 from backend.gate.cycle import GateCycle, evaluated_reason, record_refused, record_stale
-from backend.gate import lock_codes
+from backend.gate import lock_codes, review_answers
 # L1's rules before the chain live in their lock module since phase 4a M4 (i) (2026-11-28); both runners keep
 # these names (gate_runner_live imports them from here).
 from backend.gate.l1_eligibility import affordability as _affordability  # noqa: F401
@@ -560,6 +560,8 @@ def _execute(evaluated: list[tuple[dict, dict]], open_count: int, before: int, c
                     open_count += 1
 
         _write_demo(signal, result, ts, unknown)
+        review_answers.keep("demo", signal, result, ts, lambda s=signal, r=result, a=add_to: wallet.would_refuse(
+            s.get("sector", ""), _full_size(r, multipliers.get(s["ticker"], 1.0), cfg), s.get("price"), dynamic_caps, cfg, a))
         _log_summary(ticker, result)
     return open_count
 
@@ -608,6 +610,13 @@ def _size_in_a_weak_market(ticker: str, result: dict) -> None:
     logger.info(f"Gate [{ticker}]: SPY under its average, {share:.0%} of the position ({raw:.4f} → {raw * share:.4f})")
 
 
+def _full_size(result: dict, scale: float, cfg: dict) -> float:
+    """What a yes of Claude's would have come to: the largest position, scaled as the loop scales Claude's own figure."""
+    most = cfg["max_position_size"]
+    share = result.get("market_trend_size")
+    return min(round(most * scale, 4), most) * (1.0 if share is None else share)
+
+
 def _overflow_state(result: dict, refused: bool) -> None:
     """L2 overflow's verdict on a candidate beyond l2_risk_max_positions_count (both runners' execution phase). With a slot
     free the rule does not run: the row's L2 stays open until l2_risk_max_positions_count is reached (ruling E, 2026-10-26)."""
@@ -639,11 +648,12 @@ def _run_l6_review_for_result(signal: dict, result: dict, cfg: dict) -> None:
         "raw_position_size_pct": l5_data.get("position_size_pct"),
         "reasoning":         l5_data.get("reasoning"),
         "room":              l5_data.get("room"),          # Claude's answer before its verdict: can the price rise as far as the book sells at?
+        "asked":             l5_data.get("asked"),         # the question whole, for review_answers.keep
         "model":             l5_data.get("model"),
     }
     result["l6_review_pass"]       = int(l5.passed)
     result.setdefault("rule_states", {}).update(verdict_states(6, "claude", l5))
-    result["claude_reasoning"] = l5_data.get("reasoning")
+    result["claude_reasoning"], result["claude_confidence"] = l5_data.get("reasoning"), l5_data.get("confidence")
     result["outcome"]         = "TRADE_QUEUED" if l5.passed else STOPPED
 
 

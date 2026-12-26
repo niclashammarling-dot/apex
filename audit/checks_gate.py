@@ -6,6 +6,7 @@ Pre-filter / L3 SCORE threshold-source parity, EXCLUDED_SECTORS wiring, live sec
 exposure cap wiring, live entry absence-of-activity, and live
 position/DB reconciliation integrity.
 """
+import contextlib
 import re
 import sqlite3
 from datetime import date
@@ -2050,6 +2051,8 @@ def check90(today: date | None = None) -> None:
     WARNING (Friday bundle) from the book's first judgement on the new prompt to the review, INFO before (nothing to
     weigh yet) and after — the review decides keep / re-evaluate / retire. Silent before the first change. n is small (about 18 L6 REVIEW decisions a week (71 in
     the four weeks to 10-16)): a direction, not a test, and the detail says so.
+    WARNING since 2026-12-28 (R245 a) for a name Claude judged whose question and answer are not kept (review_answers): what its word settles is
+    read from them alone, and nothing else would show that they are missing.
     SKIPPED without apex.db.
     """
     from datetime import timedelta
@@ -2112,6 +2115,16 @@ def check90(today: date | None = None) -> None:
              f"refused; approvals on rows an earlier rule stopped, not counted (R124 a): {len(stored) - len(rows)}; "
              f"median entry size {med(b_sz)} vs {med(a_sz)}. Change: {what}. Small n — a direction, "
              f"not a test. Review {review} ({who}): keep, re-evaluate or retire this check.")
+    from backend.gate.review_answers import lost
+    try:
+        with contextlib.closing(sqlite3.connect(f"file:{db}?mode=ro", uri=True)) as conn:
+            gone, judged = lost(conn, (today - timedelta(days=7)).isoformat())
+    except sqlite3.Error as e:
+        flag(90, name, "WARNING", "data/apex.db:review_answers", f"whether Claude's answers are kept could not be read: {e}")
+        return
+    if gone:
+        flag(90, name, "WARNING", "data/apex.db:review_answers",
+             f"{len(gone)} of Claude's {judged} judgements in seven days are not kept ({', '.join(gone[:5])}): which purchases it settled cannot be read")
 
 
 # ── CHECK 91 — macro calendar horizon ─────────────────────────────────────────

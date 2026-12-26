@@ -71,6 +71,16 @@ def test_both_books_keep_what_claude_answered_before_its_verdict():
         conn.close()
 
 
+def test_the_purchase_is_booked_with_how_sure_claude_was():
+    """trades.claude_confidence was empty on every demo purchase from 2026-07 to 12 (measured 2026-12-26: 0 of 91): the deferred review never set it."""
+    with ExitStack() as st:
+        mocks = [st.enter_context(p) for p in _demo_patches(candidates=[_signal()], chain_result=_chain_pending())]
+        st.enter_context(patch("backend.gate.l6_review.evaluate", return_value=_lr_pass(6, data={"confidence": 0.83})))
+        from backend.gate import gate_runner
+        gate_runner.run()
+    assert mocks[10].call_args.args[0]["claude_confidence"] == 0.83
+
+
 def test_a_row_stopped_before_l6_stores_none_not_zero():
     assert _live_rows(_chain_fail_at(4), scale=1.0)[0]["l6_review_size_pct"] is None
     assert _demo_rows(_chain_fail_at(4), scale=1.0)[0]["l6_review_size_pct"] is None

@@ -34,6 +34,7 @@ Q-SIG backend/gate/l4_sentiment.py
 Q-SIG backend/gate/news_judged.py             # the news judged piece by piece beside it, stopping nothing
 Q-SIG backend/gate/l5_positioning.py
 Q-SIG backend/gate/l6_review.py
+Q-SIG backend/gate/review_answers.py          # which purchases its answer settled, either way
 
 Q-EXE backend/gate/l0_portfolio.py
 Q-EXE backend/gate/l2_risk.py
@@ -51,6 +52,8 @@ Q-SIG backend/gate/gate_runner.py::_in_order
 Q-SIG backend/gate/gate_runner.py::_walked
 Q-SIG backend/gate/gate_runner.py::_ask
 Q-SIG backend/gate/gate_runner_live.py::_evaluate
+Q-SIG backend/gate/gate_runner.py::_full_size               # what stands beside a no of Claude's
+Q-SIG backend/gate/gate_runner_live.py::_would_refuse
 Q-EXE backend/gate/gate_runner.py::_execute
 Q-EXE backend/gate/gate_runner.py::_size_in_a_weak_market
 Q-EXE backend/gate/gate_runner.py::_overflow_state
@@ -71,6 +74,7 @@ Q-DAT backend/db.py::*sentiment_answer*
 Q-DAT backend/db.py::*news_answer*
 Q-DAT backend/db.py::*session_flag*
 Q-DAT backend/db.py::flag_session
+Q-SIG backend/db.py::*review_answer*
 Q-SIG backend/db.py::insert_signals
 Q-SIG backend/db.py::latest_signals
 Q-SIG backend/db.py::prev_signals_by_ticker
