@@ -1221,6 +1221,14 @@ def get_ops_layers():
     return ops_layers.summary()
 
 
+@router.get("/ops/shadows")
+def get_shadows():
+    """Everything that runs beside the trading and decides nothing: what it would do, since when, what it has said and when it is read, with the
+    rules demo's file has switched off (backend/shadows.py)."""
+    from backend import shadows
+    return shadows.overview()
+
+
 @router.get("/ops/l3-shadow")
 def get_l3_shadow(days: int = 7):
     """L3 shadow (R088 a, built 2026-12-16): this week's thresholds from the 07-07 reset beside the live ones, and the

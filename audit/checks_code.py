@@ -1206,7 +1206,7 @@ def check103(lines=None, today=None, vault=None, lib=None) -> None:
     CHECK 103 — a register's forward date has the INDEX tag it quotes (2026-11-29; vault INDEX "APEX register dates
     must point to an INDEX line that exists", R154 (b); rule and founding cases in audit/register_dates.py).
 
-    The pre-commit guard reads only the lines a commit adds; this reads the three registers whole every night, so a
+    The pre-commit guard reads only the lines a commit adds; this reads the registers whole every night, so a
     date that goes stale on the INDEX side after its line was written (QUESTIONS.md M14, 11-27: the trial store
     parked by R137 a four days after "build APEX Saturday 2026-12-05" was written) is seen the next evening.
       WARNING  per forward date that its line's quoted INDEX entries do not carry in an open tag (reaches the Friday

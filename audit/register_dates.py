@@ -21,7 +21,7 @@ The vault is only loaded when a line holds a forward date, so a commit that adds
 
 CLI (scripts/git-hooks/pre-commit runs the first form):
   python -m audit.register_dates --staged    the register lines the staged diff adds
-  python -m audit.register_dates --all       every line of the three registers (what CHECK 103 reads)
+  python -m audit.register_dates --all       every line of the registers (what CHECK 103 reads)
   [--today YYYY-MM-DD]
 exit 0 clean or skipped, 1 a forward date without its INDEX tag (each printed), 2 the vault's reader failed.
 """
@@ -36,7 +36,8 @@ from datetime import date
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-REGISTERS = ("audit/QUESTIONS.md", "backend/backtest/SIGNAL_REGISTER.md", "backend/backtest/PRODUCTION_GAP.md")
+REGISTERS = ("audit/QUESTIONS.md", "backend/backtest/SIGNAL_REGISTER.md", "backend/backtest/PRODUCTION_GAP.md",
+             "backend/shadows.py")      # the days the shadows are read (2026-12-26)
 DEFAULT_VAULT = Path("/mnt/c/Users/Nix/Niclas-KB")
 INDEX_REL = "wiki/_index/INDEX.md"
 SECTION = "Pending Commitments"
