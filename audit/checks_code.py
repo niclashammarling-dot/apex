@@ -699,6 +699,10 @@ _C74_REVIEWED: dict[str, tuple[str, str, str]] = {
         "its rows stand in that minute; the two fixed signal rows (2026-05-01, 2026-12-23) are all pruned whatever their age (keep_per_ticker 0); the two cycle times are "
         "compared to each other by nobody, which is the test's point; re-reviewed 2026-12-25 after 8f2975e (two cycles given fixed times on 2026-12-23, read by "
         "their number and against no clock) and ce14648 (insert_signals for insert_signal; no date change)", "2027-06-23", "47cb7e87c5592836"),
+    "tests/test_inputs_of_the_gate.py": (
+        "reviewed 2026-12-26 (written the day before): fetch_market_signals reads actions made two days and thirty-two days before now; the feeds' and the put/call collection's days "
+        "are given them as now= and today=; the page's window is asked for as many days as have gone since 2026-11-18 and has no longest, so its three November days stay in it",
+        "2027-06-26", "18b233e5bf101dde"),
     "tests/test_demo_exit_catch_up.py": (
         "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the trade's timestamp is now minus at most 150 minutes against max_hold_days 25; the dated "
         "bars feed _walk_bars, which reads no clock", "2027-06-10", "d9ce476cb2910c9e"),
@@ -1555,7 +1559,9 @@ def check108(rows: list[dict] | None = None, register: Path | None = None, today
       WARNING   a site with no register row fired (register it with its treatment, read at the code); no census
                 row at all in 7 days (the census is not running: every serving start fires the migration probe);
                 the register or the table is unreadable (did not evaluate).
-      INFO      registered sites whose function is gone from their file; the week's expected firings, summed.
+      INFO      registered sites whose function is gone from their file; the week's expected firings, summed; and what fired in code that has
+                been taken out since (2026-12-26: a feed reader removed on the 25th, its register row with it, stood as a WARNING for the
+                rest of its week with nothing left to read).
     Arguments for tests.
     """
     import ast
@@ -1591,11 +1597,23 @@ def check108(rows: list[dict] | None = None, register: Path | None = None, today
     for r in rows:
         key = f"{r['site']}:{r['qualname']}:{r['exc_type']}"
         fired[key] = fired.get(key, 0) + int(r["n"])
+
+    def gone(key: str) -> str | None:
+        """What is gone of a site's code, None when its function stands."""
+        site, qual, _typ = key.rsplit(":", 2) if key.count(":") >= 2 else (key, "", "")
+        try:
+            tree = ast.parse((REPO / site).read_text())
+        except (OSError, SyntaxError):
+            return "its file is gone or unreadable"
+        names = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        return None if qual.split(".")[-1] in names else f"function {qual} is gone from {site}"
     expected_total = 0
     for key, n in sorted(fired.items(), key=lambda kv: -kv[1]):
         entry = sites.get(key)
         where = key.split(":", 1)[0]
-        if entry is None:
+        if entry is None and (left := gone(key)):
+            flag(108, name, "INFO", where, f"{key} fired {n} time(s) since {since}, and {left}: nothing is left to read")
+        elif entry is None:
             flag(108, name, "WARNING", where,
                  f"{key} fired {n} time(s) since {since} with no register row: read the catch and register its "
                  f"treatment (expected, with why, or fault)")
@@ -1605,16 +1623,8 @@ def check108(rows: list[dict] | None = None, register: Path | None = None, today
         else:
             expected_total += n
     for key in sites:
-        site, qual, _typ = key.rsplit(":", 2) if key.count(":") >= 2 else (key, "", "")
-        path = REPO / site
-        try:
-            tree = ast.parse(path.read_text())
-        except (OSError, SyntaxError):
-            flag(108, name, "INFO", site, f"registered {key}: its file is gone or unreadable")
-            continue
-        names = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-        if qual.split(".")[-1] not in names:
-            flag(108, name, "INFO", site, f"registered {key}: function {qual} is gone from {site}")
+        if left := gone(key):
+            flag(108, name, "INFO", key.split(":", 1)[0], f"registered {key}: {left}")
     if expected_total:
         flag(108, name, "INFO", "exception_census",
              f"{expected_total} expected handled exception(s) since {since} across "

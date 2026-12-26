@@ -115,6 +115,14 @@ def test_a_registered_function_gone_from_its_file_is_info(monkeypatch, tmp_path)
     assert any(s == "INFO" and "no_such_function is gone" in m for s, _, m in out)
 
 
+def test_what_fired_in_code_that_has_been_taken_out_has_nothing_left_to_read(monkeypatch, tmp_path):
+    """2026-12-26: 134 timeouts of a feed reader removed the day before stood as a WARNING for the rest of its week, its register row gone with it."""
+    rows = [_row("backend/sentiment/sentiment_prefetch.py", "_fetch_rss_feed", "ReadTimeout", 134), _row("backend/db.py", "no_such_function", "KeyError", 2), _row("backend/wallet.py", "_batch_prices", "RuntimeError", 1)]
+    out = _run108(monkeypatch, rows, {}, tmp_path=tmp_path)
+    assert [(s, w) for s, w, _ in out] == [("INFO", "backend/sentiment/sentiment_prefetch.py"), ("INFO", "backend/db.py"), ("WARNING", "backend/wallet.py")]
+    assert "its file is gone" in out[0][2] and "function no_such_function is gone" in out[1][2]
+
+
 def test_an_unreadable_register_did_not_evaluate(monkeypatch, tmp_path):
     from audit import _audit_core as core
     from audit import checks_code as cc
