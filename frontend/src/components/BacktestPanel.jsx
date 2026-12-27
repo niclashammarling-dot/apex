@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, CartesianGrid } from "recharts";
 import { AXIS_LINE, AXIS_TEXT, GRID, TOOLTIP_BOX, dateLabel, dateTicks, evenAxis, tint } from "../chartStyle.js";
 
@@ -72,6 +72,7 @@ export default function BacktestPanel({ onResult }) {
     start_date: oneYearAgo,
     end_date: today,
     initial_balance: "10000",
+    book: "live",
     take_profit_pct: "",
     stop_loss_pct: "",
     trailing_stop_pct: "",
@@ -89,6 +90,15 @@ export default function BacktestPanel({ onResult }) {
   const [abResult, setAbResult] = useState(null); // ab mode: {a, b}
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState(null);
+  const [own, setOwn]         = useState(null);   // the book's values, which an empty field takes, and what the engine leaves out
+
+  useEffect(() => {
+    let on = true;
+    setOwn(null);
+    fetch(`/api/backtest/book-values?book=${form.book}`).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
+      .then(d => on && setOwn(d)).catch(() => {});
+    return () => { on = false; };
+  }, [form.book]);
 
   function handleChange(e) {
     setForm(f => ({ ...f, [e.target.name]: e.target.value }));
@@ -101,6 +111,7 @@ export default function BacktestPanel({ onResult }) {
       start_date: form.start_date,
       end_date: form.end_date,
       initial_balance: parseFloat(form.initial_balance) || 10000,
+      book: form.book,
     };
     if (form.take_profit_pct)   body.take_profit_pct   = normPct(form.take_profit_pct);
     if (form.stop_loss_pct)     body.stop_loss_pct     = normPct(form.stop_loss_pct);
@@ -215,11 +226,11 @@ export default function BacktestPanel({ onResult }) {
             { name: "start_date",        label: "Start",             type: "date" },
             { name: "end_date",          label: "End",               type: "date" },
             { name: "initial_balance",   label: "Balance ($)",       type: "number", placeholder: "10000" },
-            { name: "take_profit_pct",   label: "Take profit",       type: "number", placeholder: "default", title: "Exit when price rises this % above entry. 0.06 = +6%. Backtest research: 6–8% hits target 55%+ of trades. Above 8% drops to ~28%." },
-            { name: "stop_loss_pct",     label: "Stop loss",         type: "number", placeholder: "default", title: "Hard exit when price falls this % below entry. 0.05 = -5%. Tighter stops reduce loss size but increase whipsaw exits." },
+            { name: "take_profit_pct",   label: "Take profit",       type: "number", placeholder: own?.fields.take_profit_pct, title: "Exit when price rises this % above entry. 0.06 = +6%. Backtest research: 6–8% hits target 55%+ of trades. Above 8% drops to ~28%." },
+            { name: "stop_loss_pct",     label: "Stop loss",         type: "number", placeholder: own?.fields.stop_loss_pct, title: "Hard exit when price falls this % below entry. 0.05 = -5%. Tighter stops reduce loss size but increase whipsaw exits." },
             { name: "trailing_stop_pct", label: "Trailing stop",     type: "number", placeholder: "off",     title: "Trails the stop up as price rises, locking in gains. 0.05 = stop trails 5% below peak. Leave blank to disable." },
-            { name: "time_stop_days",    label: "Time stop (days)",  type: "number", placeholder: "5",       title: "Force-exit after this many days regardless of P&L. Prevents capital being stuck in stalled trades." },
-            { name: "l3_score_threshold_min",   label: "Score threshold",   type: "number", placeholder: "default", title: "Minimum quantitative signal score to enter a trade. Uses per-sector calibrated thresholds by default. Dead zone below 0.65 — the filter has no effect under that value." },
+            { name: "time_stop_days",    label: "Time stop (days)",  type: "number", placeholder: own?.fields.time_stop_days,       title: "Force-exit after this many days regardless of P&L. Prevents capital being stuck in stalled trades." },
+            { name: "l3_score_threshold_min",   label: "Score threshold",   type: "number", placeholder: own?.fields.l3_score_threshold_min || "no bar", title: "Minimum quantitative signal score to enter a trade. Uses per-sector calibrated thresholds by default. Dead zone below 0.65 — the filter has no effect under that value." },
           ].map(({ name, label, type, placeholder, title }) => (
             <div key={name} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
               <label title={title} style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-3)", letterSpacing: "0.06em", cursor: title ? "help" : "default", borderBottom: title ? "1px dotted var(--t-text-3)" : "none" }}>
@@ -241,6 +252,16 @@ export default function BacktestPanel({ onResult }) {
               />
             </div>
           ))}
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <label htmlFor="backtest-book" style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-3)", letterSpacing: "0.06em" }}>EMPTY FIELDS FROM</label>
+            <select id="backtest-book" name="book" value={form.book} onChange={handleChange}
+              style={{ background: "var(--t-bg)", border: "1px solid var(--border)", borderRadius: 5, color: "var(--text-1)", fontFamily: "var(--mono)", fontSize: 13, padding: "6px 10px" }}>
+              <option value="live">live</option>
+              <option value="demo">demo</option>
+            </select>
+          </div>
+          {own && <div className="t-meta" style={{ flexBasis: "100%", order: 1 }}>{own.unlike}</div>}
 
           {/* Sharpe params — only in A/B mode */}
           {mode === "ab" && (

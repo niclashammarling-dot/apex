@@ -3,6 +3,7 @@ import threading
 import uuid
 from contextlib import closing
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from loguru import logger
@@ -323,6 +324,7 @@ class BacktestRequest(BaseModel):
     start_date: str
     end_date: str
     initial_balance: float = 10_000.0
+    book: Literal["live", "demo"] = "live"      # whose values the fields left empty take (backend/backtest/book_values.py)
     take_profit_pct:     float | None = None
     stop_loss_pct:       float | None = None
     trailing_stop_pct:   float | None = None
@@ -453,29 +455,27 @@ def update_live_settings(updates: dict):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+@router.get("/backtest/book-values")
+def get_book_values(book: Literal["live", "demo"] = "live"):
+    """What a backtest's empty fields take from the book, and what the engine leaves out of it."""
+    from backend.backtest.book_values import page
+    return page(book)
+
+
 @router.post("/backtest/run")
 def run_backtest(req: BacktestRequest):
     """
     Run a historical backtest using the L3 SCORE quantitative signal engine.
     Downloads historical OHLCV data and simulates the full position lifecycle
     (entry on signal, exit on TP/SL/time-stop) across the requested date range.
+    A field left empty takes the chosen book's own value.
     """
+    from backend.backtest.book_values import for_run
     from backend.backtest.engine_fast import run
     try:
-        result = run(
-            req.start_date,
-            req.end_date,
-            req.initial_balance,
-            take_profit_pct=req.take_profit_pct,
-            stop_loss_pct=req.stop_loss_pct,
-            trailing_stop_pct=req.trailing_stop_pct,
-            atr_exits=req.atr_exits,
-            earnings_filter_days=req.earnings_filter_days,
-            time_stop_days=req.time_stop_days,
-            l3_score_threshold_min=req.l3_score_threshold_min,
-            max_entries_per_day=req.max_entries_per_day,
-        )
-        return result
+        values = for_run(req.book, req.model_dump(include={"take_profit_pct", "stop_loss_pct", "trailing_stop_pct", "earnings_filter_days",
+                                                           "time_stop_days", "l3_score_threshold_min", "max_entries_per_day"}))
+        return run(req.start_date, req.end_date, req.initial_balance, atr_exits=req.atr_exits, **values)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -497,28 +497,18 @@ def run_backtest_ab(req: BacktestABRequest):
     Engine B: Sharpe-optimized (engine_sharpe, vol-targeting + SPY regime sizing).
     Precompute is called once and shared — no duplicate downloads.
     """
+    from backend.backtest.book_values import FIELDS, for_run
     from backend.backtest.engine_fast import precompute
     from backend.backtest.engine_fast import run as run_fast
     from backend.backtest.engine_sharpe import run as run_sharpe
     try:
         pc = precompute(req.start_date, req.end_date)
 
-        shared = dict(
-            take_profit_pct=req.take_profit_pct,
-            stop_loss_pct=req.stop_loss_pct,
-            trailing_stop_pct=req.trailing_stop_pct,
-            time_stop_days=req.time_stop_days,
-            l3_score_threshold_min=req.l3_score_threshold_min,
-            max_entries_per_day=req.max_entries_per_day,
-            precomputed=pc,
-        )
-
-        result_a = run_fast(
-            req.start_date, req.end_date, req.initial_balance,
-            atr_exits=req.atr_exits,
-            earnings_filter_days=req.earnings_filter_days,
-            **shared,
-        )
+        values = for_run(req.book, req.model_dump(include={"trailing_stop_pct", "max_entries_per_day", *FIELDS}))
+        shared = {"precomputed": pc, "trailing_stop_pct": req.trailing_stop_pct, "max_entries_per_day": req.max_entries_per_day,
+                  **{k: values[k] for k in FIELDS}}
+        result_a = run_fast(req.start_date, req.end_date, req.initial_balance, atr_exits=req.atr_exits,
+                            earnings_filter_days=req.earnings_filter_days, **{**values, **shared})
         result_b = run_sharpe(
             req.start_date, req.end_date, req.initial_balance,
             vol_target=req.vol_target,
