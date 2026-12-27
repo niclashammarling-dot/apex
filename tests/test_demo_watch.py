@@ -48,10 +48,13 @@ def book(tmp_path):
     return Book()
 
 
-def test_the_tested_exits_are_what_demo_s_file_holds():
-    """Written out in demo_watch, so that a wrong number in the file is seen as trades apart; a change by ruling is brought along."""
+def test_the_tested_exits_are_what_demo_s_file_holds_but_for_what_he_has_changed_by_hand():
+    """Written out in demo_watch, so that a wrong number in the file is seen as trades apart. A change with a test behind it is brought along
+    there; one made by hand in the settings stands in demo's list as his word, and then the night tells that demo is not what was tested."""
     demo = json.loads((dw.ROOT / "data/demo_config.json").read_text(encoding="utf-8"))
-    assert {k: demo[k] for k in dw.TESTED} == dw.TESTED
+    listed = json.loads(dw.LIST.read_text(encoding="utf-8"))["differences"]
+    other = {k for k, v in dw.TESTED.items() if demo[k] != v}
+    assert other <= {k for k, row in listed.items() if row.get("why", "").startswith("By hand ")}
 
 
 @pytest.mark.parametrize("closes, reason, result", [
