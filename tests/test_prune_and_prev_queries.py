@@ -154,9 +154,11 @@ class TestCheck86:
         found = []
         monkeypatch.setattr(cg, "flag", lambda num, name, sev, where, msg: found.append((num, sev, msg)))
 
-        def run(row=None):
+        def run(row=None, judges=(("judge_claude", "2031-03-06", "ok"), ("judge_grok", "2031-03-06", "ok"))):
             c = sqlite3.connect(dbf)
             c.execute("DELETE FROM job_runs")
+            c.executemany("INSERT INTO job_runs VALUES (?, ?, ?, ?)",
+                          [(j, f"{d}T13:20:00+00:00", f"{d}T13:20:02+00:00", o) for j, d, o in judges])
             if row:
                 c.execute("INSERT INTO job_runs VALUES ('prune_signals', ?, ?, ?)", row)
             c.commit()
@@ -179,6 +181,18 @@ class TestCheck86:
 
     def test_prune_at_previous_session_is_clean(self, run86):
         assert run86(("2031-03-06T12:20:00+00:00", "2031-03-06T12:20:30+00:00", "ok")) == []
+
+    def test_a_judge_not_asked_or_silent_is_a_warning(self, run86, monkeypatch):
+        """2026-12-26: the account Claude is asked through was empty, and nothing would have said so before the evening."""
+        import audit.checks_gate as cg
+        ok = ("2031-03-06T12:20:00+00:00", "2031-03-06T12:20:30+00:00", "ok")
+        f = run86(ok, judges=(("judge_claude", "2031-03-07", "credit_exhausted"), ("judge_grok", "2031-03-05", "ok")))
+        assert [(n, s) for n, s, _ in f] == [(86, "WARNING")] * 2
+        assert "judge_claude: no answer when asked on 2031-03-07 (credit_exhausted)" in f[0][2]
+        assert "judge_grok: last asked 2031-03-05, before session 2031-03-06" in f[1][2]
+        assert "last asked never" in run86(ok, judges=())[0][2]
+        monkeypatch.setattr(cg, "JUDGES_ASKED_SINCE", "2031-03-07")
+        assert run86(ok, judges=()) == [], "nothing was to ask them before their first session"
 
 
 def test_ops_jobs_marks_an_old_prune_stale():

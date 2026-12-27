@@ -78,6 +78,25 @@ def alert_sentiment_model(asked: str, known: str, answered: str) -> None:
               "backend/gate/l4_sentiment.py GROK_SERVED.")
 
 
+JUDGE_CAUSES = {
+    "credit_exhausted": "the account has no money left: fill it, and it is asked again at 09:20 ET",
+    "no_api_key":       "its key is missing from .env",
+    "auth":             "its key is refused: a new one is needed in .env",
+}
+
+
+def alert_judge_silent(judge: str, lock: str, cause: str) -> None:
+    """An outside judge does not answer before the session (2026-12-27, backend/judges.py). Once a day and judge (DB latch)."""
+    _dispatch(f"[APEX] CRITICAL — {judge} does not answer: {cause}",
+              f"{judge} was asked one question before the exchange opens at 09:30 ET and gave no answer: {JUDGE_CAUSES.get(cause, cause)}.\n"
+              f"Until it answers, {lock} refuses every purchase that reaches it, in both books. Sales are not touched.")
+
+
+def alert_judge_answers_again(judge: str, lock: str) -> None:
+    """A judge that was silent earlier the same morning answers (backend/judges.py)."""
+    _dispatch(f"[APEX] {judge} answers again", f"{judge} answered the question before the open. {lock} judges as usual.")
+
+
 def alert_daily_loss_cap(loss: float, cap: float) -> None:
     mode  = _mode_label()
     title = f"[APEX {mode}] Daily Loss Cap Hit"
@@ -454,6 +473,8 @@ ALERT_CLASSES = {
     "backend/alerts.py:alert_trade_executed":          "event",
     "backend/alerts.py:alert_daily_loss_cap":          "event",    # an expected stop (riktning 2026-11-21), like M4's halt
     "backend/alerts.py:alert_demo_config_unavailable": "ledger",   # demo entries halted (R162 a)
+    "backend/alerts.py:alert_judge_silent":            "ledger",   # every purchase refused until it answers (2026-12-27)
+    "backend/alerts.py:alert_judge_answers_again":     "event",
     "backend/alerts.py:alert_live_config_unavailable": "ledger",   # live entries halted (R090 a, R150 b)
     "backend/alerts.py:alert_regime_exits":            "event",
     "backend/alerts.py:alert_ticker_data_gap":         "cycle",    # CHECK 17's family reads coverage nightly

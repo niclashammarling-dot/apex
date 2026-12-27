@@ -1716,11 +1716,14 @@ def check85() -> None:
                  f"(computed now: {both})")
 
 
-# ── CHECK 86 — prune_signals has run ─────────────────────────────────────────
+# ── CHECK 86 — the jobs a session starts with have run ───────────────────────
+
+JUDGES_ASKED_SINCE = "2026-12-28"      # the first session backend/judges.py asks before
+
 
 def check86() -> None:
     """
-    CHECK 86 — prune_signals ran this session or the one before.
+    CHECK 86 — prune_signals ran, and the outside judges were asked, this session or the one before.
 
     Found 2026-10-07: prune_signals was a 02:00 ET cron in a process that runs
     only in the market window, so it last ran 2026-09-16 and un-gated signals
@@ -1735,12 +1738,14 @@ def check86() -> None:
       WARNING  last outcome not ok — the prune raised
       WARNING  last finish before the previous NYSE session — a whole session
                launched without it (catch-up not wired, or raised)
+      WARNING  a judge (backend/judges.py: Claude for L6 REVIEW, Grok for L4 SENTIMENT) not asked since before the previous
+               session, or silent when it was asked last (2026-12-27; the CRITICAL mail of the morning is the first reader)
     SKIPPED without apex.db. tests/test_schedule_window.py is the static half:
     no cron job may sit outside the window without a catch-up.
     """
     from datetime import datetime
     from zoneinfo import ZoneInfo
-    name = "prune_signals has run"
+    name = "The jobs a session starts with have run"
     db = REPO / "data/apex.db"
     if not require_data_file(86, name, db):
         return
@@ -1753,10 +1758,21 @@ def check86() -> None:
         conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         row = conn.execute("SELECT * FROM job_runs WHERE job = 'prune_signals'").fetchone()
+        judges = {r["job"]: r for r in conn.execute("SELECT * FROM job_runs WHERE job IN ('judge_claude', 'judge_grok')")}
         conn.close()
     except Exception as e:
         flag(86, name, "WARNING", "data/apex.db:job_runs", f"could not query: {e}")
         return
+    ny = ZoneInfo("America/New_York")
+    for job in ("judge_claude", "judge_grok") if sessions and sessions[0] >= JUDGES_ASKED_SINCE else ():
+        r = judges.get(job)
+        asked = datetime.fromisoformat(r["finished_at"]).astimezone(ny).date().isoformat() if r and r["finished_at"] else None
+        if asked is None or asked < sessions[0]:
+            flag(86, name, "WARNING", "backend/scheduler.py:_ask_judges", f"{job}: last asked {asked or 'never'}, before session {sessions[0]} — "
+                 "nothing says before the open whether it answers")
+        elif r["outcome"] != "ok":
+            flag(86, name, "WARNING", "backend/judges.py:ask_judges", f"{job}: no answer when asked on {asked} ({r['outcome']}) — every purchase "
+                 "that reaches its lock is refused until it answers")
     if row is None:
         flag(86, name, "WARNING", "backend/scheduler.py:prune_old_signals",
              "no job_runs row for prune_signals — the prune has not run since its stamp was added")
@@ -1765,7 +1781,7 @@ def check86() -> None:
         flag(86, name, "WARNING", "backend/scheduler.py:prune_old_signals",
              f"last prune started {row['started_at']} ended {row['outcome'] or 'without finishing'}")
         return
-    done = datetime.fromisoformat(row["finished_at"]).astimezone(ZoneInfo("America/New_York")).date().isoformat()
+    done = datetime.fromisoformat(row["finished_at"]).astimezone(ny).date().isoformat()
     if sessions and done < sessions[0]:
         flag(86, name, "WARNING", "backend/scheduler.py:_check_missed_prune",
              f"last successful prune {done} (ET), before session {sessions[0]} — a session launched "

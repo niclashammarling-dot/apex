@@ -1017,7 +1017,8 @@ def get_job_runs_status():
     from datetime import datetime, timezone
 
     from backend.db import get_job_runs
-    max_age_h = {"prune_signals": 30}   # daily, run at each session's launch
+    # prune_signals daily, at each session's launch; the judges on each session (a long weekend is 96 h)
+    max_age_h = {"prune_signals": 30, "judge_claude": 100, "judge_grok": 100}
     now = datetime.now(timezone.utc)
     out = []
     for r in get_job_runs():
