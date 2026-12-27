@@ -136,15 +136,16 @@ def require_data_file(check_num: int, check_name: str, path: Path, hint: str = "
 
 
 def _most_recent_trading_day(ref: date | None = None) -> date:
-    """Return the most recent Mon–Fri on or before ref (default: today).
+    """The newest NYSE session on or before ref (default: today).
 
     Used for staleness checks that run at ~4 AM before market open — a
     today-only check would always flag because today's data doesn't exist yet.
+    Until 2026-12-27 it was the newest weekday: on the Monday after a holiday Friday it named the closed day, and CHECK 33 and 35 would
+    have said at noon on 12-28 that the gate and the put/call collection had missed Christmas Day.
     """
+    import pandas_market_calendars as mcal
     d = ref or date.today()
-    while d.weekday() >= 5:
-        d -= timedelta(days=1)
-    return d
+    return mcal.get_calendar("NYSE").schedule(start_date=d - timedelta(days=14), end_date=d).index[-1].date()
 
 
 #

@@ -386,6 +386,83 @@ def test_check33_fires_on_all_unity_multipliers(run, monkeypatch):
     assert [s for s, _, _ in out] == ["CRITICAL"] and out[0][2].startswith("[live] 2/2"), out
 
 
+def _cycles_db(path, rows):
+    """A database with the gate's cycles alone: (job, started_at, reason)."""
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE gate_cycles (job TEXT, trigger TEXT, started_at TEXT, reason TEXT)")
+        conn.executemany("INSERT INTO gate_cycles VALUES (?, 'scheduler', ?, ?)", rows)
+    return path.read_bytes()
+
+
+@pytest.mark.parametrize("wrote, ended, said", [
+    (["live"], {"run_gate": "halt_m4_drawdown", "run_live_gate": "evaluated"}, None),       # demo halted, live at work: nothing is missing
+    (["live"], {"run_gate": "evaluated", "run_live_gate": "evaluated"}, "No cycles recorded today for runner(s) ['demo']"),
+    (["live"], {"run_live_gate": "evaluated"}, "No cycles recorded today for runner(s) ['demo']"),       # demo's gate never ran
+    ([], {"run_gate": "drawdown_guard", "run_live_gate": "loss_cap"}, None),                # both halted: the file is yesterday's
+    ([], {"run_gate": "drawdown_guard", "run_live_gate": "evaluated"}, "Stats file is from 2026-12-29"),
+])
+def test_check33_a_book_that_l0_has_halted_weighs_no_trade(run, monkeypatch, tmp_path, wrote, ended, said):
+    from datetime import date as _date
+    from audit import _audit_core as core
+    from audit import checks_data
+    _fixed_today(monkeypatch, checks_data, _date(2026, 12, 31))
+    import backend.config as cfg
+    monkeypatch.setattr(cfg, "LIVE_ENABLED", True)
+    monkeypatch.setattr(core, "idle", [])
+    kept = _cycles_db(tmp_path / "cycles.db", [(job, "2026-12-30T15:35:00+00:00", why) for job, why in ended.items()])
+    stats = json.dumps({"date": "2026-12-30" if wrote else "2026-12-29", "cycles": [{"runner": r} for r in wrote or ["demo", "live"]], "suspicious_cycles": {}})
+
+    def call():
+        (checks_data.REPO / "data/apex.db").write_bytes(kept)
+        checks_data.check33()
+    out = run("checks_data", 33, write={"data/bayesian_multiplier_stats.json": stats}, call=call)
+    assert [t[:len(said or "")] for _, _, t in out] == ([said] if said else []), out
+    assert len(core.idle) == (not wrote and not said)
+
+
+def test_check33_and_35_know_a_closed_friday(run, monkeypatch, tmp_path):
+    # Monday 2026-12-28 at noon: the last session was Thursday, Christmas Day was a Friday.
+    from datetime import date as _date
+    from audit import checks_data
+    _fixed_today(monkeypatch, checks_data, _date(2026, 12, 28))
+
+    def asked(day):
+        db = tmp_path / f"{day}.db"
+        with sqlite3.connect(db) as conn:
+            for table in ("lock4_pcr_history", "pcr_history_alpaca"):
+                conn.execute(f"CREATE TABLE {table} (date TEXT)")
+                conn.execute(f"INSERT INTO {table} VALUES (?)", (day,))
+        kept = db.read_bytes()
+
+        def call():
+            (checks_data.REPO / "data/apex.db").write_bytes(kept)
+            checks_data.check35()
+        stats = json.dumps({"date": day, "cycles": [{"runner": "demo"}, {"runner": "live"}], "suspicious_cycles": {}})
+        return (run("checks_data", 33, write={"data/bayesian_multiplier_stats.json": stats}),
+                run("checks_data", 35, write={"data/x.txt": ""}, call=call))
+    assert asked("2026-12-24") == ([], [])
+    missed = asked("2026-12-23")
+    assert len(missed[0]) == 1 and len(missed[1]) == 2 and "last trading day was 2026-12-24" in missed[1][0][2], missed
+
+
+def test_check47_says_a_gain_it_cannot_know(run, tmp_path):
+    # A raise here stops the whole night's audit: every check after it, and the publishing.
+    from audit import checks_data
+    db = tmp_path / "trades.db"
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE live_trades (id INTEGER, ticker TEXT, entry_price REAL, exit_price REAL, peak_price REAL, signal_price REAL, outcome TEXT, "
+                     "exit_reason TEXT, profit_lock_activated INTEGER, timestamp TEXT, exited_at TEXT)")
+        conn.executemany("INSERT INTO live_trades VALUES (?, ?, 100, 99, ?, 100, 'LOSS', 'SL', 1, datetime('now', '-3 days'), datetime('now', '-1 day'))",
+                         [(1, "AAA", 104.0), (2, "BBB", None)])
+    kept = db.read_bytes()
+
+    def call():
+        (checks_data.REPO / "data/apex.db").write_bytes(kept)
+        checks_data.check47()
+    out = run("checks_data", 47, write={"data/live_config.json": json.dumps({"profit_lock_trigger_pct": 0.025, "profit_lock_trail_pct": 0.01})}, call=call)
+    assert [t.split("(")[1].split(")")[0] for _, _, t in out] == ["peak_gain=4.0%", "peak_gain=unknown"], out
+
+
 def test_check55_fires_on_three_zero_days(run, monkeypatch):
     from backend.regime import regime_bayes
     monkeypatch.setattr(regime_bayes, "IPO_LR_NEUTRAL", False)

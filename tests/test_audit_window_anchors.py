@@ -12,16 +12,22 @@ own producer becomes due — and nothing tested the arithmetic.
 for a clock. It was added after a comment asserting "same behaviour as before"
 turned out to be false at times outside the audit slot.
 """
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from audit._audit_core import last_due_session
+from audit._audit_core import _most_recent_trading_day, last_due_session
 
 ET = ZoneInfo("America/New_York")
 
 
 def at(y, m, d, hh, mm):
     return datetime(y, m, d, hh, mm, tzinfo=ET)
+
+
+def test_the_last_trading_day_is_a_session_not_a_weekday():
+    """2026-12-25 was a Friday: until 2026-12-27 the Monday after it read the closed day as the last one traded."""
+    said = [_most_recent_trading_day(date(*d)).isoformat() for d in ((2026, 12, 27), (2026, 12, 25), (2026, 12, 24), (2027, 1, 3), (2027, 1, 18))]
+    assert said == ["2026-12-24", "2026-12-24", "2026-12-24", "2026-12-31", "2027-01-15"]
 
 
 # 2026-09-21 Mon, 09-22 Tue, 09-23 Wed — all NYSE sessions.

@@ -211,6 +211,25 @@ def check22(now_et: datetime | None = None):
 
 # ── CHECK 33 — Bayesian multiplier health ────────────────────────────────────
 
+def _c33_halted(runner: str, day: date) -> bool:
+    """Every cycle of the runner's on `day` was stopped by L0 (the day's cap, M4, the last stop): a halted book weighs no trade and
+    writes no multiplier, and that is no gate that stands still (2026-12-27; a halt by M4 lasts five sessions)."""
+    from backend.gate.l0_portfolio import REASONS
+    db = REPO / "data/apex.db"
+    if not db.exists():
+        return False
+    try:
+        conn = _ro(db)
+        try:
+            ended = {r[0] for r in conn.execute("SELECT reason FROM gate_cycles WHERE job = ? AND trigger = 'scheduler' AND substr(started_at, 1, 10) = ?",
+                                                ({"demo": "run_gate", "live": "run_live_gate"}[runner], day.isoformat()))}
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False                                  # not known: the warning stands as it did
+    return bool(ended) and ended <= set(REASONS)
+
+
 def check33():
     """
     Bayesian multiplier health — silent all-1.0 detection.
@@ -232,7 +251,7 @@ def check33():
     CRITICAL: any suspicious cycle detected for either runner in the most
     recent stats file.
     WARNING: stats file missing or predates the most recent trading day for
-    a runner that should have run.
+    a runner that should have run. Not for a book L0 halted that whole day (_c33_halted).
     """
     from backend.config import LIVE_ENABLED
 
@@ -262,6 +281,10 @@ def check33():
         last_trading_day = _most_recent_trading_day(today - timedelta(days=1))
         file_d = date.fromisoformat(file_date) if file_date else None
         if file_d is None or file_d < last_trading_day:
+            if all(_c33_halted(r, last_trading_day) for r in required_runners):
+                nothing_to_judge(33, "Bayesian multiplier health", "data/apex.db:gate_cycles",
+                                 f"L0 stopped every cycle on {last_trading_day}: no trade was weighed")
+                return
             flag(33, "Bayesian multiplier health", "WARNING",
                  "data/bayesian_multiplier_stats.json",
                  f"Stats file is from {file_date or '(missing)'}, last trading day was "
@@ -269,7 +292,7 @@ def check33():
                  "_persist_multiplier_stats() was removed")
             return
 
-        missing_runners = required_runners - runners_seen
+        missing_runners = {r for r in required_runners - runners_seen if not _c33_halted(r, file_d)}
         if missing_runners:
             flag(33, "Bayesian multiplier health", "WARNING",
                  "data/bayesian_multiplier_stats.json",
@@ -664,12 +687,12 @@ def check47():
         """).fetchall()
 
         for r in closed_rows:
-            peak_gain = (r["peak_price"] - r["entry_price"]) / r["entry_price"] if r["peak_price"] else None
+            peak_gain = f"{(r['peak_price'] - r['entry_price']) / r['entry_price']:.1%}" if r["peak_price"] else "unknown"
             flag(47, "Profit-lock SL trail vs peak", "CRITICAL",
                  "data/apex.db:live_trades",
                  f"{r['ticker']} trade_id={r['id']}: SL exit at ${r['exit_price']:.2f} "
                  f"< entry ${r['entry_price']:.2f} despite profit_lock_activated=True "
-                 f"(peak_gain={peak_gain:.1%} if peak_gain else '?') — "
+                 f"(peak_gain={peak_gain}) — "
                  f"ratchet set a floor but trail did not follow peak; check replace_stop_leg log errors")
 
         conn.close()
