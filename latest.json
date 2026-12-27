@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-26T11:01:54+00:00",
- "host_commit": "e76d5f3",
+ "generated_at": "2026-12-27T11:01:55+00:00",
+ "host_commit": "9ba79fb",
  "findings": [
   [
    9,
@@ -42,7 +42,7 @@
    "Shared canon of the three books",
    "INFO",
    "audit/shared_canon.json",
-   "13 shared items read; 775 signals held by both books since 2026-12-19 compared on sector, signal_score, ticker_signal, earnings_near, days_to_earnings: 0 fault(s). Apart by config: l1_eligibility_reason, pre_rotation. Meant to differ: config (11 keys), rules, keys, account_state, real_behaviour"
+   "14 shared items read; 775 signals held by both books since 2026-12-20 compared on sector, signal_score, ticker_signal, earnings_near, days_to_earnings: 0 fault(s). Apart by config: l1_eligibility_reason, pre_rotation. Meant to differ: config (11 keys), rules, keys, account_state, real_behaviour"
   ],
   [
    38,
@@ -59,25 +59,18 @@
    "demo: 8 active trading days with no TRADE_EXECUTED (last entry 2026-12-14); avg 15 tickers assessed/day (210 rows); dominant filters by ticker-day: FILTERED_L1_ELIGIBILITY_REGIME 58%, FILTERED_L1_ELIGIBILITY_MARKET_TREND 41%; closed by rule on fresh data (the regime's allocation as of 2026-12-23; SPY against its average as of 2026-12-23)"
   ],
   [
-   54,
-   "gate funnel label/lock semantic parity",
-   "WARNING",
-   "frontend/src/components/ApexTerminal.jsx",
-   "1 lock number(s) written in the frontend (L6) \u2014 take the label from the gate-history responses' locks table"
-  ],
-  [
    83,
    "Two schedulers on one book (off-phase gate cycles)",
    "INFO",
    "data/apex.db:live_gate_history",
-   "examined over the last 3 days: live 9 pair(s), 9 from gate_cycles, 0 between stamped row starts, 0 off-phase; demo 10 pair(s), 10 from gate_cycles, 0 between stamped row starts, 0 off-phase"
+   "examined over the last 3 days: live 0 pair(s), 0 from gate_cycles, 0 between stamped row starts, 0 off-phase; demo 0 pair(s), 0 from gate_cycles, 0 between stamped row starts, 0 off-phase"
   ],
   [
    84,
    "L6 REVIEW judges the position count again",
    "INFO",
    "backend/gate/l6_review.py",
-   "since 2026-12-24: live 0 judged, 0 approval(s) name the count; demo 0 judged, 0 approval(s) name the count"
+   "since 2026-12-25: live 0 judged, 0 approval(s) name the count; demo 0 judged, 0 approval(s) name the count"
   ],
   [
    87,
@@ -154,7 +147,7 @@
    "Gate cycle raised",
    "INFO",
    "data/apex.db:gate_cycles",
-   "0 scheduler cycle(s) since 2026-12-25, 0 raised, 0 unfinished"
+   "0 scheduler cycle(s) since 2026-12-26, 0 raised, 0 unfinished"
   ],
   [
    112,
@@ -231,7 +224,7 @@
    "earnings rule has its date",
    "INFO",
    "data/apex.db:live_gate_history",
-   "0 ticker-days (0 rows) since 2026-12-16: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
+   "0 ticker-days (0 rows) since 2026-12-17: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
   ],
   [
    114,
@@ -248,18 +241,25 @@
    "2026-12-24: 14 polls; Yahoo's series held every finished session"
   ],
   [
+   118,
+   "the week's forecasts are kept",
+   "INFO",
+   "data/forecasts",
+   "1 week(s) kept, the newest 2026-12-26 with 504 names"
+  ],
+  [
    36,
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:live_gate_history",
-   "live (PCR mode by ticker-day: pooled_scalar 19): 19 ticker-days, 50 rows since 2026-11-26; first evaluation of each day passed: put_call_ratio 12/19 (63%); relative_strength 16/19 (84%); unusual_calls 11/19 (58%); volume_accumulation 11/19 (58%)"
+   "live (PCR mode by ticker-day: pooled_scalar 19): 19 ticker-days, 50 rows since 2026-11-27; first evaluation of each day passed: put_call_ratio 12/19 (63%); relative_strength 16/19 (84%); unusual_calls 11/19 (58%); volume_accumulation 11/19 (58%)"
   ],
   [
    36,
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:demo_gate_history",
-   "demo (PCR mode by ticker-day: per_ticker_p25 25): 25 ticker-days, 117 rows since 2026-11-26; first evaluation of each day passed: put_call_ratio 5/25 (20%); relative_strength 22/25 (88%); unusual_calls 11/25 (44%); volume_accumulation 15/25 (60%). PCR per-ticker P25: gate 5/25 (20%), universe 584/2036 (29%) below the same estimator (lock4_pcr_history)"
+   "demo (PCR mode by ticker-day: per_ticker_p25 25): 25 ticker-days, 117 rows since 2026-11-27; first evaluation of each day passed: put_call_ratio 5/25 (20%); relative_strength 22/25 (88%); unusual_calls 11/25 (44%); volume_accumulation 15/25 (60%). PCR per-ticker P25: gate 5/25 (20%), universe 584/2036 (29%) below the same estimator (lock4_pcr_history)"
   ],
   [
    65,
@@ -269,25 +269,18 @@
    "Communication: ceiling pin, session 1 \u2014 pre_clamp=0.9548 > 0.95 on 2026-12-24, aggregate=0.6622, allocation=0.2823. prior=0.8532 \u00d7 combined LR 3.63 (dominant lr_etf=1.7). No term reached LR_WARN_CEIL 10.0: the lift is the product, not one formula. Single session; 2 consecutive escalates, because from a pinned prior only combined LR 2.99 is needed again."
   ],
   [
-   74,
-   "Decaying date-comparison test shape",
-   "WARNING",
-   "tests/test_inputs_of_the_gate.py",
-   "hardcoded absolute date(s) alongside a call into decaying wall-clock function(s) fetch_market_signals \u2014 verify this still exercises the intended branch, not one it drifted into"
-  ],
-  [
    103,
    "Register forward dates point to INDEX",
    "INFO",
    "audit/QUESTIONS.md",
-   "9 register line(s) with a forward date in 420 lines; 0 date(s) without their INDEX tag"
+   "17 register line(s) with a forward date in 628 lines; 0 date(s) without their INDEX tag"
   ],
   [
    115,
    "Rows that wait and what they wait for",
    "INFO",
    "backend/backtest/SIGNAL_REGISTER.md",
-   "19 row(s) wait, 19 still: S2: a lock of its own is asked for again; five were read on 2026-12-23; S7: a day on INDEX \"APEX the promotion of demo's new form to live\"; S8: a day on INDEX \"APEX the promotion of demo's new form to live\"; S10: 0 of 30, and no table before the backend's next start; S17: a day on INDEX \"APEX the promotion of demo's new form to live\"; S22: a day on INDEX \"APEX exit-levels card\"; S24: a day on INDEX \"APEX money parameter reviews\"; S25: a source that tests it beyond the horizon this book holds; no card was made; S28: a day on INDEX \"APEX the promotion of demo's new form to live\"; APEX CRITICAL ledger: a CRITICAL stays in the bundle until S: the workflow is switched on at GitHub; APEX heartbeat workflow: GitHub's 60-day disable and the fir: GitHub's mail of a failed scheduled run comes, or a day without a heartbeat passes and no mail does; since 202; APEX regime exit: a failed price download keeps the position: tests/test_regime_exit_noop.py fails, which a push says by itself; APEX lock labels: make `gate_decision` codes match the lock : 23 of 30; 5 of 10; APEX go criterion: M3 (evaluation window start, the freeze) : 0 of 1 answered, left: M14; APEX real-money go criterion: fill the thresholds: an edge is shown, G1; APEX weekly_research: rule stage independence: `^WEEKLY_SWEEP_OPTIMIZER_PAUSED = False` does not stand in backend/config.py; APEX `engine.py` keeps its own macro calendar: a card that reads engine.py's macro filter is sealed; APEX REAL tab beside LIVE \u00b7 PAPER: the go criteria are met and Niclas sets the keys; APEX configs for demo and paper when real starts: the go-live design is written"
+   "21 row(s) wait, 21 still: S2: a lock of its own is asked for again; five were read on 2026-12-23; S7: a day on INDEX \"APEX the promotion of demo's new form to live\"; S8: a day on INDEX \"APEX the promotion of demo's new form to live\"; S10: 0 of 30, and no table before the backend's next start; S17: a day on INDEX \"APEX the promotion of demo's new form to live\"; S22: a day on INDEX \"APEX exit-levels card\"; S24: a day on INDEX \"APEX money parameter reviews\"; S25: a source that tests it beyond the horizon this book holds; no card was made; S28: a day on INDEX \"APEX the promotion of demo's new form to live\"; S56: 1 of 26 files; APEX CRITICAL ledger: a CRITICAL stays in the bundle until S: the workflow is switched on at GitHub; APEX heartbeat workflow: GitHub's 60-day disable and the fir: GitHub's mail of a failed scheduled run comes, or a day without a heartbeat passes and no mail does; since 202; APEX regime exit: a failed price download keeps the position: tests/test_regime_exit_noop.py fails, which a push says by itself; APEX Claude's share of no, read when there is enough of it: 23 of 30; 5 of 10; APEX go criterion: M3 (evaluation window start, the freeze) : 0 of 1 answered, left: M14; APEX real-money go criterion: fill the thresholds: an edge is shown, G1; APEX weekly_research: rule stage independence: `^WEEKLY_SWEEP_OPTIMIZER_PAUSED = False` does not stand in backend/config.py; APEX `engine.py` keeps its own macro calendar: a card that reads engine.py's macro filter is sealed; APEX REAL tab beside LIVE \u00b7 PAPER: the go criteria are met and Niclas sets the keys; APEX configs for demo and paper when real starts: the go-live design is written; APEX optimizer stability: the seed decides the chosen parame: R029's pause of the optimizer is lifted, or a ruling takes a value from it"
   ],
   [
    1,
@@ -301,7 +294,7 @@
    "Exception-catch coverage in tests",
    "INFO",
    "tests/",
-   "405 test file(s) read, 0 unasserted persistence test(s)"
+   "418 test file(s) read, 0 unasserted persistence test(s)"
   ],
   [
    8,
@@ -315,14 +308,14 @@
    "Audit pipeline completeness",
    "INFO",
    "audit/",
-   "22 audit module(s) read, 0 without a reader"
+   "24 audit module(s) read, 0 without a reader"
   ],
   [
    20,
    "Import path integrity",
    "INFO",
    "backend/",
-   "212 file(s) read"
+   "223 file(s) read"
   ],
   [
    104,
@@ -348,16 +341,23 @@
   [
    108,
    "Handled exceptions against their register",
-   "WARNING",
+   "INFO",
    "backend/sentiment/sentiment_prefetch.py",
-   "backend/sentiment/sentiment_prefetch.py:_fetch_rss_feed:ReadTimeout fired 134 time(s) since 2026-12-20 with no register row: read the catch and register its treatment (expected, with why, or fault)"
+   "backend/sentiment/sentiment_prefetch.py:_fetch_rss_feed:ReadTimeout fired 134 time(s) since 2026-12-21, and its file is gone or unreadable: nothing is left to read"
+  ],
+  [
+   108,
+   "Handled exceptions against their register",
+   "INFO",
+   "backend/db.py",
+   "backend/db.py:_ticker_gate_fails:KeyError fired 58 time(s) since 2026-12-21, and function _ticker_gate_fails is gone from backend/db.py: nothing is left to read"
   ],
   [
    108,
    "Handled exceptions against their register",
    "INFO",
    "exception_census",
-   "119 expected handled exception(s) since 2026-12-20 across 4 registered site(s)"
+   "61 expected handled exception(s) since 2026-12-21 across 3 registered site(s)"
   ],
   [
    109,
@@ -386,13 +386,6 @@
    "INFO",
    "demo_gate_history",
    "go-live line, demo: 22 of 33 rules and exits measured firing; 11 stand on a stated reason or a WARNING above"
-  ],
-  [
-   110,
-   "Module length past the split limit",
-   "INFO",
-   "backend/db.py",
-   "3400 lines (limit 2000); split proposal exists (R228 a, vault raw/notes/2026-12/2026-12-23-apex-module-splits-the-argument.md); build its next step: the schema to backend/db_schema.py, then the gate's history to backend/db_gate.py, by 2026-12-30"
   ]
  ],
  "skipped": [
@@ -426,7 +419,7 @@
    35,
    "PCR collection freshness",
    "audit/checks_data.py:_nyse_sessions",
-   "2026-12-26 is not an NYSE session"
+   "2026-12-27 is not an NYSE session"
   ],
   [
    63,
@@ -544,17 +537,19 @@
   114,
   115,
   116,
-  117
+  117,
+  118,
+  119
  ],
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok via smtp.gmail.com",
-  "checked_at": "2026-12-26T11:01:54+00:00"
+  "checked_at": "2026-12-27T11:01:56+00:00"
  },
  "clock": {
-  "ahead": 0.94,
+  "ahead": -0.02,
   "against": "the broker's",
-  "checked_at": "2026-12-26T11:01:55+00:00"
+  "checked_at": "2026-12-27T11:01:56+00:00"
  },
  "run": "midday"
 }
