@@ -1,0 +1,214 @@
+{
+ "check3": {
+  "in": [
+   "integer",
+   "notional"
+  ]
+ },
+ "check8": {
+  "in": [
+   "backtest"
+  ]
+ },
+ "check10": {
+  "in": [
+   "get_ticker_daily_scores"
+  ],
+  "re": [
+   "def get_ticker_daily_scores.*?days.*?=\\s*(\\d+)"
+  ]
+ },
+ "check11": {
+  "in": [
+   "handleChange",
+   "node_modules"
+  ]
+ },
+ "check16": {
+  "in": [
+   ".flatten()",
+   ".values",
+   "_slice_history",
+   "yf.Ticker",
+   "yf.download"
+  ]
+ },
+ "check17": {
+  "in": [
+   "news_answers",
+   "sentiment_answers"
+  ]
+ },
+ "check24": {
+  "in": [
+   "def evaluate_chain(",
+   "evaluate_chain"
+  ]
+ },
+ "check25": {
+  "in": [
+   "/meaning.js",
+   "breakout:",
+   "codes_for",
+   "lock_codes",
+   "rising:"
+  ],
+  "re": [
+   "(?<!vel_)signal\\s*=\\s*\"([a-z]+)\""
+  ]
+ },
+ "check26": {
+  "in": [
+   "get_ticker_thresholds",
+   "sector_thresholds"
+  ]
+ },
+ "check28": {
+  "in": [
+   "EXCLUDED_SECTORS",
+   "SECTOR_THRESHOLD_FLOORS",
+   "max(base, floor)"
+  ]
+ },
+ "check29": {
+  "in": [
+   "\"sector_exposure\": {}",
+   "dynamic_caps_live",
+   "get_sectors",
+   "get_sectors()",
+   "sector_exposure_live"
+  ]
+ },
+ "check30": {
+  "in": [
+   "_check_missed_live_exits",
+   "_check_missed_live_exits()"
+  ]
+ },
+ "check31": {
+  "in": [
+   "TimeInForce.DAY",
+   "TimeInForce.GTC",
+   "_find_exit_from_orders",
+   "alpaca_positions",
+   "place_bracket_order"
+  ]
+ },
+ "check37": {
+  "in": [
+   "_PROMOTE_EXCLUDE"
+  ],
+  "re": [
+   "_PROMOTE_EXCLUDE\\s*=\\s*\\{([^}]+)\\}",
+   "def demo_thresholds\\(\\)[^:]*:(.*?)(?=\\ndef |\\Z)"
+  ]
+ },
+ "check40": {
+  "re": [
+   "\"([^\"]+)\"",
+   "_KEYS\\s*=\\s*\\[([^\\]]+)\\]"
+  ]
+ },
+ "check43": {
+  "re": [
+   "CYCLICAL\\s*=\\s*\\{([^}]+)\\}",
+   "DEFENSIVE\\s*=\\s*\\{([^}]+)\\}",
+   "[\"\\']([A-Z][A-Za-z]{3,30})[\"\\']"
+  ]
+ },
+ "check45": {
+  "in": [
+   "/backtest/"
+  ]
+ },
+ "check48": {
+  "re": [
+   "for attempt in range\\(([2-9]|\\d{2,})\\)"
+  ]
+ },
+ "check49": {
+  "in": [
+   "\"error\": True",
+   "'error': True"
+  ]
+ },
+ "check51": {
+  "re": [
+   "ctx\\[\"(regime_bayes_\\w+)\"\\]"
+  ]
+ },
+ "check54": {
+  "in": [
+   "__tests__"
+  ],
+  "re": [
+   "^LOCK_ID\\s*=\\s*(\\d+)"
+  ]
+ },
+ "check66": {
+  "in": [
+   "alert_position_unreconciled",
+   "alert_position_untracked(",
+   "def alert_position_untracked",
+   "mark_live_trade_unreconciled"
+  ]
+ },
+ "check74": {
+  "re": [
+   "\"20\\d\\d-\\d\\d-\\d\\d"
+  ]
+ },
+ "check79": {
+  "in": [
+   "__pycache__"
+  ]
+ },
+ "check80": {
+  "in": [
+   "pc_ratio"
+  ]
+ },
+ "check82": {
+  "in": [
+   "| ended before window close",
+   "| starting uvicorn",
+   "| window closed"
+  ]
+ },
+ "check83": {
+  "in": [
+   "cycle_started_at"
+  ]
+ },
+ "check87": {
+  "in": [
+   "signal_ts",
+   "stale_excluded"
+  ]
+ },
+ "check88": {
+  "in": [
+   "section"
+  ]
+ },
+ "check91": {
+  "re": [
+   "date\\((\\d{4}),\\s*(\\d{1,2}),\\s*(\\d{1,2})\\)"
+  ]
+ },
+ "check94": {
+  "in": [
+   "stop_code"
+  ]
+ },
+ "check97": {
+  "in": [
+   "exits_checked_at"
+  ]
+ },
+ "check113": {
+  "in": [
+   "readers"
+  ]
+ }
+}

@@ -6,8 +6,11 @@ would have brought them back as news. So the local run before a push ends with t
 state. A new finding on a file changed since BASE is this change's and fails the run; any other new one is told and stops nothing, since
 data ages by itself. CHECK 32 (commits not pushed) is left out: before a push there always are some.
 
+The same run watches what the checks look for in the code (audit/pattern_reach.py): something that stood there and does not any more
+means that the code moved and its check says nothing of it, and fails the run too.
+
 Usage: python -m audit.against_published BASE [--now STATE.json --published STATE.json]
-  exit 0 nothing new on a changed file; 1 there is; 2 the two could not be held against each other, with the reason
+  exit 0 nothing new on a changed file; 1 there is, or a check has gone blind; 2 the two could not be held against each other, with the reason
 """
 import argparse
 import json
@@ -58,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             with tempfile.TemporaryDirectory() as d:
                 out = Path(d) / "state.json"
-                r = subprocess.run([sys.executable, "-m", "audit.mechanical_checks", "--emit-state", str(out)], cwd=REPO, capture_output=True, text=True)
+                r = subprocess.run([sys.executable, "-m", "audit.mechanical_checks", "--emit-state", str(out), "--reach"], cwd=REPO, capture_output=True, text=True)
                 if r.returncode or not out.exists():
                     raise RuntimeError(f"the audit did not run: {(r.stderr or r.stdout).strip()[-200:]}")
                 now = json.loads(out.read_text())
@@ -70,8 +73,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"AUDIT: NEW BY THIS CHANGE — CHECK {num} {sev} {where}: {text[:300]}")
     for num, sev, where, text in other:
         print(f"AUDIT: new, on no file changed here — CHECK {num} {sev} {where}: {text[:160]}")
-    print(f"AUDIT: {len(by_change)} new by this change, {len(other)} new elsewhere, against the run of {published['generated_at'][:16]}")
-    return 1 if by_change else 0
+    blind = now.get("blind", [])
+    for check, what in blind:
+        print(f"AUDIT: BLIND — {check} looks for {what[:140]!r}, which stood in the code and does not any more: aim it at where the code went, "
+              "or, when it went on purpose, python -m audit.pattern_reach --write")
+    print(f"AUDIT: {len(by_change)} new by this change, {len(other)} new elsewhere, {len(blind)} blind, against the run of {published['generated_at'][:16]}")
+    return 1 if by_change or blind else 0
 
 
 if __name__ == "__main__":

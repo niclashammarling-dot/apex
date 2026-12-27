@@ -44,7 +44,13 @@ def test_the_run_fails_on_the_changes_own_and_on_nothing_else(files, capsys):
     assert ap.main(files(state(STOOD, UNREAD), state(STOOD))) == 1
     assert "NEW BY THIS CHANGE — CHECK 74 WARNING tests/test_x.py:12" in capsys.readouterr().out
     assert ap.main(files(state(STOOD, (22, "WARNING", "data/apex.db", "x")), state(STOOD))) == 0
-    assert "0 new by this change, 1 new elsewhere, against the run of 2026-12-26T11:01" in capsys.readouterr().out
+    assert "0 new by this change, 1 new elsewhere, 0 blind, against the run of 2026-12-26T11:01" in capsys.readouterr().out
+
+
+def test_a_check_that_does_not_find_its_code_any_more_fails_the_run(files, capsys):
+    assert ap.main(files({**state(STOOD), "blind": [["check10", "def get_ticker_daily_scores"]]}, state(STOOD))) == 1
+    out = capsys.readouterr().out
+    assert "BLIND — check10 looks for 'def get_ticker_daily_scores'" in out and "1 blind" in out
 
 
 def test_no_published_state_is_said_and_never_read_as_clean(monkeypatch, capsys):

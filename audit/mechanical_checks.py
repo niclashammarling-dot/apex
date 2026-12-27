@@ -463,18 +463,29 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--emit-state", type=Path, metavar="PATH",
                     help="write findings/skipped as JSON and exit — no report, no registry write")
+    ap.add_argument("--reach", action="store_true",
+                    help="with --emit-state: also what a check looked for in the code and does not find there any more")
     ap.add_argument("--merge-state", type=Path, metavar="PATH",
                     help="fold a host-published state JSON into this run before reporting")
     args = ap.parse_args(argv)
 
-    checks_config.run()
-    checks_gate.run()
-    checks_data.run()
-    checks_sector.run()
-    checks_code.run()
+    from contextlib import nullcontext
+
+    from audit import pattern_reach
+    reach = pattern_reach.Reach(pattern_reach.modules()) if args.reach else None
+    with reach.watch() if reach else nullcontext():
+        checks_config.run()
+        checks_gate.run()
+        checks_data.run()
+        checks_sector.run()
+        checks_code.run()
     check32()
     if args.emit_state:
         emit_state(args.emit_state)
+        if reach:
+            state = json.loads(args.emit_state.read_text())
+            state["blind"] = reach.blind(json.loads(pattern_reach.MEASURE.read_text(encoding="utf-8")))
+            args.emit_state.write_text(json.dumps(state, indent=1))
         return
     if args.merge_state:
         merge_state(args.merge_state)
