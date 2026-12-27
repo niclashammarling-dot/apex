@@ -6731,6 +6731,13 @@
       "source": "1c2a365: the sessions CHECK 85 reads back, a trading week.",
       "date": "2026-10-03"
     },
+    "audit/checks_gate.py::_C87_WRITTEN_MIN": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "CHECK 87: a poll's rows carry its start and are written at its end, up to 5 minutes later in the polls of 2026-10 to 12; a poll younger than twice that at a cycle's start may not have been there to read. Production 2026-12-24 with 10: 2 of 507 rows on an older poll, both true (META, NFLX).",
+      "date": "2026-12-27"
+    },
     "backend/data/fetcher_yahoo.py::_HISTORY_FAIL_THRESHOLD": {
       "value": 3,
       "kind": "chosen",

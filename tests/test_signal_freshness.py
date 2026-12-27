@@ -230,6 +230,7 @@ class TestCheck87:
                          "cycle_started_at TEXT, signal_ts TEXT, bar_date TEXT)")
         conn.execute("CREATE TABLE gate_cycles (started_at TEXT, trigger TEXT, reason TEXT, "
                      "stale_excluded INTEGER)")
+        conn.execute("CREATE TABLE signals (timestamp TEXT, ticker TEXT)")
         conn.commit()
         conn.close()
         monkeypatch.setattr(cg, "REPO", tmp_path)
@@ -237,8 +238,10 @@ class TestCheck87:
         found = []
         monkeypatch.setattr(cg, "flag", lambda num, name, sev, where, msg: found.append((num, sev, msg)))
 
-        def run(live=(), demo=(), earlier_live=()):
+        def run(live=(), demo=(), earlier_live=(), polls=()):
             c = sqlite3.connect(dbf)
+            c.execute("DELETE FROM signals")
+            c.executemany("INSERT INTO signals VALUES (?, 'FRA')", [(p,) for p in polls])
             for t, rows in (("live_gate_history", list(live) + list(earlier_live)),
                             ("demo_gate_history", demo)):
                 c.execute(f"DELETE FROM {t}")
@@ -277,6 +280,19 @@ class TestCheck87:
         f = run87(live=[("FRB", "TRADE_EXECUTED", self.CYC, "2031-03-07T13:20:00+00:00", "2031-03-06")])
         crit = [x for x in f if x[1] == "CRITICAL"]
         assert crit and "1 entered" in crit[0][2] and "FRB" in crit[0][2]
+
+    @pytest.mark.parametrize("cycle, of, polls, older", [
+        (CYC, "2031-03-07T14:50:00+00:00", ["2031-03-07T14:35:00+00:00", "2031-03-07T14:50:00+00:00"], False),
+        (CYC, "2031-03-07T14:35:00+00:00", ["2031-03-07T14:35:00+00:00", "2031-03-07T14:50:00+00:00"], True),       # RSI 80: the newest poll left the name out
+        (CYC, "2031-03-07T14:43:00+00:00", ["2031-03-07T14:43:00+00:00", "2031-03-07T14:58:00+00:00"], False),      # the newest was perhaps not written yet
+        ("2031-03-07T15:24:00+00:00", "2031-03-07T14:35:00+00:00", ["2031-03-07T14:35:00+00:00"], True),            # nothing has polled for forty-nine minutes
+    ])
+    def test_a_score_the_newest_poll_did_not_give_is_critical(self, run87, cycle, of, polls, older):
+        # Production's own Thursday 2026-12-24 had two such rows in demo, META and NFLX.
+        f = run87(demo=[("FRB", "TRADE_EXECUTED", cycle, of, SESSION)], polls=polls)
+        crit = [x[2] for x in f if x[1] == "CRITICAL"]
+        assert bool(crit) is older, f
+        assert not older or ("1 demo gate row(s) decided on a score the newest poll did not give (1 entered): FRB" in crit[0] and len(crit) == 1)
 
     def test_unrecorded_rows_after_the_writer_existed_warn(self, run87):
         f = run87(live=[("FRC", "FILTERED_L2", self.CYC, None, None)],

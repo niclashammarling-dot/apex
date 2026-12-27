@@ -1790,6 +1790,19 @@ def check86() -> None:
 
 # ── CHECK 87 — signal age at gate time ───────────────────────────────────────
 
+_C87_WRITTEN_MIN = 10     # a poll's rows carry its start and are there when it has ended: a poll younger than this at the cycle's start is let be
+
+
+def _c87_older_poll(row, polls: list) -> bool:
+    """The row's score is not of the newest poll that was written when its cycle began, or that poll was itself too old (freshness.poll_reason)."""
+    from datetime import datetime, timedelta
+
+    from backend.gate.freshness import POLL_MAX_AGE_MIN
+    began, of = datetime.fromisoformat(row["cycle_started_at"]), datetime.fromisoformat(row["signal_ts"])
+    written = [p for p in polls if p + timedelta(minutes=_C87_WRITTEN_MIN) <= began]
+    return bool(written and of < written[-1]) or began - of > timedelta(minutes=POLL_MAX_AGE_MIN)
+
+
 def check87() -> None:
     """
     CHECK 87 — every gate row was decided on a signal from its own session.
@@ -1805,6 +1818,9 @@ def check87() -> None:
     Event check on the latest session (today from 09:30 ET):
       CRITICAL  rows whose signal was written before the session's open — the
                 enforced bound was bypassed; names book, count, first tickers
+      CRITICAL  rows decided on a score the newest poll did not give, or on a poll
+                over POLL_MAX_AGE_MIN old (enforced since 2026-12-28; a name at RSI 80
+                kept its last score all day before that, and was a candidate)
       WARNING   latest-session rows with no signal_ts while earlier rows carry
                 one — a writer stopped recording it (absence is not freshness)
       INFO      coverage: rows checked per book, and cycles/tickers refused as
@@ -1862,6 +1878,8 @@ def check87() -> None:
             "COALESCE(SUM(stale_excluded), 0) AS t FROM gate_cycles WHERE started_at >= ? "
             "AND trigger = 'scheduler'", (open_utc.isoformat(),)).fetchone() \
             if "stale_excluded" in {r[1] for r in conn.execute("PRAGMA table_info(gate_cycles)")} else None
+        polls = [datetime.fromisoformat(r[0]) for r in conn.execute("SELECT DISTINCT timestamp FROM signals WHERE timestamp >= ? ORDER BY timestamp",
+                                                                    (open_utc.isoformat(),))]
         conn.close()
     except Exception as e:
         flag(87, name, "WARNING", "data/apex.db:live_gate_history", f"could not query: {e}")
@@ -1884,6 +1902,12 @@ def check87() -> None:
                  f"{d}: {len(bad)} {book} gate row(s) decided on a signal outside the session bound "
                  f"({entered} entered): {', '.join(sorted({r['ticker'] for r in bad})[:8])} — "
                  f"get_l3_score_candidates' bound was bypassed (backend/gate/freshness.py)")
+        older = [r for r in rows if r["signal_ts"] is not None and r not in bad and _c87_older_poll(r, polls)]
+        if older:
+            flag(87, name, "CRITICAL", f"data/apex.db:{book}_gate_history",
+                 f"{d}: {len(older)} {book} gate row(s) decided on a score the newest poll did not give "
+                 f"({sum(1 for r in older if r['gate_decision'] == 'TRADE_EXECUTED')} entered): {', '.join(sorted({r['ticker'] for r in older})[:8])} — "
+                 f"backend/gate/freshness.py:poll_reason was bypassed")
         if unrecorded and ever:
             flag(87, name, "WARNING", f"data/apex.db:{book}_gate_history",
                  f"{d}: {len(unrecorded)} {book} gate row(s) carry no signal_ts — a gate row writer "
