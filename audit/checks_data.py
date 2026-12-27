@@ -11,6 +11,7 @@ import json
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -18,13 +19,16 @@ from audit._audit_core import (REPO, _most_recent_trading_day, flag, last_due_se
                                require_data_file, skipped)
 
 
+NY = ZoneInfo("America/New_York")
+
 # ── CHECK 14 — EOD regime freshness ──────────────────────────────────────────
 
-def check14():
+def check14(now_et: datetime | None = None):
     """
-    sector_posteriors.updated_at must be within 3 calendar days.
-    3 days covers the widest normal gap: Sunday 1 AM audit, last EOD on Friday.
-    Anything older means the catch-up also failed.
+    The regime of the last session that is due has been written: sector_posteriors.updated_at at or after that session's close.
+    A session's regime is due at 08:30 ET on the session after it (the evening run writes it earlier). Until 2026-12-27 the alarm was
+    three calendar days, so the noon run of a Monday after a holiday warned with nothing missed, and a session missed midweek stood
+    unsaid for two days.
     """
     db = REPO / "data/apex.db"
     if not require_data_file(14, "EOD regime freshness", db):
@@ -46,31 +50,32 @@ def check14():
     last_dt = datetime.fromisoformat(row[0])
     if last_dt.tzinfo is None:
         last_dt = last_dt.replace(tzinfo=timezone.utc)
-    age_days = (datetime.now(timezone.utc) - last_dt).total_seconds() / 86400
-
-    if age_days > 3:
+    due = last_due_session("0830", due_offset_sessions=1, now_et=now_et)
+    if due and last_dt < datetime(due.year, due.month, due.day, 13, tzinfo=NY):       # 13:00 ET: the close of a half day
         flag(14, "EOD regime freshness", "WARNING", "data/apex.db:sector_posteriors",
-             f"EOD regime last updated {age_days:.1f} days ago ({row[0][:10]}) — catch-up may have failed")
+             f"EOD regime last updated {row[0][:16]} UTC, before the close of {due}, the last session due — catch-up may have failed")
 
 
 # ── CHECK 15 — Calibration freshness ─────────────────────────────────────────
 
-def check15():
+def check15(now_et: datetime | None = None):
     """
-    data/calibration_done.txt must contain the current ISO week label.
-    Missing or stale marker means Sunday 3 AM cron was missed AND catch-up failed.
+    data/calibration_done.txt must hold the ISO week of the last session whose day is over. The calibration runs on Monday 17:00
+    Stockholm, or at the week's first start after it, so until that session's evening the week before is right. Until 2026-12-27 the
+    label asked for was the calendar's own week, and every Monday noon warned of a run that was not due.
     """
     marker       = REPO / "data/calibration_done.txt"
-    current_week = datetime.now(timezone.utc).strftime("%G-W%V")
+    due          = last_due_session("1633", due_offset_sessions=0, now_et=now_et)
+    current_week = due.strftime("%G-W%V") if due else ""
 
     if not require_data_file(15, "Calibration freshness", marker,
                              hint="where the app runs, absence means calibration never wrote its marker"):
         return
 
     stored = marker.read_text().strip()
-    if stored != current_week:
+    if stored < current_week:                        # labels sort as they follow: 2026-W53 < 2027-W01
         flag(15, "Calibration freshness", "WARNING", "data/calibration_done.txt:—",
-             f"calibration last ran {stored}, current week {current_week} — catch-up may have failed")
+             f"calibration last ran {stored}, the last session's week is {current_week} — catch-up may have failed")
 
 
 # ── CHECK 17 — Sentiment cache freshness ─────────────────────────────────────
@@ -150,18 +155,18 @@ def check17(now: datetime | None = None):
 
 # ── CHECK 22 — Yahoo data pipeline health ────────────────────────────────────
 
-def check22():
+def check22(now_et: datetime | None = None):
     """
-    On trading days, verify that sector_snapshots are not stale (>26h since last
-    write) and that regime_result_cache.json exists and is recent.
+    The last session that has opened has its sector snapshots, and regime_result_cache.json holds the last session due.
 
-    Canary for Yahoo Finance rate-limiting or API outage: stale snapshots on a
-    trading day mean the polling pipeline silently failed.
+    Canary for Yahoo Finance rate-limiting or API outage: a session without
+    snapshots means the polling pipeline silently failed. By sessions since 2026-12-27: a weekday rule of 26 hours warned at the
+    noon run of every Monday, and said nothing of a Friday's gap on Saturday and Sunday.
     """
-    today      = date.today()
-    is_trading = today.weekday() < 5
+    opened = last_due_session("0930", due_offset_sessions=0, now_et=now_et)
+    due    = last_due_session("0830", due_offset_sessions=1, now_et=now_et)
 
-    if is_trading:
+    if opened:
         db_path = REPO / "data/apex.db"
         if require_data_file(22, "Yahoo data pipeline health", db_path):
             try:
@@ -177,11 +182,10 @@ def check22():
                     last_dt = datetime.fromisoformat(last_ts)
                     if last_dt.tzinfo is None:
                         last_dt = last_dt.replace(tzinfo=timezone.utc)
-                    age_hours = (datetime.now(timezone.utc) - last_dt).total_seconds() / 3600
-                    if age_hours > 26:
+                    if last_dt.astimezone(NY).date() < opened:
                         flag(22, "Yahoo data pipeline health", "WARNING",
                              "data/apex.db:sector_snapshots",
-                             f"Last sector snapshot {age_hours:.1f}h ago — "
+                             f"Last sector snapshot {last_ts[:16]} UTC, none in the session of {opened} — "
                              "polling may have failed due to Yahoo rate limit or API outage")
             except Exception as e:
                 flag(22, "Yahoo data pipeline health", "WARNING",
@@ -194,12 +198,11 @@ def check22():
         try:
             cached     = json.loads(cache.read_text())
             cached_date = cached.get("date", "")
-            age_days   = (today - date.fromisoformat(cached_date)).days if cached_date else 999
-            if age_days > 5:
+            if due and (not cached_date or date.fromisoformat(cached_date) < due):
                 flag(22, "Yahoo data pipeline health", "WARNING",
                      "data/regime_result_cache.json",
-                     f"regime_result_cache.json is {age_days} days old (last: {cached_date}) — "
-                     "EOD regime may not have run successfully this week")
+                     f"regime_result_cache.json holds {cached_date or 'no session'}, the last session due is {due} — "
+                     "EOD regime may not have run successfully")
         except Exception as e:
             flag(22, "Yahoo data pipeline health", "WARNING",
                  "data/regime_result_cache.json",
@@ -941,8 +944,6 @@ def check77():
     from the NYSE calendar, not from the data.
     """
     from datetime import datetime, timezone
-    from zoneinfo import ZoneInfo
-    NY = ZoneInfo("America/New_York")
     name = "Posterior history provenance and gap count"
     db = REPO / "data/apex.db"
     if not require_data_file(77, name, db):

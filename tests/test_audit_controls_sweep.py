@@ -285,6 +285,12 @@ def _db_with(repo, ddl, rows_sql=()):
     c.close()
 
 
+def _et(*a):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime(*a, tzinfo=ZoneInfo("America/New_York"))
+
+
 def test_check14_fires_on_a_stale_regime(run):
     # Real distance 12-18: last update 2026-12-17 21:42 UTC, alarm at 3 days.
     def go(ts):
@@ -292,37 +298,48 @@ def test_check14_fires_on_a_stale_regime(run):
             from audit import checks_data
             _db_with(checks_data.REPO, "CREATE TABLE sector_posteriors (sector TEXT, posterior REAL, updated_at TEXT)",
                      [f"INSERT INTO sector_posteriors VALUES ('Technology', 0.5, '{ts}')"])
-            checks_data.check14()
+            checks_data.check14(now_et=now)
         return run("checks_data", 14, call=call)
-    from datetime import datetime, timedelta, timezone
-    assert go((datetime.now(timezone.utc) - timedelta(hours=20)).isoformat()) == []
+    now = _et(2026, 12, 28, 6)                                           # the noon run on a Monday after Christmas
+    assert go("2026-12-24T21:42:20+00:00") == [], "Thursday's regime was written the same evening; nothing has been due since"
+    now = _et(2026, 12, 28, 16, 33)
+    assert go("2026-12-24T21:42:20+00:00") == [], "Monday's own is due on Tuesday morning"
+    now = _et(2026, 12, 29, 9, 40)
+    out = go("2026-12-24T21:42:20+00:00")
+    assert [s for s, _, _ in out] == ["WARNING"] and "before the close of 2026-12-28" in out[0][2], out
     out = go("2026-01-02T21:00:00+00:00")
     assert [s for s, _, _ in out] == ["WARNING"] and "catch-up may have failed" in out[0][2], out
 
 
 def test_check15_fires_on_last_weeks_marker(run):
-    from datetime import datetime, timezone
-    week = datetime.now(timezone.utc).strftime("%G-W%V")
-    assert run("checks_data", 15, write={"data/calibration_done.txt": week + "\n"}) == []
-    out = run("checks_data", 15, write={"data/calibration_done.txt": "2026-W01\n"})
-    assert [s for s, _, _ in out] == ["WARNING"] and "2026-W01" in out[0][2], out
-
-
-def test_check22_fires_on_stale_snapshots_and_an_old_cache(run, monkeypatch):
-    from datetime import date as _date, datetime, timezone
     from audit import checks_data
-    _fixed_today(monkeypatch, checks_data, _date(2026, 12, 16))           # a Wednesday
+
+    def go(label, now):
+        return run("checks_data", 15, write={"data/calibration_done.txt": label + "\n"}, call=lambda: checks_data.check15(now_et=now))
+    assert go("2026-W52", _et(2026, 12, 28, 6)) == [], "Monday noon in Stockholm: week 53's run is not due before 17:00"
+    assert go("2026-W53", _et(2027, 1, 4, 6)) == [], "and the year turns between two weeks"
+    out = go("2026-W52", _et(2026, 12, 28, 16, 34))
+    assert [s for s, _, _ in out] == ["WARNING"] and "2026-W52" in out[0][2] and "2026-W53" in out[0][2], out
+    assert len(go("2026-W53", _et(2027, 1, 4, 16, 34))) == 1
+
+
+def test_check22_fires_on_stale_snapshots_and_an_old_cache(run):
+    from audit import checks_data
+    now = _et(2026, 12, 16, 16, 33)                                       # a Wednesday's evening
 
     def go(ts, cache_day):
         def call():
             _db_with(checks_data.REPO, "CREATE TABLE sector_snapshots (timestamp TEXT)",
                      [f"INSERT INTO sector_snapshots VALUES ('{ts}')"])
             (checks_data.REPO / "data/regime_result_cache.json").write_text(json.dumps({"date": cache_day}))
-            checks_data.check22()
+            checks_data.check22(now_et=now)
         return run("checks_data", 22, call=call)
-    assert go(datetime.now(timezone.utc).isoformat(), "2026-12-15") == []
+    assert go("2026-12-16T20:40:00+00:00", "2026-12-15") == []
     out = go("2026-01-02T21:00:00+00:00", "2026-12-01")
     assert sorted(w for _, w, _ in out) == ["data/apex.db:sector_snapshots", "data/regime_result_cache.json"], out
+    for now in (_et(2026, 12, 27, 6), _et(2026, 12, 28, 6)):              # Sunday and Monday noon after Christmas: nothing has been due
+        assert go("2026-12-24T21:40:00+00:00", "2026-12-24") == []
+    assert len(go("2026-12-23T21:40:00+00:00", "2026-12-24")) == 1, "a session without snapshots is told on the Sunday too"
 
 
 def test_check33_fires_on_all_unity_multipliers(run, monkeypatch):
