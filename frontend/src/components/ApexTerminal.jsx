@@ -265,17 +265,18 @@ function Funnel({ funnel }) {
   );
 }
 
-function Positions({ D, mode, cockpit }) {
+export function Positions({ D, mode, cockpit }) {
   const book = bookOf(D, mode);
   if (book.offline) return <OfflineCard title="POSITIONS" book={book} />;
   const positions = withLevels(book.positions || [], cockpit?.books?.[mode]?.risk?.positions);
   // One value per fact (M12, 2026-11-21): the config's own values, or "—"; no numeric fallback.
   const maxPos = D.settings?.[mode]?.l2_risk_max_positions_count ?? null;
   const capBase = D.settings?.[mode]?.l2_risk_sector_cap_max;
+  const names = new Set(positions.map(p => p.sym)).size;          // places are names: demo may hold two trades in one (S23)
   return (
     <div className="t-card">
       <div className="t-card-head">
-        <div className="t-card-title">OPEN POSITIONS · {positions.length}/{maxPos ?? "—"}</div>
+        <div className="t-card-title">OPEN POSITIONS · {names}/{maxPos ?? "—"}{positions.length > names && ` · ${positions.length} TRADES`}</div>
         <div className="t-meta">{capBase != null ? `${Math.round(capBase * 100)}% SECTOR CAP BASE` : "SECTOR CAP —"}</div>
       </div>
       <div className="t-card-body" style={{ padding: 0 }}>
@@ -601,8 +602,9 @@ function GateFeed({ D, mode }) {
                               if (!c) return null;
                               return (
                                 <span key={key} style={{ marginRight: 12 }}>
-                                  <span style={{ color: c.pass ? "var(--t-accent)" : "var(--t-red)", fontWeight: 600 }}>
-                                    {c.pass ? "✓" : "✗"} {lbl}
+                                  <span style={{ color: c.recorded_only ? "var(--t-text-3)" : c.pass ? "var(--t-accent)" : "var(--t-red)", fontWeight: 600 }}
+                                        title={c.recorded_only ? "Written down; it judges nothing in this book" : undefined}>
+                                    {c.pass ? "✓" : "✗"} {lbl}{c.recorded_only && " (judges nothing)"}
                                   </span>
                                   {c.reason && <span style={{ color: "var(--t-text-3)", marginLeft: 4 }}>{c.reason}</span>}
                                 </span>

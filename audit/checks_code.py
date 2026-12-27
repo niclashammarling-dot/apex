@@ -693,7 +693,7 @@ _C74_REVIEWED: dict[str, tuple[str, str, str]] = {
         "decorate_rows, compared to nothing that reads the clock; re-reviewed 2026-12-18 after ed3690d added the market-trend row test: its 2026-12-11 and 2026-12-17 "
         "timestamps are compared to lock_codes.ADDED_CHECKS' fixed day (2026-12-17), not to a clock (no date change); re-reviewed 2026-12-23 after lock labels 4b M7 "
         "moved the cooloff test's rows from signals to demo_gate_history (no date change); re-reviewed 2026-12-25 after e04ff92 moved the last stop first in L0 "
-        "(the one new date is in a comment; no date change)", "2027-06-10", "e03812dcd053f7c4"),
+        "(the one new date is in a comment; no date change); re-reviewed 2026-12-27 after the score's bar was asked for with it on and off (no date change)", "2027-06-10", "eb9c7fb6520de5e0"),
     "tests/test_phase4b_moves.py": (
         "reviewed 2026-12-23 (built the same day): the cooloff rows are written at now minus minutes; the candidate query is asked with an injected now of 2031-03-07 and "
         "its rows stand in that minute; the two fixed signal rows (2026-05-01, 2026-12-23) are all pruned whatever their age (keep_per_ticker 0); the two cycle times are "

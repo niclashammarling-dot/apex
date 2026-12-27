@@ -112,7 +112,7 @@ def sectors_summary():
                     "price":          r.get("price"),
                     "chg":            _chg(r["ticker"], r.get("price")),
                     "trend":          _ticker_trend(r["ticker"], r["signal_score"]),
-                    "signal":         ticker_signals.get(r["ticker"], {}).get("signal", "weak"),
+                    "signal":         ticker_signals.get(r["ticker"], {}).get("signal"),       # None: not worked out (demo's opened sectors)
                     "streak_days":    ticker_signals.get(r["ticker"], {}).get("streak_days", 0),
                 }
                 for r in rows
@@ -274,11 +274,12 @@ def gate_history():
     rows = get_demo_gate_history(since=market_open)
     thresholds = get_ticker_thresholds()
     try:
-        flat = get_demo_config()["l3_score_threshold_min"]
+        cfg = get_demo_config()
+        flat, bar = cfg["l3_score_threshold_min"], cfg["l3_score_threshold_on"]
     except DemoConfigUnavailable:
-        flat = None                    # R162 a: shown as unknown, never as a default (the gate halts and mails)
+        flat, bar = None, True         # R162 a: shown as unknown, never as a default (the gate halts and mails)
     for row in rows:
-        row["l3_score_threshold_min"] = thresholds.get(row["sector"], flat)
+        row["l3_score_threshold_min"] = thresholds.get(row["sector"], flat) if bar else None       # a book without a bar judges no score by it
         if row.get("l5_positioning_checks"):
             try:
                 row["l5_positioning_checks"] = _json.loads(row["l5_positioning_checks"])
@@ -418,7 +419,7 @@ def remove_ticker_from_sector(sector: str, ticker: str):
 def get_settings():
     """Return current demo and live threshold configs."""
     from backend.demo_config import DemoConfigUnavailable, get_demo_config
-    from backend.live_config import LiveConfigUnavailable, get_live_config
+    from backend.live_config import LiveConfigUnavailable, get_live_config, own_ruling
     try:
         live = get_live_config()
     except LiveConfigUnavailable as e:          # R090 a: shown as unavailable, never as defaults
@@ -427,9 +428,15 @@ def get_settings():
         demo = get_demo_config()
     except DemoConfigUnavailable as e:          # R162 a: the same for demo
         demo = {"unavailable": str(e)}
+    try:
+        held = sorted(own_ruling())
+    except (OSError, ValueError, KeyError) as e:            # Promote would refuse: the window says so instead of showing rows
+        logger.warning(f"settings: demo's list of differences could not be read — {type(e).__name__}: {e}")
+        held = None
     return {
         "demo": demo,
         "live": live,
+        "own_ruling": held,                     # what the Promote button leaves alone
     }
 
 
@@ -573,7 +580,7 @@ def get_watchlist():
             "added_at":       e["added_at"],
             "source":         e["source"],
             "score":          round(score, 4) if score is not None else None,
-            "signal":         tk.get("signal", "weak"),
+            "signal":         tk.get("signal"),
             "streak_days":    tk.get("streak_days", 0),
             "trend":          trend,
             "velocity":       tk.get("velocity"),           # accelerating/decelerating/flat

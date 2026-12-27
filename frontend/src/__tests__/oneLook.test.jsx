@@ -31,7 +31,7 @@ describe("no component writes out a colour or a font", () => {
 
 it("a signal, an exit and an outcome each have one colour, and an unknown one is quiet", () => {
   expect(signalMeta("extended")).toMatchObject({ short: "EXT", color: "var(--t-amber)" });
-  expect(signalMeta("nonsense").label).toBe("WEAK");
+  expect(signalMeta("nonsense").label).toBe("—");
   expect([exitColor("SL"), outcomeColor("LOSS")]).toEqual(["var(--t-red)", "var(--t-red)"]);
   expect([exitColor("TIME"), outcomeColor("EXPIRED")]).toEqual(["var(--t-text-2)", "var(--t-text-2)"]);
 });

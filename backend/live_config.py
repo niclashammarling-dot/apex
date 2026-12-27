@@ -179,7 +179,7 @@ def _write_atomic(cfg: dict, source: str = "unknown") -> None:
 
 
 # Settings that must never be promoted from demo — account-size specific.
-# starting_balance: demo=$2k, live=$100k — completely different denominator
+# starting_balance: each book's own denominator (10,000 in both since 2026-12-28; demo 2,000 and live 100,000 before)
 # (l0_portfolio_loss_cap_max left both config files on 2026-11-21, R111 a: the cap is L0's share of equity in both
 #  books, so no dollar cap is configured to leak.)
 # The seven below are demo's experiments: each reaches live by its own ruling, when twenty closed demo trades have behaved
@@ -188,8 +188,17 @@ _PROMOTE_EXCLUDE = {"starting_balance", "l1_eligibility_regime_on", "l1_eligibil
                     "l1_eligibility_position_open_count", "l3_score_threshold_on", "l5_positioning_leading_price", "names_added_count"}
 
 
+def own_ruling() -> set[str]:
+    """The keys the Promote button leaves alone: those above, and every key demo's list says the books differ on
+    (data/config_book_differences.json). Until 2026-12-27 the button left the first alone and took the rest: four of the eleven keys of demo's
+    new form (fourteen places, a sector's cap of 0.5, the sentiment's and the score's limits), half a form nobody had tried. Raises when
+    the list cannot be read: then nothing is promoted."""
+    from backend.demo_list import LIST
+    return _PROMOTE_EXCLUDE | set(json.loads(LIST.read_text(encoding="utf-8"))["differences"])
+
+
 def demo_thresholds() -> dict:
-    """Return promotable demo gate thresholds (excludes account-size-specific keys)."""
+    """Demo's values the Promote button may take into live: none that own_ruling() names."""
     from backend.demo_config import get_demo_config
-    cfg = get_demo_config()
-    return {k: v for k, v in cfg.items() if k not in _PROMOTE_EXCLUDE}
+    held = _PROMOTE_EXCLUDE | own_ruling()
+    return {k: v for k, v in get_demo_config().items() if k not in held}

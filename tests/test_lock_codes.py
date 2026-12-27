@@ -130,15 +130,20 @@ def test_both_gate_history_rows_carry_the_score_threshold_under_its_key(monkeypa
     # Phase 3: the Terminal's per-row threshold was the API field l1_threshold; it is L3's, under its derived key.
     import backend.db as db
     import backend.routers.live_router as lr
+    from backend import demo_config
     from backend.routers.live_router import live_gate_history
+    from tests.book_cfg import demo_cfg
     from backend.routers.signals_router import gate_history
     monkeypatch.setattr(lr, "LIVE_ENABLED", False)
     row = {"ticker": "LCX", "sector": "Energy", "gate_decision": "FILTERED_L3_SCORE_THRESHOLD"}
     monkeypatch.setattr(db, "get_ticker_thresholds", lambda: {"Energy": 0.61})
     for name in ("get_live_gate_history", "get_demo_gate_history"):
         monkeypatch.setattr(db, name, lambda since=None, **kw: [dict(row)])
+    monkeypatch.setattr(demo_config, "get_demo_config", lambda: demo_cfg(l3_score_threshold_on=True))
     for rows in (gate_history()["rows"], live_gate_history()["rows"]):
         assert rows[0]["l3_score_threshold_min"] == 0.61 and "l1_threshold" not in rows[0]
+    monkeypatch.setattr(demo_config, "get_demo_config", lambda: demo_cfg(l3_score_threshold_on=False))
+    assert gate_history()["rows"][0]["l3_score_threshold_min"] is None      # demo without a bar: the feed coloured a bought name's score red by it
 
 LIVE_PASSED = {K(o, r): PASS for o, r in (
     (0, "drawdown_guard"), (0, "halt_m4_drawdown"), (0, "loss_cap"), (0, "halt_m4_expectancy"), (1, "blocklist"), (1, "position_open"),

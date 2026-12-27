@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, Component } from "react";
 import ApexTerminal      from "./components/ApexTerminal.jsx";
 import M4ResetTab        from "./components/M4ResetTab.jsx";
-import { CONFIG_LABELS, NOT_PROMOTED } from "./configLabels.js";
+import { CONFIG_LABELS } from "./configLabels.js";
 import { loadCompanyNames } from "./companyNames.js";
 
 // ── Modal / overlay CSS only ──────────────────────────────────────────────────
@@ -209,7 +209,7 @@ function adaptTickers(sectors) {
         rsi:        t.rsi ?? null,
         chg:        t.chg ?? 0,
         price:      t.price ?? 0,
-        signal:     t.signal ?? "weak",
+        signal:     t.signal ?? null,
         streak_days: t.streak_days ?? 0,
         trendDir:   t.trend ?? "flat",
         watchlist:  false,
@@ -222,7 +222,7 @@ function adaptTickers(sectors) {
 // A name the summary of the sectors does not hold (one demo's list was widened with), drawn as the others from what /api/ops/names says.
 function tileOf(n) {
   return { sym: n.t, score: n.score, momentum: n.momentum ?? null, volume: n.volume ?? null, rsi: n.rsi ?? null, chg: n.chg ?? 0,
-           price: n.price ?? 0, signal: "weak", streak_days: 0, trendDir: "flat", watchlist: false };
+           price: n.price ?? 0, signal: null, streak_days: 0, trendDir: "flat", watchlist: false };
 }
 
 function buildSECTORS(sectors) {
@@ -723,8 +723,14 @@ function SettingsModal({ settings, tickers, locks, onSave, onTickerAdd, onTicker
 
 // ── Promote modal ─────────────────────────────────────────────────────────────
 
-function PromoteModal({ config, locks, onConfirm, onCancel }) {
+// What demo tries reaches live by its own ruling (R223 a): the server leaves those keys alone (live_config.own_ruling) and the window says which.
+export function PromoteModal({ config, locks, onConfirm, onCancel }) {
   const { live, demo } = config;
+  const held = config.own_ruling ? new Set(config.own_ruling) : null;            // null: demo's list could not be read, and nothing is promoted
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const goes = held ? Object.keys(CONFIG_LABELS).filter(key => !held.has(key)) : [];
+  const stays = Object.keys(CONFIG_LABELS).filter(key => held?.has(key) && !same(demo?.[key], live?.[key]));
+  const nothing = !goes.some(key => !same(demo?.[key], live?.[key]));
   const pct = v => `${(v * 100).toFixed(1)}%`;
   const fmt = (key, v) => {
     if (key === "l2_risk_max_positions_count")  return v;
@@ -739,7 +745,7 @@ function PromoteModal({ config, locks, onConfirm, onCancel }) {
         <table className="modal-table">
           <thead><tr><th>Setting</th><th>Demo (source)</th><th>Live (after promote)</th></tr></thead>
           <tbody>
-            {Object.keys(CONFIG_LABELS).filter(key => !NOT_PROMOTED.has(key)).map(key => {
+            {goes.map(key => {
               const liveVal = live?.[key], demoVal = demo?.[key];
               const changed = liveVal !== demoVal;
               return (
@@ -752,9 +758,14 @@ function PromoteModal({ config, locks, onConfirm, onCancel }) {
             })}
           </tbody>
         </table>
+        <div className="modal-sub" data-testid="held-back">
+          {!held ? "Demo's list of differences could not be read, so nothing can be promoted."
+            : stays.length ? `Demo's own, each with a ruling of its own to come: ${stays.map(key => CONFIG_LABELS[key]).join(", ")}. They stay in demo.` : ""}
+          {held && nothing ? " Nothing else differs, so there is nothing to promote." : ""}
+        </div>
         <div className="modal-actions">
           <button className="btn-cancel" onClick={onCancel}>Cancel</button>
-          <button className="btn-confirm" onClick={onConfirm}>Confirm Promote</button>
+          <button className="btn-confirm" onClick={onConfirm} disabled={nothing}>Confirm Promote</button>
         </div>
       </div>
     </div>

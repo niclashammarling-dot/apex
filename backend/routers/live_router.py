@@ -201,10 +201,11 @@ def live_gate_history():
 def promote_demo_to_live():
     """Copy current demo thresholds into live_config.json.
 
-    Copies strategy parameters only. Account-size-specific keys are excluded
-    by demo_thresholds() via _PROMOTE_EXCLUDE:
-      - starting_balance: demo=$2k, live=$100k — different denominators;
-        leaked into live would corrupt sector exposure checks (notional/2000 = 1500%)
+    Copies strategy parameters only. live_config.own_ruling() names the keys left alone:
+      - starting_balance, each book's own denominator: leaked into live it corrupted the
+        sector exposure (2026-05-16, notional/2000 = 1500%)
+      - what demo tries: every key its list of differences holds reaches live by its own
+        ruling (R223 a), never with a button. `held_back` says which of them differ now.
       (l0_portfolio_loss_cap_max is no config key since 2026-11-21, R111 a: L0 sets the cap as a share of
        equity in both books, l0_portfolio.py)
 
@@ -212,8 +213,11 @@ def promote_demo_to_live():
     _PROMOTE_EXCLUDE (account-specific). Default-in-_KEYS means it gets promoted.
     """
     _require_live()
-    from backend.live_config import demo_thresholds, set_live_config
+    from backend.demo_config import get_demo_config
+    from backend.live_config import demo_thresholds, own_ruling, set_live_config
     new_cfg = set_live_config(demo_thresholds(), source="promote")
-    logger.info("Promoted demo thresholds to live config")
-    return {"promoted": True, "config": new_cfg}
+    demo = get_demo_config()
+    held = sorted(k for k in own_ruling() if k in demo and k in new_cfg and demo[k] != new_cfg[k])
+    logger.info(f"Promoted demo thresholds to live config; {len(held)} of demo's own left: {', '.join(held)}")
+    return {"promoted": True, "config": new_cfg, "held_back": held}
 

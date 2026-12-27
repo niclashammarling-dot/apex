@@ -12,7 +12,9 @@ export const SIGNAL_META = {
   breakdown:  { label: "BREAKDOWN",  short: "BDN", color: BAD },
   weak:       { label: "WEAK",       short: "WEK", color: QUIET },
 };
-export const signalMeta = signal => SIGNAL_META[signal] ?? SIGNAL_META.weak;
+// A name whose state nobody works out (one demo alone may buy: the regime layer's streaks are of the shared sectors) has none; it is not weak.
+const NOT_READ = { label: "—", short: "—", color: QUIET };
+export const signalMeta = signal => SIGNAL_META[signal] ?? NOT_READ;
 
 const EXIT_COLOR = { TP: GOOD, TSL: CAREFUL, SL: BAD, REGIME: STEADY };
 export const exitColor = reason => EXIT_COLOR[reason] ?? "var(--t-text-2)";

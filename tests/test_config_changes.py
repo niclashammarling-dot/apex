@@ -201,14 +201,42 @@ def test_promote_copies_demo_thresholds_into_live_and_records_promote(book, tmp_
     _seed_live(lc)
     _seed_demo(dc)
     live_before = lc.get_live_config()
-    demo_thr = dc.get_demo_config()["l3_score_threshold_min"]
-    dc.set_demo_config({"l3_score_threshold_min": demo_thr + 0.03})
+    days = dc.get_demo_config()["max_hold_days"]
+    dc.set_demo_config({"max_hold_days": days + 3})
     out = live_router.promote_demo_to_live()
-    assert out["promoted"] and out["config"]["l3_score_threshold_min"] == pytest.approx(demo_thr + 0.03)
+    assert out["promoted"] and out["config"]["max_hold_days"] == days + 3
     assert out["config"]["starting_balance"] == live_before["starting_balance"]          # excluded from Promote
     promoted = [r for r in _rows() if r["source"] == "promote"]
-    assert any(r["key"] == "l3_score_threshold_min" for r in promoted)
-    assert all(r["key"] != "starting_balance" for r in promoted)
+    assert any(r["key"] == "max_hold_days" for r in promoted)
+    assert not {r["key"] for r in promoted} & (lc.own_ruling() | {"starting_balance"})
+
+
+def test_promote_takes_nothing_that_demo_tries(book, tmp_path, monkeypatch):
+    """Four of the eleven keys of demo's new form went with the button: fourteen places, a sector's cap of 0.5, and the sentiment's and the
+    score's limits, half a form nobody had tried (2026-12-27). What demo's list says the books differ on reaches live by its own ruling."""
+    import json
+    from pathlib import Path
+
+    import backend.demo_config as dc
+    from backend import demo_list
+    from backend.routers import live_router, signals_router
+    lc, _ = book
+    monkeypatch.setattr(live_router, "LIVE_ENABLED", True)
+    monkeypatch.setattr(dc, "_CONFIG_PATH", tmp_path / "demo_config.json")
+    real = Path(lc.__file__).resolve().parents[1] / "data"
+    for m, f in ((lc, "live_config.json"), (dc, "demo_config.json")):                 # the two files as they are served
+        m._CONFIG_PATH.write_text((real / f).read_text(encoding="utf-8"), encoding="utf-8")
+    before, listed = lc.get_live_config(), set(json.loads(demo_list.LIST.read_text(encoding="utf-8"))["differences"])
+    differ = {k for k in before if k in dc._KEYS and dc.get_demo_config()[k] != before[k]}
+    assert {"l2_risk_max_positions_count", "l2_risk_sector_cap_max", "l4_sentiment_grok_min"} <= differ <= listed | {"starting_balance"}
+    out = live_router.promote_demo_to_live()
+    assert out["config"] == before and set(out["held_back"]) == differ
+    assert differ <= set(signals_router.get_settings()["own_ruling"])
+    monkeypatch.setattr(demo_list, "LIST", tmp_path / "no list")                       # a list that cannot be read promotes nothing
+    dc.set_demo_config({"max_hold_days": before["max_hold_days"] + 3})
+    with pytest.raises(OSError):
+        live_router.promote_demo_to_live()
+    assert lc.get_live_config() == before and signals_router.get_settings()["own_ruling"] is None
 
 
 def test_promote_is_refused_when_live_is_disabled(monkeypatch):
