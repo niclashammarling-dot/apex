@@ -5,8 +5,9 @@ import pandas as pd
 import pytest
 
 from backend.backtest import lock_path_2026_12 as lp
+from backend.backtest.exit_rules import STOP_SLIP_GAP_PCT, STOP_SLIP_INTRADAY_PCT
 
-LOCK, SLIP = [0.04, 0.01], lp.STOP_SLIP_INTRADAY_PCT
+LOCK, SLIP = [0.04, 0.01], STOP_SLIP_INTRADAY_PCT
 
 
 def _bars(closes, day="2024-01-02", spread=0.05):
@@ -38,7 +39,7 @@ def test_a_peak_no_poll_saw_does_not_arm_it():
 def test_a_gap_under_the_stop_fills_at_the_open():
     bars = _bars([103, 104.5]) + _bars([101, 101], day="2024-01-03")
     r = lp.replay(bars, 100.0, LOCK, 0.06, 0.08)
-    assert r["at"] == "2024-01-03 09:30" and r["pnl"] == pytest.approx(max(1.01 * (1 - lp.STOP_SLIP_GAP_PCT), 1.0095) - 1)
+    assert r["at"] == "2024-01-03 09:30" and r["pnl"] == pytest.approx(max(1.01 * (1 - STOP_SLIP_GAP_PCT), 1.0095) - 1)
 
 
 def test_unarmed_the_fixed_stop_holds():

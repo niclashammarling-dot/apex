@@ -1,6 +1,6 @@
 """The bar demo's closed trades are read against, one by one (R223 a), set on demo's own trades from 2026-07-07 before the first of the twenty.
 
-    venv/bin/python -m backend.backtest.demo_replay_bar_2026_12 OUTDIR        # OUTDIR/<trade>.json: the five-minute bars, fetched once
+    venv/bin/python -m backend.backtest.demo_replay_bar_2026_12 OUTDIR        # OUTDIR/<trade>.json: the five-minute bars, fetched once; bar.json
 
 Pre-registered before the first replay: vault raw/notes/2026-12/2026-12-27-apex-each-demo-trade-walked-once-more-by-the-tests-exits.md. What it
 finds stands in backend/demo_watch.py (APART, MAY_BE_APART). A build with one setting wrong is made by demo's own way of selling, the close of
@@ -12,15 +12,15 @@ import json
 import sqlite3
 import sys
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import numpy as np
 
 from backend import demo_watch
-from backend.backtest import unread
-from backend.backtest.lock_path_2026_12 import replay
+from backend.backtest import archive, unread
+from backend.backtest.path_exits import replay
 from backend.market_calendar import session_after
 
 FIRST, LAST = "2026-07-07", "2026-12-24"                                                # bought from; prices to
@@ -28,6 +28,7 @@ SHORTER = "2026-12-11T12:36:28"                                                 
 RAN = {"tp": 0.06, "sl": 0.07, "trigger": 0.04, "trail": 0.01}
 WRONG = {"stop at 8": {"sl": 0.08}, "target 5": {"tp": 0.05}, "lock from 3": {"trigger": 0.03}, "trail 2": {"trail": 0.02}, "no lock": {"trigger": 0.0}, "ten sessions": {"hold": 10}}
 NY = ZoneInfo("America/New_York")
+WHY = "the bar demo's closed trades are read against, one by one, before live may follow (R223 a)"
 DRAWS, SEED = 10_000, 20261227
 
 
@@ -102,10 +103,10 @@ def main(argv: list[str]) -> int:
     booked = [{"reason": t["exit_reason"], "result": t["price_exit"] / t["price"] - 1} for t in sold]
     test = [the_test(t, p) for t, p in zip(sold, paths)]
     bar = the_bar(booked, test, np.random.default_rng(SEED))
+    found = {"awake": over([a_poll(t, p) for t, p in zip(sold, paths)], test, bar), **{name: over([a_poll(t, p, wrong) for t, p in zip(sold, paths)], test, bar) for name, wrong in WRONG.items()}}
+    archive.write(folder / "bar.json", {"trades": len(sold), **{k: v for k, v in bar.items() if k != "draws"}, "builds": {k: {"agree": n, "caught": share} for k, (n, share) in found.items()}}, why=WHY)
     print(f"{len(sold)} trades: same reason {bar['same reason']}, agree {bar['agree']}; apart beyond {100 * bar['apart']:.2f} points, at most {bar['may_be_apart']} of {demo_watch.TWENTY}")
-    print(f"demo's way of selling simulated: {over([a_poll(t, p) for t, p in zip(sold, paths)], test, bar)[0]} agree")
-    for name, wrong in WRONG.items():
-        n, share = over([a_poll(t, p, wrong) for t, p in zip(sold, paths)], test, bar)
+    for name, (n, share) in found.items():
         print(f"  {name:13s} {n:2d} agree, caught in {100 * share:.0f} of 100 draws")
     return 0
 

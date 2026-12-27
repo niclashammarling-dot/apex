@@ -33,7 +33,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from backend.demo_list import LIST, PARAMS, TESTED, brought_along, sourced, write  # noqa: E402, F401 — the list has two writers
+from backend.demo_list import (  # noqa: F401 — the list has two writers
+    LIST,
+    PARAMS,
+    TESTED,
+    brought_along,
+    sourced,
+    write,
+)
 
 VAULT = Path(os.environ.get("VAULT", "/mnt/c/Users/Nix/Niclas-KB"))
 NEED = ("in", "key", "demo", "why", "test", "answer", "odds", "risk", "counts", "out")

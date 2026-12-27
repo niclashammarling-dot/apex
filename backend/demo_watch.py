@@ -51,7 +51,7 @@ def five_minutes(ticker: str, start: datetime, end: datetime, client=None) -> li
     from alpaca.data.requests import StockBarsRequest
     from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
 
-    from backend.backtest.lock_path_2026_12 import regular
+    from backend.backtest.path_exits import regular
     from backend.data.daily_bars import _client
     symbol = ticker.replace("-", ".")
     raw = (client or _client()).get_stock_bars(StockBarsRequest(symbol_or_symbols=symbol, timeframe=TimeFrame(5, TimeFrameUnit.Minute),
@@ -62,7 +62,7 @@ def five_minutes(ticker: str, start: datetime, end: datetime, client=None) -> li
 def by_the_test(bars: list[tuple], bought: datetime, price: float, seen_to: date) -> dict | None:
     """Reason, result and minute of the test's own sale of a trade bought at `bought`; None while it still holds it. `seen_to`: the last
     finished session the bars cover."""
-    from backend.backtest.lock_path_2026_12 import replay
+    from backend.backtest.path_exits import replay
     from backend.market_calendar import session_after
     at = bought.astimezone(NY)
     last = session_after(at.date(), TESTED["max_hold_days"])

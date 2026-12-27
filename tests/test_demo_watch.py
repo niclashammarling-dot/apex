@@ -57,14 +57,14 @@ def test_the_tested_exits_are_what_demo_s_file_holds():
 @pytest.mark.parametrize("closes, reason, result", [
     ((101, 103, 107), "TP", 0.06), ((99, 95, 91), "SL", -0.08 * 1 - 0.0002 * 0.92), ((102, 104.5, 104.4, 103), "TSL", None)])
 def test_the_test_sells_at_its_target_its_stop_and_its_lock(closes, reason, result):
-    from backend.backtest.lock_path_2026_12 import regular
+    from backend.backtest.path_exits import regular
     got = dw.by_the_test(regular(day("2026-12-29", *closes)), datetime.fromisoformat(BOUGHT), 100.0, date(2027, 1, 4))
     assert got["reason"] == reason and (result is None or got["result"] == pytest.approx(result, abs=1e-6))
     assert reason != "TSL" or got["result"] == pytest.approx(1.045 * 0.99 * 0.9998 - 1, abs=1e-6)
 
 
 def test_bars_before_the_purchase_do_not_count_and_a_trade_may_still_be_held():
-    from backend.backtest.lock_path_2026_12 import regular
+    from backend.backtest.path_exits import regular
     before = regular(day("2026-12-28", 100, 107, 100))                                   # 09:30 to 09:40: over the target before it was bought
     after = regular(day("2026-12-29", 101, 102))
     bought = datetime.fromisoformat(BOUGHT)

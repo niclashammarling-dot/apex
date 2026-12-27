@@ -23,10 +23,11 @@ describe("a change by hand in demo's settings", () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ stop_loss_pct: 0.1, take_profit_pct: 0.06, reason: "a wider stop, as an experiment" }));
   });
   it("live's column asks for none", () => {
-    const onSave = vi.fn(), page = render(<SettingsCol title="Live" config={config} onSave={onSave} />);
+    let sent = null;
+    const page = render(<SettingsCol title="Live" config={config} onSave={vals => { sent = vals; }} />);
     change(page, 0.1);
     fireEvent.click(page.getByRole("button", { name: "Save Live" }));
-    expect(onSave.mock.calls[0][0]).not.toHaveProperty("reason");
+    expect(sent).toEqual({ ...config, stop_loss_pct: 0.1 });
   });
 });
 

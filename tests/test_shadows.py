@@ -19,7 +19,7 @@ TABLE = re.compile(r"CREATE TABLE IF NOT EXISTS (\w*shadow\w*)", re.IGNORECASE)
 # What a writer that only observes has said of itself in this code. A file that says it writes a shadow, or is named below with the reason it says so.
 SAYS_SO = re.compile(r"observe only|recorded_only|stopping nothing|stops nothing|nothing trades on it", re.IGNORECASE)
 SPEAKS_OF = {"backend/gate/l4_sentiment.py": "it starts the news alone", "backend/routers/signals_router.py": "it serves the cap's second opinion",
-             "backend/shadows.py": "the list itself"}
+             "backend/shadows.py": "the list itself", "backend/demo_watch.py": "the night's reading of demo itself, no rule beside it"}
 
 
 def _names(root: Path) -> set[str]:

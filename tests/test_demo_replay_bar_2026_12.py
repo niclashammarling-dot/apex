@@ -45,9 +45,11 @@ def test_the_run_reads_demo_s_trades_and_fetches_a_path_once(tmp_path, monkeypat
     rows = [{**T, "id": i, "price_exit": 106.0} for i in range(25)] + [{**T, "id": 90, "exit_reason": "REGIME"}, {**T, "id": 91, "exited_at": "2027-01-04T15:00:00+00:00"}]
     monkeypatch.setattr(bar.demo_watch, "closed_trades", lambda conn, since: rows)
     monkeypatch.setattr(bar.sqlite3, "connect", lambda *a, **k: sqlite3.Connection(":memory:"))
-    asked = []
+    asked, written = [], []
+    monkeypatch.setattr(bar.archive, "write", lambda path, result, why: written.append((path.name, result)))
     monkeypatch.setattr(bar.path_of, "__defaults__", (lambda *a: asked.append(a) or [*bars(107, day="2026-08-03")[:1], *bars(102, 107)],))
     assert bar.main([str(tmp_path / "out")]) == 0 and bar.main([str(tmp_path / "out")]) == 0
     assert len(asked) == 25 and len(json.loads((tmp_path / "out/3.json").read_text())) == 3
     out = capsys.readouterr().out
     assert "25 trades: same reason 25, agree 25; apart beyond 0.00 points, at most 0 of 20" in out and "no lock" in out
+    assert written[0][0] == "bar.json" and written[0][1]["trades"] == 25 and set(written[0][1]["builds"]) == {"awake", *bar.WRONG}

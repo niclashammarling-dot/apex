@@ -99,7 +99,7 @@ the questions themselves, and each go group's threshold status, which changes on
 
 | id | question | answers | answered by |
 |---|---|---|---|
-| Q-VER | Can each verdict below be trusted: rule written before the run, controls passed, enough power? | G1, G2, G3 | GAP-38, CHECK-76, CHECK-98, S9, S10, M1, M7, M10, M14, M19, CHECK-61, PARAM-* |
+| Q-VER | Can each verdict below be trusted: rule written before the run, controls passed, enough power? | G1, G2, G3 | GAP-38, CHECK-76, CHECK-98, S9, S10, M1, M7, M10, M14, M19, CHECK-61, CHECK-119, PARAM-* |
 | Q-EXE | Do exits and sizing deliver the expected value per trade that group 1 rests on? | G1, G2, G7 | S15, S23, S27, GAP-39, GAP-4, GAP-24, GAP-24b, GAP-25, GAP-31, GAP-44, CHECK-31, CHECK-39, CHECK-46, CHECK-47, CHECK-92, CHECK-93, CHECK-100, PARAM-*, CHECK-3, CHECK-21, CHECK-29, CHECK-30, CHECK-37, CHECK-49, CHECK-50, CHECK-66, CHECK-72, CHECK-84, CHECK-89, CHECK-97 |
 | Q-PAR | Can a backtest verdict be trusted for live? | G2, G3, G4 | GAP-36, GAP-37, GAP-1, GAP-2, GAP-3, GAP-5, GAP-6, GAP-7, GAP-10, GAP-11, GAP-12, GAP-13, GAP-14, GAP-15, GAP-16, GAP-17, GAP-18, GAP-19, GAP-20, GAP-21, GAP-22, GAP-22b, GAP-23, GAP-26, GAP-27, GAP-30, GAP-32, GAP-33, GAP-34, GAP-41, GAP-42, GAP-43, CHECK-25, CHECK-26, CHECK-54, CHECK-76, CHECK-9, CHECK-112, PARAM-* |
 | Q-SIG | Which inputs carry a measured direction edge? | G1 | S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S17, S18, S19, S20, S21, S22, S23, S24, S25, S26, S28, S29, S30, S31, S32, S33, S34, S35, S36, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S47, S48, S49, S50, S51, S53, S54, S55, S56, PARAM-*, M13, M15, M16, M18, CHECK-36, CHECK-44, CHECK-63, CHECK-65, CHECK-67, CHECK-68, CHECK-69, CHECK-80, CHECK-33, CHECK-51, CHECK-90 |

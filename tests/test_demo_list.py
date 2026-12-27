@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 
 from backend import demo_config, demo_list
+from tests.book_cfg import demo_cfg, live_cfg
 
 DAY = date(2027, 1, 2)
 
@@ -12,12 +13,10 @@ DAY = date(2027, 1, 2)
 @pytest.fixture
 def files(tmp_path, monkeypatch):
     """Demo's file, live's, the list and the registry in a folder of their own; read() gives the last three."""
-    demo = {"stop_loss_pct": 0.08, "take_profit_pct": 0.06, "l1_eligibility_regime_on": False}
-    stored = dict(demo)
-    monkeypatch.setattr(demo_config, "_KEYS", list(demo))
+    stored = demo_cfg(stop_loss_pct=0.08, take_profit_pct=0.06, l1_eligibility_regime_on=False)
     monkeypatch.setattr(demo_config, "get_demo_config", lambda: dict(stored))
-    monkeypatch.setattr(demo_config, "set_demo_config", lambda u, source: stored.update(u) or dict(stored))
-    monkeypatch.setattr("backend.live_config.get_live_config", lambda: {"stop_loss_pct": 0.08, "take_profit_pct": 0.06, "l1_eligibility_regime_on": True})
+    monkeypatch.setattr(demo_config, "set_demo_config", lambda u, source: stored.update({k: v for k, v in u.items() if k in demo_config._KEYS}) or dict(stored))
+    monkeypatch.setattr("backend.live_config.get_live_config", lambda: live_cfg(stop_loss_pct=0.08, take_profit_pct=0.06, l1_eligibility_regime_on=True))
     listed, params = tmp_path / "list.json", tmp_path / "params.json"
     listed.write_text(json.dumps({"_doc": "d", "differences": {"l1_eligibility_regime_on": {"live": True, "demo": False, "since": "demo 2026-12-26", "why": "a test"}}, "next": []}))
     params.write_text(json.dumps({"_doc": "p", "parameters": {"data/demo_config.json:stop_loss_pct": {"value": 0.08, "kind": "measured", "tier": "money", "source": "R218"}}}))
