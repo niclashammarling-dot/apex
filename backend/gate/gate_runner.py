@@ -215,7 +215,7 @@ def run(cycle: GateCycle | None = None) -> list[dict]:
 
     if not candidates:
         logger.info("Gate runner: no L3 SCORE candidates this cycle")
-        cycle.reason = "no_fresh_candidates" if stale else "no_candidates"
+        cycle.reason = "no_fresh_candidates" if cycle.stale_excluded else "no_candidates"
         _persist_multiplier_stats({}, None, [])
         return []
 

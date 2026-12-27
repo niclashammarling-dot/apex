@@ -12,7 +12,7 @@ import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from audit._audit_core import run_tool, REPO, flag, require_data_file, require_source
+from audit._audit_core import run_tool, REPO, flag, nothing_to_judge, require_data_file, require_source
 from backend.gate.lock_codes import upgrade_keys
 
 
@@ -561,6 +561,24 @@ def _c113_rows(conn: sqlite3.Connection, cols: list[str], since: str, roster: di
     return len(both), [f"{what}: {len(set(x))} ({'; '.join(sorted(set(x))[:3])})" for what, x in faults.items()]
 
 
+# How a cycle ends when its book had nobody to ask about: it writes no row, and that is no join that failed (2026-12-27).
+_C113_ASKED_NOBODY = {"book_full", "no_candidates", "loss_cap", "halt_m4_drawdown", "halt_m4_expectancy"}
+
+
+def _c113_quiet(conn: sqlite3.Connection, since: str) -> str | None:
+    """In words, the book that wrote no row since `since` because none of its cycles had anybody to ask about: demo with every
+    place taken for a week, live with nobody over the bar. None where a book's silence has another cause or none: then nothing
+    compared stays a warning."""
+    for book, job in (("demo", "run_gate"), ("live", "run_live_gate")):
+        if conn.execute(f"SELECT 1 FROM {book}_gate_history WHERE timestamp >= ? LIMIT 1", (since,)).fetchone():
+            continue
+        ended = {r[0]: r[1] for r in conn.execute("SELECT reason, COUNT(*) FROM gate_cycles WHERE job = ? AND started_at >= ? "
+                                                  "GROUP BY reason ORDER BY 2 DESC", (job, since))}
+        if ended and set(ended) <= _C113_ASKED_NOBODY:
+            return f"{book} has asked about nobody since {since}; its cycles ended " + ", ".join(f"{why} {n}" for why, n in ended.items())
+    return None
+
+
 def check113(db_path: Path | None = None, today: date | None = None) -> None:
     """
     What the three books share is one thing (2026-12-22; Niclas 2026-12-18: "parity mellan alla gemensamma uppgifter
@@ -574,6 +592,7 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
       WARNING   the canon, a source, a listed copy or the database could not be read (did not evaluate); no signal held
                 by both books in the window; a config difference the difference list does not hold as it is; a real
                 module beyond the read-only two while a shared item names no real reader
+      idle      a book has asked about nobody in the window (_c113_quiet): there is nothing to compare, and nothing is wrong
       INFO      one line: the items held, the signals compared, and the listed differences
 
     `gate_columns.same_while` (2026-12-23, R225 a): a column that must agree only while the two books' files agree on the keys
@@ -646,6 +665,7 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
             path = REPO / "data/index_names.json"
             wide = json.loads(path.read_text(encoding="utf-8"))["names"] if path.exists() else None
             n, faults = _c113_rows(conn, cols, since, roster, roster_at, wide)
+            quiet = None if n else _c113_quiet(conn, since)
         finally:
             conn.close()
     except (sqlite3.Error, ValueError) as e:
@@ -653,6 +673,9 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
         return
     for what in faults:
         flag(113, _C113_NAME, "CRITICAL", "data/apex.db:demo_gate_history,live_gate_history", what)
+    if quiet:
+        nothing_to_judge(113, _C113_NAME, "data/apex.db:gate_cycles", quiet)
+        return
     if not n:
         flag(113, _C113_NAME, "WARNING", "data/apex.db:demo_gate_history,live_gate_history",
              f"did not evaluate: no signal held by both books since {since}")

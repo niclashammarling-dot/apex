@@ -38,6 +38,7 @@ def repo(tmp_path, monkeypatch):
                      "signal_score REAL, ticker_signal TEXT, pre_rotation INTEGER, earnings_near INTEGER, "
                      "days_to_earnings INTEGER, l1_eligibility_reason TEXT, signal_ts TEXT, bar_date TEXT, "
                      "cycle_started_at TEXT)")
+    conn.execute("CREATE TABLE gate_cycles (job TEXT, started_at TEXT, reason TEXT)")
     conn.commit()
     conn.close()
     monkeypatch.setattr(cc, "REPO", tmp_path)
@@ -45,6 +46,7 @@ def repo(tmp_path, monkeypatch):
     monkeypatch.setattr(core, "findings", [])
     monkeypatch.setattr(core, "triggered", set())
     monkeypatch.setattr(core, "skipped", [])
+    monkeypatch.setattr(core, "idle", [])
     _row(tmp_path, "demo")
     _row(tmp_path, "live")
     return tmp_path
@@ -199,6 +201,25 @@ def test_nothing_compared_is_never_clean(repo):
     assert [f[0] for f in _out()] == ["WARNING"]
     (repo / "audit/shared_canon.json").write_text("{")
     assert [(f[0], f[2][:16]) for f in _out()] == [("WARNING", "did not evaluate")]
+
+
+@pytest.mark.parametrize("ended, said", [
+    (["book_full", "book_full", "loss_cap"], ["demo has asked about nobody since 2026-12-15; its cycles ended book_full 2, loss_cap 1"]),
+    (["book_full", "data_unreachable"], None),             # a book that could not ask is not a book that had no reason to
+    ([], None),                                            # no cycle at all: the scheduler stood still
+])
+def test_a_book_with_nobody_to_ask_about_leaves_nothing_to_compare(repo, ended, said):
+    # 2026-12-27, found in the rehearsal of a fall over New Year: demo full, or live with nobody over the bar, for seven days wrote
+    # no row, and the check said "did not evaluate" every evening as it would for a join that had stopped matching.
+    conn = sqlite3.connect(repo / "data/apex.db")
+    conn.execute("DELETE FROM demo_gate_history")
+    conn.executemany("INSERT INTO gate_cycles VALUES (?, ?, ?)",
+                     [("run_gate", "2026-12-21T15:00:00+00:00", why) for why in ended] + [("run_gate", "2026-12-01T15:00:00+00:00", "evaluated")])
+    conn.commit()
+    conn.close()
+    out = _out()
+    assert ([f[2] for f in out], [i[3] for i in core.idle]) == (
+        ([], said) if said else (["did not evaluate: no signal held by both books since 2026-12-15"], []))
 
 
 def test_the_nightly_run_reaches_the_check(repo, monkeypatch):

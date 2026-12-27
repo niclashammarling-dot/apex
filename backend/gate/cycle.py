@@ -24,7 +24,8 @@ A runner that exits without setting one records None.
 
 stale_excluded (Finding 1, 2026-10-10): distinct tickers refused by the session
 bound this cycle (get_l3_score_candidates stale_out), main and pre-rotation
-candidates together. no_fresh_candidates = every would-be candidate was refused.
+candidates together. no_fresh_candidates = every would-be candidate was refused, at least one of them as late; where the only names
+over the bar are outside the book's universe nobody was a candidate, and the cycle ends no_candidates (2026-12-27).
 """
 from dataclasses import dataclass
 from datetime import datetime, timezone

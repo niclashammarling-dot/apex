@@ -486,7 +486,7 @@ def _run(cycle: GateCycle) -> list[dict]:
     n_stale_main = len(stale)
     if not candidates:
         logger.info("Live gate runner: no L3 SCORE candidates this cycle")
-        cycle.reason = "no_fresh_candidates" if stale else "no_candidates"
+        cycle.reason = "no_fresh_candidates" if cycle.stale_excluded else "no_candidates"
         _persist_multiplier_stats({}, None, [], runner="live")
         return []
 

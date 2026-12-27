@@ -187,6 +187,26 @@ class TestRunnerLabelsTheRefusal:
         assert cycle.reason == "no_fresh_candidates"
         assert cycle.stale_excluded == 1
 
+    def test_a_name_outside_the_books_universe_is_no_late_candidate(self):
+        # 2026-12-27, a fall rehearsed over New Year: nobody of live's was over the bar for a week, one closed sector's name was, and
+        # 128 cycles stood on the page as cycles whose candidates were all late.
+        from backend.gate import gate_runner, gate_runner_live
+        from tests.test_gate_runners import _demo_patches, _live_patches
+
+        def elsewhere(*a, stale_out=None, **k):
+            stale_out.append({"ticker": "GS", "sector": "Financials", "signal_score": 0.9, "timestamp": NOW.isoformat(),
+                              "bar_date": "2031-03-07", "reason": NOT_IN_UNIVERSE})
+            return []
+        for runner, patches in ((gate_runner, _demo_patches), (gate_runner_live, _live_patches)):
+            cycle = GateCycle("run", "scheduler", NOW.isoformat())
+            with ExitStack() as stack:
+                for p in patches(candidates=[]):
+                    m = stack.enter_context(p)
+                    if getattr(p, "attribute", "") == "get_l3_score_candidates":
+                        m.side_effect = elsewhere
+                assert runner.run(cycle=cycle) == []
+            assert (cycle.reason, cycle.stale_excluded) == ("no_candidates", 0), runner.__name__
+
     def test_no_signal_at_all_stays_no_candidates(self):
         from backend.gate import gate_runner_live
         from tests.test_gate_runners import _live_patches
