@@ -624,7 +624,7 @@ def check61():
             # `pnl` as well as `pnl_pct` (12-18): live classifies on dollar pnl, and the pnl_pct-only pattern read
             # live_trades_tracker.py's five `pnl > 0` sites as clean from 06-25 to 12-18.
             if re.search(r'outcome\s*=\s*"WIN"\s+if\s+pnl(?:_pct)?\s*>\s*0\b', line):
-                flag(61, "Breakeven outcome must use >= 0 not > 0", "HIGH",
+                flag(61, "Breakeven outcome must use >= 0 not > 0", "WARNING",
                      f"{path.relative_to(REPO)}:{lineno}",
                      "pnl > 0 classifies breakeven trades as LOSS; use >= 0")
 

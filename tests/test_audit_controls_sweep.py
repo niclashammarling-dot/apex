@@ -181,6 +181,19 @@ def test_check61_fires_on_a_breakeven_loss_in_either_book(run):
     assert where == ["backend/live_trades_tracker.py", "backend/wallet.py"] and len(out) == 5 + 2, out
 
 
+def test_every_finding_has_a_severity_its_readers_count():
+    # CHECK 61 said "HIGH" from 2026-06-25 to 2026-12-27: no mail, no ledger, no layer and no count in the bundle takes that word.
+    import ast
+    known, seen, odd = {"CRITICAL", "WARNING", "INFO", "SUPPRESSED"}, 0, []
+    for f in sorted((REAL / "audit").glob("*.py")):
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if isinstance(n, ast.Call) and getattr(n.func, "id", "") in ("flag", "_dilution_flag") and len(n.args) > 2:
+                said = [c.value for c in ast.walk(n.args[2]) if isinstance(c, ast.Constant) and isinstance(c.value, str) and c.value.isupper()]
+                seen += bool(said)
+                odd += [f"{f.name}:{n.lineno} {w}" for w in said if w not in known]
+    assert odd == [] and seen > 150
+
+
 def test_check62_fires_on_a_bare_result_index(run):
     assert run("checks_code", 62, [L5]) == []
     out = run("checks_code", 62, [L5], {L5: [("v and v.get(", "v.get(")]})
