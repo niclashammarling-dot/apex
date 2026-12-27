@@ -15,14 +15,16 @@ const LAUNCHER = {
 };
 
 const QUIET = ["no_candidates", "all_skipped", "all_excluded", "book_full"];
-const HALT = ["halt_unreconciled", "halt_data_quality", "broker_unreachable", "account_blocked", "loss_cap",
-              "halt_m4_drawdown", "halt_m4_expectancy", "order_unavailable"];
+// Every way a book is stopped before it asks about anybody (tests/test_gate_cycles_recorded.py holds the list to the gate's own words).
+// Until 2026-12-27 demo's halts were counted nowhere here, and neither book's last stop.
+const HALT = ["halt_unreconciled", "halt_data_quality", "broker_unreachable", "data_unreachable", "account_blocked", "loss_cap",
+              "halt_m4_drawdown", "halt_m4_expectancy", "drawdown_guard", "order_unavailable"];
 
-function CycleReasons({ r }) {
+export function CycleReasons({ r }) {
   if (!r) return null;
   const sum = (book, keys) => keys.reduce((a, k) => a + (r[book][k] || 0), 0);
   const q = sum("demo", QUIET) + sum("live", QUIET);
-  const h = sum("live", HALT) + (r.demo.order_unavailable || 0);
+  const h = sum("demo", HALT) + sum("live", HALT);
   const x = sum("demo", ["all_raised"]) + sum("live", ["all_raised"]);
   const m = r.manual.demo + r.manual.live;
   const detail = ["demo", "live"].map(b =>

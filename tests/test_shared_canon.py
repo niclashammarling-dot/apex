@@ -205,6 +205,7 @@ def test_nothing_compared_is_never_clean(repo):
 
 @pytest.mark.parametrize("ended, said", [
     (["book_full", "book_full", "loss_cap"], ["demo has asked about nobody since 2026-12-15; its cycles ended book_full 2, loss_cap 1"]),
+    (["drawdown_guard"], ["demo has asked about nobody since 2026-12-15; its cycles ended drawdown_guard 1"]),      # the last stop, R242
     (["book_full", "data_unreachable"], None),             # a book that could not ask is not a book that had no reason to
     ([], None),                                            # no cycle at all: the scheduler stood still
 ])

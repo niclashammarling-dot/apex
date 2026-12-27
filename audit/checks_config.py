@@ -561,20 +561,18 @@ def _c113_rows(conn: sqlite3.Connection, cols: list[str], since: str, roster: di
     return len(both), [f"{what}: {len(set(x))} ({'; '.join(sorted(set(x))[:3])})" for what, x in faults.items()]
 
 
-# How a cycle ends when its book had nobody to ask about: it writes no row, and that is no join that failed (2026-12-27).
-_C113_ASKED_NOBODY = {"book_full", "no_candidates", "loss_cap", "halt_m4_drawdown", "halt_m4_expectancy"}
-
-
 def _c113_quiet(conn: sqlite3.Connection, since: str) -> str | None:
     """In words, the book that wrote no row since `since` because none of its cycles had anybody to ask about: demo with every
-    place taken for a week, live with nobody over the bar. None where a book's silence has another cause or none: then nothing
-    compared stays a warning."""
+    place taken for a week, live with nobody over the bar, either one halted by L0. Such a cycle writes no row, and that is no join
+    that failed (2026-12-27). None where a book's silence has another cause or none: then nothing compared stays a warning."""
+    from backend.gate.l0_portfolio import REASONS
+    nobody = {"book_full", "no_candidates", *REASONS}
     for book, job in (("demo", "run_gate"), ("live", "run_live_gate")):
         if conn.execute(f"SELECT 1 FROM {book}_gate_history WHERE timestamp >= ? LIMIT 1", (since,)).fetchone():
             continue
         ended = {r[0]: r[1] for r in conn.execute("SELECT reason, COUNT(*) FROM gate_cycles WHERE job = ? AND started_at >= ? "
                                                   "GROUP BY reason ORDER BY 2 DESC", (job, since))}
-        if ended and set(ended) <= _C113_ASKED_NOBODY:
+        if ended and set(ended) <= nobody:
             return f"{book} has asked about nobody since {since}; its cycles ended " + ", ".join(f"{why} {n}" for why, n in ended.items())
     return None
 

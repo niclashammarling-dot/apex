@@ -16,7 +16,7 @@ is unchanged — the manual endpoints and tests consume it.
 Reasons: no_candidates, no_fresh_candidates, all_skipped, all_excluded, evaluated,
 evaluated_some_raised, all_raised; live adds disabled, halt_unreconciled,
 broker_unreachable, account_blocked, halt_data_quality, loss_cap (L0, a share of
-equity since 2026-10-24), halt_m4_drawdown, halt_m4_expectancy (L0 Portfolio, backend/gate/l0_portfolio.py).
+equity since 2026-10-24), halt_m4_drawdown, halt_m4_expectancy, drawdown_guard (L0 Portfolio, backend/gate/l0_portfolio.py; both books).
 busy (2026-10-31, Finding 2): another live gate run held the runner's lock, nothing was placed.
 demo adds data_unreachable (2026-11-14): its data host refused the pre-flight connection, nothing was evaluated; and, in a book
 without a score bar, book_full (every place taken, nobody asked) and order_unavailable (no order could be given, nobody asked; the cause is in the walk).

@@ -366,6 +366,17 @@ def test_ops_window_reports_cycle_reasons(tmp_path, monkeypatch):
                                   "manual": {"demo": 1, "live": 0}}
 
 
+def test_the_page_counts_every_halt_the_gate_can_write():
+    # 2026-12-27: the last stop (R242, "drawdown_guard") and demo's halts stood in no list of the page; H said 0 while a book stood still.
+    from pathlib import Path
+
+    from audit.gate_cycles import NOT_ACTIONABLE
+    from backend.gate.l0_portfolio import REASONS
+    page = (Path(__file__).resolve().parents[1] / "frontend/src/components/MarketWindowPanel.jsx").read_text(encoding="utf-8")
+    halts = page.split("const HALT = [")[1].split("]")[0]
+    assert [why for why in (*REASONS, *NOT_ACTIONABLE) if f'"{why}"' not in halts] == []
+
+
 # ── a raised candidate is a FILTERED_UNKNOWN row (2026-12-07, 6b; the 10-29 TODO's step 1) ─────────────────────
 
 def _flaky(real):
