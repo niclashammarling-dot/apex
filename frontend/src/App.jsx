@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, Component } from "react";
 import ApexTerminal      from "./components/ApexTerminal.jsx";
 import M4ResetTab        from "./components/M4ResetTab.jsx";
 import { CONFIG_LABELS, NOT_PROMOTED } from "./configLabels.js";
+import { loadCompanyNames } from "./companyNames.js";
 
 // ── Modal / overlay CSS only ──────────────────────────────────────────────────
 const CSS = `
@@ -762,6 +763,9 @@ const TERMINAL_DISPLAY = {
 // ── App ───────────────────────────────────────────────────────────────────────
 
 export default function App() {
+  const [, setNamesKnown] = useState(0);                 // the index's names have come: every page is drawn once more with them
+  useEffect(() => { loadCompanyNames().then(setNamesKnown).catch(() => {}); }, []);     // without them a ticker stands alone, as before
+
   // ── Demo state ─────────────────────────────────────────────────────────────
   const [sectors,     setSectors]     = useState([]);
   const [wallet,      setWallet]      = useState(null);

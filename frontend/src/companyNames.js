@@ -1,3 +1,5 @@
+// The one place a page asks for a company's name. Ours stand here, in the short form; the index's other 402, which demo may buy from
+// 2027-01-04, are served (data/index_names.json) and put beside them when the page opens (loadCompanyNames, called by App.jsx).
 export const COMPANY_NAMES = {
   AAPL: "Apple", MSFT: "Microsoft", NVDA: "Nvidia", AMD: "AMD", V: "Visa",
   AVGO: "Broadcom", CRM: "Salesforce", ORCL: "Oracle", ADBE: "Adobe", NOW: "ServiceNow", QCOM: "Qualcomm",
@@ -23,3 +25,12 @@ export const COMPANY_NAMES = {
   CHRW: "C.H. Robinson", DAL: "Delta Air Lines", ODFL: "Old Dominion", WAB: "Wabtec",
   ANET: "Arista Networks",
 };
+
+export function loadCompanyNames() {
+  return fetch("/api/ops/companies")
+    .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
+    .then(d => {
+      for (const [ticker, name] of Object.entries(d.companies)) COMPANY_NAMES[ticker] ??= name;
+      return Object.keys(COMPANY_NAMES).length;
+    });
+}

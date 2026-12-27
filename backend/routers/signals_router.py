@@ -1054,6 +1054,13 @@ def get_cockpit():
     return summary()
 
 
+@router.get("/ops/companies")
+def get_companies():
+    """The index's company names by ticker, for every page that shows a name (frontend/src/companyNames.js holds the roster's own)."""
+    from backend.name_list import companies
+    return {"companies": companies()}
+
+
 @router.get("/ops/names")
 def get_names(book: str = "demo"):
     """Every name `book` may buy, sector by sector in the order it asks (demo without a bar) or by how far each score stands over its
