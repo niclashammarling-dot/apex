@@ -1,42 +1,7 @@
 {
- "generated_at": "2026-12-27T11:01:55+00:00",
- "host_commit": "9ba79fb",
+ "generated_at": "2026-12-27T11:14:09+00:00",
+ "host_commit": "f6e2859",
  "findings": [
-  [
-   9,
-   "Config value drift",
-   "INFO",
-   "data/*_config.json:\u2014",
-   "config commit without per-value note: a01054d Demo's longer list: so many names as its file says, "
-  ],
-  [
-   9,
-   "Config value drift",
-   "INFO",
-   "data/*_config.json:\u2014",
-   "config commit without per-value note: e768533 Demo can be widened by whole sectors of the index, a"
-  ],
-  [
-   9,
-   "Config value drift",
-   "INFO",
-   "data/*_config.json:\u2014",
-   "config commit without per-value note: 694f5cb Demo can buy without a score bar, in an order of its"
-  ],
-  [
-   9,
-   "Config value drift",
-   "INFO",
-   "data/*_config.json:\u2014",
-   "config commit without per-value note: e09c471 Demo may hold two trades in a name: a held name that"
-  ],
-  [
-   9,
-   "Config value drift",
-   "INFO",
-   "data/*_config.json:\u2014",
-   "config commit without per-value note: 10e617d Four switches for demo's start on 12-28, all of them"
-  ],
   [
    113,
    "Shared canon of the three books",
@@ -157,13 +122,6 @@
    "nearest: Healthcare, live 21 / demo 21 closed (bar 30 in both)"
   ],
   [
-   55,
-   "IPO sentiment consecutive-zero",
-   "INFO",
-   "data/ipo_sentiment_history.json",
-   "total_ipos=0 for 3 consecutive logged days (2026-12-21, 2026-12-22, 2026-12-24) \u2014 no decision reads it: the term runs at 1 in both books (regime_bayes.IPO_LR_NEUTRAL). Before it is used again: a listing is counted only while its filing is under 30 days old (ADVI, listed 2026-12-09, left the count 2026-12-18); else verify against CHECK 56 (EDGAR S-1 smoke test), and if EDGAR itself is healthy this points to a pipeline regression in backend/regime/ipo_sentiment.py"
-  ],
-  [
    77,
    "Posterior history provenance and gap count",
    "INFO",
@@ -175,7 +133,7 @@
    "PCR history gap count",
    "INFO",
    "data/apex.db:lock4_pcr_history",
-   "45 of 151 NYSE sessions since 2026-05-21 have no yfinance PCR rows (30%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level \u2014 the per-ticker P25 calibration reads a 70%-present sample."
+   "45 of 151 NYSE sessions since 2026-05-21 have no yfinance PCR rows (30%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level: no book reads a ticker's own history today; it is kept for a lock that would."
   ],
   [
    89,
@@ -266,7 +224,7 @@
    "posterior saturation monitor",
    "WARNING",
    "data/regime_signal_trace.jsonl",
-   "Communication: ceiling pin, session 1 \u2014 pre_clamp=0.9548 > 0.95 on 2026-12-24, aggregate=0.6622, allocation=0.2823. prior=0.8532 \u00d7 combined LR 3.63 (dominant lr_etf=1.7). No term reached LR_WARN_CEIL 10.0: the lift is the product, not one formula. Single session; 2 consecutive escalates, because from a pinned prior only combined LR 2.99 is needed again."
+   "Communication: ceiling pin, session 1 \u2014 pre_clamp=0.9548 > 0.95 on 2026-12-24, aggregate=0.6622, allocation=0.2823 (the layer decides in live). prior=0.8532 \u00d7 combined LR 3.63 (dominant lr_etf=1.7). No term reached LR_WARN_CEIL 10.0: the lift is the product, not one formula. Single session; 2 consecutive escalates, because from a pinned prior only combined LR 2.99 is needed again."
   ],
   [
    103,
@@ -422,6 +380,12 @@
    "2026-12-27 is not an NYSE session"
   ],
   [
+   55,
+   "IPO sentiment consecutive-zero",
+   "backend/regime/regime_bayes.py:IPO_LR_NEUTRAL",
+   "no decision reads it: the term runs at 1 in both books. Before it is used again: a listing is counted only while its filing is under 30 days old (ADVI, listed 2026-12-09, left the count 2026-12-18)"
+  ],
+  [
    63,
    "Healthcare composite dilution monitor",
    "data/apex.db:sector_snapshots",
@@ -544,12 +508,12 @@
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok via smtp.gmail.com",
-  "checked_at": "2026-12-27T11:01:56+00:00"
+  "checked_at": "2026-12-27T11:14:10+00:00"
  },
  "clock": {
-  "ahead": -0.02,
+  "ahead": 1.29,
   "against": "the broker's",
-  "checked_at": "2026-12-27T11:01:56+00:00"
+  "checked_at": "2026-12-27T11:14:10+00:00"
  },
  "run": "midday"
 }
