@@ -42,3 +42,16 @@ def test_the_page_is_told_the_numbers_and_what_the_engine_leaves_out():
     p = sr.get_book_values("demo")
     assert p["fields"]["stop_loss_pct"] == get_demo_config()["stop_loss_pct"] and set(p["fields"]) == set(book_values.FIELDS)
     assert "its own order" in p["unlike"] and "its own order" not in sr.get_book_values("live")["unlike"]
+
+
+def test_the_page_opens_on_a_period_it_may_ask_for(monkeypatch):
+    # From 2026-12-28 the form's own end was today, and every run as the page opened was refused (seen 2026-12-27).
+    from datetime import date
+
+    from backend.backtest import unread
+    monkeypatch.setattr(unread, "_today", lambda: date(2027, 1, 15))
+    until = book_values.page("live")["until"]
+    unread.refuse(until, "the page")
+    assert until == "2026-12-27"
+    monkeypatch.setattr(unread, "_today", lambda: date(2027, 3, 29))
+    assert book_values.page("demo")["until"] == "2027-03-29"

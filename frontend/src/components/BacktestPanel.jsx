@@ -96,7 +96,11 @@ export default function BacktestPanel({ onResult }) {
     let on = true;
     setOwn(null);
     fetch(`/api/backtest/book-values?book=${form.book}`).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
-      .then(d => on && setOwn(d)).catch(() => {});
+      .then(d => {
+        if (!on) return;
+        setOwn(d);
+        if (d.until) setForm(f => f.end_date > d.until ? { ...f, end_date: d.until } : f);      // the newest prices may be kept from every test
+      }).catch(() => {});
     return () => { on = false; };
   }, [form.book]);
 
@@ -261,7 +265,7 @@ export default function BacktestPanel({ onResult }) {
               <option value="demo">demo</option>
             </select>
           </div>
-          {own && <div className="t-meta" style={{ flexBasis: "100%", order: 1 }}>{own.unlike}</div>}
+          {own && <div className="t-meta" style={{ flexBasis: "100%", order: 1 }}>{own.unlike}{own.until < today ? ` Prices after ${own.until} are read by no test yet.` : ""}</div>}
 
           {/* Sharpe params — only in A/B mode */}
           {mode === "ab" && (

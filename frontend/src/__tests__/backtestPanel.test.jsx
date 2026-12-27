@@ -28,3 +28,10 @@ it("an empty field shows the book's own value, and the book goes with the run", 
   expect(posted[0].book).toBe("demo");
   expect("time_stop_days" in posted[0]).toBe(false);
 });
+
+it("ends where a test may read, and says so", async () => {
+  vi.stubGlobal("fetch", () => Promise.resolve({ ok: true, json: () => Promise.resolve({ ...OWN.live, until: "2024-05-17" }) }));
+  const { container } = render(<BacktestPanel />);
+  await waitFor(() => expect(container.querySelector('input[name="end_date"]').value).toBe("2024-05-17"));
+  expect(screen.getByText(/Prices after 2024-05-17 are read by no test yet/)).toBeTruthy();
+});

@@ -38,6 +38,8 @@ def for_run(book: str, given: dict) -> dict:
 
 
 def page(book: str) -> dict:
-    """What stands in the page's empty fields, and what a run of this book leaves out."""
+    """What stands in the page's empty fields, what a run of this book leaves out, and the last day it may be asked to: from 2026-12-28 the
+    form's own end, today, is a day no test may read (backend/backtest/unread.py), and a run as the page opened was refused."""
+    from backend.backtest import unread
     values = engine_values(_config(book))
-    return {"book": book, "fields": {k: values[k] for k in FIELDS}, "unlike": UNLIKE[book]}
+    return {"book": book, "fields": {k: values[k] for k in FIELDS}, "unlike": UNLIKE[book], "until": unread.until()}
