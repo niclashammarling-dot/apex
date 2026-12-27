@@ -1,5 +1,5 @@
 """audit/pattern_reach.py: a check whose code has moved says nothing and reads as clean (2026-12-27). Founding control: CHECK 10 looks for
-`get_ticker_daily_scores` in backend/db.py, and that file is split the same week."""
+`get_ticker_daily_scores` in backend/db.py, and it stood there until that file was split the same day."""
 import importlib.util
 import json
 import re

@@ -29,5 +29,6 @@ money backend/regime/*               # allocation and sizing
 money backend/data/*                 # data sources
 money backend/scheduler.py           # timing
 money backend/*config.py             # config writers
-money backend/db.py                  # accounting, migrations
+money backend/db.py                  # accounting
+money backend/db_*.py                # the schema and its migrations, the gate's rows, the market's
 money scripts/migrate_*              # migrations

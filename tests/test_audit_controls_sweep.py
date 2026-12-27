@@ -73,7 +73,7 @@ def test_check6_fires_on_a_test_opening_the_production_db(run):
 
 
 def test_check10_fires_on_a_short_signal_window(run):
-    files = ["backend/db.py", "backend/sector_regime.py"]
+    files = ["backend/db_market.py", "backend/sector_regime.py"]
     assert run("checks_code", 10, files) == []
     out = run("checks_code", 10, files, {"backend/sector_regime.py": [("get_ticker_daily_scores(days=180)",
                                                                        "get_ticker_daily_scores(days=60)")]})
@@ -410,7 +410,7 @@ def test_check24_fires_when_a_lock_drops_from_the_chain(run):
 
 
 def test_check25_fires_on_a_ticker_signal_no_consumer_maps(run):
-    files = [*RUNNERS, "backend/db.py", "backend/sector_regime.py", "frontend/src/App.jsx",
+    files = [*RUNNERS, "backend/db_gate.py", "backend/sector_regime.py", "frontend/src/App.jsx",
              "frontend/src/components/ApexTerminal.jsx", "frontend/src/components/Watchlist.jsx",
              "frontend/src/components/RotationForecast.jsx", "frontend/src/meaning.js"]
     assert run("checks_gate", 25, files) == []

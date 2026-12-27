@@ -6,7 +6,7 @@ happened. So the row says what it waits for in a form this file can ask, `wakes(
 all must hold.
 
   rows GAP-8, GAP-9, M5       each is answered on the map (audit/question_map.py); a missing row (M) is, once it has left the map
-  count <table> <where> >= N  so many rows in data/apex.db, read-only; a table backend/db.py makes at its next start holds none yet
+  count <table> <where> >= N  so many rows in data/apex.db, read-only; a table backend/db_schema.py makes at its next start holds none yet
   files <glob> >= N           so many files under the repository
   file <repo>:<path>:<regex>  the text is there (repo: apex or vault); `absent` the text, or the file, is gone
   date "<INDEX title>"        a day on that INDEX row, which has its own readers: it never wakes here, and is unread when the row is gone
@@ -55,7 +55,7 @@ def _rows(what: str, states: dict[str, bool]) -> tuple[str, str]:
 
 def _made() -> str:
     """The code that makes the tables."""
-    file = REPO / "backend/db.py"
+    file = REPO / "backend/db_schema.py"
     return file.read_text(encoding="utf-8") if file.exists() else ""
 
 

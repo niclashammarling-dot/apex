@@ -24,7 +24,7 @@ TODAY = date(2026, 12, 22)
 def repo(tmp_path, monkeypatch):
     """The files the check reads, copied, and a database where both books hold one equal signal."""
     names = {"audit/shared_canon.json", "data/tickers.json", "backend/config.py", "data/config_book_differences.json",
-             "data/live_config.json", "data/demo_config.json", "backend/gate/gate_runner.py"}
+             "data/live_config.json", "data/demo_config.json", "backend/gate/gate_runner.py", "backend/db.py"}      # db.py gives two sources on
     for i in CANON["shared"]:
         names |= {i["source"], *(r for r in i.get("readers", {}).values() if r), *(c["file"] for c in i.get("copies", []))}
     for n in names:
@@ -79,7 +79,7 @@ def _bad():
 def test_the_repo_as_it_stands_holds_the_canon_and_says_what_it_read(repo):
     out = _out()
     assert [f for f in out if f[0] != "INFO"] == []
-    assert len(out) == 1 and "13 shared items read; 1 signals held by both books" in out[0][2]
+    assert len(out) == 1 and "14 shared items read; 1 signals held by both books" in out[0][2]
     listed = json.loads((ROOT / "data/config_book_differences.json").read_text(encoding="utf-8"))["differences"]
     assert f"config ({len(listed)} keys)" in out[0][2] and "real_behaviour" in out[0][2]
 

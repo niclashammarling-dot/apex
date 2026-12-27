@@ -17,6 +17,7 @@ import pytest
 from loguru import logger
 
 import backend.db as db
+from backend import db_schema
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -72,7 +73,7 @@ def test_a_migration_failing_midway_rolls_back_everything_raises_and_says_so(fre
         real(conn, table, column, definition)
         if not existed:
             done.append((table, column))
-    monkeypatch.setattr(db, "_add_column_if_missing", failing)
+    monkeypatch.setattr(db_schema, "_add_column_if_missing", failing)
     msgs = []
     sink = logger.add(lambda m: msgs.append(str(m)), level="CRITICAL")
     try:
@@ -86,7 +87,7 @@ def test_a_migration_failing_midway_rolls_back_everything_raises_and_says_so(fre
     assert "signals" in {r[0] for r in sqlite3.connect(f"file:{fresh}?mode=ro", uri=True).execute(
         "SELECT name FROM sqlite_master WHERE type = 'table'")}    # the base schema's commit came before
     assert any("every migration of this start rolled back" in m and "injected" in m for m in msgs)
-    monkeypatch.setattr(db, "_add_column_if_missing", real)
+    monkeypatch.setattr(db_schema, "_add_column_if_missing", real)
     db.init_db()                                                    # the next start migrates from where it was
     assert all(column in _columns(fresh, table) for table, column in done)
 

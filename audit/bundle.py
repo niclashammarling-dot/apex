@@ -250,8 +250,15 @@ def _control(name: str, ok: bool) -> list[dict]:
                                 f"not empty; fix the scan")]
 
 
+def _db_files() -> tuple[Path, ...]:
+    """backend/db.py and the files whose names it gives on: the schema's, the gate's and the market's since 2026-12-27 (R228 a)."""
+    db_py = REPO / "backend" / "db.py"
+    given = re.findall(r"^from backend\.(\w+) import", db_py.read_text(errors="ignore"), re.M) if db_py.exists() else []
+    return db_py, *(REPO / "backend" / f"{m}.py" for m in given)
+
+
 def _db_read_tokens(db_text: str) -> set[str]:
-    """Words backend/db.py reads: inside a SQL string containing SELECT (columns,
+    """Words one of the database's own files reads: inside a SQL string containing SELECT (columns,
     WHERE, ORDER BY), or a row access r["col"] / .get("col"). INSERT column lists,
     UPDATE SET targets, signatures and docstrings are not reads. SELECT * is
     invisible here (known limit)."""
@@ -280,35 +287,37 @@ def _db_read_tokens(db_text: str) -> set[str]:
 def parity_items(db: Path | None = None) -> list[dict]:
     me = Path(__file__).resolve()
     texts = {p: p.read_text(errors="ignore") for p in _code_files({".py", ".jsx", ".js"}) if p.resolve() != me}
+    own = _db_files()
+    if own[0] in texts:                                     # a name given on is not a name used: an unused function would hide behind it
+        texts[own[0]] = re.sub(r"^from backend\.\w+ import (?:\([^)]*\)|.*)$", "", texts[own[0]], flags=re.M)
     words = {p: set(re.findall(r"\w+", t)) for p, t in texts.items()}
-    db_py = REPO / "backend" / "db.py"
-    db_reads = _db_read_tokens(texts.get(db_py, "")) | _db_read_tokens(me.read_text(errors="ignore"))     # this file reads the database too
+    db_reads = set().union(*(_db_read_tokens(texts.get(p, "")) for p in own), _db_read_tokens(me.read_text(errors="ignore")))     # this file reads the database too
     out: list[dict] = []
 
-    # columns written but never read outside backend/db.py
+    # columns written but never read outside the database's own files
     db = db or REPO / "data" / "apex.db"
     if not db.exists():
         out.append(_item("parity:columns:db_missing", "parity", "WARNING", "data/apex.db",
                          "apex.db missing — column scan unread"))
     else:
-        out += _control("columns", bool(_refs(words, "signal_score", (db_py,))))
+        out += _control("columns", bool(_refs(words, "signal_score", own)))
         generic = {"id", "timestamp", "ticker", "sector", "price", "outcome", "pnl", "score", "date",
                    "day", "key", "value", "job", "name", "status", "created_at", "updated_at"}
         c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         tables = [r[0] for r in c.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
         for t in tables:
-            if not _refs(words, t, (db_py,)) and t not in db_reads:
+            if not _refs(words, t, own) and t not in db_reads:
                 out.append(_item(f"parity:table:{t}", "parity", "WARNING", f"data/apex.db:{t}",
-                                 f"table {t}: no reference outside backend/db.py"))
+                                 f"table {t}: no reference outside backend/db*.py"))
             for col in [r[1] for r in c.execute(f"PRAGMA table_info({t})")]:
                 if col in generic:
                     continue
-                r = _refs(words, col, (db_py,))
+                r = _refs(words, col, own)
                 if len(r) <= 1 and col not in db_reads:
                     out.append(_item(f"parity:column:{t}.{col}", "parity", "WARNING", f"data/apex.db:{t}",
                                      f"column {t}.{col}: " + (f"only {_rel(r[0])} (its writer?)" if r
-                                                              else "no reference outside backend/db.py")))
+                                                              else "no reference outside backend/db*.py")))
         c.close()
 
     # routes no frontend code calls
@@ -360,7 +369,7 @@ def parity_items(db: Path | None = None) -> list[dict]:
 
     # top-level functions referenced nowhere but their definition
     out += _control("functions", bool([x for x in _refs(words, "get_l3_score_candidates")
-                                       if x != db_py]))
+                                       if x not in own]))
     for p in [x for x in texts if x.suffix == ".py"]:
         try:
             tree = ast.parse(texts[p])

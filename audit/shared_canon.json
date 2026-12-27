@@ -163,11 +163,27 @@
   },
   {
    "id": "score_candidates",
-   "what": "the scored candidates and per-ticker thresholds both gates start from",
-   "source": "backend/db.py",
-   "via": "backend.db",
+   "what": "the scored candidates both gates start from",
+   "source": "backend/db_gate.py",
+   "via": "backend.db_gate",
    "names": [
-    "get_l3_score_candidates",
+    "get_l3_score_candidates"
+   ],
+   "readers": {
+    "demo": "backend/gate/gate_runner.py",
+    "live": "backend/gate/gate_runner_live.py",
+    "real": null
+   },
+   "missing": {
+    "real": "phase 1 is read-only: no real gate runner yet"
+   }
+  },
+  {
+   "id": "score_thresholds",
+   "what": "the per-ticker thresholds both gates start from (one item with the candidates until 2026-12-27, when backend/db.py was split)",
+   "source": "backend/db_market.py",
+   "via": "backend.db_market",
+   "names": [
     "get_ticker_thresholds"
    ],
    "readers": {

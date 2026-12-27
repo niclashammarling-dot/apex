@@ -28,8 +28,8 @@
     {
       "name": "gate cooloff",
       "members": {
-        "demo": "backend/db.py::get_recently_failed_tickers",
-        "live": "backend/db.py::get_recently_failed_live_tickers"
+        "demo": "backend/db_gate.py::get_recently_failed_tickers",
+        "live": "backend/db_gate.py::get_recently_failed_live_tickers"
       },
       "missing": "no real gate yet"
     },
@@ -44,8 +44,8 @@
     {
       "name": "the review's gate history",
       "members": {
-        "demo": "backend/db.py::get_ticker_gate_fails",
-        "live": "backend/db.py::get_live_ticker_gate_fails"
+        "demo": "backend/db_gate.py::get_ticker_gate_fails",
+        "live": "backend/db_gate.py::get_live_ticker_gate_fails"
       },
       "missing": "no real gate yet"
     },
@@ -108,24 +108,24 @@
     {
       "name": "gate result write",
       "members": {
-        "demo": "backend/db.py::insert_demo_gate_result",
-        "live": "backend/db.py::insert_live_gate_result"
+        "demo": "backend/db_gate.py::insert_demo_gate_result",
+        "live": "backend/db_gate.py::insert_live_gate_result"
       },
       "missing": "no real gate yet"
     },
     {
       "name": "gate history read",
       "members": {
-        "demo": "backend/db.py::get_demo_gate_history",
-        "live": "backend/db.py::get_live_gate_history"
+        "demo": "backend/db_gate.py::get_demo_gate_history",
+        "live": "backend/db_gate.py::get_live_gate_history"
       },
       "missing": "no real gate yet"
     },
     {
       "name": "gate funnel counts",
       "members": {
-        "demo": "backend/db.py::get_demo_gate_funnel_counts",
-        "live": "backend/db.py::get_live_gate_funnel_counts"
+        "demo": "backend/db_gate.py::get_demo_gate_funnel_counts",
+        "live": "backend/db_gate.py::get_live_gate_funnel_counts"
       },
       "missing": "no real gate yet"
     },

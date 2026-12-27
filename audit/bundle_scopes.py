@@ -157,8 +157,8 @@ BY_CHECK: dict[int, str] = {
          "unreadable: CHECK 98's scope. ~10 min."),
     5: ("Retired 2026-12-18, merged into CHECK 43 as sub-check C; a stored CHECK 5 finding is read under 43's scope "
         "(C: a quoted near miss of a roster key)."),
-    110: ("A module past 2500 lines. Scope: a named proposal → build its next step (the finding names it; db.py: "
-          "phase 1, init_db and migrations to backend/db_schema.py, S, with the dir() re-export test); no proposal → "
+    110: ("A module past 2000 lines. Scope: a named proposal → build its next step (the finding names it; the way it was done with "
+          "backend/db.py on 2026-12-27: names moved whole, given on by the old file, tests/test_db_parts.py); no proposal → "
           "write one (module boundary, size, importers moved) as a vault note and add it to _C110_PROPOSALS. ~1 h."),
     113: ("What the three books share came apart (audit/shared_canon.json). Scope: a copy that differs → correct the "
           "copy, never the roster or config to match it; a book not reading a shared name from its source → restore the "
@@ -184,7 +184,7 @@ BY_KIND: dict[str, str] = {
     "column": ("Column written but never read. Find the writer (grep the name in backend/); decide: stop writing "
                "(keep history), wire a reader that serves a decision, or keep with a reason and an expiry "
                "(audit/bundle.py EXCEPTIONS)."),
-    "table": ("Table with no reference outside backend/db.py. Find its db.py writer/reader functions and their "
+    "table": ("Table with no reference outside backend/db*.py. Find its writer/reader functions and their "
               "callers; decide drop-the-writes or wire a reader; keep with a reason otherwise."),
     "route": ("Route no frontend code calls. Check scripts/tests/curl use; decide: delete (a mutating route is "
               "cross-site surface), or wire the dashboard to it, or keep with a reason."),

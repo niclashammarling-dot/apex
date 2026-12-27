@@ -83,7 +83,7 @@ def check25():
     is handled by all consumers:
       - the rendered gate feed and lock states in ApexTerminal.jsx
       - the funnel and gate-row adapters in App.jsx
-      - funnel SQL and dict lookups in db.py
+      - funnel SQL and dict lookups in db_gate.py (db.py until 2026-12-27)
 
     Retargeted 2026-10-10: until then sub-check A read GateFeed.jsx and
     LiveGateFeed.jsx (imported nowhere since the Terminal design) and sub-check B
@@ -99,7 +99,7 @@ def check25():
         REPO / "frontend/src/components/ApexTerminal.jsx",
         REPO / "frontend/src/App.jsx",
     ]
-    db_file        = REPO / "backend/db.py"
+    db_file        = REPO / "backend/db_gate.py"
 
     if not require_source(25, "gate_decision string parity", runner):
         return
@@ -137,8 +137,8 @@ def check25():
 
         if db_file.exists() and "lock_codes" not in db_file.read_text() and outcome not in db_file.read_text():
             flag(25, "gate_decision string parity", "WARNING",
-                 "backend/db.py",
-                 f'"{outcome}" emitted by the chain (lock_codes) but not referenced in db.py '
+                 "backend/db_gate.py",
+                 f'"{outcome}" emitted by the chain (lock_codes) but not referenced in db_gate.py '
                  f'— funnel counts for this outcome will silently be 0')
 
     # Sub-check B: ticker signal strings

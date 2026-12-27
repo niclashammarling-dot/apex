@@ -17,7 +17,7 @@ def world(tmp_path, monkeypatch):
     (tmp_path / "vault/notes").mkdir(parents=True)
     (tmp_path / "apex/config.py").write_text("PAUSED = True\n")
     (tmp_path / "apex/backend").mkdir()
-    (tmp_path / "apex/backend/db.py").write_text("            CREATE TABLE IF NOT EXISTS new_ (\n                passed INTEGER);")
+    (tmp_path / "apex/backend/db_schema.py").write_text("            CREATE TABLE IF NOT EXISTS new_ (\n                passed INTEGER);")
     (tmp_path / "vault/notes/x.md").write_text("## Result\n")
     con = sqlite3.connect(tmp_path / "apex/data/apex.db")
     con.execute("CREATE TABLE rows_ (code TEXT)")

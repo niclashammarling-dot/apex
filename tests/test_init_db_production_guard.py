@@ -54,6 +54,6 @@ def test_main_is_the_one_caller_that_passes_the_flag():
     # read as text: importing backend.main builds the app (memory rule on verification scripts)
     callers = {p.relative_to(db.BASE_DIR).as_posix() for d in ("backend", "scripts", "audit")
                for p in (db.BASE_DIR / d).rglob("*.py") if "allow_production=True" in p.read_text(encoding="utf-8")}
-    assert callers == {"backend/main.py", "backend/db.py"}
+    assert callers == {"backend/main.py", "backend/db_schema.py"}
     assert "init_db(allow_production=True)" in (db.BASE_DIR / "backend" / "main.py").read_text(encoding="utf-8")
     assert db.PRODUCTION_DB_PATH == db.BASE_DIR / "data" / "apex.db"

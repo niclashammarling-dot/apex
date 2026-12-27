@@ -51,14 +51,14 @@ def check6():
 # ── CHECK 10 — Ticker signal data coverage ────────────────────────────────────
 
 def check10():
-    db_py    = REPO / "backend/db.py"
+    db_py    = REPO / "backend/db_market.py"      # until 2026-12-27 in backend/db.py
     regime_py = REPO / "backend/sector_regime.py"
 
     if db_py.exists():
         text = db_py.read_text()
         m = re.search(r'def get_ticker_daily_scores.*?days.*?=\s*(\d+)', text, re.DOTALL)
         if m and int(m.group(1)) < 180:
-            flag(10, "Ticker data coverage", "WARNING", "backend/db.py:—",
+            flag(10, "Ticker data coverage", "WARNING", "backend/db_market.py:—",
                  f"get_ticker_daily_scores default days={m.group(1)}, should be 180")
 
     if regime_py.exists():
@@ -1054,7 +1054,7 @@ def _c79_weeks_of(table):
 def _c79_uncalled_accessors(table):
     """get_* functions anywhere in the repo whose body reads the gate table and
     that are called nowhere — the tell that the replacement was never written
-    (get_pcr_history in backend/db.py reads lock4_pcr_history; no caller,
+    (get_pcr_history in backend/db_market.py reads lock4_pcr_history; no caller,
     2026-09-16)."""
     sources = {}
     for sub in _C79_SCAN:
@@ -1783,10 +1783,7 @@ def check106(census_dir: Path | None = None, treatments: Path | None = None, gap
 _C110_LIMIT = 2000
 _C110_ROOTS = ("backend", "audit", "scripts")
 _C110_REGISTERS = {"audit/checks_gate.py": "each check is read alone, found by its number"}
-_C110_PROPOSALS = {
-    "backend/db.py": ("R228 a, vault raw/notes/2026-12/2026-12-23-apex-module-splits-the-argument.md",
-                      "the schema to backend/db_schema.py, then the gate's history to backend/db_gate.py", "2026-12-30"),
-}
+_C110_PROPOSALS: dict = {}       # path: (where the ruling stands, its next step, its day or None). backend/db.py stood here until it was split, 2026-12-27
 
 
 def check110(proposals: dict | None = None, registers: dict | None = None, today: str | None = None):

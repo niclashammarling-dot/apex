@@ -26,8 +26,8 @@ def test_an_unplaced_function_and_an_empty_line_are_found():
 
 
 @pytest.mark.parametrize("file, function, layer", [
-    ("backend/wallet.py", "check_exits", "Q-EXE"), ("backend/db.py", "close_trade", "Q-EXE"), ("backend/db.py", "get_recently_failed_tickers", "Q-EXE"),
-    ("backend/db.py", "get_l3_score_candidates.<locals>.refuse", "Q-SIG"), ("backend/db.py", "insert_price_poll", "Q-DAT"), ("backend/db.py", "init_db", "Q-OPS"),
+    ("backend/wallet.py", "check_exits", "Q-EXE"), ("backend/db.py", "close_trade", "Q-EXE"), ("backend/db_gate.py", "get_recently_failed_tickers", "Q-EXE"),
+    ("backend/db_gate.py", "get_l3_score_candidates.<locals>.refuse", "Q-SIG"), ("backend/db_market.py", "insert_price_poll", "Q-DAT"), ("backend/db_schema.py", "init_db", "Q-OPS"),
     ("backend/gate/gate_runner.py", "run", "Q-OPS"), ("backend/gate/gate_runner.py", "_execute", "Q-EXE"), ("backend/gate/gate_runner.py", "_ask", "Q-SIG"),
     ("backend/gate/freshness.py", "stale_reason", "Q-DAT"), ("backend/gate/l5_positioning.py", "evaluate", "Q-SIG"), ("backend/data/daily_bars.py", "bars", "Q-DAT"),
     ("backend/backtest/engine_fast.py", "run", "Q-PAR"), ("backend/scheduler.py", "run_gate_candidates", "Q-OPS"), ("audit/bundle.py", "build", "Q-OPS")])

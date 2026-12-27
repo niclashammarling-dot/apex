@@ -507,9 +507,10 @@ def test_the_snapshot_is_the_two_files_and_the_code_no_file_holds():
 
 def test_the_scan_knows_what_it_called_unused_and_was_not(tmp_path, monkeypatch):
     """2026-12-24's bundle listed eleven: a route the page asks with the book's name in it, a column this file reads, seven of vitest's files,
-    and a plugin's two hooks. What a test alone uses is still unused."""
+    and a plugin's two hooks. What a test alone uses is still unused, and so is what backend/db.py only gives on (2026-12-27)."""
     files = {
-        "backend/db.py": "def get_l3_score_candidates():\n    pass\n", "backend/other.py": "from backend.db import get_l3_score_candidates\nsignal_score = 1\n",
+        "backend/db.py": "from backend.db_gate import (  # noqa: F401\n    given_on,\n    get_l3_score_candidates,\n)\n",
+        "backend/db_gate.py": "def get_l3_score_candidates():\n    pass\n\ndef given_on():\n    pass\n", "backend/other.py": "from backend.db import get_l3_score_candidates\nsignal_score = 1\n",
         "backend/routers/r.py": 'router = APIRouter(prefix="/api")\n@router.get("/demo/calendar")\ndef a(): pass\n@router.get("/demo/unasked")\ndef b(): pass\n@router.get("/sectors")\ndef c(): pass\n',
         "frontend/src/App.jsx": 'import A from "./ApexTerminal"\nfetch(`/api/${book}/calendar`); fetch("/api/sectors")\n',
         "frontend/src/ApexTerminal.jsx": "", "frontend/src/Lonely.jsx": "", "frontend/src/__tests__/a.test.jsx": 'import L from "../Lonely"\n',
@@ -526,7 +527,8 @@ def test_the_scan_knows_what_it_called_unused_and_was_not(tmp_path, monkeypatch)
     keys = {i["key"] for i in bundle.parity_items(db)}
     assert not [k for k in keys if "scan_broken" in k], keys
     assert {k for k in keys if ":table:" not in k} == {"parity:route:GET /api/demo/unasked", "parity:component:frontend/src/Lonely.jsx",
-                                                        "parity:function:scripts/plugin.py:left_over", "parity:column:trades.nobody_reads"}
+                                                        "parity:function:scripts/plugin.py:left_over", "parity:column:trades.nobody_reads",
+                                                        "parity:function:backend/db_gate.py:given_on"}
 
 
 @pytest.mark.parametrize("run, key", [

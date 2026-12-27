@@ -6739,7 +6739,7 @@
       "source": "db0754f: a day at a VIX of 30 or over is marked in the stored put/call ratios; the level is the gate's own (l1_eligibility_vix_max), over which neither book buys.",
       "date": "2026-05-14"
     },
-    "backend/db.py::SECTOR_SCORE_MAX_SESSIONS": {
+    "backend/db_market.py::SECTOR_SCORE_MAX_SESSIONS": {
       "value": 2,
       "kind": "structural",
       "tier": "ops",

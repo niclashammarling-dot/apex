@@ -1194,7 +1194,7 @@ def check89(now: datetime | None = None) -> None:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(live_trades)")}
         if not {"signal_price", "entry_filled_at"} <= cols:
             conn.close()
-            flag(89, name, "WARNING", "backend/db.py:init_db",
+            flag(89, name, "WARNING", "backend/db_schema.py:init_db",
                  "live_trades has no signal_price/entry_filled_at — the 2026-10-13 migration has not run")
             return
         rows = conn.execute(
@@ -1633,7 +1633,7 @@ def check114(day: date | None = None) -> None:
         nothing_to_judge(114, name, "data/apex.db:signals", f"no poll in a session on {day}")
         return
     if not sum(r[2] for r in rows):
-        flag(114, name, "WARNING", "backend/db.py:insert_signals", f"{day}: none of {sum(r[1] for r in rows)} scores says whether its series lacked a session")
+        flag(114, name, "WARNING", "backend/db_market.py:insert_signals", f"{day}: none of {sum(r[1] for r in rows)} scores says whether its series lacked a session")
         return
     holes = [r for r in rows if (r[3] or 0) / r[1] > C114_MAX_LACKING]
     if holes:

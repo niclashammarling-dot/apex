@@ -139,7 +139,7 @@ def test_the_real_register_names_live_functions_and_the_serving_start_runs_the_c
     from audit import checks_code as cc
     monkeypatch.setattr(core, "findings", [])
     monkeypatch.setattr(cc, "flag", core.flag)
-    rows = [_row("backend/db.py", "_add_column_if_missing", "OperationalError", 1)]
+    rows = [_row("backend/db_schema.py", "_add_column_if_missing", "OperationalError", 1)]
     cc.check108(rows=rows, register=cc.EXCEPTION_REGISTER, today="2026-12-18")
     assert not [f for f in core.findings if f[0] == 108 and "gone" in f[4]]
     import ast
@@ -159,11 +159,11 @@ def test_the_ops_endpoint_sums_per_site_with_the_register_treatment_unregistered
     db.init_db()
     today = datetime.now(timezone.utc)
     day = ec._ny_day(today)
-    db.add_exception_counts(day, [("backend/db.py", "_add_column_if_missing", "OperationalError", 9),
+    db.add_exception_counts(day, [("backend/db_schema.py", "_add_column_if_missing", "OperationalError", 9),
                                   ("backend/wallet.py", "_batch_prices", "RuntimeError", 1)])
     out = sr.get_exception_census(days=7)
-    mine = [(s["site"], s["treatment"], s["n"]) for s in out["sites"] if s["site"] in ("backend/wallet.py", "backend/db.py")]
-    assert mine == [("backend/wallet.py", "unregistered", 1), ("backend/db.py", "expected", 9)]   # the test DB is shared
+    mine = [(s["site"], s["treatment"], s["n"]) for s in out["sites"] if s["site"] in ("backend/wallet.py", "backend/db_schema.py")]
+    assert mine == [("backend/wallet.py", "unregistered", 1), ("backend/db_schema.py", "expected", 9)]   # the test DB is shared
     treatments = [s["treatment"] for s in out["sites"]]
     assert treatments == sorted(treatments, key={"fault": 0, "unregistered": 1, "expected": 2}.get)
 
