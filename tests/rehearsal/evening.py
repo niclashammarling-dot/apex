@@ -16,8 +16,8 @@ import world as W  # noqa: E402
 
 W.CLOCK.set(W.pd.Timestamp(sys.argv[2], tz=W.NY))
 W.take_over(CLONE)
-# A clone has no logs of the host's tasks, no backups and no net: what these say of it is the clone's, not the system's.
-OF_THE_CLONE = {32, 56, 82, 88, 95, 106, 111}
+# A clone has no logs of the host's tasks, no backups, no net, and a broker that knows no order from before: what these say is the clone's, not the system's.
+OF_THE_CLONE = {32, 56, 72, 82, 88, 93, 95, 106, 111}
 out, kept = CLONE / "rehearsal_audit.json", CLONE / "audit/state/latest.json"
 known = {(f[0], f[4]) for f in json.loads(kept.read_text())["findings"]} if kept.exists() else set()
 sys.argv = ["audit.mechanical_checks", "--emit-state", str(out)]

@@ -1790,6 +1790,7 @@ def check86() -> None:
 
 # ── CHECK 87 — signal age at gate time ───────────────────────────────────────
 
+_C87_POLL_SINCE  = "2026-12-28"   # the first session with the rule in the candidate query; Thursday 12-24 had two such rows, and no rule against them
 _C87_WRITTEN_MIN = 10     # a poll's rows carry its start and are there when it has ended: a poll younger than this at the cycle's start is let be
 
 
@@ -1902,7 +1903,7 @@ def check87() -> None:
                  f"{d}: {len(bad)} {book} gate row(s) decided on a signal outside the session bound "
                  f"({entered} entered): {', '.join(sorted({r['ticker'] for r in bad})[:8])} — "
                  f"get_l3_score_candidates' bound was bypassed (backend/gate/freshness.py)")
-        older = [r for r in rows if r["signal_ts"] is not None and r not in bad and _c87_older_poll(r, polls)]
+        older = [r for r in rows if d >= _C87_POLL_SINCE and r["signal_ts"] is not None and r not in bad and _c87_older_poll(r, polls)]
         if older:
             flag(87, name, "CRITICAL", f"data/apex.db:{book}_gate_history",
                  f"{d}: {len(older)} {book} gate row(s) decided on a score the newest poll did not give "

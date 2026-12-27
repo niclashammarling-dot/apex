@@ -262,7 +262,8 @@ def _all_now():
             m = i5 >= pd.Timestamp(today, tz=NY)
             if m.any():
                 p = {f: FIVES[f].iloc[:n].loc[m] for f in F}
-                row = {"Open": p["Open"].iloc[0], "High": p["High"].max(), "Low": p["Low"].min(), "Close": p["Close"].iloc[-1], "Volume": p["Volume"].sum()}
+                agg = {"Open": lambda x: x.iloc[0], "High": lambda x: x.max(), "Low": lambda x: x.min(), "Close": lambda x: x.iloc[-1], "Volume": lambda x: x.sum()}
+                row = {f: agg[f](p[f]) for f in F}
                 out = {f: pd.concat([out[f], pd.DataFrame([row[f]], index=[pd.Timestamp(today)])]) for f in F}
         _SEEN.update(k=k, days=out, last=FIVES["Close"].iloc[:n].ffill().iloc[-1])
     return _SEEN

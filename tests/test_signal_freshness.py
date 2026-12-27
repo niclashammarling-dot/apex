@@ -294,6 +294,12 @@ class TestCheck87:
         assert bool(crit) is older, f
         assert not older or ("1 demo gate row(s) decided on a score the newest poll did not give (1 entered): FRB" in crit[0] and len(crit) == 1)
 
+    def test_a_session_before_the_rule_is_not_held_to_it(self, run87, monkeypatch):
+        import audit.checks_gate as cg
+        monkeypatch.setattr(cg, "_C87_POLL_SINCE", "2031-03-08")
+        f = run87(demo=[("FRB", "TRADE_EXECUTED", self.CYC, "2031-03-07T14:35:00+00:00", SESSION)], polls=["2031-03-07T14:35:00+00:00", "2031-03-07T14:50:00+00:00"])
+        assert not [x for x in f if x[1] == "CRITICAL"]
+
     def test_unrecorded_rows_after_the_writer_existed_warn(self, run87):
         f = run87(live=[("FRC", "FILTERED_L2", self.CYC, None, None)],
                   earlier_live=[("FRZ", "FILTERED_L2", "2031-03-06T15:04:00+00:00",
