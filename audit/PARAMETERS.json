@@ -65,7 +65,7 @@
       "kind": "measured",
       "tier": "ops",
       "date": "2026-12-27",
-      "commit": "COMMIT",
+      "commit": "57a266a",
       "engine": "backend.backtest.demo_replay_bar_2026_12",
       "sample": "demo's 87 trades bought from 2026-07-07 and sold by 2026-12-18, 78 of them for the test's reason",
       "source": "The 90th percentile of the difference between demo's result and the test's among the trades sold for the same reason, rounded up to the quarter of a point; the rule was written down before the first replay (vault raw/notes/2026-12/2026-12-27-apex-each-demo-trade-walked-once-more-by-the-tests-exits.md). Report only: no gate, size or exit reads it."
@@ -75,7 +75,7 @@
       "kind": "measured",
       "tier": "ops",
       "date": "2026-12-27",
-      "commit": "COMMIT",
+      "commit": "57a266a",
       "engine": "backend.backtest.demo_replay_bar_2026_12",
       "sample": "10,000 draws of twenty from demo's 87 trades bought from 2026-07-07",
       "source": "The least number that nine of ten draws keep within; a build with one setting wrong goes over it in 54 to 97 of 100, in 37 when the days held are wrong (vault raw/notes/2026-12/2026-12-27-apex-each-demo-trade-walked-once-more-by-the-tests-exits.md). Report only."
