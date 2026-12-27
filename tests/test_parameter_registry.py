@@ -137,3 +137,12 @@ def test_kept_is_a_ruling_and_a_reason_on_a_money_chosen_value_only(tmp_path):
     measured = {**base, "kind": "structural", "kept": "R183 (covered)"}
     assert any("kept is for a money-tier chosen value" in p for p in P.problems({"backend/m.py::THRESH": measured},
                                                                                  vals))
+
+
+def test_every_name_on_a_line_is_seen(tmp_path):
+    """2026-12-27: `A, B = 1, 2` was not read, so 48 numbers stood unregistered, two of them in the order demo buys by."""
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "audit").mkdir()
+    (tmp_path / "backend/x.py").write_text('KEY, DAYS, YEAR = "volatility", 60, 252\nLOW = HIGH = 0.5\nONE: int = 1\nAA, BB = pair()\n(CC, DD), BAND = (1, 2), (0.1, 0.9)\n')
+    assert P.code_parameters(tmp_path) == {f"backend/x.py::{k}": v for k, v in
+                                           dict(DAYS=60, YEAR=252, LOW=0.5, HIGH=0.5, ONE=1, CC=1, DD=2, BAND=[0.1, 0.9]).items()}

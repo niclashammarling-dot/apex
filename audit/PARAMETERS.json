@@ -6735,6 +6735,357 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-25-apex-what-the-sentiment-lock-was-really-asked.md § What Claude is told before it answers: the first names of the day: demo's l2_risk_max_positions_count on 2026-12-25. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-25"
+    },
+    "audit/against_published.py::BEFORE_ANY_PUSH": {
+      "value": [
+        32
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "CHECK 32 counts commits that are not pushed, and before a push there always are some"
+    },
+    "audit/publish_state.py::CHANNEL_CHECK": {
+      "value": 116,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "The check's own number, audit/CHECKS.md row 116"
+    },
+    "audit/publish_state.py::CLOCK_CHECK": {
+      "value": 117,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "The check's own number, audit/CHECKS.md row 117"
+    },
+    "backend/judges.py::TRIES": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "A judgment, 2026-12-27: a line that is broken for a moment is asked three times before it is told; a refused key or an empty account is told at once"
+    },
+    "backend/judges.py::WAIT_S": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "A judgment, 2026-12-27: seconds between two tries, so that both judges are done within two minutes of the start, an hour before the open"
+    },
+    "backend/gate/history_classify.py::L1_ELIGIBILITY_EXIT_COOLOFF_HOURS": {
+      "value": 24,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "data/live_config.json and data/demo_config.json as they stood from 2026-06-26, when they came under git: 24 hours after any exit. It sorts old rows by the rule that was in force and steers no purchase; with it every cooloff skip in the three tables is explained (probe 2026-10-29, the comment above it)"
+    },
+    "backend/gate/history_classify.py::L1_ELIGIBILITY_EXIT_COOLOFF_WIN_HOURS": {
+      "value": 168,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "The same files and the same probe: 168 hours after a win by the target or the lock. It sorts old rows and steers no purchase"
+    },
+    "backend/entry_order.py::VOL_DAYS": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "money",
+      "date": "2026-12-27",
+      "source": "S30 cell B (vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md, apex 10e617d): the sessions a name's restlessness is reckoned over in the order demo buys by. The order's weights were fitted with this length, so another asks for new weights. Unregistered until 2026-12-27, since it is set with two others on one line"
+    },
+    "backend/entry_order.py::YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "money",
+      "date": "2026-12-27",
+      "source": "S30 cell B (vault raw/notes/2026-12/2026-12-23-apex-s30-which-way-by-how-far-back-we-look-preregistration.md, apex 10e617d): sessions in the longest look, seven to twelve months; a name with fewer closes has no place in the order. Unregistered until 2026-12-27 for the same reason"
+    },
+    "backend/backtest/before_reports_2026_12.py::SAME_WAY": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-24",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md § Part 3: odds of 100 our own list must have the same way. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/before_reports_2026_12.py::SURE": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-24",
+      "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md § Part 3: odds of 100 a look must have after the looks of its family. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/config_keys_rows_2026_12.py::BOOT_N": {
+      "value": 1000,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md: draws of the bootstrap. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/config_keys_rows_2026_12.py::COOLOFF_DEMO_H": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md: demo's. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/config_keys_rows_2026_12.py::COOLOFF_LIVE_H": {
+      "value": 4,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md: live's hours before a refused name is asked again. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/config_keys_rows_2026_12.py::GROK_DEMO": {
+      "value": 0.2,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md: demo's least Grok score when the test was written. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/config_keys_rows_2026_12.py::GROK_OTHERS": {
+      "value": [
+        0.1,
+        0.3,
+        0.55
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md: the values held against it, live's first. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/config_keys_rows_2026_12.py::SEED": {
+      "value": 20261222,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r218-config-keys-cells-preregistration.md: the seed of the draws, the day's date. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/earnings_cell_2026_11.py::NEG_BAND": {
+      "value": [
+        0.03,
+        0.07
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-11-23",
+      "source": "Vault raw/notes/2026-11/2026-11-23-apex-earnings-cell-preregistration-draft.md (sealed 2026-11-23): the share under zero a control may give. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/earnings_cell_2026_11.py::POS_BAND": {
+      "value": [
+        0.7,
+        0.9
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-11-23",
+      "source": "Vault raw/notes/2026-11/2026-11-23-apex-earnings-cell-preregistration-draft.md (sealed 2026-11-23): the share over zero a planted effect must give. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/entries_2026_12.py::BAND": {
+      "value": [
+        0.45,
+        0.6
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-23",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md: the scores just under the bar that are followed. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/entries_2026_12.py::BAR": {
+      "value": 0.6,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-23",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md: the bar on 2026-12-23. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/entries_2026_12.py::OVER": {
+      "value": 5,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-23",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md: sessions it is measured over. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/entries_2026_12.py::QUIET": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-23",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md: sessions without another rise before it. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/entries_2026_12.py::RISE": {
+      "value": 0.1,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-23",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md: points of score a rise is. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/entries_2026_12.py::WAITS": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-23",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s31-when-to-buy-a-candidate-preregistration.md: sessions the one who waits for the bar waits. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/excluded_sectors_2026_12.py::BOOT_N": {
+      "value": 1000,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r219-materials-and-financials-cell-preregistration.md: draws of the bootstrap. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/excluded_sectors_2026_12.py::SEED": {
+      "value": 20261222,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-r219-materials-and-financials-cell-preregistration.md: the seed of the draws, the day's date. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/new_listings_2026_12.py::A_YEAR": {
+      "value": 365,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s18-do-new-listings-in-a-sector-tell-of-its-next-months-preregistration.md: calendar days counted as a year. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/new_listings_2026_12.py::MONTH": {
+      "value": 30,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s18-do-new-listings-in-a-sector-tell-of-its-next-months-preregistration.md: calendar days counted as a month. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/new_listings_2026_12.py::QUARTER": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s18-do-new-listings-in-a-sector-tell-of-its-next-months-preregistration.md: calendar days counted as a quarter. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/new_listings_2026_12.py::SAME_WAY": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s18-do-new-listings-in-a-sector-tell-of-its-next-months-preregistration.md: odds of 100 our own list must have the same way. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/new_listings_2026_12.py::SURE": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s18-do-new-listings-in-a-sector-tell-of-its-next-months-preregistration.md: odds of 100 a look must have after the looks of its family. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/new_listings_2026_12.py::THREE_YEARS": {
+      "value": 1095,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s18-do-new-listings-in-a-sector-tell-of-its-next-months-preregistration.md: calendar days counted as three years. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/news_judged_2026_12.py::DAYS": {
+      "value": 14,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: days back a source's titles are read, as the gate reads them. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/news_judged_2026_12.py::MOST": {
+      "value": 15,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: titles taken from a source, as the gate takes them. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/outside_prices_2026_12.py::OVER": {
+      "value": 63,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-23",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md: sessions a change is measured over. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/outside_prices_2026_12.py::OWN_SPREAD": {
+      "value": 756,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-23",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md: sessions a figure's own spread is reckoned over. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/outside_prices_2026_12.py::YEAR": {
+      "value": 252,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-23",
+      "source": "Vault raw/notes/2026-12/2026-12-23-apex-s32-how-much-and-which-sector-from-what-is-not-price-preregistration.md: sessions in a year. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/talk_2026_12.py::A_YEAR": {
+      "value": 364,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: calendar days in the year it is held against, fifty-two whole weeks. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/talk_2026_12.py::BUSY": {
+      "value": 0.9,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: the share of its own year a day must be over to be a busy one. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/talk_2026_12.py::FIFTH": {
+      "value": 0.2,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: the share a highest and a lowest group holds. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/talk_2026_12.py::MONTH": {
+      "value": 28,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: calendar days in the month the talk is counted over, four whole weeks. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/talk_2026_12.py::SAME_WAY": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: odds of 100 our own list must have the same way. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/talk_2026_12.py::SURE": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: odds of 100 a look must have after the looks of its family. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/talk_2026_12.py::TENTH": {
+      "value": 0.1,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: the share the far groups hold. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/talk_2026_12.py::WITHOUT_PRICE": {
+      "value": 80,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-25",
+      "source": "Vault raw/notes/2026-12/2026-12-25-apex-s55-is-the-talk-about-a-company-a-signal-preregistration.md: odds of 100 it must keep with the price's own move taken out. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/wider_history_2026_12.py::DRAWS": {
+      "value": 4000,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: draws of whole months. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/wider_history_2026_12.py::SEED": {
+      "value": 20261222,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-22",
+      "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: the seed of the draws, the day's date. Research script, no live gate, size or exit reads it."
     }
   }
 }

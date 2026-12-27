@@ -215,7 +215,20 @@ def _literal(v: ast.AST):
     if isinstance(v, ast.BinOp):
         return eval(compile(ast.Expression(v), "<param>", "eval"), {"__builtins__": {}})   # numbers only (_numeric)
     value = ast.literal_eval(v)
-    return sorted(value) if isinstance(value, (set, frozenset)) else value
+    return sorted(value) if isinstance(value, (set, frozenset)) else list(value) if isinstance(value, tuple) else value     # as JSON holds it
+
+
+def _bound(n: ast.stmt) -> list[tuple[ast.AST, ast.AST]]:
+    """(name, value) of a module-level assignment, one pair for each name: `A = 1`, `A: int = 1`, `A = B = 1` and `A, B = 1, 2`. The last
+    two were not seen until 2026-12-27, so a gate's number set two on a line would have passed without its source."""
+    if isinstance(n, ast.AnnAssign):
+        return [(n.target, n.value)] if n.value is not None else []
+
+    def pairs(t, v):
+        if isinstance(t, ast.Tuple) and isinstance(v, ast.Tuple) and len(t.elts) == len(v.elts):
+            return [q for a, b in zip(t.elts, v.elts, strict=True) for q in pairs(a, b)]
+        return [(t, v)]
+    return [q for t in n.targets for q in pairs(t, n.value)] if isinstance(n, ast.Assign) else []
 
 
 def code_parameters(repo: Path = REPO) -> dict[str, object]:
@@ -225,16 +238,9 @@ def code_parameters(repo: Path = REPO) -> dict[str, object]:
             if "tests" in p.parts or "__pycache__" in p.parts:
                 continue
             tree = ast.parse(p.read_text(errors="ignore"))
-            for n in tree.body:
-                if isinstance(n, ast.Assign) and len(n.targets) == 1:
-                    tgt = n.targets[0]
-                elif isinstance(n, ast.AnnAssign):
-                    tgt = n.target
-                else:
-                    continue
-                if isinstance(tgt, ast.Name) and _NAME.fullmatch(tgt.id) and n.value is not None \
-                        and _numeric(n.value):
-                    out[f"{p.relative_to(repo)}::{tgt.id}"] = _literal(n.value)
+            for tgt, value in (pair for n in tree.body for pair in _bound(n)):
+                if isinstance(tgt, ast.Name) and _NAME.fullmatch(tgt.id) and _numeric(value):
+                    out[f"{p.relative_to(repo)}::{tgt.id}"] = _literal(value)
     return out
 
 
