@@ -25,6 +25,12 @@ def check10():
         raise AssertionError("short")
     return OPEN.findall(_source())
 
+def check12():
+    """The other ways of asking, each of the whole text."""
+    whole = re.compile(r"(?s).*shadow.*")
+    assert whole.pattern and whole.groups == 0
+    return [bool(whole.match(_source())), bool(whole.fullmatch(_source())), len(list(re.finditer(r"lock_[a-z]+", _source())))]
+
 def check11():
     assert "lock_codes" in _source() or True
     return [re.search(r"nothing_like_it", _source()), re.sub(OPEN, "", "x"), re.split(r",", "a,b"), re.search(r"def daily", "a line")]
@@ -32,6 +38,7 @@ def check11():
 def run():
     check10()
     check11()
+    return check12()
 '''
 
 
@@ -52,7 +59,7 @@ def repo(tmp_path):
         subprocess.run(["git", "-C", str(tmp_path), "add", "backend"], check=True)
         r = pr.Reach([mod], tmp_path)
         with r.watch():
-            mod.run()
+            r.said = mod.run()
         assert mod.re is re and isinstance(mod.OPEN, re.Pattern) and mod.check10.__name__ == "check10", "the module is put back"
         return r
     return run
@@ -61,11 +68,31 @@ def repo(tmp_path):
 def test_code_that_moved_leaves_its_check_blind_and_is_told(repo):
     db = "def daily_scores(days=200): ...\nopen_position(3)\nlock_codes"
     then = repo(db=db).measure()
-    assert then == {"check10": {"re": ["def daily_scores.*?days=(\\d+)", "open_position\\((\\d+)\\)"]}, "check11": {"in": ["lock_codes"]}}
+    assert then == {"check10": {"re": ["def daily_scores.*?days=(\\d+)", "open_position\\((\\d+)\\)"]}, "check11": {"in": ["lock_codes"]},
+                    "check12": {"re": ["lock_[a-z]+"]}}
     assert repo(db=db + "\none line more").blind(then) == []
     moved = repo(db="open_position(3)\nlock_codes", db_gate="def daily_scores(days=200): ...")
     assert moved.blind(then) == [("check10", "def daily_scores.*?days=(\\d+)")], "it stands elsewhere, and the check looks where it stood"
-    assert repo(db="def daily_scores(days=200): ...\nopen_position(3)", db_gate="").blind(then) == [("check11", "lock_codes")]
+    assert repo(db="def daily_scores(days=200): ...\nopen_position(3)", db_gate="").blind(then) == [("check11", "lock_codes"), ("check12", "lock_[a-z]+")]
+
+
+def test_a_watched_pattern_answers_as_an_unwatched_one_in_every_way_of_asking(repo):
+    r = repo(db="shadow\nlock_codes\nlock_path")
+    assert r.said == [True, True, 2] and r.measure()["check12"]["re"] == ["(?s).*shadow.*", "lock_[a-z]+"]
+
+
+def test_the_run_by_hand_writes_the_measure_and_then_tells_what_went(repo, tmp_path, monkeypatch, capsys):
+    db = "def daily_scores(days=200): ...\nopen_position(3)\nlock_codes"
+    mod, = repo(db=db).modules
+    monkeypatch.setattr(pr, "modules", lambda: [mod])
+    monkeypatch.setattr(pr, "REPO", tmp_path)
+    monkeypatch.setattr(pr, "MEASURE", tmp_path / "reach.json")
+    monkeypatch.setattr(pr.Reach.__init__, "__defaults__", (tmp_path,))
+    assert pr.main(["--write"]) == 0 and "4 of 3 checks, 0 blind" in capsys.readouterr().out
+    (tmp_path / "backend/db.py").write_text("open_position(3)\nlock_codes\n# " + "x" * 500)
+    assert pr.main([]) == 1
+    out = capsys.readouterr().out
+    assert "BLIND: check10: 'def daily_scores" in out and "1 blind" in out
 
 
 def test_what_left_the_check_itself_is_not_blind(repo):
