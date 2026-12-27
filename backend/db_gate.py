@@ -114,7 +114,8 @@ def get_l3_score_candidates(threshold: float,
 
     Session bound (Finding 1, 2026-10-10; backend/gate/freshness.py): a ticker
     whose latest signal was written before today's open is refused (bar_date
-    is observed, enforced only under ENFORCE_BAR_DATE), and so is a ticker outside the asking
+    is observed, enforced only under ENFORCE_BAR_DATE), one the newest poll gave no row, all of them when that
+    poll is too old (freshness.poll_reason, 2026-12-28), and so is a ticker outside the asking
     book's universe (`sectors`: ticker_config.open_sectors of its file; None: tradable_sectors()),
     which freshness alone would not catch. A refusal is never silent: each is appended to stale_out as
     {ticker, sector, signal_score, timestamp, bar_date, reason} when the caller
@@ -128,7 +129,7 @@ def get_l3_score_candidates(threshold: float,
     thresholds and its verdict (`added`: the shadow alone admits it; `removed`: the current alone). The candidates
     returned are the current threshold's only.
     """
-    from backend.gate.freshness import NO_SESSION, NOT_IN_UNIVERSE, session_for, stale_reason
+    from backend.gate.freshness import NO_SESSION, NOT_IN_UNIVERSE, poll_reason, session_for, stale_reason
     from backend.gate.l3_score import bar
     from backend.ticker_config import tradable_sectors
     conn = get_db()
@@ -146,6 +147,7 @@ def get_l3_score_candidates(threshold: float,
         candidates = [dict(r) for r in rows]
     finally:
         conn.close()
+    newest = max((c["timestamp"] for c in candidates), default=None)          # the newest poll's stamp, which all its rows share
 
     def current_threshold(c: dict) -> float:
         return bar(c.get("sector", ""), sector_thresholds or {}, threshold, on_watchlist)
@@ -173,6 +175,10 @@ def get_l3_score_candidates(threshold: float,
             refuse(c, NO_SESSION)
         return []
     session_date, open_utc = session
+    at = now or datetime.now(timezone.utc)
+
+    def late(c: dict) -> str | None:
+        return stale_reason(c.get("timestamp"), c.get("bar_date"), session_date, open_utc) or poll_reason(c["timestamp"], newest, at)
     # Closed sectors are not candidates at all (2026-11-28, Niclas 11-20); `sectors` is what the asking book may buy (R220 b).
     universe = {t for c in (tradable_sectors() if sectors is None else sectors).values() for t in c["tickers"]}
 
@@ -181,15 +187,14 @@ def get_l3_score_candidates(threshold: float,
         if c["ticker"] not in universe:
             refuse(c, NOT_IN_UNIVERSE)
             continue
-        reason = stale_reason(c.get("timestamp"), c.get("bar_date"), session_date, open_utc)
+        reason = late(c)
         if reason:
             refuse(c, reason)
             continue
         fresh.append(c)
     if refused_out is not None:
         refused_out.extend({"ticker": c["ticker"], "sector": c.get("sector"), "signal_score": c["signal_score"]}
-                           for c in under_bar if c["ticker"] in universe
-                           and not stale_reason(c.get("timestamp"), c.get("bar_date"), session_date, open_utc))
+                           for c in under_bar if c["ticker"] in universe and not late(c))
     if shadow_thresholds is not None and shadow_out is not None:
         def shadow_row(c: dict, verdict: str) -> dict:
             sector = c.get("sector", "")
@@ -200,8 +205,7 @@ def get_l3_score_candidates(threshold: float,
                     "shadow_fallback": sector not in shadow_thresholds}
         shadow_out.extend(shadow_row(c, "removed") for c in fresh
                           if c["signal_score"] < shadow_thresholds.get(c.get("sector", ""), threshold))
-        shadow_out.extend(shadow_row(c, "added") for c in shadow_only if c["ticker"] in universe
-                          and not stale_reason(c.get("timestamp"), c.get("bar_date"), session_date, open_utc))
+        shadow_out.extend(shadow_row(c, "added") for c in shadow_only if c["ticker"] in universe and not late(c))
     return fresh
 
 

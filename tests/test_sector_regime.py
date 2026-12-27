@@ -502,3 +502,35 @@ class TestTickerRotationScores:
         scores = compute_ticker_rotation_scores()
         # Both should be equal — same velocity, same 0.5 alignment
         assert scores["CYC"] == pytest.approx(scores["DEF"], abs=1e-4)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# A sector that is polled no more has no say
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _year(**last) -> list[dict]:
+    """Daily scores to 2026-12-24 for each sector, or to the day given for it."""
+    out = []
+    for sector, (score, to) in last.items():
+        out += [{"timestamp": f"{d}T12:00:00", "sector": sector, "avg_score": score, "top_ticker": None, "top_score": score}
+                for d in ("2026-07-06", "2026-07-07", "2026-12-22", "2026-12-23", "2026-12-24") if d <= to]
+    return out
+
+
+def test_a_sector_that_is_polled_no_more_neither_leads_nor_turns_the_label(monkeypatch):
+    """Materials' score of 7 July stood as its score of today for as long as the year of history held it (found 2026-12-27)."""
+    from backend import db, sector_regime
+    now = _year(Technology=(0.40, "2026-12-24"), Energy=(0.44, "2026-12-24"), Healthcare=(0.52, "2026-12-24"), Materials=(0.90, "2026-07-07"))
+    monkeypatch.setattr(db, "get_sector_history", lambda days: now)
+    r = sector_regime.compute_sector_regime()
+    assert set(r["sectors"]) == {"Technology", "Energy", "Healthcare"} and r["leader"] == "Healthcare" and r["regime"] == "risk_off"
+    monkeypatch.setattr(db, "get_sector_history", lambda days: [{**x, "timestamp": x["timestamp"].replace("2026-07-0", "2026-12-2")} for x in now])
+    assert sector_regime.compute_sector_regime()["leader"] == "Materials"          # the control: polled, it leads and counts
+
+
+def test_a_sector_one_poll_missed_is_still_there(monkeypatch):
+    """Two days, as get_latest_sector_scores: a morning before the first poll, or one session a sector's names did not come."""
+    from backend.db import SECTOR_SCORE_MAX_SESSIONS
+    from backend.sector_regime import still_polled
+    h = [{"sector": r["sector"], "day": r["timestamp"][:10], "avg_score": r["avg_score"]} for r in _year(Energy=(0.4, "2026-12-23"), Defense=(0.5, "2026-12-24"), Materials=(0.6, "2026-12-22"))]
+    assert SECTOR_SCORE_MAX_SESSIONS == 2 and {r["sector"] for r in still_polled(h)} == {"Energy", "Defense"} and still_polled([]) == []

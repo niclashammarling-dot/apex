@@ -10,15 +10,15 @@ times in August while it produced no new signals).
 """
 import sqlite3
 from contextlib import ExitStack
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
 
 from backend.db import get_db, get_l3_score_candidates, init_db
 from backend.gate.cycle import GateCycle
-from backend.gate.freshness import (BEFORE_OPEN, ENFORCE_BAR_DATE, NO_SESSION, NOT_IN_UNIVERSE,
-                                    STALE_BAR_DATE, bar_date_mismatch, stale_reason)
+from backend.gate.freshness import (BEFORE_OPEN, ENFORCE_BAR_DATE, NO_SESSION, NOT_IN_LAST_POLL, NOT_IN_UNIVERSE, OLD_POLL,
+                                    POLL_MAX_AGE_MIN, STALE_BAR_DATE, bar_date_mismatch, poll_reason, stale_reason)
 
 init_db()
 
@@ -80,11 +80,11 @@ def universe(monkeypatch):
 class TestCandidateBound:
     def test_only_the_in_session_signal_survives(self, universe):
         universe(["FRA", "FRB", "FRC", "FRD", "FRF", "FRI"])
-        _signal("FRA", "2031-03-07T14:45:00+00:00", SESSION)        # fresh
+        _signal("FRA", "2031-03-07T14:50:00+00:00", SESSION)        # fresh
         _signal("FRB", "2031-03-07T13:20:00+00:00", "2031-03-06")   # 14:20 CEST startup poll
         _signal("FRC", "2031-03-07T14:25:00+00:00", SESSION)        # five minutes before the open
         _signal("FRD", "2031-02-14T15:00:00+00:00", "2031-02-14")   # earlier day
-        _signal("FRE", "2031-03-07T14:45:00+00:00", SESSION)        # fresh but not in the universe
+        _signal("FRE", "2031-03-07T14:50:00+00:00", SESSION)        # fresh but not in the universe
         _signal("FRF", "2031-03-07T14:50:00+00:00", SESSION, score=0.10)  # fresh, below threshold
         _signal("FRI", "2031-03-07T14:50:00+00:00", "2031-03-06")   # post-open, prior bar: observed
         stale = []
@@ -115,6 +115,45 @@ class TestCandidateBound:
                                    now=datetime(2031, 3, 8, 15, 30, tzinfo=timezone.utc))
         assert got == []
         assert {s["reason"] for s in stale} == {NO_SESSION}
+
+
+class TestTheNewestPoll:
+    """A name the newest poll gave no row (RSI at 80 or more, a gap at Yahoo) was bought on its row from earlier in the session, at that
+    row's price; with no poll at all every name was (2026-12-27, before demo's price checks stopped judging)."""
+
+    @pytest.fixture(autouse=True)
+    def _no_other_rows(self):
+        conn = get_db()
+        conn.execute("DELETE FROM signals")
+        conn.commit()
+        conn.close()
+
+    def test_a_name_the_newest_poll_did_not_score_is_no_candidate(self, universe):
+        universe(["NEW", "HOT", "LOW"])
+        _signal("HOT", "2031-03-07T14:35:00+00:00", SESSION)                      # scored at 14:35, blocked at 14:50
+        _signal("LOW", "2031-03-07T14:35:00+00:00", SESSION, score=0.1)
+        _signal("NEW", "2031-03-07T14:35:00+00:00", SESSION)
+        assert {c["ticker"] for c in get_l3_score_candidates(threshold=0.5, now=NOW)} == {"NEW", "HOT"}
+        _signal("NEW", "2031-03-07T14:50:00+00:00", SESSION)
+        stale, refused = [], []
+        assert [c["ticker"] for c in get_l3_score_candidates(threshold=0.5, stale_out=stale, refused_out=refused, now=NOW)] == ["NEW"]
+        assert [(s["ticker"], s["reason"]) for s in stale] == [("HOT", NOT_IN_LAST_POLL)] and refused == []       # LOW is under its bar by an old score: not counted
+        assert [c["ticker"] for c in get_l3_score_candidates(threshold=0.0, now=NOW)] == ["NEW"]                   # and so in a book without a bar
+
+    def test_nobody_is_a_candidate_when_the_polls_have_stopped(self, universe):
+        universe(["NEW"])
+        _signal("NEW", "2031-03-07T14:50:00+00:00", SESSION)
+        last = datetime(2031, 3, 7, 14, 50, tzinfo=timezone.utc)
+        assert get_l3_score_candidates(threshold=0.5, now=last + timedelta(minutes=POLL_MAX_AGE_MIN))
+        stale = []
+        assert get_l3_score_candidates(threshold=0.5, stale_out=stale, now=last + timedelta(minutes=POLL_MAX_AGE_MIN, seconds=1)) == []
+        assert [s["reason"] for s in stale] == [OLD_POLL]
+
+    def test_one_missed_poll_and_a_slow_one_fit_inside(self):
+        from backend.config import POLL_INTERVAL_SECTORS
+        assert 2 * POLL_INTERVAL_SECTORS + 5 < POLL_MAX_AGE_MIN < 3 * POLL_INTERVAL_SECTORS
+        a, b = "2031-03-07T14:50:00.120000+00:00", "2031-03-07T14:50:00.120000+00:00"
+        assert poll_reason(a, b, NOW) is None
 
 
 class TestRunnerLabelsTheRefusal:

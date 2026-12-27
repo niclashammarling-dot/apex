@@ -24,11 +24,21 @@ which of them were entered. Review 2026-10-17: 0 mismatches means the
 property is never violated, so drop it; >0 means compare the mismatched
 entries' outcomes, per sector, then decide. ENFORCE_BAR_DATE switches it on.
 
+Since 2026-12-28 the row is also of the newest poll, and that poll at most
+POLL_MAX_AGE_MIN old (poll_reason). Until then a name kept its row from
+earlier in the session when a later poll gave it none: at RSI 80 or more,
+where signals/momentum.py says a caller must skip the entry, or when Yahoo did
+not answer for it; and it could be bought at that row's price, hours old. With
+Yahoo silent altogether every row was such a one, and what kept a book from
+buying on them was L5's price group, whose download then fails. Demo's price
+checks judge nothing from that day. No decision past L1 had been taken on such
+a row since 2026-10-13 (vault 2026-12-27, the whole code gone through).
+
 This module is the single definition, read by get_l3_score_candidates (both
 runners, main and pre-rotation candidates), by CHECK 87 and by
 scripts/finding1_snapshot_test.py.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 NY = ZoneInfo("America/New_York")
@@ -39,6 +49,11 @@ STALE_BAR_DATE    = "stale_bar_date"
 BEFORE_OPEN       = "written_before_open"
 NO_SESSION        = "no_session"
 NOT_IN_UNIVERSE   = "not_in_universe"
+NOT_IN_LAST_POLL  = "not_in_the_newest_poll"
+OLD_POLL          = "newest_poll_too_old"
+
+# A poll starts every 15 minutes (config.POLL_INTERVAL_SECTORS) and its rows carry its start: one may fail and the next be slow, two may not.
+POLL_MAX_AGE_MIN  = 40
 
 
 def session_for(now: datetime | None = None) -> tuple[str, datetime] | None:
@@ -69,6 +84,13 @@ def stale_reason(signal_ts: str | None, bar_date: str | None,
     if enforce and bar_date_mismatch(bar_date, session_date):
         return STALE_BAR_DATE
     return None
+
+
+def poll_reason(signal_ts: str, newest_ts: str, now: datetime) -> str | None:
+    """None if the row is of the newest poll (a poll's rows share its stamp) and that poll is young enough, else why not."""
+    if now - datetime.fromisoformat(newest_ts) > timedelta(minutes=POLL_MAX_AGE_MIN):
+        return OLD_POLL
+    return None if signal_ts == newest_ts else NOT_IN_LAST_POLL
 
 
 IN_SESSION        = "in_session"

@@ -60,6 +60,19 @@ def _get_ticker_thresholds() -> dict[str, float]:
     return get_ticker_thresholds()
 
 
+def still_polled(history: list[dict]) -> list[dict]:
+    """The rows of the sectors that have one of the newest days, as get_latest_sector_scores bounds its own read (SECTOR_SCORE_MAX_SESSIONS).
+
+    A sector that is excluded is polled no more and keeps its last row. Until 2026-12-27 that row was its score now, for as long as the year
+    of history held it: Materials, out since 2026-07-07, was named the market's leader in 20 of the 122 sessions that followed and turned the
+    regime's label in 20 (vault 2026-12-27-apex-the-whole-code-gone-through-before-the-new-form.md). Both gates read them: the bar 15 % lower
+    before a rotation, and what Claude is told. The same fault was mended in get_latest_sector_scores on 2026-09-26, on that path alone."""
+    from backend.db import SECTOR_SCORE_MAX_SESSIONS
+    newest = set(sorted({r["day"] for r in history})[-SECTOR_SCORE_MAX_SESSIONS:])
+    now = {r["sector"] for r in history if r["day"] in newest}
+    return [r for r in history if r["sector"] in now]
+
+
 def compute_sector_regime() -> dict:
     """
     Full regime snapshot.  Returns:
@@ -90,7 +103,7 @@ def compute_sector_regime() -> dict:
         for r in raw
     ]
 
-    sector_stats = _compute_sector_stats(history)
+    sector_stats = _compute_sector_stats(still_polled(history))
     regime_info  = _compute_regime(sector_stats)
 
     breakouts  = [s for s, v in sector_stats.items() if v["signal"] == "breakout"]
