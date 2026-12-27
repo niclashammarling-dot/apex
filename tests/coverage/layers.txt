@@ -110,7 +110,7 @@ Q-EXE backend/db.py::*m4_*
 Q-EXE backend/db.py::latest_guard_lift
 Q-EXE backend/db.py::get_portfolio_summary
 Q-EXE backend/db.py::get_wallet_context
-Q-EXE backend/db.py::get_rolling_win_rate    # an input of the size
+Q-EXE backend/db.py::get_rolling_win_rate    # an input of the stored size, which no purchase reads
 Q-EXE backend/db.py::not_annotated           # which trades count
 Q-OPS backend/db.py                          # the schema, the gate's and the cycles' rows, job stamps, latches, config changes
 

@@ -42,7 +42,7 @@ only path that touches the DB, the result cache and the trace. The backtest
 engine builds RegimeBayes(..., persisted=False) and calls step() only.
 
 Usage:
-    from backend.regime.regime_bayes import RegimeBayes, regime_context_for_claude
+    from backend.regime.regime_bayes import RegimeBayes
 
     rb = RegimeBayes(sectors_cfg, sector_etf_map)
     result = rb.update(today, raw_data, sector_snapshots, ipo_shares)
@@ -955,44 +955,6 @@ class RegimeBayes:
         except Exception:
             return {"start_score": 0.0, "end_score": 0.0, "decline_days": 0}
 
-
-
-# ── L6 REVIEW (Claude) context payload ────────────────────────────────────────
-
-def regime_context_for_claude(result: RegimeResult) -> str:
-    """
-    Structured regime summary for injection into L6 REVIEW (Claude) context.
-    Shows allocation percentages, posterior confidence, and signal drivers
-    so Claude understands the full portfolio distribution when approving trades.
-    """
-    lines = [
-        f"Regime date:    {result.date}",
-        f"Current leader: {result.leader}",
-        f"Qualifiers:     {len(result.qualifiers)} sectors with active allocation",
-        "",
-        "Sector leaderboard:",
-    ]
-    for entry in result.leaderboard:
-        alloc_str = f"{entry.allocation:.0%}" if entry.allocation > 0 else "no allocation"
-        s = entry.signal_trace.get("leader_start_score", 0)
-        e = entry.signal_trace.get("leader_end_score", 0)
-        drop_str = f" leader_drop={((s-e)/s):.1%}" if s and s > 0 else ""
-        lines.append(
-            f"  #{entry.rank} {entry.sector:<20} "
-            f"alloc={alloc_str:<8} "
-            f"adj={entry.adjusted_score:.3f} "
-            f"(agg={entry.aggregate_score:.3f} × post={entry.posterior:.2f}) "
-            f"| tickers={entry.signal_trace.get('recovering_tickers','?')} "
-            f"det={entry.signal_trace.get('deteriorating_tickers','?')} "
-            f"ETF_streak={entry.signal_trace.get('etf_signed_streak', 0)}"
-            f"{drop_str} "
-            f"IPO_share={entry.signal_trace.get('ipo_share', 0):.0%}"
-        )
-    lines += ["", "Portfolio allocation:"]
-    for entry in result.leaderboard:
-        if entry.allocation > 0:
-            lines.append(f"  {entry.sector:<20} {entry.allocation:.1%}")
-    return "\n".join(lines)
 
 
 # ── Regime scalar for aggregator weight conditioning ─────────────────────────
