@@ -62,6 +62,21 @@ def test_a_marker_for_the_newest_session_reads_it(run78):
     assert out == [] and last == S[-1]
 
 
+def test_the_standing_gap_says_whether_a_book_reads_the_history(run78, tmp_path):
+    """2026-12-27: the line said that a calibration read a 70 % sample, in a week when no book used it."""
+    from audit import checks_data as cd
+    days = [date(2026, 11, 30), date(2026, 12, 1), *S]
+    cd._nyse_sessions = lambda a, b: [d for d in days if a <= d <= b]                    # the fixture puts the real one back
+    for mode, words in (("pooled_scalar", "no book reads a ticker's own history today"), ("per_ticker_p25", "calibration reads a")):
+        for b in ("demo", "live"):
+            (tmp_path / f"data/{b}_config.json").write_text(json.dumps({"l5_positioning_leading_mode": mode}))
+        (tmp_path / "data/pcr_collect_done.json").write_text(json.dumps({"date": "2026-12-04"}))
+        from audit import _audit_core as core
+        core.findings.clear()
+        cd._c78_gaps("PCR history gap count", "lock4_pcr_history", "yfinance", {"2026-11-30", "2026-12-02", "2026-12-03", "2026-12-04"}, S[-1])
+        assert [(f[2], words in f[4]) for f in core.findings] == [("INFO", True)], core.findings
+
+
 def test_the_source_that_decides_is_counted_too(run78):
     """R237 a: Alpaca's evening can fail for every name while yfinance's lands, and its count is the one L5 reads."""
     done = json.dumps({"date": S[-1].isoformat()})

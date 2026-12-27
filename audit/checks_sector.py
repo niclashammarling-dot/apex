@@ -922,6 +922,19 @@ def _ceiling_pin_streak(records: list[dict], sector: str, upto: str,
             "off_session_rows": off_session, "basis": basis}
 
 
+def _regime_books() -> list[str]:
+    """The books that buy by the regime layer; a file that cannot be read counts as one that does."""
+    out = []
+    for book in ("live", "demo"):
+        try:
+            on = json.loads((REPO / f"data/{book}_config.json").read_text()).get("l1_eligibility_regime_on", True)
+        except (OSError, ValueError):
+            on = True
+        if on:
+            out.append(book)
+    return out
+
+
 def check65():
     """
     Posterior saturation monitor — reports ceiling pins by *duration*, and conviction/
@@ -964,7 +977,16 @@ def check65():
     whole trace. Stale remediation text is the CHECK 81 failure repeated.
 
     Host-only; SKIPPED in CI. Fires on the latest date present in the trace.
+
+    Judged while a book buys by the regime layer, and each line names it (2026-12-27; Niclas: "Frågan är om vi ska pausa den då
+    eftersom regimlagret är pausat i demo"). Live does until it takes demo's form; the day neither does, the check has nothing to
+    judge and says so, and it wakes by itself if one takes the layer up again.
     """
+    books = _regime_books()
+    if not books:
+        nothing_to_judge(65, "posterior saturation monitor", "data/live_config.json:l1_eligibility_regime_on",
+                         "no book buys by the regime layer; wakes when one does")
+        return
     trace_path = REPO / "data" / "regime_signal_trace.jsonl"
     if not require_data_file(65, "posterior saturation monitor", trace_path):
         return
@@ -1027,6 +1049,7 @@ def check65():
         where = (f"aggregate={aggregate:.4f}" if isinstance(aggregate, (int, float)) else "aggregate=?")
         if isinstance(alloc, (int, float)):
             where += f", allocation={alloc:.4f}"
+        where += f" (the layer decides in {' and '.join(books)})"
         dom = (f"dominant {dom_name}={dom_val:g}" if dom_name else "no term above 1.0")
         uncapped = dom_val is not None and dom_val >= LR_WARN_CEIL
 

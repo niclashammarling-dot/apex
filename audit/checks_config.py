@@ -63,16 +63,32 @@ def check9():
         if val is not None and cond(val):
             flag(9, "Config value drift", sev, f"{label}:—", f"{msg} (current: {val})")
 
+    _unsaid_values()
+
+
+def _unsaid_values() -> None:
+    """Every value a commit of the last week changed in a book's file has its reason: the key is named in the commit's message, or it stands in demo's list
+    (data/config_book_differences.json). Until 2026-12-27 the subject line was asked for a word like "pct" or an arrow: five commits whose messages explained
+    every key stood as INFO for a week each, and one that explained nothing would have passed on the word."""
+    name, files = "Config value drift", ("data/demo_config.json", "data/live_config.json")
+    try:
+        d = json.loads((REPO / "data/config_book_differences.json").read_text())
+        listed = set(d.get("differences", {})) | {r.get("key") for r in d.get("next", [])}
+    except (OSError, ValueError):
+        listed = set()
     cutoff = (date.today() - timedelta(days=7)).isoformat()
-    recent = run_tool(9, "Config value drift",
-                      ["git", "log", f"--since={cutoff}", "--oneline", "--",
-                       "data/demo_config.json", "data/live_config.json"])
-    if recent is None:
-        return
-    for line in recent.stdout.strip().splitlines():
-        if not any(kw in line.lower() for kw in ["→", "->", "config:", "threshold", "pct", "value"]):
-            flag(9, "Config value drift", "INFO", "data/*_config.json:—",
-                 f"config commit without per-value note: {line[:60]}")
+    recent = run_tool(9, name, ["git", "log", f"--since={cutoff}", "--no-merges", "--format=%h", "--", *files])
+    for sha in recent.stdout.split() if recent else []:
+        said, changed = run_tool(9, name, ["git", "log", "-1", "--format=%B", sha]), set()
+        for f in files:
+            sides = [run_tool(9, name, ["git", "show", f"{rev}:{f}"], ok_rc=(0, 128)) for rev in (f"{sha}~1", sha)]      # 128: the file was not there yet
+            if said is None or None in sides:
+                return
+            was, now = (json.loads(r.stdout) if r.returncode == 0 else {} for r in sides)
+            changed |= {k for k in was.keys() | now.keys() if was.get(k) != now.get(k)}
+        if unsaid := sorted(k for k in changed if k not in said.stdout and k not in listed):
+            flag(9, name, "WARNING", "data/*_config.json:—",
+                 f"{sha} changes {', '.join(unsaid)}, and neither its message nor demo's list says why")
 
 
 # ── CHECK 11 — NaN/null config pipeline ──────────────────────────────────────

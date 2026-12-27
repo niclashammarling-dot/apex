@@ -208,6 +208,35 @@ def test_check9_fires_on_a_threshold_in_the_dead_zone(run):
     assert sorted(s for s, _, _ in out) == ["CRITICAL", "WARNING"], out
 
 
+def test_check9_asks_each_changed_value_for_its_reason(tmp_path, monkeypatch):
+    """Founding case (2026-12-27): five commits that explained every key in their message stood as INFO, since their subject line lacked a word like pct."""
+    from audit import _audit_core as core
+    from audit import checks_config as cc
+    monkeypatch.setattr(cc, "REPO", tmp_path)
+    monkeypatch.setattr(core, "REPO", tmp_path)
+    for name in ("findings", "skipped"):
+        monkeypatch.setattr(core, name, [])
+    monkeypatch.setattr(core, "triggered", set())
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "data").mkdir()
+
+    def commit(message, listed=(), **demo):
+        (tmp_path / "data/demo_config.json").write_text(json.dumps({"tp": 6, **demo}))
+        (tmp_path / "data/live_config.json").write_text(json.dumps({"tp": 6}))
+        (tmp_path / "data/config_book_differences.json").write_text(json.dumps({"differences": {k: {} for k in listed}, "next": [{"key": "names_added"}]}))
+        _git(tmp_path, "add", "-A")
+        _git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", message)
+        core.findings.clear()
+        cc._unsaid_values()
+        return [(f[2], f[4].split(" ", 1)[1]) for f in core.findings]
+    assert commit("The first pct value: tp is six") == []
+    assert commit("Demo may hold two\n\nhold_two: measured twice", hold_two=1) == []                     # the message names it, below the subject
+    assert commit("Demo again", listed=("cap",), hold_two=1, cap=0.5, names_added=0) == []                 # demo's list holds the one, its next rows the other
+    out = commit("A pct value in the config", listed=("cap",), hold_two=1, cap=0.5, names_added=0, secret=3)
+    assert out == [("WARNING", "changes secret, and neither its message nor demo's list says why")]
+    assert core.skipped == []
+
+
 def test_check11_fires_on_parse_float_of_an_input_without_a_guard(run):
     app = "frontend/src/App.jsx"
     assert run("checks_config", 11, [app]) == []
@@ -365,9 +394,11 @@ def test_check55_fires_on_three_zero_days(run, monkeypatch):
     rows[-1]["total_ipos"] = 0
     out = run("checks_data", 55, write={"data/ipo_sentiment_history.json": json.dumps(rows)})
     assert [s for s, _, _ in out] == ["WARNING"] and "2026-12-11, 2026-12-12, 2026-12-13" in out[0][2], out
-    monkeypatch.setattr(regime_bayes, "IPO_LR_NEUTRAL", True)                                    # no decision reads it
-    out = run("checks_data", 55, write={"data/ipo_sentiment_history.json": json.dumps(rows)})
-    assert [s for s, _, _ in out] == ["INFO"] and "no decision reads it" in out[0][2], out
+    from audit import _audit_core as core
+    monkeypatch.setattr(core, "idle", [])
+    monkeypatch.setattr(regime_bayes, "IPO_LR_NEUTRAL", True)                                    # no decision reads it: nothing to judge, no line every night
+    assert run("checks_data", 55, write={"data/ipo_sentiment_history.json": json.dumps(rows)}) == []
+    assert [(i[0], "no decision reads it" in i[3]) for i in core.idle] == [(55, True)]
 
 
 def test_check56_fires_on_zero_hits_and_on_a_failed_request(run, monkeypatch):

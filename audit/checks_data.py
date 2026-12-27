@@ -693,6 +693,13 @@ def check55():
     (total=0, risk_off=True) every single day with no error visible in the
     happy-path log line. See PRE_FIX_CONTAMINATION_DATE in ipo_sentiment.py.
     """
+    # A false zero in an input nothing reads costs nothing (2026-12-23), and a line every night about it is read as one that does (2026-12-27).
+    from backend.regime.regime_bayes import IPO_LR_NEUTRAL
+    if IPO_LR_NEUTRAL:
+        nothing_to_judge(55, "IPO sentiment consecutive-zero", "backend/regime/regime_bayes.py:IPO_LR_NEUTRAL",
+                         "no decision reads it: the term runs at 1 in both books. Before it is used again: a listing is counted only while its filing is "
+                         "under 30 days old (ADVI, listed 2026-12-09, left the count 2026-12-18)")
+        return
     history_path = REPO / "data/ipo_sentiment_history.json"
     if not require_data_file(55, "IPO sentiment consecutive-zero", history_path):
         return
@@ -707,15 +714,12 @@ def check55():
 
     recent = sorted(entries, key=lambda e: e["date"])[-3:]
     if len(recent) == 3 and all(e.get("total_ipos", 0) == 0 for e in recent):
-        from backend.regime.regime_bayes import IPO_LR_NEUTRAL
         dates = ", ".join(e["date"] for e in recent)
-        # A false zero in an input nothing reads costs nothing (2026-12-23): INFO while the regime runs the term at 1 in both
-        # books. The first cause found: a listing leaves the count when its last filing is 30 days old, however new it is.
-        flag(55, "IPO sentiment consecutive-zero", "INFO" if IPO_LR_NEUTRAL else "WARNING",
+        # The first cause found: a listing leaves the count when its last filing is 30 days old, however new it is.
+        flag(55, "IPO sentiment consecutive-zero", "WARNING",
              "data/ipo_sentiment_history.json",
              f"total_ipos=0 for 3 consecutive logged days ({dates}) — "
-             + ("no decision reads it: the term runs at 1 in both books (regime_bayes.IPO_LR_NEUTRAL). " if IPO_LR_NEUTRAL else "") +
-             "Before it is used again: a listing is counted only while its filing is under 30 days old (ADVI, listed "
+             "a listing is counted only while its filing is under 30 days old (ADVI, listed "
              "2026-12-09, left the count 2026-12-18); else verify against CHECK 56 (EDGAR S-1 smoke test), and if EDGAR "
              "itself is healthy this points to a pipeline regression in backend/regime/ipo_sentiment.py")
 
@@ -1077,6 +1081,18 @@ def _c78_last_due(name: str) -> date | None:
     return last_due
 
 
+def _p25_read() -> bool:
+    """Whether a book judges put/call by each ticker's own history; a file that cannot be read counts as one that does."""
+    for book in ("demo", "live"):
+        try:
+            mode = json.loads((REPO / f"data/{book}_config.json").read_text()).get("l5_positioning_leading_mode", "per_ticker_p25")
+        except (OSError, ValueError):
+            mode = "per_ticker_p25"
+        if mode == "per_ticker_p25":
+            return True
+    return False
+
+
 def _c78_gaps(name: str, table: str, whose: str, have: set[str], last_due: date) -> None:
     """One source's table against the calendar, from its own first day."""
     if not have:
@@ -1107,8 +1123,9 @@ def _c78_gaps(name: str, table: str, whose: str, have: set[str], last_due: date)
         flag(78, name, "INFO", f"data/apex.db:{table}",
              f"{len(missing)} of {len(sessions)} NYSE sessions since {first} have no {whose} PCR rows "
              f"({share:.0%}, {level} the 10% line); none in the trailing 3. Most recent gaps: "
-             f"{', '.join(missing[-8:])}. Standing level — the per-ticker P25 calibration "
-             f"reads a {1 - share:.0%}-present sample.")
+             f"{', '.join(missing[-8:])}. Standing level: "
+             + (f"the per-ticker P25 calibration reads a {1 - share:.0%}-present sample." if _p25_read()
+                else "no book reads a ticker's own history today; it is kept for a lock that would."))
 
 
 def check78():

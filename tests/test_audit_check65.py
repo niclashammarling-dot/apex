@@ -63,6 +63,20 @@ def test_pin_streak_counts_consecutive_sessions_and_breaks_on_a_clean_day():
     assert _ceiling_pin_streak(rows, "H", "2026-08-21", CEIL_CUT)["streak"] == 1
 
 
+def test_it_is_judged_while_a_book_buys_by_the_layer_and_rests_when_none_does(run_check, tmp_path, monkeypatch):
+    """Niclas 2026-12-27: "Frågan är om vi ska pausa den då eftersom regimlagret är pausat i demo". Live buys by it still."""
+    rows = [_row("2026-12-24", "Communication", 0.9548, 0.6622)]
+    books = lambda **on: [(tmp_path / f"data/{b}_config.json").write_text(json.dumps({"l1_eligibility_regime_on": v})) for b, v in on.items()]
+    monkeypatch.setattr(core, "idle", [])
+    books(live=True, demo=False)
+    out = run_check(rows)
+    assert [s for s, _ in out] == ["WARNING"] and "(the layer decides in live)" in out[0][1]
+    books(live=False, demo=False)
+    assert run_check(rows) == [] and [i[0] for i in core.idle] == [65]
+    (tmp_path / "data/live_config.json").write_text("{")                         # a file that cannot be read is no reason to rest
+    assert [s for s, _ in run_check(rows)] == ["WARNING"]
+
+
 def test_pin_streak_bridges_a_weekend():
     # 2026-08-21 Fri → 2026-08-24 Mon: no session between them, so the streak continues.
     rows = [_row("2026-08-21", "H", 0.96, 0.62), _row("2026-08-24", "H", 0.97, 0.62)]
