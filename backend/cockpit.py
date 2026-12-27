@@ -239,6 +239,18 @@ def added() -> dict | None:
     return {"open": sum(r["outcome"] == "OPEN" for r in rows), "closed": len(closed), "a_trade": sum(closed) / len(closed) if closed else None} if rows else None
 
 
+def watched(since: str) -> tuple[dict | None, dict[str, str]]:
+    """(demo's closed trades sold once more by the test's exits, as the night read them; {key: what its change has done so far}), from
+    backend/demo_watch.py. A count that fails leaves its key without one: the night's CHECK 119 says why."""
+    from backend import demo_watch
+    from backend.db import get_db
+    conn = get_db()
+    try:
+        return demo_watch.page(conn, since), {c["key"]: c["words"] for c in demo_watch.changes(conn, since)}
+    finally:
+        conn.close()
+
+
 def challenger(at: datetime | None = None) -> dict:
     """Demo against live over the same days: since live's sample began, and since demo's newest change; and every key the
     two differ on, with why and since when, and the changes that wait for their day with their odds and risk
@@ -253,10 +265,11 @@ def challenger(at: datetime | None = None) -> dict:
     newest = [c for c in changes if c["ts"] == since]
     listed = json.loads((REPO / "data" / "config_book_differences.json").read_text(encoding="utf-8"))
     keys, now = listed["differences"], json.loads((REPO / "data" / "demo_config.json").read_text(encoding="utf-8"))
-    return {"since_start": both(start), "since_change": both(since) if since else None, "asks": asks(at or datetime.now(UTC)), "added": added(),
+    replays, counted = watched(SERIES["since"])
+    return {"since_start": both(start), "since_change": both(since) if since else None, "asks": asks(at or datetime.now(UTC)), "added": added(), "replays": replays,
             "changed": [{"key": c["key"], "old": json.loads(c["old"]) if c["old"] else None,
                          "new": json.loads(c["new"]) if c["new"] else None} for c in newest],
-            "keys": [{"key": k, "live": v["live"], "demo": v["demo"], "since": v["since"], "why": v["why"]} for k, v in keys.items()],
+            "keys": [{"key": k, "live": v["live"], "demo": v["demo"], "since": v["since"], "why": v["why"], "counted": counted.get(k)} for k, v in keys.items()],
             "next": [{"key": r["key"], "day": r["in"], "from": now.get(r["key"]), "to": r["demo"], "why": r["why"], "odds": r["odds"], "risk": r["risk"]}
                      for r in listed.get("next", [])]}
 

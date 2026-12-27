@@ -563,16 +563,22 @@ function SectorThresholds({ fallback }) {
   );
 }
 
-function SettingsCol({ title, config, accentColor, onSave, locks }) {
+// asksWhy: demo runs on its tests' results since 2026-12-28, so a change by hand says why and goes into demo's list with it
+// (backend/demo_list.py). The server refuses one without; here the button waits for it.
+export function SettingsCol({ title, config, accentColor, onSave, locks, asksWhy = false }) {
   const [vals, setVals] = React.useState({});
   const [saved, setSaved] = React.useState(false);
+  const [why, setWhy] = React.useState("");
+  const changed = !!config && Object.keys(vals).some(k => JSON.stringify(vals[k]) !== JSON.stringify(config[k]));
+  const waits = asksWhy && changed && why.trim().length < 10;
 
   React.useEffect(() => {
     if (config) setVals(config);
   }, [config]);
 
   function handleSave() {
-    onSave(vals);
+    onSave(asksWhy ? { ...vals, reason: why.trim() } : vals);
+    setWhy("");
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   }
@@ -619,7 +625,15 @@ function SettingsCol({ title, config, accentColor, onSave, locks }) {
           </div>
         );
       })}
-      <button className={`settings-save-btn ${saved ? "saved" : ""}`} onClick={handleSave}>
+      {asksWhy && changed && (
+        <div className="settings-field">
+          <div className="settings-label">Why</div>
+          <input className="settings-input" type="text" value={why} aria-label={`Why ${title} is changed`}
+            placeholder="goes into demo's list as your word" onChange={e => setWhy(e.target.value)} />
+        </div>
+      )}
+      <button className={`settings-save-btn ${saved ? "saved" : ""}`} onClick={handleSave} disabled={waits}
+        title={waits ? "Say why first: demo runs on its tests' results" : undefined}>
         {saved ? "✓ Saved" : `Save ${title}`}
       </button>
     </div>
@@ -681,7 +695,7 @@ function SettingsModal({ settings, tickers, locks, onSave, onTickerAdd, onTicker
           <>
             <div className="modal-sub" style={{ marginBottom: 16 }}>Changes take effect on the next gate cycle. No restart required.</div>
             <div className="settings-grid">
-              <SettingsCol title="Demo" config={settings?.demo} accentColor="var(--text-2)" locks={locks} onSave={vals => onSave("demo", vals)} />
+              <SettingsCol title="Demo" config={settings?.demo} accentColor="var(--text-2)" locks={locks} asksWhy onSave={vals => onSave("demo", vals)} />
               <SettingsCol title="Live" config={settings?.live} accentColor="var(--green)"  locks={locks} onSave={vals => onSave("live", vals)} />
               <SectorThresholds fallback={settings?.demo?.l3_score_threshold_min} />
             </div>

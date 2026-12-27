@@ -247,6 +247,22 @@ function AddedLine({ added }) {
   );
 }
 
+// Live may follow when twenty of demo's trades have closed and behaved as the test said (R223 a): each is sold once more by the test's own
+// exits every night (backend/demo_watch.py), and those that came out otherwise are named.
+const pct = x => `${x >= 0 ? "+" : ""}${(100 * x).toFixed(1)}%`;
+
+export function ReplaysLine({ replays: r }) {
+  if (!r) return null;
+  const n = Math.min(r.closed, r.of);
+  return (
+    <div className="t-meta" style={{ marginTop: 10, whiteSpace: "normal", lineHeight: 1.5 }}>
+      <div>{`${r.wrong ? "▲ " : ""}Sold as the test would: ${n - r.apart.length - r.still_held - r.unread.length} of ${n}${r.closed > r.of ? ` last of ${r.closed}` : ""} closed, ${r.apart.length} apart; ${r.may_be_apart} of ${r.of} may be.`
+        + `${r.still_held ? ` The test still holds ${r.still_held}.` : ""}${r.unread.length ? ` ${r.unread.length} not read yet.` : ""}`}</div>
+      {r.apart.map(t => <div key={t.id}>{`${t.ticker}: ${t.reason} ${pct(t.result)}, the test ${t.test.reason} ${pct(t.test.result)}`}</div>)}
+    </div>
+  );
+}
+
 export function ChallengerCard({ cockpit }) {
   const [open, setOpen] = useState(null);
   const c = cockpit?.challenger;
@@ -274,13 +290,14 @@ export function ChallengerCard({ cockpit }) {
                 <td style={{ textAlign: "right" }}>{configValue(k.key, k.demo)}</td>
                 <td style={{ textAlign: "right" }}>{configValue(k.key, k.live)}</td>
               </tr>
-              {open === k.key && <tr><td colSpan={3} style={{ whiteSpace: "normal", lineHeight: 1.5, color: "var(--t-text-2)" }}>{k.why}</td></tr>}
+              {open === k.key && <tr><td colSpan={3} style={{ whiteSpace: "normal", lineHeight: 1.5, color: "var(--t-text-2)" }}>{k.why}{k.counted && <div>So far: {k.counted}.</div>}</td></tr>}
             </React.Fragment>
           ))}
         </tbody>
       </table>
       <AsksLine asks={c.asks} />
       <AddedLine added={c.added} />
+      <ReplaysLine replays={c.replays} />
       <NextChanges rows={c.next || []} open={open} setOpen={setOpen} />
     </Card>
   );

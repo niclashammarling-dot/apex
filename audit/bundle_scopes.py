@@ -42,6 +42,10 @@ BY_CHECK: dict[int, str] = {
           "refused (429) or a name changed its answer's form → `venv/bin/python -m backend.data.forecasts --fetch` in ~/apex; under 95 of 100 names "
           "nothing is written, by intention. No copy → is Drive for desktop syncing the folder? A week missed for good costs one point of a series "
           "nobody reads before June. ~10 min."),
+    119: ("Demo does not do what its tests said. Scope: `venv/bin/python -m backend.demo_watch` in ~/apex names the trades and what the test did with "
+          "them. Demo sold later than the test and at a worse price → were the exits checked then (job_runs, `exits_checked_at`)? Another reason on "
+          "many trades → is a setting other than the tested (demo_watch.TESTED against data/demo_config.json)? A change that never acted → its switch "
+          "is read where the gate decides, or its chances were counted wrongly. More than the bar allows, and live waits (R223 a). ~20 min."),
     106: ("A backtest window's census. Stale → the caches' code has changed: run engine_fast.precompute for both of battery_2026_10.WINDOWS "
           "in ~/apex (1 to 7 min a window; it writes data/backtest_coverage/). A gap with no treatment, or a value that differs from the stated "
           "one → read what the consumer holds on the gap days, state it in backend/backtest/coverage_treatments.json with its PRODUCTION_GAP "

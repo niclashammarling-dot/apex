@@ -1684,6 +1684,56 @@ def check118(today: date | None = None, folder: Path | None = None, copies: Path
     flag(118, name, "INFO", where, f"{len(days)} week(s) kept, the newest {days[-1]} with {names} names")
 
 
+C119_DAYS = 7                # how long a trade that came out otherwise than the test stands in the report: one Monday reads it
+
+
+def check119(conn=None, since: str | None = None, sold: dict | None = None, changes: list[dict] | None = None, today: date | None = None) -> None:
+    """
+    CHECK 119 — demo does what its tests said (2026-12-27; backend/demo_watch.py, scope item 4 of vault
+    raw/notes/2026-12/2026-12-22-apex-demo-runs-on-the-tests-results-scope.md). Live may follow demo when twenty of its trades have closed
+    and behaved as the test said (R223 a), and nobody read them one by one.
+      WARNING  more of the last twenty closed trades than the bar allows were not sold as the test's own exits would have
+      WARNING  a change in demo's list has had its chances and has never acted, with what takes it out
+      WARNING  a closed trade's prices could not be read
+      INFO     each trade of the last week that came out otherwise than the test, and once twenty have closed, that the reading is due
+    SKIPPED without the database (CI). `sold`, `changes`, `today`: for tests.
+    """
+    from backend import demo_watch
+    name, where = "Demo does what its tests said", "backend/demo_watch.py"
+    db = REPO / "data/apex.db"
+    if conn is None and sold is None and not require_data_file(119, name, db):
+        return
+    if since is None:
+        from backend.cockpit import SERIES
+        since = SERIES["since"]
+    today, own = today or datetime.now().date(), None
+    if sold is None or changes is None:
+        own = conn or sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        sold = sold if sold is not None else demo_watch.sold_again(own, since)
+        changes = changes if changes is not None else demo_watch.changes(own, since)
+    finally:
+        if own is not None and conn is None:
+            own.close()
+    if sold["wrong"]:
+        flag(119, name, "WARNING", where, f"{len(sold['apart'])} of the last {min(sold['closed'], sold['of'])} closed trades were not sold as the test would have; at most "
+             f"{sold['may_be_apart']} may be: " + "; ".join(demo_watch.said(r) for r in sold["apart"]))
+    else:
+        for r in sold["apart"]:
+            if (today - datetime.fromisoformat(r["sold"]).date()).days <= C119_DAYS:
+                flag(119, name, "INFO", where, demo_watch.said(r))
+    for r in sold["unread"]:
+        flag(119, name, "WARNING", where, f"{r['ticker']}: the prices of a closed trade could not be read, {r['why']}")
+    for c in changes:
+        if c["never"]:
+            flag(119, name, "WARNING", "data/config_book_differences.json", f"{c['key']} has never acted: {c['words']}. Out by: {c['out']}")
+    if sold["closed"] >= sold["of"]:
+        flag(119, name, "INFO", where, f"{sold['closed']} of demo's trades have closed since {sold['since']}: the reading before live may follow is due (R223 a), "
+             f"{len(sold['apart'])} of the last {sold['of']} apart from the test")
+    elif not sold["closed"] and not changes:
+        nothing_to_judge(119, name, where, f"no trade of demo's has closed since {since}")
+
+
 def run() -> None:
     check14()
     check15()
@@ -1705,3 +1755,4 @@ def run() -> None:
     check99()
     check114()
     check118()
+    check119()

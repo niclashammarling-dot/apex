@@ -1,6 +1,105 @@
 {
   "_doc": "Parameter provenance registry (2026-10-14). Schema, kinds and tiers: audit/parameters.py. Checked by tests/test_parameter_registry.py. 'value' is the value this provenance was written for; a different applied value fails as stale.",
   "parameters": {
+    "backend/backtest/demo_replay_bar_2026_12.py::DRAWS": {
+      "value": 10000,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "Vault raw/notes/2026-12/2026-12-27-apex-each-demo-trade-walked-once-more-by-the-tests-exits.md: draws of twenty trades. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/demo_replay_bar_2026_12.py::RAN": {
+      "value": {
+        "tp": 0.06,
+        "sl": 0.07,
+        "trigger": 0.04,
+        "trail": 0.01
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "The exits demo ran under from 2026-07-07 to 2026-12-22 (config_changes; the stop was 7 % until then). Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/demo_replay_bar_2026_12.py::SEED": {
+      "value": 20261227,
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "Vault raw/notes/2026-12/2026-12-27-apex-each-demo-trade-walked-once-more-by-the-tests-exits.md: the seed of the draws, the day's date. Research script, no live gate, size or exit reads it."
+    },
+    "backend/backtest/demo_replay_bar_2026_12.py::WRONG": {
+      "value": {
+        "stop at 8": {
+          "sl": 0.08
+        },
+        "target 5": {
+          "tp": 0.05
+        },
+        "lock from 3": {
+          "trigger": 0.03
+        },
+        "trail 2": {
+          "trail": 0.02
+        },
+        "no lock": {
+          "trigger": 0.0
+        },
+        "ten sessions": {
+          "hold": 10
+        }
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "Vault raw/notes/2026-12/2026-12-27-apex-each-demo-trade-walked-once-more-by-the-tests-exits.md, the control: one setting wrong at a time. Research script, no live gate, size or exit reads it."
+    },
+    "backend/demo_list.py::A_REASON": {
+      "value": 10,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Claude 2026-12-27: the fewest characters of a reason for a change by hand in demo's settings; `test` or `ok` tells whoever reads demo's list nothing. The page's button waits for the same number (App.jsx SettingsCol).",
+      "date": "2026-12-27"
+    },
+    "backend/demo_watch.py::APART": {
+      "value": 0.0075,
+      "kind": "measured",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "commit": "COMMIT",
+      "engine": "backend.backtest.demo_replay_bar_2026_12",
+      "sample": "demo's 87 trades bought from 2026-07-07 and sold by 2026-12-18, 78 of them for the test's reason",
+      "source": "The 90th percentile of the difference between demo's result and the test's among the trades sold for the same reason, rounded up to the quarter of a point; the rule was written down before the first replay (vault raw/notes/2026-12/2026-12-27-apex-each-demo-trade-walked-once-more-by-the-tests-exits.md). Report only: no gate, size or exit reads it."
+    },
+    "backend/demo_watch.py::MAY_BE_APART": {
+      "value": 6,
+      "kind": "measured",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "commit": "COMMIT",
+      "engine": "backend.backtest.demo_replay_bar_2026_12",
+      "sample": "10,000 draws of twenty from demo's 87 trades bought from 2026-07-07",
+      "source": "The least number that nine of ten draws keep within; a build with one setting wrong goes over it in 54 to 97 of 100, in 37 when the days held are wrong (vault raw/notes/2026-12/2026-12-27-apex-each-demo-trade-walked-once-more-by-the-tests-exits.md). Report only."
+    },
+    "backend/demo_watch.py::TESTED": {
+      "value": {
+        "take_profit_pct": 0.06,
+        "stop_loss_pct": 0.08,
+        "profit_lock_trigger_pct": 0.04,
+        "profit_lock_trail_pct": 0.01,
+        "max_hold_days": 25
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "date": "2026-12-27",
+      "source": "The exits demo's form was tested with (demo_forms_2026_12), equal to data/demo_config.json's own entries, where each has its source; held to the file by tests/test_demo_watch.py. Written out so that a wrong number in the file is seen as trades apart."
+    },
+    "backend/demo_watch.py::TWENTY": {
+      "value": 20,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "R223 a (Niclas 2026-12-23): live may follow when twenty of demo's trades have closed and behaved as the test said.",
+      "date": "2026-12-23"
+    },
     "backend/regime/regime_bayes.py::_REGIME_BULL_EXIT": {
       "value": 0.7,
       "kind": "chosen",
@@ -28,6 +127,13 @@
       "engine": "none (scheduling, no backtest engine)",
       "commit": "7e810d0",
       "date": "2026-10-16"
+    },
+    "audit/checks_data.py::C119_DAYS": {
+      "value": 7,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Claude 2026-12-27, CHECK 119: a trade that came out otherwise than the test stands a week in the report, so one Monday planning and one Friday bundle read it. Report only: no gate, size or exit reads it.",
+      "date": "2026-12-27"
     },
     "audit/checks_gate.py::_C90_PRIOR_DAYS": {
       "value": 28,

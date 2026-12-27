@@ -435,12 +435,12 @@ def get_settings():
 
 @router.post("/settings/demo")
 def update_demo_settings(updates: dict):
-    """Update demo gate thresholds at runtime."""
+    """A change by hand in demo's file, with its reason (`reason`), which goes into demo's list as his word (backend/demo_list.py)."""
     from backend.config_types import ConfigTypeError
-    from backend.demo_config import set_demo_config
+    from backend.demo_list import NoReason, by_hand
     try:
-        return {"config": set_demo_config(updates)}
-    except ConfigTypeError as e:                   # 2026-12-18: a wrong kind is refused, never written
+        return {"config": by_hand({k: v for k, v in updates.items() if k != "reason"}, str(updates.get("reason") or ""))}
+    except (ConfigTypeError, NoReason) as e:       # 2026-12-18: a wrong kind is refused, never written
         raise HTTPException(status_code=400, detail=str(e))
 
 

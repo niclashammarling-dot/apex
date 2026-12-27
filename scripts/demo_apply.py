@@ -33,12 +33,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-LIST = ROOT / "data" / "config_book_differences.json"
-PARAMS = ROOT / "audit" / "PARAMETERS.json"
+from backend.demo_list import LIST, PARAMS, TESTED, brought_along, sourced, write  # noqa: E402, F401 — the list has two writers
+
 VAULT = Path(os.environ.get("VAULT", "/mnt/c/Users/Nix/Niclas-KB"))
 NEED = ("in", "key", "demo", "why", "test", "answer", "odds", "risk", "counts", "out")
 ANSWERS = ("sure", "probable", "his word")
-TESTED = ("sure", "probable")
 
 
 def on_master(commit: str) -> bool:
@@ -79,40 +78,6 @@ def refusals(row: dict, demo: dict, keys: list[str], pushed=on_master, week=week
     return out
 
 
-def brought_along(listed: dict, rows: list[dict], live: dict) -> dict:
-    """The list after the rows have gone in: a key live holds too leaves the differences, the others say when and why, and the rows
-    leave `next`."""
-    out = {**listed, "differences": dict(listed["differences"]), "next": [r for r in listed["next"] if r not in rows]}
-    for r in rows:
-        k = r["key"]
-        if live.get(k) == r["demo"]:
-            out["differences"].pop(k, None)
-            continue
-        out["differences"][k] = {"live": live.get(k, "<absent>"), "demo": r["demo"], "since": f"demo {r['in']}",
-                                 **{f: r[f] for f in ("why", "test", "commit", "answer", "odds", "risk", "counts", "out") if r.get(f)}}
-    return out
-
-
-def sourced(registry: dict, rows: list[dict]) -> dict:
-    """The parameter registry with what the row says of each number that goes in. A value read by a test is measured, one on his word
-    alone is chosen and stands open on the map until it is read; what a number is given from outside (a starting balance) stays so."""
-    params = dict(registry["parameters"])
-    for r in rows:
-        if isinstance(r["demo"], bool) or not isinstance(r["demo"], (int, float)):
-            continue
-        name = f"data/demo_config.json:{r['key']}"
-        entry = {"value": r["demo"], "kind": "measured", "tier": "money",
-                 "source": f"{r['why']}. Odds: {r['odds']}. Risk: {r['risk']}. Out by: {r['out']}. Vault {r['test']}."}
-        if params.get(name, {}).get("kind") == "structural":
-            entry["kind"] = "structural"
-        elif r["answer"] in TESTED:
-            entry |= {"engine": "the test the source names", "commit": r["commit"], "date": r["in"], "sample": r["odds"]}
-        else:
-            entry |= {"kind": "chosen", "review": 'INDEX "APEX money parameter reviews (R132)"'}
-        params[name] = entry
-    return {**registry, "parameters": params}
-
-
 def message(rows: list[dict], demo: dict) -> list[str]:
     """The lines a config commit must hold (CHECK 13 reads every changed key by its name)."""
     return ["config: demo's file from the list, per key", *(f"  {r['key']} {json.dumps(demo[r['key']])} -> {json.dumps(r['demo'])}: {r['why']} (odds {r['odds']}; {r['test']})" for r in rows)]
@@ -146,9 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"DEMO-APPLY: {len(rows)} row(s) may go in; nothing written (--write)")
         return 0
     demo_config.set_demo_config({r["key"]: r["demo"] for r in rows}, source=f"the list, {a.day}")
-    LIST.write_text(json.dumps(brought_along(listed, rows, live), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    text = PARAMS.read_text(encoding="utf-8")
-    PARAMS.write_text(json.dumps(sourced(json.loads(text), rows), indent=2, ensure_ascii=False) + ("\n" if text.endswith("\n") else ""), encoding="utf-8")
+    write(rows, live, LIST, PARAMS)
     print("\n".join(message(rows, demo)))
     print(f"DEMO-APPLY: {len(rows)} key(s) written; commit data/demo_config.json, data/config_book_differences.json and audit/PARAMETERS.json together, with the lines above")
     return 0
