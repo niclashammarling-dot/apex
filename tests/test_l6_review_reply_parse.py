@@ -140,3 +140,17 @@ def test_call_anthropic_sends_the_cap_and_returns_the_stop_reason(monkeypatch):
     assert sent["max_tokens"] == l6.L6_REVIEW_MAX_TOKENS and sent["system"] == l6.SYSTEM_PROMPT
     assert sent["model"] == "claude-sonnet-4-6"
     assert text == json.dumps(FINAL) and stop == "end_turn" and usage == {"output_tokens": 42}
+
+
+def test_a_reasoning_that_comes_as_a_list_is_written_out(monkeypatch):
+    """The row's reason is text: a list would end the cycle at its insert, after the order (2026-12-27)."""
+    r = _evaluate_with(monkeypatch, json.dumps({**FINAL, "reasoning": ["one", "two"]}))
+    assert r.data["reasoning"] == '["one", "two"]'
+
+
+def test_a_question_waits_a_minute_and_not_ten(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(l6, "_anthropic_client", None)
+    monkeypatch.setattr(l6.anthropic, "Anthropic", lambda **kw: seen.update(kw) or object())
+    l6._get_anthropic()
+    assert seen["timeout"] == l6.L6_REVIEW_TIMEOUT_S == 60

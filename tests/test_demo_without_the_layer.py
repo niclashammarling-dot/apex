@@ -138,8 +138,14 @@ def test_both_runners_size_a_weak_market_with_the_same_step():
     from backend.gate import gate_runner_live
     assert gate_runner_live._size_in_a_weak_market is gate_runner._size_in_a_weak_market
     r = {"market_trend_size": None, "l6_review": {"position_size_pct": 0.12}}
-    gate_runner._size_in_a_weak_market("X", r)
+    gate_runner._size_in_a_weak_market("X", r, 0.15)
     assert r["l6_review"]["position_size_pct"] == 0.12
+
+
+def test_a_figure_of_claudes_over_the_largest_position_is_brought_down_before_it_is_halved():
+    r = {"market_trend_size": 0.5, "l6_review": {"position_size_pct": 0.20}}
+    gate_runner._size_in_a_weak_market("X", r, 0.15)
+    assert r["l6_review"]["position_size_pct"] == 0.075
 
 
 # ── the exit, the halt, what Claude is told ───────────────────────────────────

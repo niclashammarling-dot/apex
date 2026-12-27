@@ -124,7 +124,7 @@ def test_a_vix_that_cannot_be_is_no_reading(vix):
 def test_the_l6_client_is_made_once(monkeypatch):
     made = []
     monkeypatch.setattr(l6_review, "_anthropic_client", None)
-    monkeypatch.setattr(l6_review.anthropic, "Anthropic", lambda api_key: made.append(api_key) or object())
+    monkeypatch.setattr(l6_review.anthropic, "Anthropic", lambda api_key, timeout: made.append(api_key) or object())
     assert l6_review._get_anthropic() is l6_review._get_anthropic() and len(made) == 1
 
 

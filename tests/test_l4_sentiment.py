@@ -63,13 +63,33 @@ def test_one_answer_serves_both_books_each_with_its_own_limit(grok):
     assert l4.evaluate("NVDA", 0.1).passed and len(grok.asked) == 2                              # an hour later it is asked again
 
 
-@pytest.mark.parametrize("answer", [{"conviction": "high"}, {"score": None, "conviction": "high"}, {"score": 0.8}, "no json", ["score"], 500, httpx.ConnectError("down")],
-                         ids=["no score", "null score", "no conviction", "no json", "a list", "http 500", "no connection"])
+@pytest.mark.parametrize("answer", [{"conviction": "high"}, {"score": None, "conviction": "high"}, {"score": 0.8}, "no json", ["score"], 500, httpx.ConnectError("down"),
+                                    {"score": 85, "conviction": "high"}, {"score": float("nan"), "conviction": "high"}],
+                         ids=["no score", "null score", "no conviction", "no json", "a list", "http 500", "no connection", "a score of 85", "no number"])
 def test_an_answer_without_its_score_is_no_answer(grok, answer):
     grok.answers.append(answer)
     r = l4.evaluate("NVDA", 0.1)
     assert not r.passed and r.data["unavailable"] is True and r.data["score"] is None and "failing closed" in r.reason
     assert len(grok.asked) == l4.MAX_ATTEMPTS and grok.slept == l4.RETRY_WAITS and l4._cache == {}
+
+
+def test_a_sentence_that_comes_as_a_list_is_written_out(grok):
+    """SQLite takes no list: one such answer ended the cycle at the row's insert, and every cycle after it that hour (2026-12-27)."""
+    grok.answers.append({"score": 0.8, "conviction": "high", "sentiment": {"tone": "good"}, "summary": ["first", "second"]})
+    r = l4.evaluate("NVDA", 0.1)
+    assert r.passed and r.data["summary"] == '["first", "second"]' and r.data["sentiment"] == '{"tone": "good"}'
+
+
+def test_an_answer_another_thread_has_taken_away_is_no_error(monkeypatch):
+    """Up to ten names are judged at once, and each sweeps the same shelf."""
+    class Shelf(dict):
+        def items(self):
+            got = list(super().items())
+            self.clear()                                    # the other thread, between this one's look and its hand
+            return got
+    monkeypatch.setattr(l4, "_cache", Shelf(A={"expires_at": 0}, B={"expires_at": 0}))
+    l4._cache_cleanup()
+    assert l4._cache == {}
 
 
 def test_a_good_answer_after_a_bad_one_is_taken(grok):

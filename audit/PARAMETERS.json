@@ -2054,6 +2054,12 @@
       "review": "INDEX \"APEX money parameter reviews (R132)\"",
       "kept": "R215 (bounded)"
     },
+    "backend/gate/l6_review.py::L6_REVIEW_TIMEOUT_S": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The longest one question to Claude may wait. An answer has taken 3 to 8 s (review rows and logs since 2026-07-07); the longest reply L6_REVIEW_MAX_TOKENS allows takes about half a minute. The library's own limit is 600 s, tried three times, while the cycle holds the book's lock (audit of 2026-12-27)."
+    },
     "audit/checks_sector.py::CHECK65_DIVERGENCE_AGG": {
       "value": 0.55,
       "kind": "chosen",
@@ -7484,6 +7490,12 @@
       "tier": "ops",
       "date": "2026-12-27",
       "source": "The same files and the same probe: 168 hours after a win by the target or the lock. It sorts old rows and steers no purchase"
+    },
+    "backend/gate/freshness.py::POLL_MAX_AGE_MIN": {
+      "value": 40,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "How old the newest poll may be before no name is a candidate. A poll starts every 15 minutes (config.POLL_INTERVAL_SECTORS) and its rows carry its start; polls have taken up to 5 minutes. One may fail and the next be slow, two may not. No trade since 2026-10-13 was decided on a row older than 16 minutes (audit of 2026-12-27)."
     },
     "backend/entry_order.py::VOL_DAYS": {
       "value": 60,

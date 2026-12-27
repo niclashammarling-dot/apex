@@ -120,8 +120,11 @@ def closes(symbols: list[str], now: datetime | None = None, fetch: bool = True) 
     stored = None
     if CLOSES_PATH.exists():
         at = datetime.fromtimestamp(CLOSES_PATH.stat().st_mtime, UTC)
-        stored = pd.read_parquet(CLOSES_PATH)
-        if now - at < HOUR and set(symbols) <= set(stored):
+        try:
+            stored = pd.read_parquet(CLOSES_PATH)
+        except (OSError, ValueError) as e:                      # a broken file is no closes: they are fetched again and written over it
+            logger.warning(f"entry order: the stored closes cannot be read — {type(e).__name__}: {e}")
+        if stored is not None and now - at < HOUR and set(symbols) <= set(stored):
             return stored[symbols]
     if not fetch:
         if stored is None:

@@ -36,7 +36,7 @@ from backend.data.fetcher_alpaca_news import company_news
 from backend.data.fetcher_rss import NEWS_DAYS, dated_titles
 from backend.data.fetcher_sentiment import fetch_market_signals
 from backend.gate import news_judged
-from backend.gate.types import LockResult
+from backend.gate.types import LockResult, as_text
 
 LOCK_ID    = 4
 GROK_URL   = "https://api.x.ai/v1/chat/completions"
@@ -64,9 +64,9 @@ _cb_lock       = threading.Lock()
 
 def _cache_cleanup() -> None:
     now     = datetime.now(timezone.utc).timestamp()
-    expired = [k for k, v in _cache.items() if now >= v["expires_at"]]
-    for k in expired:
-        del _cache[k]
+    for k, v in list(_cache.items()):              # up to ten names are judged at once, and another thread may have been here first
+        if now >= v["expires_at"]:
+            _cache.pop(k, None)
 
 
 def _circuit_open() -> bool:
@@ -227,6 +227,9 @@ def _call_grok(ticker: str, question: str) -> dict | None:
             reply   = resp.json()
             result  = json.loads(reply["choices"][0]["message"]["content"])
             result["score"], result["conviction"] = float(result["score"]), str(result["conviction"])
+            if not -1.0 <= result["score"] <= 1.0:                      # 85 would pass every limit, and so would no number at all (NaN)
+                raise ValueError(f"score {result['score']} is not between -1 and 1")
+            result |= {k: as_text(result.get(k)) for k in ("sentiment", "summary")}
             _record_success()
             _heard_from(reply.get("model"))
             usage = reply.get("usage") or {}

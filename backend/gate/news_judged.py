@@ -24,6 +24,7 @@ import httpx
 from loguru import logger
 
 from backend.data.fetcher_rss import NEWS_DAYS
+from backend.gate.types import as_text
 
 FORM = "news 2026-12-28"         # new words take a new name, as the lock's own (tests/test_news_judged_beside.py holds it to them)
 SOURCES = {"alpaca": "Alpaca", "yahoo": "Yahoo Finance", "seeking_alpha": "Seeking Alpha"}
@@ -101,7 +102,7 @@ def ask(ticker: str, company: str, alpaca: list[tuple[str, str, str]] | None, ti
             row["question"] = build_question(ticker, company, rows)
             reply, itself = _answer(row["question"])
             items = judged(rows, reply)
-            row |= {**weighed(items), "items": json.dumps(items), "sentence": reply.get("sentence"), **itself}
+            row |= {**weighed(items), "items": json.dumps(items), "sentence": as_text(reply.get("sentence")), **itself}
     except Exception as e:
         logger.warning(f"NEWS JUDGED [{ticker}]: no answer — {type(e).__name__}: {e}")
     try:

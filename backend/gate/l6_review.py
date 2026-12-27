@@ -39,7 +39,7 @@ import anthropic
 from loguru import logger
 
 from backend.config import ANTHROPIC_API_KEY
-from backend.gate.types import L5_UNAVAILABLE_PREFIX, LockResult
+from backend.gate.types import L5_UNAVAILABLE_PREFIX, LockResult, as_text
 
 LOCK_ID = 6
 
@@ -48,13 +48,17 @@ _SONNET_MODEL = "claude-sonnet-4-6"
 # The instruction's name, the day it ships: answers to two wordings are not one sample (tests/test_l6_review_prompt.py holds the words to it).
 FORM = "2026-12-28"
 
+# How long one question may wait. The library's own is ten minutes, three times over, while the cycle holds the book's lock and nobody else is
+# bought; an answer takes 3 to 8 s, and the longest L6_REVIEW_MAX_TOKENS allow about half a minute.
+L6_REVIEW_TIMEOUT_S = 60
+
 _anthropic_client: anthropic.Anthropic | None = None
 
 
 def _get_anthropic() -> anthropic.Anthropic:
     global _anthropic_client
     if _anthropic_client is None:
-        _anthropic_client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY or None)
+        _anthropic_client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY or None, timeout=L6_REVIEW_TIMEOUT_S)
     return _anthropic_client
 
 
@@ -381,7 +385,7 @@ def _parse_to_result(raw: str, effective_min: float, ticker: str, model: str) ->
     decision      = str(parsed["decision"]).upper()
     confidence    = _share(parsed["confidence"], "confidence")
     position_size = _share(parsed["position_size_pct"], "position_size_pct")
-    reasoning     = parsed["reasoning"]
+    reasoning     = as_text(parsed["reasoning"])
     room          = parsed.get("room") if parsed.get("room") in ROOM else None      # kept for the read of what it is worth; the verdict is the decision's
 
     passed = decision == "BUY" and confidence >= effective_min

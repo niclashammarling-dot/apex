@@ -524,7 +524,7 @@ def _execute(evaluated: list[tuple[dict, dict]], open_count: int, before: int, c
                     f"Gate [{ticker}]: Bayesian size scale={_scale:.3f} "
                     f"({_raw:.4f} → {result['l6_review']['position_size_pct']:.4f})"
                 )
-            _size_in_a_weak_market(ticker, result)
+            _size_in_a_weak_market(ticker, result, cfg["max_position_size"])
 
         if result["outcome"] == "TRADE_QUEUED":
             if open_count >= l2_risk_max_positions_count:
@@ -599,13 +599,15 @@ def _evaluate(signal: dict, wallet_ctx: dict, cfg: dict,
     return result
 
 
-def _size_in_a_weak_market(ticker: str, result: dict) -> None:
+def _size_in_a_weak_market(ticker: str, result: dict, most: float) -> None:
     """The share of a position the book buys while SPY is under its 50-day average, last of all sizes (R226 a, both runners).
-    L1 gives the share only when SPY is under and the book's key is above 0; a book whose key is 0 was stopped there."""
+    L1 gives the share only when SPY is under and the book's key is above 0; a book whose key is 0 was stopped there. `most`: the book's
+    largest position. A figure of Claude's over it is brought down before the share is taken, or half of 20 % would be bought where half a
+    position is 7.5."""
     share = result.get("market_trend_size")
     if share is None:
         return
-    raw = result["l6_review"]["position_size_pct"]
+    raw = min(result["l6_review"]["position_size_pct"], most)
     result["l6_review"]["position_size_pct"] = round(raw * share, 4)
     logger.info(f"Gate [{ticker}]: SPY under its average, {share:.0%} of the position ({raw:.4f} → {raw * share:.4f})")
 

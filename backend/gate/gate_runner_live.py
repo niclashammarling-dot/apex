@@ -729,7 +729,7 @@ def _run(cycle: GateCycle) -> list[dict]:
                     f"Live gate [{ticker}]: Bayesian size scale={_scale:.3f} "
                     f"({_raw:.4f} → {result['l6_review']['position_size_pct']:.4f})"
                 )
-            _size_in_a_weak_market(ticker, result)
+            _size_in_a_weak_market(ticker, result, cfg["max_position_size"])
 
         if result["outcome"] == "TRADE_QUEUED":
             _put(result, "position_open", ticker in open_tickers)

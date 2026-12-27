@@ -35,6 +35,66 @@
       "treatment": "expected",
       "why": "Yahoo answered with an empty table for every name demo holds, so no name gets a price. The exit check skips each with a WARNING and leaves exits_checked_at where it was: CHECK 97 reads how long that lasts, and the next check with a price walks the five-minute bars of a gap past CATCH_UP_GAP_MIN (wallet._catch_up), so nothing is sold on a missing price and no stop is lost. The wallet's page shows a dash and counts the position at cost for that reading. 2026-12-24 16:45: RTX and GD, one check of the day's 42; SPY, XLC, BKNG, GOOGL, META and NFLX empty the same minute, prices back at the next check. Live's stops rest at the broker and do not ask here",
       "read": "2026-12-25"
+    },
+    "backend/data/fetcher_alpaca_news.py:company_news:ConnectTimeout": {
+      "treatment": "expected",
+      "why": "a source that does not answer is None on the question's row and a WARNING with its cause in the log; the lock asks with what the others gave, and CHECK 17 tells of a source that is silent to half of the questions",
+      "read": "2026-12-27"
+    },
+    "backend/data/fetcher_alpaca_news.py:company_news:ReadTimeout": {
+      "treatment": "expected",
+      "why": "a source that does not answer is None on the question's row and a WARNING with its cause in the log; the lock asks with what the others gave, and CHECK 17 tells of a source that is silent to half of the questions",
+      "read": "2026-12-27"
+    },
+    "backend/data/fetcher_alpaca_news.py:company_news:HTTPStatusError": {
+      "treatment": "expected",
+      "why": "a source that does not answer is None on the question's row and a WARNING with its cause in the log; the lock asks with what the others gave, and CHECK 17 tells of a source that is silent to half of the questions",
+      "read": "2026-12-27"
+    },
+    "backend/data/fetcher_rss.py:dated_titles:ConnectTimeout": {
+      "treatment": "expected",
+      "why": "a source that does not answer is None on the question's row and a WARNING with its cause in the log; the lock asks with what the others gave, and CHECK 17 tells of a source that is silent to half of the questions",
+      "read": "2026-12-27"
+    },
+    "backend/data/fetcher_rss.py:dated_titles:ReadTimeout": {
+      "treatment": "expected",
+      "why": "a source that does not answer is None on the question's row and a WARNING with its cause in the log; the lock asks with what the others gave, and CHECK 17 tells of a source that is silent to half of the questions",
+      "read": "2026-12-27"
+    },
+    "backend/data/fetcher_rss.py:dated_titles:HTTPStatusError": {
+      "treatment": "expected",
+      "why": "a source that does not answer is None on the question's row and a WARNING with its cause in the log; the lock asks with what the others gave, and CHECK 17 tells of a source that is silent to half of the questions",
+      "read": "2026-12-27"
+    },
+    "backend/gate/l4_sentiment.py:_call_grok:HTTPStatusError": {
+      "treatment": "expected",
+      "why": "asked again twice, then no answer and the lock closed (rule unavailable); three in a row open the breaker for 25 minutes, and judges.py asks before each session",
+      "read": "2026-12-27"
+    },
+    "backend/gate/l4_sentiment.py:_call_grok:ReadTimeout": {
+      "treatment": "expected",
+      "why": "asked again twice, then no answer and the lock closed (rule unavailable); three in a row open the breaker for 25 minutes, and judges.py asks before each session",
+      "read": "2026-12-27"
+    },
+    "backend/demo_watch.py:_kept:FileNotFoundError": {
+      "treatment": "expected",
+      "why": "the night's file of replayed trades is written first when demo's new series has a closed trade; until then the page reads none (read at the code and seen in the rehearsal of the week from 2026-12-28 (2026-12-27))",
+      "read": "2026-12-27"
+    },
+    "backend/exception_census.py:gone:FileNotFoundError": {
+      "treatment": "expected",
+      "why": "the question is whether the site's file is gone, and this is its yes (read at the code and seen in the rehearsal of the week from 2026-12-28 (2026-12-27))",
+      "read": "2026-12-27"
+    },
+    "backend/name_list.py:names:OrderUnavailable": {
+      "treatment": "expected",
+      "why": "no closes are stored before demo's first cycle has fetched them, and the page lists the names without an order and says why (read at the code and seen in the rehearsal of the week from 2026-12-28 (2026-12-27))",
+      "read": "2026-12-27"
+    },
+    "backend/gate/lock_codes.py:parse_stop_code:KeyError": {
+      "treatment": "expected",
+      "why": "FILTERED_UNKNOWN is no rule's code, and the pages show such rows of history as UNKNOWN (read at the code and seen in the rehearsal of the week from 2026-12-28 (2026-12-27))",
+      "read": "2026-12-27"
     }
   }
 }

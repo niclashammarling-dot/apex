@@ -141,3 +141,13 @@ def test_the_download_gives_closes_by_day_and_its_failures_are_the_fetch_s(monke
     monkeypatch.setattr(yf, "download", limited)
     with pytest.raises(ValueError, match="YFRateLimitError"):
         eo._download(["A"], "2025-11-01")
+
+
+def test_closes_that_cannot_be_read_are_fetched_and_written_over(shelf):
+    """A half-written file ended every cycle until somebody took it away (2026-12-27)."""
+    eo.CLOSES_PATH.write_bytes(b"PAR1 and then nothing")
+    assert set(eo.closes(["A", "B"])) == {"A", "B"} and shelf[1] == [["A", "B"]]
+    assert set(eo.closes(["A", "B"])) == {"A", "B"} and len(shelf[1]) == 1                  # and what was written can be read
+    eo.CLOSES_PATH.write_bytes(b"PAR1 and then nothing")
+    with pytest.raises(eo.OrderUnavailable):
+        eo.closes(["A", "B"], fetch=False)

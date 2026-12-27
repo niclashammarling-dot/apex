@@ -6,6 +6,7 @@ passed, score, reason and data uniformly across all five locks.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -68,3 +69,9 @@ class LockResult:
         """Convenience constructor for a passed lock."""
         return cls(passed=True, score=score, reason=reason,
                    data=data or {}, lock_id=lock_id)
+
+
+def as_text(value) -> str | None:
+    """A judge's sentence as the text it was asked for. A list or a number in its place is written out: SQLite takes neither, and until
+    2026-12-27 one such answer ended the cycle at the row's insert, after its purchases, and the next cycle met the same answer again."""
+    return value if value is None or isinstance(value, str) else json.dumps(value, ensure_ascii=False)
