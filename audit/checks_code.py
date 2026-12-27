@@ -1564,9 +1564,10 @@ def check108(rows: list[dict] | None = None, register: Path | None = None, today
                 rest of its week with nothing left to read).
     Arguments for tests.
     """
-    import ast
     import json
     from datetime import date, timedelta
+
+    from backend import exception_census
     name = "Handled exceptions against their register"
     register = register or EXCEPTION_REGISTER
     try:
@@ -1599,14 +1600,8 @@ def check108(rows: list[dict] | None = None, register: Path | None = None, today
         fired[key] = fired.get(key, 0) + int(r["n"])
 
     def gone(key: str) -> str | None:
-        """What is gone of a site's code, None when its function stands."""
         site, qual, _typ = key.rsplit(":", 2) if key.count(":") >= 2 else (key, "", "")
-        try:
-            tree = ast.parse((REPO / site).read_text())
-        except (OSError, SyntaxError):
-            return "its file is gone or unreadable"
-        names = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-        return None if qual.split(".")[-1] in names else f"function {qual} is gone from {site}"
+        return exception_census.gone(site, qual, REPO)
     expected_total = 0
     for key, n in sorted(fired.items(), key=lambda kv: -kv[1]):
         entry = sites.get(key)

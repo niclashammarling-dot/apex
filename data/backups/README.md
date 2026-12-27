@@ -39,6 +39,12 @@ equal to the source, `PRAGMA integrity_check` ok, all 26 tables and their schema
 13 tables were row-identical; every other difference was a write after 13:15 UTC (live_trades 104 exited at
 14:33 UTC, `exits_checked_at` on 8 trades, appended history rows, signals pruned after the copy).
 
+## The verdicts that stood in the table of scores (2026-12-27)
+
+`signals_gate_copy_until_2026-12-23.csv.gz`: the 34,557 rows of `signals` that held a lock's verdict, with their thirteen columns, written and read back by
+`scripts/migrate_signals_gate_copy.py` before the columns left `data/apex.db`. Every other value of all 37,266 rows was compared with
+`apex-20261227-pre-signals-columns.db`, the whole database a minute before, and is the same. demo_gate_history holds every verdict; this holds the last one a row got.
+
 ## Off-host copy (R114 a, built 2026-11-21; backend/db_backup.offhost_copy, CHECK 95)
 
 Every file above sits on the same virtual disk as `apex.db`. At each scheduler-owner start, after `backup_once`,

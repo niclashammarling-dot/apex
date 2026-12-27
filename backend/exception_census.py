@@ -42,6 +42,18 @@ def _ny_day(now: datetime | None = None) -> str:
     return (now or datetime.now(timezone.utc)).astimezone(NY).date().isoformat()
 
 
+def gone(site: str, qualname: str, root: Path | str = REPO) -> str | None:
+    """What is gone of a counted site's code, None when its function stands. CHECK 108 and its card ask the same: a count from code that has been
+    moved or taken out since leaves nothing to read, so it is no unregistered catch (2026-12-26; one function since 2026-12-27)."""
+    import ast
+    try:
+        tree = ast.parse((Path(root) / site).read_text())
+    except (OSError, SyntaxError):
+        return "its file is gone or unreadable"
+    names = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    return None if qualname.split(".")[-1] in names else f"function {qualname} is gone from {site}"
+
+
 def _handled(code, offset, exc) -> None:
     f = code.co_filename
     if not f.startswith(BACKEND) or os.sep + "backtest" + os.sep in f:

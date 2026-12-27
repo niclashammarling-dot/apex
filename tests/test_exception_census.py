@@ -160,12 +160,22 @@ def test_the_ops_endpoint_sums_per_site_with_the_register_treatment_unregistered
     today = datetime.now(timezone.utc)
     day = ec._ny_day(today)
     db.add_exception_counts(day, [("backend/db_schema.py", "_add_column_if_missing", "OperationalError", 9),
-                                  ("backend/wallet.py", "_batch_prices", "RuntimeError", 1)])
+                                  ("backend/wallet.py", "_batch_prices", "RuntimeError", 1),
+                                  ("backend/db.py", "_ticker_gate_fails", "KeyError", 3)])               # counted before the function moved to db_gate.py
     out = sr.get_exception_census(days=7)
+    moved = next(s for s in out["sites"] if s["site"] == "backend/db.py")
+    assert (moved["treatment"], moved["why"]) == ("gone", "function _ticker_gate_fails is gone from backend/db.py") and moved is out["sites"][-1]
     mine = [(s["site"], s["treatment"], s["n"]) for s in out["sites"] if s["site"] in ("backend/wallet.py", "backend/db_schema.py")]
     assert mine == [("backend/wallet.py", "unregistered", 1), ("backend/db_schema.py", "expected", 9)]   # the test DB is shared
     treatments = [s["treatment"] for s in out["sites"]]
-    assert treatments == sorted(treatments, key={"fault": 0, "unregistered": 1, "expected": 2}.get)
+    assert treatments == sorted(treatments, key={"fault": 0, "unregistered": 1, "expected": 2, "gone": 3}.get)
+
+
+def test_a_site_is_gone_with_its_function_or_its_file_and_not_before(tmp_path):
+    (tmp_path / "a.py").write_text("class C:\n    def f(self): ...\nasync def g(): ...\n")
+    assert [ec.gone("a.py", q, tmp_path) for q in ("C.f", "g")] == [None, None]
+    assert ec.gone("a.py", "h", tmp_path) == "function h is gone from a.py"
+    assert ec.gone("b.py", "g", tmp_path) == "its file is gone or unreadable"
 
 
 def test_the_probe_summary_splits_backend_from_library_counts():
