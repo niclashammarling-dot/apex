@@ -73,11 +73,11 @@ EXIT_CHECK_INTERVAL   = 5
 GROK_CACHE_TTL        = 60  # minutes
 
 # --- Position size ---
-# Realized payoffs from 2021-2026 backtest (clean sector mix, 2026-05-07).
-# Used as Kelly B inputs in place of nominal TP/SL — actual exit quality
-# exceeds config thresholds because daily close prices overshoot TP/undershoot SL.
-AVG_WIN_PCT   = 0.077   # realized avg win  (nominal TP = 0.06)
-AVG_LOSS_PCT  = 0.057   # realized avg loss (nominal SL = 0.05)
+# The backtest's own size where a run gives none (signals/ev_kelly.py); no purchase reads them: a book buys what L6 answers
+# (PRODUCTION_GAP row 4). Measured 2026-05-07 on a backtest that sold at closes, over the target; that basis went with the
+# resting exits, and demo's trades since 2026-07-07 won 4.4 % and lost 7.3 % on average (audit/PARAMETERS.json, 2026-12-27).
+AVG_WIN_PCT   = 0.077
+AVG_LOSS_PCT  = 0.057
 
 # --- P(win) base rate (decoupled from signal score) ---
 BASE_WIN_RATE        = 0.55

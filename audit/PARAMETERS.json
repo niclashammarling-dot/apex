@@ -53,6 +53,172 @@
       "date": "2026-12-27",
       "source": "Vault raw/notes/2026-12/2026-12-27-apex-each-demo-trade-walked-once-more-by-the-tests-exits.md, the control: one setting wrong at a time. Research script, no live gate, size or exit reads it."
     },
+    "backend/backtest/objective_walkforward.py::C1_SEEDS": {
+      "value": [
+        101,
+        102,
+        103,
+        104,
+        105,
+        106
+      ],
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-09-15 (e822100) before the run, in the walk-forward's own pre-registration: the six starts of its first criterion. Read once the same day; no lock, size or exit reads it.",
+      "date": "2026-09-15"
+    },
+    "backend/backtest/objective_walkforward.py::DD_REPORT": {
+      "value": 0.1,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-09-15 (e822100) before the run, in the walk-forward's own pre-registration: a fall over a tenth in a test window is written out. Read once the same day; no lock, size or exit reads it.",
+      "date": "2026-09-15"
+    },
+    "backend/backtest/objective_walkforward.py::FOLD_SEEDS": {
+      "value": {
+        "F1": 201,
+        "F2": 202,
+        "F3": 203
+      },
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-09-15 (e822100) before the run, in the walk-forward's own pre-registration: the start of each of the three folds. Read once the same day; no lock, size or exit reads it.",
+      "date": "2026-09-15"
+    },
+    "backend/backtest/objective_walkforward.py::MARGIN_PP": {
+      "value": 1.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-09-15 (e822100) before the run, in the walk-forward's own pre-registration: points of the window's return one objective must lead by. Read once the same day; no lock, size or exit reads it.",
+      "date": "2026-09-15"
+    },
+    "backend/backtest/objective_walkforward.py::POOLED_FLOOR": {
+      "value": 20,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-09-15 (e822100) before the run, in the walk-forward's own pre-registration: fewest trades over the folds' test windows. Read once the same day; no lock, size or exit reads it.",
+      "date": "2026-09-15"
+    },
+    "backend/backtest/objective_walkforward.py::TOP_K": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-09-15 (e822100) before the run, in the walk-forward's own pre-registration: how many of a fold's best are carried to its test window. Read once the same day; no lock, size or exit reads it.",
+      "date": "2026-09-15"
+    },
+    "backend/backtest/optimizer.py::FLOOR_TRADE_FREQ": {
+      "value": 8,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-04-01 (cc2aa23) with the nightly optimizer: fewest trades a try must make. Both have been paused since 2026-11-14 (R029, WEEKLY_SWEEP_OPTIMIZER_PAUSED), so it steers nothing that runs.",
+      "date": "2026-04-01"
+    },
+    "backend/backtest/optimizer.py::FLOOR_WIN_RATE": {
+      "value": 0.3,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-04-01 (cc2aa23) with the nightly optimizer: under three winners of ten a try is thrown away. Both have been paused since 2026-11-14 (R029, WEEKLY_SWEEP_OPTIMIZER_PAUSED), so it steers nothing that runs.",
+      "date": "2026-04-01"
+    },
+    "backend/backtest/optimizer.py::LOOKBACK_DAYS": {
+      "value": 270,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-04-01 (cc2aa23) with the nightly optimizer: about nine months of sessions. Both have been paused since 2026-11-14 (R029, WEEKLY_SWEEP_OPTIMIZER_PAUSED), so it steers nothing that runs.",
+      "date": "2026-04-01"
+    },
+    "backend/backtest/optimizer.py::MAX_EXPERIMENTS": {
+      "value": 200,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-04-01 (cc2aa23) with the nightly optimizer: most tries a night. Both have been paused since 2026-11-14 (R029, WEEKLY_SWEEP_OPTIMIZER_PAUSED), so it steers nothing that runs.",
+      "date": "2026-04-01"
+    },
+    "backend/backtest/optimizer.py::STEPS": {
+      "value": {
+        "l3_score_threshold_min": 0.03,
+        "take_profit_pct": 0.01,
+        "stop_loss_pct": 0.01,
+        "trailing_stop_pct": 0.01,
+        "time_stop_days": 5,
+        "l2_risk_max_positions_count": 1,
+        "l1_eligibility_vix_max": 5
+      },
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-04-01 (cc2aa23) with the nightly optimizer: how far one try moves each number. Both have been paused since 2026-11-14 (R029, WEEKLY_SWEEP_OPTIMIZER_PAUSED), so it steers nothing that runs.",
+      "date": "2026-04-01"
+    },
+    "backend/backtest/optimizer.py::TIME_BUDGET_SEC": {
+      "value": 21600,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-04-01 (cc2aa23) with the nightly optimizer: six hours at most. Both have been paused since 2026-11-14 (R029, WEEKLY_SWEEP_OPTIMIZER_PAUSED), so it steers nothing that runs.",
+      "date": "2026-04-01"
+    },
+    "backend/backtest/optimizer.py::W_DRAWDOWN": {
+      "value": 0.25,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-04-01 (cc2aa23) with the nightly optimizer: what a fall weighs. Both have been paused since 2026-11-14 (R029, WEEKLY_SWEEP_OPTIMIZER_PAUSED), so it steers nothing that runs.",
+      "date": "2026-04-01"
+    },
+    "backend/backtest/optimizer.py::W_SHARPE": {
+      "value": 0.6,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-04-01 (cc2aa23) with the nightly optimizer: what the Sharpe ratio weighs. Both have been paused since 2026-11-14 (R029, WEEKLY_SWEEP_OPTIMIZER_PAUSED), so it steers nothing that runs.",
+      "date": "2026-04-01"
+    },
+    "backend/backtest/optimizer.py::W_WIN_RATE": {
+      "value": 0.15,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-04-01 (cc2aa23) with the nightly optimizer: what the share of winners weighs. Both have been paused since 2026-11-14 (R029, WEEKLY_SWEEP_OPTIMIZER_PAUSED), so it steers nothing that runs.",
+      "date": "2026-04-01"
+    },
+    "backend/backtest/weekend_sweep.py::LOOKBACK_DAYS": {
+      "value": 90,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-03-28 (df2d706) with the weekend sweep: the sessions it reads. Both have been paused since 2026-11-14 (R029, WEEKLY_SWEEP_OPTIMIZER_PAUSED), so it steers nothing that runs.",
+      "date": "2026-03-28"
+    },
+    "backend/backtest/weekend_sweep.py::MIN_TRADES": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-03-28 (df2d706) with the weekend sweep: a combination with fewer trades is thrown away. Both have been paused since 2026-11-14 (R029, WEEKLY_SWEEP_OPTIMIZER_PAUSED), so it steers nothing that runs.",
+      "date": "2026-03-28"
+    },
+    "backend/config.py::AVG_LOSS_PCT": {
+      "value": 0.057,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "As AVG_WIN_PCT: 5.7 % written, 7.3 % on demo's trades since 2026-07-07; a name whose day's range is wide is reckoned by that instead (1.5 ATR). No purchase reads it: a book buys what L6 answers, the largest position unless it sees a reason (PRODUCTION_GAP row 4). It is the backtest's own size where a run gives none, and that size was read as a whole, not told apart from a fixed 10 % of the account (the battery's cell position_size, vault raw/notes/2026-12/2026-12-20-apex-battery-rerun-fixed-engine-read.md).",
+      "date": "2026-05-07"
+    },
+    "backend/config.py::AVG_WIN_PCT": {
+      "value": 0.077,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Measured 2026-05-07 (2bf88b1) on a backtest of 2021 to 2026 that sold at closes, over the target; that basis went with the resting exits (R8, vault raw/notes/2026-10/2026-10-18-apex-tp-sl-document-checked-against-code.md), so it stands as a choice. Demo's 87 trades bought since 2026-07-07 won 4.4 % and lost 7.3 % on average, not 7.7 and 5.7. No purchase reads it: a book buys what L6 answers, the largest position unless it sees a reason (PRODUCTION_GAP row 4). It is the backtest's own size where a run gives none, and that size was read as a whole, not told apart from a fixed 10 % of the account (the battery's cell position_size, vault raw/notes/2026-12/2026-12-20-apex-battery-rerun-fixed-engine-read.md).",
+      "date": "2026-05-07"
+    },
+    "backend/config.py::BASE_WIN_RATE": {
+      "value": 0.55,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-03-25 (0660e4a) as an honest guess, a slight edge; a book's own rate takes its place once twenty trades have closed. No purchase reads it: a book buys what L6 answers, the largest position unless it sees a reason (PRODUCTION_GAP row 4). It is the backtest's own size where a run gives none, and that size was read as a whole, not told apart from a fixed 10 % of the account (the battery's cell position_size, vault raw/notes/2026-12/2026-12-20-apex-battery-rerun-fixed-engine-read.md).",
+      "date": "2026-03-25"
+    },
+    "backend/config.py::WIN_RATE_MIN_TRADES": {
+      "value": 20,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-03-25 (0660e4a): twenty closed trades before a book's own rate of winners is used. No purchase reads it: a book buys what L6 answers, the largest position unless it sees a reason (PRODUCTION_GAP row 4). It is the backtest's own size where a run gives none, and that size was read as a whole, not told apart from a fixed 10 % of the account (the battery's cell position_size, vault raw/notes/2026-12/2026-12-20-apex-battery-rerun-fixed-engine-read.md).",
+      "date": "2026-03-25"
+    },
     "backend/demo_list.py::A_REASON": {
       "value": 10,
       "kind": "chosen",
@@ -100,6 +266,188 @@
       "source": "R223 a (Niclas 2026-12-23): live may follow when twenty of demo's trades have closed and behaved as the test said.",
       "date": "2026-12-23"
     },
+    "backend/gate/l1_eligibility.py::_FOMC_PRE_EVENT_DAYS": {
+      "value": 2,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-05-14 (db0754f): the FOMC meets for two days, and the day before covers the whole session. S13 read the blackout 2026-12-23 and the rule stays; two days against one or three has not been read. Both books.",
+      "date": "2026-05-14",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/gate/l3_score.py::WATCHLIST_DISCOUNT": {
+      "value": 0.15,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set by 2026-04-13 (4c721b8): the bar is 15 % lower for a name in a sector the rotation forecast watches. No test has read it (PRODUCTION_GAP row 13: the engine has it in part). Acts in live alone since 2026-12-28: demo has neither the layer nor a bar (R225 a, R230 a).",
+      "date": "2026-04-13",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/gate/l5_positioning.py::PCR_THRESHOLD": {
+      "value": 0.85,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-05-14 (db0754f) as an interim limit, to be replaced by each name's own 25th percentile. Demo ran that rule 2026-09-17 to 2026-12-22 and neither read better (R218), so one limit stands for both books. Whether the lock's options say anything is L5's own forward read (vault INDEX).",
+      "date": "2026-05-14",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/gate/l5_positioning.py::VOL_ACCUM_WINDOW": {
+      "value": 20,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-05-14 (5e5a793), twenty sessions, about a month, when the volume check took the insiders' place. The limit it is held to was read as M11 (VOL_ACCUM_THRESHOLD), the window not. Acts in live alone since 2026-12-28: in demo the price checks are recorded and judge nothing (R230 a).",
+      "date": "2026-05-14",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/gate/l5_positioning.py::WEIGHTS": {
+      "value": {
+        "relative_strength": 0.25,
+        "put_call_ratio": 0.25,
+        "unusual_calls": 0.25,
+        "volume_accumulation": 0.25
+      },
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set by 2026-04-13 (4c721b8): four checks, a quarter each. Adds up the score the page shows; the verdict has been two groups of two since 2026-10-28 and reads none of it.",
+      "date": "2026-04-13"
+    },
+    "backend/gate/pcr_baseline.py::PCR_DESIGN_PCT": {
+      "value": 25,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-09-17 (ee74453): the 25th percentile, so that a quarter of a name's days pass. Reads nothing today: both books have run on one limit since 2026-12-22 (R218), and the rule by each name's own percentile stands switched off.",
+      "date": "2026-09-17"
+    },
+    "backend/gate/pcr_baseline.py::PCR_SHRINK_K": {
+      "value": 3.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-09-17 (ee74453): three days' weight behind the pooled percentile while a name's own series is short. Reads nothing today: both books have run on one limit since 2026-12-22 (R218), and the rule by each name's own percentile stands switched off.",
+      "date": "2026-09-17"
+    },
+    "backend/regime/ipo_sentiment.py::IPO_LAPLACE_ALPHA": {
+      "value": 1,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-07-16 (024f1cc): one listing on a quiet day made a sector's share 1.0, and one added to each count keeps it from that. Moves nothing since 2026-11-02: live enters the term at 1.0 (IPO_LR_NEUTRAL, CHECK 65), and S18 read new listings in a sector as telling nothing of its next months (2026-12-25).",
+      "date": "2026-07-16"
+    },
+    "backend/regime/ipo_sentiment.py::IPO_WINDOW_DAYS": {
+      "value": 30,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-04-06 (ad1b134), by whom and from what is not written down: a month of new listings. Moves nothing since 2026-11-02: live enters the term at 1.0 (IPO_LR_NEUTRAL, CHECK 65), and S18 read new listings in a sector as telling nothing of its next months (2026-12-25).",
+      "date": "2026-04-06"
+    },
+    "backend/regime/regime_bayes.py::ENTRY_COMPOSITE_MIN": {
+      "value": 0.3895,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Inherited: 0.37 over the 0.95 clamp, two changes that landed in one commit and lifted the floor from 0.35 with no decision on record. Replayed 2026-09-16 over 1,261 days (03a0da2): 0.037 sectors a day between the two, immaterial. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-09-16",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::HYSTERESIS_GAP": {
+      "value": 0.04,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Written out 2026-09-16 (03a0da2) from the older pair of floors: a sector leaves 0.04 under where it came in, so that it does not go in and out from day to day. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-09-16",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::HYSTERESIS_STALE_DAYS": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-07-16 (024f1cc): after a gap of more than five days what was open counts as unknown; covers a weekend and a short holiday. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-07-16",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::LEADERBOARD_SIZE": {
+      "value": 12,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-07-16 (024f1cc): how many sectors the list holds. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-07-16",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::LR_CAP_CEIL": {
+      "value": 10.0,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "As LR_CAP_FLOOR. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-07-16",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::LR_CAP_FLOOR": {
+      "value": 0.1,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-07-16 (024f1cc): one term may move the odds tenfold at most, whatever its formula says. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-07-16",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::LR_WARN_CEIL": {
+      "value": 10.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-07-16 (024f1cc): as LR_WARN_FLOOR. A log line, no lock or size reads it.",
+      "date": "2026-07-16"
+    },
+    "backend/regime/regime_bayes.py::LR_WARN_FLOOR": {
+      "value": 0.1,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-07-16 (024f1cc): a term outside 0.1 to 10 is logged before it is cut. A log line, no lock or size reads it.",
+      "date": "2026-07-16"
+    },
+    "backend/regime/regime_bayes.py::POSTERIOR_CLAMP_CEIL": {
+      "value": 0.95,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "As POSTERIOR_CLAMP_FLOOR. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-07-16",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::POSTERIOR_CLAMP_FLOOR": {
+      "value": 0.05,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-07-16 (024f1cc): a sector's probability is held between 0.05 and 0.95, so that no run of days makes it deaf to the next. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-07-16",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::POSTERIOR_DECAY": {
+      "value": 0.9,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-05-03 (0b4f32d): a tenth of the way back to the base each day, since the probabilities had stuck at 1.0. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-05-03",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::RS_WINDOW_DAYS": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-04-06 (ad1b134), by whom and from what is not written down: a week's return beside the market's. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-04-06",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::TICKER_RECOVERY_DAYS": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-04-06 (ad1b134), by whom and from what is not written down: five days in a row up or down, a week. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-04-06",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::_REGIME_BEAR_THRESHOLD": {
+      "value": 0.6,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "As _REGIME_BULL_THRESHOLD. Chooses which of the score's three sets of weights is used, in both books (load_regime_state). The score decides through live's bar alone: demo asks down an order of its own since 2026-12-28 (S29). The score ranks no direction with any weights (S11, S1).",
+      "date": "2026-05-28",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
     "backend/regime/regime_bayes.py::_REGIME_BULL_EXIT": {
       "value": 0.7,
       "kind": "chosen",
@@ -108,6 +456,180 @@
       "engine": "none (replay of the production posterior series, no backtest engine)",
       "commit": "9a0a6af",
       "date": "2026-09-17",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::_REGIME_BULL_THRESHOLD": {
+      "value": 0.75,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-05-28 (99165ff), read off a table of the days since April: a choice and not a fit, as the line above it says. Chooses which of the score's three sets of weights is used, in both books (load_regime_state). The score decides through live's bar alone: demo asks down an order of its own since 2026-12-28 (S29). The score ranks no direction with any weights (S11, S1).",
+      "date": "2026-05-28",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/regime/regime_bayes.py::_REGIME_TOP_N": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-05-28 (99165ff): the mean of the three highest sectors is the market's state. Chooses which of the score's three sets of weights is used, in both books (load_regime_state). The score decides through live's bar alone: demo asks down an order of its own since 2026-12-28 (S29). The score ranks no direction with any weights (S11, S1).",
+      "date": "2026-05-28",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/sector_caps.py::MAX_MULT": {
+      "value": 1.5,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-03-28 (f21f923), by whom and from what is not written down. Bounds how far a sector's cap may move from the file's. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-03-28",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/sector_caps.py::MIN_MULT": {
+      "value": 0.5,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-03-28 (f21f923), by whom and from what is not written down. Bounds how far a sector's cap may move from the file's. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-03-28",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/sector_regime.py::BREAKDOWN_MIN_PRIOR": {
+      "value": 15,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Equal to CONFIRMED_MIN by intention (f21f923, 2026-03-28). Names a sector's state. Shown and told to L6; no size, exit or lock reads it.",
+      "date": "2026-03-28"
+    },
+    "backend/sector_regime.py::BREAKOUT_MIN_PRIOR_WEAK": {
+      "value": 17,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Measured 2026-03-28 (818e0b4) as the 85th percentile of the runs under the threshold then stored; the run is not kept. Names a sector's state. Shown and told to L6; no size, exit or lock reads it.",
+      "date": "2026-03-28"
+    },
+    "backend/sector_regime.py::CONFIRMED_MIN": {
+      "value": 15,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Measured 2026-03-28 (f21f923) as the 90th percentile of the runs over the threshold then stored; the run is not kept. Moves live's sector cap (sector_caps._duration_weight: 1.15 from 15 sessions, 0.90 from 21); beside it the flat cap is asked every cycle and would have stopped what the page's list of shadows says. A sector that has been strong for longer is no longer on the watchlist. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-03-28",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/sector_regime.py::EXTENDED_MIN": {
+      "value": 21,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Measured 2026-03-28 (818e0b4) as the 95th percentile of the runs over the threshold then stored; the run is not kept. Moves live's sector cap (sector_caps._duration_weight: 1.15 from 15 sessions, 0.90 from 21); beside it the flat cap is asked every cycle and would have stopped what the page's list of shadows says. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-03-28",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/sector_regime.py::MAX_SPREAD": {
+      "value": 0.25,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-03-29 (a6de8cf): the spread between cyclical and defensive sectors at which the state is called certain; it seldom passes 0.25. Shown and told to L6; no size, exit or lock reads it.",
+      "date": "2026-03-29"
+    },
+    "backend/sector_regime.py::SECTOR_THRESHOLD": {
+      "value": 0.5,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-03-28 (f21f923): a sector's mean counts as strong from 0.50, under the 0.55 asked of one name, since its names do not all peak at once. How long it has been strong moves live's sector cap. Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-03-28",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/sector_regime.py::TICKER_THRESHOLD_DEFAULT": {
+      "value": 0.55,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-03-28 (818e0b4): what is asked of a name before its sector's threshold has been calibrated; all fifteen have been. The page and the name's label read it, the gate has its own (l3_score_threshold_min).",
+      "date": "2026-03-28"
+    },
+    "backend/sector_regime.py::VELOCITY_THRESHOLD": {
+      "value": 0.015,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-03-29 (a6de8cf): a mean that moves less than 0.015 in five days is called flat. Shown and told to L6; no size, exit or lock reads it.",
+      "date": "2026-03-29"
+    },
+    "backend/sector_transitions.py::MIN_REGIME_TRANSITIONS": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-03-29 (a6de8cf), by whom and from what is not written down: five earlier changes of leader in the same state of the market before they are read apart from the rest. The forecast says which sectors to watch, and live asks for a bar 15 % lower there (WATCHLIST_DISCOUNT). Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-03-29",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/sector_transitions.py::_HISTORY_WEIGHT": {
+      "value": 0.6,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-03-29 (09b3f47), by whom and from what is not written down: 60 parts who has followed the leader before and 40 parts who rises now. The forecast says which sectors to watch, and live asks for a bar 15 % lower there (WATCHLIST_DISCOUNT). Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-03-29",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/sector_transitions.py::_MATRIX_CANDIDATE_POOL": {
+      "value": 5,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-03-29 (09b3f47), by whom and from what is not written down: the five likeliest are taken before what rises now is laid to it. The forecast says which sectors to watch, and live asks for a bar 15 % lower there (WATCHLIST_DISCOUNT). Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-03-29",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/sector_transitions.py::_MOMENTUM_WEIGHT": {
+      "value": 0.4,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "As _HISTORY_WEIGHT. The forecast says which sectors to watch, and live asks for a bar 15 % lower there (WATCHLIST_DISCOUNT). Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-03-29",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/sector_transitions.py::_VELOCITY_NORM_CENTER": {
+      "value": 0.1,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-03-29 (a6de8cf): a five-day change of +0.10 is a full score and −0.10 none. The forecast says which sectors to watch, and live asks for a bar 15 % lower there (WATCHLIST_DISCOUNT). Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-03-29",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/sector_transitions.py::_VELOCITY_NORM_WIDTH": {
+      "value": 0.2,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-03-29 (a6de8cf): as _VELOCITY_NORM_CENTER. The forecast says which sectors to watch, and live asks for a bar 15 % lower there (WATCHLIST_DISCOUNT). Acts in live alone since 2026-12-28: demo runs without the regime layer (R225 a), which as a whole chose sectors no better than all open (vault raw/notes/2026-12/2026-12-22-apex-a-test-book-as-full-as-the-real-one-preregistration.md § Cell E). No test has read the number by itself; S7, S17 and S28 wait for the read before the promotion with it.",
+      "date": "2026-03-29",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/signals/aggregator.py::_WEIGHTS": {
+      "value": {
+        "bull": {
+          "momentum": 0.2,
+          "volume": 0.15,
+          "trend": 0.35,
+          "rs": 0.3
+        },
+        "neutral": {
+          "momentum": 0.25,
+          "volume": 0.2,
+          "trend": 0.3,
+          "rs": 0.25
+        },
+        "bear": {
+          "momentum": 0.3,
+          "volume": 0.25,
+          "trend": 0.25,
+          "rs": 0.2
+        }
+      },
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Set 2026-05-28 (99165ff), the direction from a sweep of 2026-05-27: more to trend and relative strength in a strong market. Read since: the four parts are one signal (S1, cell F, 2026-12-22) and the score ranks no direction (S11, 2026-10-20), so its weights order what is bought through live's bar and choose nothing better. Demo has an order of its own, its weights chosen on earlier years (data/entry_order_weights.json, S29, S30).",
+      "date": "2026-05-28",
+      "review": "INDEX \"APEX money parameter reviews (R132)\""
+    },
+    "backend/signals/momentum.py::RSI_HARD_CAP": {
+      "value": 80,
+      "kind": "chosen",
+      "tier": "money",
+      "source": "Kept 2026-05-24 (a1e32fa) as a precaution when the discount from 70 to 80 was taken away: that band had earned more than the one under it (profit factor 1.57 against 1.36, 2023 to 2026), and no trade had been made over 80. The cap itself has not been read. Both books.",
+      "date": "2026-05-24",
       "review": "INDEX \"APEX money parameter reviews (R132)\""
     },
     "backend/weekly_report.py::REFERENCE_WEEKS": {
@@ -134,6 +656,41 @@
       "tier": "ops",
       "source": "Claude 2026-12-27, CHECK 119: a trade that came out otherwise than the test stands a week in the report, so one Monday planning and one Friday bundle read it. Report only: no gate, size or exit reads it.",
       "date": "2026-12-27"
+    },
+    "audit/checks_data.py::C89_CAPTURE_GRACE_MIN": {
+      "value": 30,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-10-13 (51c6012), CHECK 89: a purchase fills in seconds and the tracker asks every few minutes, so a fill not written down after this long is one it missed. Report only.",
+      "date": "2026-10-13"
+    },
+    "audit/checks_gate.py::_C80_GATE_MIN": {
+      "value": 20,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Equal to backend.config.GATE_INTERVAL, written out since the audit then imported no backend module (d327878, 2026-09-17). Report only, at rest with CHECK 80's rule.",
+      "date": "2026-09-17"
+    },
+    "audit/checks_gate.py::_C80_MIN_PASSES": {
+      "value": 30,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-09-17 (ee74453), CHECK 80: the fewest that passed before their make-up is read. Report only, at rest with the rule.",
+      "date": "2026-09-17"
+    },
+    "audit/checks_gate.py::_C80_MIN_ROWS": {
+      "value": 100,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-09-17 (ee74453), CHECK 80: the fewest names and days before a rate is read. Report only, and at rest while no book runs on each name's own percentile (since 2026-12-22, R218).",
+      "date": "2026-09-17"
+    },
+    "audit/checks_gate.py::_C84_DAYS": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-09-30 (9eb0f45), CHECK 84: how many days back the night reads L6's stale position counts: three. Report only.",
+      "date": "2026-09-30"
     },
     "audit/checks_gate.py::_C90_PRIOR_DAYS": {
       "value": 28,
@@ -1496,6 +2053,34 @@
       "date": "2026-11-21",
       "review": "INDEX \"APEX money parameter reviews (R132)\"",
       "kept": "R215 (bounded)"
+    },
+    "audit/checks_sector.py::CHECK65_DIVERGENCE_AGG": {
+      "value": 0.55,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "CHECK 65 (9ae5f46, 2026-09-25), read off the sectors' probabilities of that summer: the mean score under which the conviction no longer follows the momentum. Report only.",
+      "date": "2026-09-25"
+    },
+    "audit/checks_sector.py::CHECK65_DIVERGENCE_PRE": {
+      "value": 0.9,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "CHECK 65 (9ae5f46, 2026-09-25), read off the sectors' probabilities of that summer: the conviction from which it is held against the momentum. Report only.",
+      "date": "2026-09-25"
+    },
+    "audit/checks_sector.py::CHECK65_FLOOR_CUTOFF": {
+      "value": 0.5,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "CHECK 65 (9ae5f46, 2026-09-25), read off the sectors' probabilities of that summer: under it a clamp that binds is the floor, not the ceiling. Report only.",
+      "date": "2026-09-25"
+    },
+    "audit/checks_sector.py::CHECK65_PIN_STREAK_CRIT": {
+      "value": 2,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "CHECK 65 (9ae5f46, 2026-09-25), read off the sectors' probabilities of that summer: so many sessions in a row at the ceiling before a touch is told as a ratchet. Report only; the layer it watches is live's alone since 2026-12-28 (R225 a).",
+      "date": "2026-09-25"
     },
     "audit/checks_sector.py::_C36_SHORT_SHARE": {
       "value": 0.5,
