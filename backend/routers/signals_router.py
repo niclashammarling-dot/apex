@@ -769,37 +769,10 @@ def get_ticker_thresholds():
     }
 
 
-# ── Audit reports ──────────────────────────────────────────────────────────────
-
-_AUDIT_DIR = Path(__file__).parent.parent.parent / "audit"
-
-@router.get("/audit/reports")
-def get_audit_reports():
-    """
-    Return all nightly audit reports, newest first.
-    Each entry includes the date, summary line, and full markdown content.
-    """
-    if not _AUDIT_DIR.exists():
-        return {"reports": []}
-
-    reports = []
-    for path in sorted(_AUDIT_DIR.glob("nightly-report-*.md"), reverse=True):
-        content = path.read_text()
-        # Extract summary line: "N issues: X critical, Y warnings, Z info"
-        summary = None
-        for line in content.splitlines():
-            if re.search(r'\d+\s+issues?:', line) or "0 issues" in line:
-                summary = line.strip("# ").strip()
-                break
-        date = path.stem.replace("nightly-report-", "")
-        reports.append({"date": date, "summary": summary, "content": content})
-
-    return {"reports": reports}
-
-
 # ── Market window (ops) ───────────────────────────────────────────────────────
 
 _LOG_DIR = Path(__file__).parent.parent.parent / "logs"
+_AUDIT_DIR = Path(__file__).parent.parent.parent / "audit"
 # The launcher's heartbeat outcome (2026-09-30): the cell Niclas's after-work check
 # reads while the counter-watch mail is off. "heartbeat <date> pushed @ <sha>" is
 # push_heartbeat.py's success line; the two failure lines are market_window.sh's.

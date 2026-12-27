@@ -4,7 +4,6 @@ import BacktestPanel from "./BacktestPanel.jsx";
 import Names from "./NameMap.jsx";
 import OverviewPyramid from "./OverviewPyramid.jsx";
 import TradeLog      from "./TradeLog.jsx";
-import NightLog      from "./NightLog.jsx";
 import MarketWindowPanel from "./MarketWindowPanel.jsx";
 import LiveRejectionsPanel from "./LiveRejectionsPanel.jsx";
 import SignalFreshnessPanel from "./SignalFreshnessPanel.jsx";
@@ -637,7 +636,7 @@ function GateFeed({ D, mode }) {
 const TEST_CARDS = [
   { layer: "Q-OPS", title: "WEEKEND BUNDLE", meta: "DECIDE AT MAINTENANCE · CHECK 88", checks: [88], body: () => <WeekendBundlePanel /> },
   { layer: "Q-OPS", title: "MARKET WINDOW", meta: "SESSION COVERAGE · LAUNCHER · CHECK 82, 96", checks: [82, 96], body: () => <MarketWindowPanel /> },
-  { layer: "Q-OPS", title: "NIGHTLY AUDIT", meta: "CRITICAL LEDGER · REPORTS", checks: [], body: (D) => <><CriticalLedgerPanel /><NightLog reports={D.auditReports || []} /></> },
+  { layer: "Q-OPS", title: "NIGHTLY AUDIT", meta: "CRITICAL LEDGER · EACH LAYER'S FINDINGS STAND ON ITS TAB", checks: [], body: () => <CriticalLedgerPanel /> },
   { layer: "Q-OPS", title: "LIVE CONFIG", meta: "THE ONLY SOURCE OF LIVE LEVELS · MISSING OR UNREADABLE HALTS ENTRIES (R090)", checks: [], body: () => <LiveConfigPanel /> },
   { layer: "Q-OPS", title: "DEMO CONFIG", meta: "THE ONLY SOURCE OF DEMO LEVELS · A BAD FILE HALTS ENTRIES, EXITS RUN ON THE LAST GOOD (R162)", checks: [], body: () => <DemoConfigPanel /> },
   { layer: "Q-OPS", title: "HANDLED EXCEPTIONS", meta: "CAUGHT IN BACKEND/ · 7 DAYS · REGISTER · CHECK 108", checks: [108], body: () => <ExceptionCensusPanel /> },

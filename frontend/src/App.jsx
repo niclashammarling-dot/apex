@@ -345,7 +345,6 @@ export function buildTerminalData(s) {
     tickerOf:      n => adaptTickers(s.sectors).find(t => t.sym === n.t) ?? tileOf(n),
     gateLocks:     s.gateHist?.locks || s.liveGateHist?.locks || null,
     settings:      s.settings,
-    auditReports:  s.auditReports,
     books: {
       demo: { label: "DEMO", kind: "sim", offline: null, equity: eq,
               wallet: adaptWallet(s.wallet, eq, s.demoStats), funnel: adaptFunnel(s.gateHist?.funnel),
@@ -796,7 +795,6 @@ export default function App() {
   const [tickers,       setTickers]       = useState(null);
   const [showSettings,  setShowSettings]  = useState(false);
   const [showPromote,   setShowPromote]   = useState(false);
-  const [auditReports,   setAuditReports]   = useState([]);
 
 
   // ── Fetch ───────────────────────────────────────────────────────────────────
@@ -838,7 +836,6 @@ export default function App() {
   }
 
   function fetchAuditReports() {
-    fetch("/api/audit/reports").then(r => r.json()).then(d => setAuditReports(d.reports || [])).catch(() => {});
   }
 
   useEffect(() => {
@@ -854,9 +851,9 @@ export default function App() {
   // ── Adapted data ────────────────────────────────────────────────────────────
   const adaptedData = useMemo(() => buildTerminalData({
     sectors, wallet, gateHist, liveGateHist, equity, liveEquity, liveAccount, livePositions,
-    settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats, demoStats,
+    settings, demoTrades, liveTrades, liveOrders, liveStats, demoStats,
     realStatus, realAccount, realPositions, realOrders, realEquity,
-  }), [sectors, wallet, gateHist, liveGateHist, equity, liveEquity, liveAccount, livePositions, settings, demoTrades, liveTrades, auditReports, liveOrders, liveStats, demoStats, realStatus, realAccount, realPositions, realOrders, realEquity]);
+  }), [sectors, wallet, gateHist, liveGateHist, equity, liveEquity, liveAccount, livePositions, settings, demoTrades, liveTrades, liveOrders, liveStats, demoStats, realStatus, realAccount, realPositions, realOrders, realEquity]);
 
   const marketOpen = isMarketOpen();
 

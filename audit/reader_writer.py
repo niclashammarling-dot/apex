@@ -34,10 +34,9 @@ size has get set add delete clear flat flatMap fill at lastIndexOf name message 
 # Read names that are not API fields, each with its reason (the bundle's EXCEPTIONS idiom).
 NOT_API = {
     "changed": "CSS selector td.changed in App.jsx's style string", "saved": "CSS selector .settings-save-btn.saved",
-    "critical": "CSS selector .audit-badge.critical in NightLog.jsx", "cos": "Math.cos", "sin": "Math.sin",
+    "cos": "Math.cos", "sin": "Math.sin",
     "msg": "FastAPI's 422 validation detail (e.msg), produced by the framework",
     "md": "the file name audit/QUESTIONS.md in OverviewPyramid.jsx's text",
-    "warning": "CSS selector .audit-badge.warning in NightLog.jsx (12-18)",
     "reject": "Promise.reject in fetch chains (12-18: the gate's first run; seven cards)",
     "resolve": "Promise.resolve in the vitest fetch stub (frontend/src/__tests__)",
     "fn": "vi.fn in the vitest tests (frontend/src/__tests__)",

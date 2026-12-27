@@ -27,7 +27,7 @@ const orders = [{ id: "o1", side: "buy", ticker: "NVDA", qty: 3, filled_qty: 3, 
 const account = { equity: 10050, cash: 9720 };
 const held = [{ ...position, avg_entry_price: 100, qty: 3 }];
 const facts = {
-  sectors: [{ sector: "Technology", etf: "XLK", avg_signal: 0.6, tickers: [{ ticker: "NVDA", signal_score: 0.7, price: 110 }] }], regimeData: null, auditReports: [], settings: { demo: settings, live: settings },
+  sectors: [{ sector: "Technology", etf: "XLK", avg_signal: 0.6, tickers: [{ ticker: "NVDA", signal_score: 0.7, price: 110 }] }], regimeData: null, settings: { demo: settings, live: settings },
   wallet: { balance: 10050, starting_balance: 10000, cash: 9720, invested: 330, realized_pnl: 20, unrealized_pnl: 30, win_rate: 0.5, total_trades: 2, open_positions: [{ ...position, price: 100, shares: 3 }] },
   equity, gateHist: gate, demoStats: stats, demoTrades: [{ ...won, price: 100, price_exit: 110 }, { ...lost, price: 100, price_exit: 95 }],
   liveAccount: account, livePositions: held, liveOrders: orders, liveEquity: equity, liveGateHist: gate, liveStats: { ...stats, fees: { total: -1.87, days: 9, since: "2026-07-07", as_of: OUT } },

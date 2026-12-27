@@ -227,15 +227,6 @@ def test_the_weekly_bundle_is_shown_or_said_to_be_missing(tmp_path, monkeypatch)
     assert b["present"] is True and (b["items"], b["excepted"], b["generated_at"][:10]) == ([1], [], "2026-12-24")
 
 
-def test_the_old_nightly_reports_are_listed_newest_first(tmp_path, monkeypatch):
-    monkeypatch.setattr(sr, "_AUDIT_DIR", tmp_path / "gone")
-    assert sr.get_audit_reports() == {"reports": []}
-    monkeypatch.setattr(sr, "_AUDIT_DIR", tmp_path)
-    (tmp_path / "nightly-report-2026-04-01.md").write_text("# x\n## 3 issues: 1 critical, 2 warnings, 0 info\nbody")
-    (tmp_path / "nightly-report-2026-04-02.md").write_text("no line")
-    assert [(r["date"], r["summary"]) for r in sr.get_audit_reports()["reports"]] == [("2026-04-02", None), ("2026-04-01", "3 issues: 1 critical, 2 warnings, 0 info")]
-
-
 def test_the_funnel_counts_every_row_since_the_beginning(monkeypatch):
     """The rows beside it are today's; on 2026-06-03 the funnel was narrowed with them by mistake (a second CHECK 49 read the source for it
     each night until 2026-12-25; here it is asked before it is pushed)."""
