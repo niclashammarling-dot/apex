@@ -954,7 +954,7 @@ def _check_missed_prune() -> None:
 PRUNE_MAX_AGE_H = 20
 
 
-def _ask_judges() -> None:
+def _check_missed_judges() -> None:
     """Do Claude and Grok answer (backend/judges.py)? On a session, until the close: at each start, and at 09:20 ET."""
     if not is_session_today("ask_judges") or datetime.now(NY).hour >= 16:
         return
@@ -968,7 +968,7 @@ def _ask_judges() -> None:
 # window and is not listed here with a catch-up in STARTUP_CATCHUPS (2026-10-07).
 CATCHUP_FOR = {
     "eod_regime":    "_check_missed_eod_regime",   # 08:30 ET, before the open
-    "ask_judges":    "_ask_judges",                # 09:20 ET, before the open; the start asks first
+    "ask_judges":    "_check_missed_judges",                # 09:20 ET, before the open; the start asks first
     "prune_signals": "_check_missed_prune",        # 02:00 ET daily
 }
 
@@ -977,7 +977,7 @@ CATCHUP_FOR = {
 # cycle trades on whatever it writes.
 STARTUP_CATCHUPS = (
     "_check_missed_eod_regime",
-    "_ask_judges",
+    "_check_missed_judges",
     "_check_missed_calibration",
     "_check_missed_weekly_report",
     "_check_missed_live_exits",
@@ -1089,7 +1089,7 @@ def start_scheduler() -> None:
         misfire_grace_time=3600,
     )
     scheduler.add_job(
-        _ask_judges,            # the outside judges answer before the open; those that said ok at the start are not asked again
+        _check_missed_judges,            # the outside judges answer before the open; those that said ok at the start are not asked again
         "cron",
         day_of_week="mon-fri",
         hour=9,

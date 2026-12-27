@@ -1768,7 +1768,7 @@ def check86() -> None:
         r = judges.get(job)
         asked = datetime.fromisoformat(r["finished_at"]).astimezone(ny).date().isoformat() if r and r["finished_at"] else None
         if asked is None or asked < sessions[0]:
-            flag(86, name, "WARNING", "backend/scheduler.py:_ask_judges", f"{job}: last asked {asked or 'never'}, before session {sessions[0]} — "
+            flag(86, name, "WARNING", "backend/scheduler.py:_check_missed_judges", f"{job}: last asked {asked or 'never'}, before session {sessions[0]} — "
                  "nothing says before the open whether it answers")
         elif r["outcome"] != "ok":
             flag(86, name, "WARNING", "backend/judges.py:ask_judges", f"{job}: no answer when asked on {asked} ({r['outcome']}) — every purchase "

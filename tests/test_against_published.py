@@ -57,3 +57,9 @@ def test_no_published_state_is_said_and_never_read_as_clean(monkeypatch, capsys)
 def test_the_local_run_ends_with_it():
     sh = (ap.REPO / "scripts/ci_local.sh").read_text()
     assert sh.count("audit_gate \"$1\"") == 1 and sh.count("audit_gate \"$base\"") == 1 and "audit.against_published" in sh
+
+
+def test_it_reads_the_repository_it_stands_in():
+    assert ap._git("rev-parse", "--show-toplevel").strip() == str(ap.REPO)
+    with pytest.raises(subprocess.CalledProcessError):
+        ap._git("show", "origin/no-such-branch:latest.json")

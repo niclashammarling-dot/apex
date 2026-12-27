@@ -137,12 +137,12 @@ def test_they_are_asked_at_the_start_of_a_session_and_on_no_other_day(monkeypatc
             return datetime(2026, 12, 28, cls.hour_, 21, tzinfo=tz)
     monkeypatch.setattr(sched, "datetime", At)
     monkeypatch.setattr(sched, "is_session_today", lambda what: False)
-    sched._ask_judges()
+    sched._check_missed_judges()
     monkeypatch.setattr(sched, "is_session_today", lambda what: True)
     At.hour_ = 16
-    sched._ask_judges()
+    sched._check_missed_judges()
     assert asked == [], "a holiday, and a start after the close"
     At.hour_ = 8
-    sched._ask_judges()
+    sched._check_missed_judges()
     assert asked == [1]
-    assert sched.STARTUP_CATCHUPS.index("_ask_judges") == 1 and sched.CATCHUP_FOR["ask_judges"] == "_ask_judges"
+    assert sched.STARTUP_CATCHUPS.index("_check_missed_judges") == 1 and sched.CATCHUP_FOR["ask_judges"] == "_check_missed_judges"
