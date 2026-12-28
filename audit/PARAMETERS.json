@@ -7803,6 +7803,27 @@
       "tier": "ops",
       "date": "2026-12-22",
       "source": "Vault raw/notes/2026-12/2026-12-22-apex-test-power-and-wider-history-preregistration.md: the seed of the draws, the day's date. Research script, no live gate, size or exit reads it."
+    },
+    "backend/data/fetcher_sentiment.py::_TRIES": {
+      "value": 3,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Calls to Yahoo for a name's figures before they are given up: 19 of 93 lacked them on 2026-12-28 with one call; where refusals fall apart from each other three leave about one in a hundred.",
+      "date": "2026-12-28"
+    },
+    "backend/data/fetcher_sentiment.py::_WAIT_S": {
+      "value": 1.0,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Seconds between two of the calls: a refused name costs demo's first cycle two seconds, and 35 names are asked in about three and a half minutes (2026-12-28).",
+      "date": "2026-12-28"
+    },
+    "backend/gate/sentiment_answers.py::FIGURES_MISSING_MAX": {
+      "value": 0.1,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Share of the newest day's questions without analysts or short interest before CHECK 17 warns: half the share of 2026-12-28 (19 of 93), which the bar at half did not see.",
+      "date": "2026-12-28"
     }
   }
 }
