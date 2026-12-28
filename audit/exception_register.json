@@ -95,6 +95,16 @@
       "treatment": "expected",
       "why": "FILTERED_UNKNOWN is no rule's code, and the pages show such rows of history as UNKNOWN (read at the code and seen in the rehearsal of the week from 2026-12-28 (2026-12-27))",
       "read": "2026-12-27"
+    },
+    "backend/data/fetcher_sentiment.py:_ask:TypeError": {
+      "treatment": "expected",
+      "why": "yfinance raises it on a refused Yahoo call (HTTP 401: the answer is None and it looks inside); the call is asked three times, then the name's last whole answer of the day stands in, and a question still without the figures is counted by CHECK 17 (tests/test_inputs_of_the_gate.py)",
+      "read": "2026-12-28"
+    },
+    "backend/data/fetcher_sentiment.py:fetch_market_signals:TypeError": {
+      "treatment": "expected",
+      "why": "until 2026-12-28 the same refused call was caught here and Grok was asked without the figures (9 firings on that day, the founding case of _ask's row); since then this catch holds only a figure of an unseen form, which leaves that field empty and is counted by CHECK 17",
+      "read": "2026-12-28"
     }
   }
 }
