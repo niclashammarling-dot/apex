@@ -1,13 +1,13 @@
 {
- "generated_at": "2026-12-27T11:14:09+00:00",
- "host_commit": "f6e2859",
+ "generated_at": "2026-12-28T11:04:11+00:00",
+ "host_commit": "997146c",
  "findings": [
   [
    113,
    "Shared canon of the three books",
    "INFO",
    "audit/shared_canon.json",
-   "14 shared items read; 775 signals held by both books since 2026-12-20 compared on sector, signal_score, ticker_signal, earnings_near, days_to_earnings: 0 fault(s). Apart by config: l1_eligibility_reason, pre_rotation. Meant to differ: config (11 keys), rules, keys, account_state, real_behaviour"
+   "14 shared items read; 775 signals held by both books since 2026-12-21 compared on sector, signal_score, ticker_signal, earnings_near, days_to_earnings: 0 fault(s). Apart by config: l1_eligibility_reason, pre_rotation. Meant to differ: config (11 keys), rules, keys, account_state, real_behaviour"
   ],
   [
    38,
@@ -35,7 +35,7 @@
    "L6 REVIEW judges the position count again",
    "INFO",
    "backend/gate/l6_review.py",
-   "since 2026-12-25: live 0 judged, 0 approval(s) name the count; demo 0 judged, 0 approval(s) name the count"
+   "since 2026-12-26: live 0 judged, 0 approval(s) name the count; demo 0 judged, 0 approval(s) name the count"
   ],
   [
    87,
@@ -112,7 +112,7 @@
    "Gate cycle raised",
    "INFO",
    "data/apex.db:gate_cycles",
-   "0 scheduler cycle(s) since 2026-12-26, 0 raised, 0 unfinished"
+   "0 scheduler cycle(s) since 2026-12-27, 0 raised, 0 unfinished"
   ],
   [
    112,
@@ -182,7 +182,7 @@
    "earnings rule has its date",
    "INFO",
    "data/apex.db:live_gate_history",
-   "0 ticker-days (0 rows) since 2026-12-17: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
+   "0 ticker-days (0 rows) since 2026-12-18: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
   ],
   [
    114,
@@ -210,14 +210,21 @@
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:live_gate_history",
-   "live (PCR mode by ticker-day: pooled_scalar 19): 19 ticker-days, 50 rows since 2026-11-27; first evaluation of each day passed: put_call_ratio 12/19 (63%); relative_strength 16/19 (84%); unusual_calls 11/19 (58%); volume_accumulation 11/19 (58%)"
+   "live (PCR mode by ticker-day: pooled_scalar 19): 19 ticker-days, 50 rows since 2026-11-28; first evaluation of each day passed: put_call_ratio 12/19 (63%); relative_strength 16/19 (84%); unusual_calls 11/19 (58%); volume_accumulation 11/19 (58%)"
   ],
   [
    36,
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:demo_gate_history",
-   "demo (PCR mode by ticker-day: per_ticker_p25 25): 25 ticker-days, 117 rows since 2026-11-27; first evaluation of each day passed: put_call_ratio 5/25 (20%); relative_strength 22/25 (88%); unusual_calls 11/25 (44%); volume_accumulation 15/25 (60%). PCR per-ticker P25: gate 5/25 (20%), universe 584/2036 (29%) below the same estimator (lock4_pcr_history)"
+   "demo (PCR mode by ticker-day: per_ticker_p25 25): 25 ticker-days, 117 rows since 2026-11-28; first evaluation of each day passed: put_call_ratio 5/25 (20%); relative_strength 22/25 (88%); unusual_calls 11/25 (44%); volume_accumulation 15/25 (60%). PCR per-ticker P25: gate 5/25 (20%), universe 547/1934 (28%) below the same estimator (lock4_pcr_history)"
+  ],
+  [
+   63,
+   "Healthcare composite dilution monitor",
+   "SUPPRESSED",
+   "data/apex.db:sector_snapshots",
+   "[CRITICAL suppressed \u2014 market-wide decline: 7/11 sectors below 75% of their 60d peak (ConsumerDisc, Energy, Healthcare, Homebuilders, RealEstate, Semiconductors, Transportation). This monitor measures ticker-addition dilution; the floor breach is currently attributable to the broad decline, not the additions. Lifts itself when fewer than half the sectors are depressed.] Healthcare avg_score=0.4671 (at 2026-12-24T21:40:26.516805+00:00) is below critical floor 0.55; baseline was 0.6736 on 2026-07-01 (pre-ISRG/TMO). At neutral posterior (~0.55), adjusted_score \u2248 0.257, below ALLOCATION_ENTRY_THRESHOLD 0.37. Without ISRG/TMO: not computable (no recent signals). Action: remove ISRG/TMO via ticker_config.remove_ticker() and diagnose signal history before re-adding."
   ],
   [
    65,
@@ -227,11 +234,18 @@
    "Communication: ceiling pin, session 1 \u2014 pre_clamp=0.9548 > 0.95 on 2026-12-24, aggregate=0.6622, allocation=0.2823 (the layer decides in live). prior=0.8532 \u00d7 combined LR 3.63 (dominant lr_etf=1.7). No term reached LR_WARN_CEIL 10.0: the lift is the product, not one formula. Single session; 2 consecutive escalates, because from a pinned prior only combined LR 2.99 is needed again."
   ],
   [
+   69,
+   "Technology composite dilution monitor",
+   "SUPPRESSED",
+   "data/apex.db:sector_snapshots",
+   "[CRITICAL suppressed \u2014 market-wide decline: 7/11 sectors below 75% of their 60d peak (ConsumerDisc, Energy, Healthcare, Homebuilders, RealEstate, Semiconductors, Transportation). This monitor measures ticker-addition dilution; the floor breach is currently attributable to the broad decline, not the additions. Lifts itself when fewer than half the sectors are depressed.] Technology avg_score=0.4892 (at 2026-12-24T21:40:26.516805+00:00) is below critical floor 0.51; baseline was 0.6257 on 2026-08-08 (pre-ANET). At neutral posterior (~0.55), adjusted_score \u2248 0.269, below ALLOCATION_ENTRY_THRESHOLD 0.37. Without ANET: not computable (no recent signals). Action: remove ANET via ticker_config.remove_ticker() and diagnose signal history before re-adding."
+  ],
+  [
    103,
    "Register forward dates point to INDEX",
    "INFO",
    "audit/QUESTIONS.md",
-   "17 register line(s) with a forward date in 628 lines; 0 date(s) without their INDEX tag"
+   "16 register line(s) with a forward date in 628 lines; 0 date(s) without their INDEX tag"
   ],
   [
    115,
@@ -252,7 +266,7 @@
    "Exception-catch coverage in tests",
    "INFO",
    "tests/",
-   "418 test file(s) read, 0 unasserted persistence test(s)"
+   "419 test file(s) read, 0 unasserted persistence test(s)"
   ],
   [
    8,
@@ -301,21 +315,21 @@
    "Handled exceptions against their register",
    "INFO",
    "backend/sentiment/sentiment_prefetch.py",
-   "backend/sentiment/sentiment_prefetch.py:_fetch_rss_feed:ReadTimeout fired 134 time(s) since 2026-12-21, and its file is gone or unreadable: nothing is left to read"
+   "backend/sentiment/sentiment_prefetch.py:_fetch_rss_feed:ReadTimeout fired 71 time(s) since 2026-12-22, and its file is gone or unreadable: nothing is left to read"
   ],
   [
    108,
    "Handled exceptions against their register",
    "INFO",
    "backend/db.py",
-   "backend/db.py:_ticker_gate_fails:KeyError fired 58 time(s) since 2026-12-21, and function _ticker_gate_fails is gone from backend/db.py: nothing is left to read"
+   "backend/db.py:_ticker_gate_fails:KeyError fired 43 time(s) since 2026-12-22, and function _ticker_gate_fails is gone from backend/db.py: nothing is left to read"
   ],
   [
    108,
    "Handled exceptions against their register",
    "INFO",
    "exception_census",
-   "61 expected handled exception(s) since 2026-12-21 across 3 registered site(s)"
+   "42 expected handled exception(s) since 2026-12-22 across 3 registered site(s)"
   ],
   [
    109,
@@ -364,8 +378,8 @@
   [
    97,
    "Demo exit checks kept up",
-   "audit/checks_gate.py:_nyse_session_bounds",
-   "not a session day"
+   "audit/checks_gate.py",
+   "too early in the session for the exit-check horizon"
   ],
   [
    17,
@@ -374,28 +388,10 @@
    "no question is kept yet: the backend has not started since the table was written"
   ],
   [
-   35,
-   "PCR collection freshness",
-   "audit/checks_data.py:_nyse_sessions",
-   "2026-12-27 is not an NYSE session"
-  ],
-  [
    55,
    "IPO sentiment consecutive-zero",
    "backend/regime/regime_bayes.py:IPO_LR_NEUTRAL",
    "no decision reads it: the term runs at 1 in both books. Before it is used again: a listing is counted only while its filing is under 30 days old (ADVI, listed 2026-12-09, left the count 2026-12-18)"
-  ],
-  [
-   63,
-   "Healthcare composite dilution monitor",
-   "data/apex.db:sector_snapshots",
-   "Healthcare avg_score=0.4671 (at 2026-12-24T21:40:26.516805+00:00) below 0.55, and 0.3822 without ISRG/TMO: the breach does not come from the additions (they move it +0.0849); removing them would not clear it"
-  ],
-  [
-   69,
-   "Technology composite dilution monitor",
-   "data/apex.db:sector_snapshots",
-   "Technology avg_score=0.4892 (at 2026-12-24T21:40:26.516805+00:00) below 0.51, and 0.4659 without ANET: the breach does not come from the additions (they move it +0.0233); removing them would not clear it"
   ]
  ],
  "evaluated": [
@@ -508,12 +504,12 @@
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok via smtp.gmail.com",
-  "checked_at": "2026-12-27T11:14:10+00:00"
+  "checked_at": "2026-12-28T11:04:12+00:00"
  },
  "clock": {
-  "ahead": 1.29,
+  "ahead": 1.13,
   "against": "the broker's",
-  "checked_at": "2026-12-27T11:14:10+00:00"
+  "checked_at": "2026-12-28T11:04:12+00:00"
  },
  "run": "midday"
 }
