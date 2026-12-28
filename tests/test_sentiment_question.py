@@ -70,8 +70,19 @@ def test_check17_flags_a_source_that_never_gives_a_title(check17):
 
 
 def test_check17_flags_a_source_that_does_not_answer_half_the_time(check17):
-    found, _ = check17([_row(k, seeking_alpha=None if k < 4 else 3, analysts=0 if k < 3 else 9) for k in range(6)])
+    found, _ = check17([_row(k, seeking_alpha=None if k < 4 else 3) for k in range(6)])
     assert found == ["of the last 6 questions to Grok: Seeking Alpha gave nothing to 4 of 6 questions"]
+
+
+def test_check17_flags_the_day_yahoo_refused_one_question_in_five(check17):
+    """2026-12-28: 19 of 93 questions lacked analysts and short interest, and a bar at half of them said nothing."""
+    noon = datetime(2026, 12, 30, 17, tzinfo=UTC)
+    def rows(day, lacking):
+        return [_row(1, at=(day + timedelta(minutes=k)).isoformat(), **({"analysts": 0, "short_interest": None} if k < lacking else {})) for k in range(20)]
+    found, _ = check17(rows(noon, 4))
+    assert found == [f"of the last 20 questions to Grok: {name} missing in 4 of 20 questions of 2026-12-30" for name in ("analysts", "short interest")]
+    assert check17(rows(noon, 2)) == ([], [])                                                             # one in ten: a call may be refused three times
+    assert check17(rows(noon - timedelta(days=1), 4) + rows(noon, 0)) == ([], [])                         # one whole day and it is silent again
 
 
 def test_check17_asks_for_the_answers_the_gate_acted_on(check17):

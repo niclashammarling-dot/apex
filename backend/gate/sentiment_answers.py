@@ -15,6 +15,8 @@ SOURCES = {"analysts": lambda r: r["analysts"] > 0, "short interest": lambda r: 
 TITLES = {"Alpaca": "alpaca", "Yahoo Finance": "yahoo", "Seeking Alpha": "seeking_alpha"}
 FIRST = "2026-12-28"       # the first session whose questions are kept
 FEWEST = 5                 # questions before a share of them says anything
+FIGURES = ("analysts", "short interest")      # every name the books buy has both, so a question without them is a refused call
+FIGURES_MISSING_MAX = 0.1  # of the newest day's questions: 2026-12-28 lacked them in 19 of 93, and with a call asked three times fewer are expected
 NEVER_A_TITLE = 10         # as many questions in a row without one title from a source that answers: no such market has been seen
 
 
@@ -29,6 +31,11 @@ def faults(rows: list[dict]) -> list[str]:
     if len(rows) < FEWEST:
         return []
     out = [f"{name} gave nothing to {len(rows) - g['answered']} of {len(rows)} questions" for name, g in given(rows).items() if g["answered"] * 2 < len(rows)]
+    day = [r for r in rows if r["at"][:10] == rows[-1]["at"][:10]]
+    if len(day) >= FEWEST:
+        lack = {name: sum(not SOURCES[name](r) for r in day) for name in FIGURES}
+        out += [f"{name} missing in {n} of {len(day)} questions of {day[-1]['at'][:10]}" for name, n in lack.items()
+                if FIGURES_MISSING_MAX * len(day) < n <= len(day) / 2]
     return out + [f"{name} answered and had not one title for {len(rows)} questions" for name, col in TITLES.items()
                   if len(rows) >= NEVER_A_TITLE and all(r[col] == 0 for r in rows)]
 

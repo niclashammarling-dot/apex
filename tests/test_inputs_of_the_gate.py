@@ -75,9 +75,52 @@ def test_the_analysts_and_what_is_left_when_yahoo_is_silent(monkeypatch):
     class Silent:
         def __getattr__(self, name):
             raise ConnectionError(name)
+    monkeypatch.setattr(fetcher_sentiment, "_WAIT_S", 0)
+    monkeypatch.setattr(fetcher_sentiment, "_last_whole", {})
     monkeypatch.setattr(fetcher_sentiment.yf, "Ticker", lambda t: Silent())
     r = fetcher_sentiment.fetch_market_signals("DIS")
     assert r["analyst_mean"] is None and r["analyst_count"] == 0 and r["company_name"] == "DIS"
+
+
+def test_a_refused_call_is_asked_again_and_the_days_last_whole_answer_stands_in(monkeypatch):
+    """2026-12-28: HTTP 401 for one call in five. yfinance raises, or gives the half without the analysts, or an empty table of grades."""
+    whole = {"longName": "Axon", "numberOfAnalystOpinions": 20, "recommendationMean": 1.7, "shortPercentOfFloat": 0.0889}
+    grades = pd.DataFrame({"Firm": ["F"], "FromGrade": ["Hold"], "ToGrade": ["Buy"], "Action": ["up"], "currentPriceTarget": [1.0]}, index=[pd.Timestamp.now()])
+    answers, asked, said = [], [], []
+
+    class Yahoo:
+        def __init__(self, t):
+            pass
+
+        @property
+        def info(self):
+            asked.append("info")
+            a = answers.pop(0) if answers else TypeError("argument of type 'NoneType' is not iterable")
+            if isinstance(a, Exception):
+                raise a
+            return a
+        upgrades_downgrades = property(lambda self: grades_now[0])
+    grades_now = [grades]
+    monkeypatch.setattr(fetcher_sentiment.yf, "Ticker", Yahoo)
+    monkeypatch.setattr(fetcher_sentiment, "_WAIT_S", 0)
+    monkeypatch.setattr(fetcher_sentiment, "_last_whole", {})
+    monkeypatch.setattr(fetcher_sentiment.logger, "warning", said.append)
+
+    answers[:] = [TypeError("None"), {"longName": "Axon"}, whole]                 # raises, half, whole: the third try is used
+    r = fetcher_sentiment.fetch_market_signals("AXON")
+    assert (r["analyst_count"], r["short_pct_float"], len(asked), said) == (20, 0.0889, 3, [])
+
+    asked.clear()
+    grades_now[0] = pd.DataFrame()                                                # an hour later Yahoo refuses every call
+    r = fetcher_sentiment.fetch_market_signals("AXON")
+    assert (r["analyst_count"], r["short_pct_float"], len(r["recent_analyst_actions"]), len(asked)) == (20, 0.0889, 1, 3)
+    assert len(said) == 2 and all("the last whole one of the day is used" in s for s in said)
+
+    said.clear()
+    answers[:] = [{"longName": "Visa"}] * 3                                       # a name with no whole answer today: what came is used, and the log says so
+    r = fetcher_sentiment.fetch_market_signals("V")
+    assert (r["company_name"], r["analyst_count"], r["short_pct_float"]) == ("Visa", 0, None)
+    assert "none to use instead" in said[0]
 
 
 # ── the evening's put/call collection ────────────────────────────────────────
