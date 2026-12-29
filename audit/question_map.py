@@ -58,6 +58,7 @@ S_ANSWERED = {"adopted", "discarded"}
 S_WORDS = S_ANSWERED | {"open", "parked"}
 GAP_ANSWERED = {"yes", "closed", "n/a"}
 GAP_WORDS = GAP_ANSWERED | {"no", "partial", "off-both", "optional", "different", "engine-only", "kept"}
+M_WORDS = {"open", "waits", "set aside"}      # a missing row's state; one that is answered leaves the table
 PARAM_OPEN = {"unmeasured", "kept-unconfirmed", "no source", "read by nothing"}
 UNFIRED = "clean, fired only in its test"
 REF = re.compile(r"^(S\d+|GAP-\d+b?|CHECK-\d+|CHECK-\*|PARAM-(?:\*|money|ops)|Q-[A-Z]+|G\d|O3|M\d+)$")
@@ -78,11 +79,13 @@ def _first_word(s: str) -> str:
 
 def parse_map(text: str) -> dict:
     """Questions (top and layers) and missing rows, keyed by id, in file order."""
-    qs, missing, section = {}, {}, None
+    qs, missing, section, columns = {}, {}, None, []
     for line in text.splitlines():
         if line.startswith("## "):
             section = line[3:].strip().lower()
             continue
+        if section == "missing rows" and line.startswith("| id "):
+            columns = _cells(line)
         if not line.startswith("| ") or line.startswith("| id ") or line.startswith("|---"):
             continue
         c = _cells(line)
@@ -91,7 +94,9 @@ def parse_map(text: str) -> dict:
         elif section == "layers":
             (qid, q, up, refs), thr = c[:4], None
         elif section == "missing rows":
-            missing[c[0]] = {"what": c[1], "needed_by": c[2], "where": c[3]}
+            row = dict(zip(columns, c, strict=False))
+            state, _, until = row.get("state", "open").partition(":")
+            missing[c[0]] = {"what": row.get("in short") or row["missing"], "state": state.strip(), "until": until.strip(), "needed_by": row["needed by"]}
             continue
         else:
             continue
@@ -380,7 +385,7 @@ def derive(m: dict, rows: dict[str, str], checks_all: list[str], params: dict[st
 
     for qid in qs:
         roll(qid)
-    breaks = [{"id": k, "what": v["what"], "needed_by": v["needed_by"]} for k, v in m["missing"].items()]
+    breaks = [{"id": k, **v} for k, v in m["missing"].items()]
     return {"questions": out, "breaks": breaks, "unresolved": sorted(set(unresolved))}
 
 

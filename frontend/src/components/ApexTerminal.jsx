@@ -279,6 +279,9 @@ function Funnel({ funnel }) {
   );
 }
 
+// Past its places a book asks a higher score of each new name (the overflow rule), so it can hold more than its places.
+export const overPlaces = (names, places) => (places != null && names > places ? ` · ${names - places} PAST THE ${places} PLACES, ON A HIGHER SCORE` : "");
+
 export function Positions({ D, mode, cockpit }) {
   const book = bookOf(D, mode);
   if (book.offline) return <OfflineCard title="POSITIONS" book={book} />;
@@ -290,7 +293,7 @@ export function Positions({ D, mode, cockpit }) {
   return (
     <div className="t-card">
       <div className="t-card-head">
-        <div className="t-card-title">OPEN POSITIONS · {names}/{maxPos ?? "—"}{positions.length > names && ` · ${positions.length} TRADES`}</div>
+        <div className="t-card-title">OPEN POSITIONS · {names}/{maxPos ?? "—"}{positions.length > names && ` · ${positions.length} TRADES`}{overPlaces(names, maxPos)}</div>
         <div className="t-meta">{capBase != null ? `${Math.round(capBase * 100)}% SECTOR CAP BASE` : "SECTOR CAP —"}</div>
       </div>
       <div className="t-card-body" style={{ padding: 0 }}>

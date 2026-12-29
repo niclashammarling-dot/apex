@@ -2,7 +2,7 @@
 // Demo's new form on the old page (2026-12-27): places are names though a name may hold two trades, and a name whose state nobody works out is not weak.
 import { afterEach, describe, it, expect } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { Positions } from "../components/ApexTerminal.jsx";
+import { overPlaces, Positions } from "../components/ApexTerminal.jsx";
 import { buildTerminalData } from "../App.jsx";
 import { signalMeta } from "../meaning.js";
 
@@ -12,6 +12,9 @@ const trade = (id, ticker) => ({ id, ticker, sector: "Utilities", shares: 1, pri
 const show = open_positions => render(<Positions mode="demo" cockpit={null} D={buildTerminalData({ settings, wallet: { balance: 10000, open_positions } })} />).container.textContent;
 
 describe("demo's new form on the page", () => {
+  it("says why a book holds more names than it has places", () => {
+    expect([overPlaces(11, 9), overPlaces(9, 9), overPlaces(3, null)]).toEqual([" · 2 PAST THE 9 PLACES, ON A HIGHER SCORE", "", ""]);
+  });
   it("counts places by name and says how many trades they hold", () => {
     expect(show([trade(1, "DUK"), trade(2, "KO"), trade(3, "DUK")])).toContain("OPEN POSITIONS · 2/14 · 3 TRADES");
     cleanup();

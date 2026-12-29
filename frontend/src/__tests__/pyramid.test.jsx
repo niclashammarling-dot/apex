@@ -4,7 +4,7 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import OverviewPyramid, { notes, refName } from "../components/OverviewPyramid.jsx";
+import OverviewPyramid, { Breaks, come, limit, notes, refName } from "../components/OverviewPyramid.jsx";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -32,5 +32,23 @@ describe("the pyramid", () => {
     expect(screen.getAllByText("no source").length).toBe(1);
     expect(screen.getByText(/live stop_loss_pct/)).toBeTruthy();
     expect(screen.getByText(/578 numbers of finished tests/)).toBeTruthy();
+  });
+  it("shows a go group's own state when its rows are answered, and says beside it that its limit is not set", async () => {
+    const g5 = { ...layer("G5", [], {}), state: "answered", scored: false, threshold: "not set (clean sessions)", rows_answered: 137, rows_total: 137 };
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ ...data, questions: { ...data.questions, G5: g5 } }) })));
+    render(<OverviewPyramid />);
+    fireEvent.click((await screen.findAllByText(/GO LIVE/))[0]);
+    expect(screen.getByText("ANSWERED")).toBeTruthy();
+    expect(screen.getByText("137 of 137 rows answered · limit not set yet: clean sessions")).toBeTruthy();
+    expect(screen.queryByText("UNSCORED")).toBeNull();
+  });
+  it("says of a limit that it is set, partly set or not set, and nothing of rows that are not there", () => {
+    expect([{ scored: true, threshold: "set (a long ruling)" }, { threshold: "partly set (a long ruling)" }, { threshold: "not set" }, { threshold: "scored after the port" }].map(limit))
+      .toEqual(["limit set", "limit partly set", "limit not set yet", "limit not set yet"]);
+    expect(come({ rows_total: 0 })).toBe("");
+  });
+  it("lists the missing rows by their state, a sentence each, with what a waiting one waits for", () => {
+    const { container } = render(<Breaks rows={[{ id: "M9", what: "beats chance?", state: "waits", until: "the monthly read" }, { id: "M1", what: "a list", state: "open", until: "" }, { id: "M13", what: "which days?", state: "set aside", until: "live's form" }]} />);
+    expect(container.textContent).toBe("OPEN · 1M1a listWAITS · 1M9beats chance?until: the monthly readSET ASIDE · 1M13which days?until: live's form");
   });
 });

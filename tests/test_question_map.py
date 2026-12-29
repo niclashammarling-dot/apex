@@ -109,6 +109,37 @@ def test_real_map_resolves_and_every_row_answers_a_question():
     assert set(m["missing"]) == {r for r in refs if r.startswith("M")}       # every M row is referenced, and only those
 
 
+def test_a_missing_row_is_shown_by_its_short_sentence_and_its_state():
+    form = "| id | in short | state | needed by | the whole of it | where it would live |\n|---|---|---|---|---|---|\n"
+    text = MAP.replace("| id | missing | needed by | where it would live |\n|---|---|---|---|\n| M1 | a verdict register | G1 | vault |",
+                       form + "| M1 | One list | waits: a store | G1 | a verdict register, and all that was found on the way | vault |")
+    assert text != MAP
+    assert qm.derive(qm.parse_map(text), {}, [], {})["breaks"] == [{"id": "M1", "what": "One list", "state": "waits", "until": "a store", "needed_by": "G1"}]
+    assert qm.derive(qm.parse_map(MAP), {}, [], {})["breaks"] == [{"id": "M1", "what": "a verdict register", "state": "open", "until": "", "needed_by": "G1"}]
+
+
+def row_faults(missing: dict) -> list[str]:
+    """What keeps a missing row from being read at a glance: a long or ruled-out sentence, an unknown state, or a wait that does not say for what."""
+    out = []
+    for k, r in missing.items():
+        if len(r["what"]) > 110 or "`" in r["what"] or "**" in r["what"]:
+            out.append(f"{k}: the short sentence is over 110 characters or holds code")
+        if r["state"] not in qm.M_WORDS:
+            out.append(f"{k}: the state is one of {sorted(qm.M_WORDS)}, and an answered row leaves the table")
+        elif (r["state"] != "open") != bool(r["until"]):
+            out.append(f"{k}: a row that waits or is set aside says until what, and an open one does not")
+    return out
+
+
+def test_the_missing_rows_stay_short_and_an_answered_one_leaves():
+    """Niclas 2026-12-29: "det ser ut som varje rad blir längre och längre ... De som är klara behöver inte vara kvar"."""
+    good = {"what": "One list", "state": "waits", "until": "a store"}
+    assert row_faults({"M1": good, "M2": {**good, "state": "open", "until": ""}}) == []
+    bad = {"M1": {**good, "what": "x" * 111}, "M2": {**good, "state": "answered"}, "M3": {**good, "until": ""}, "M4": {**good, "state": "open"}, "M5": {**good, "what": "see `a.py`"}}
+    assert [f[:2] for f in row_faults(bad)] == ["M1", "M2", "M3", "M4", "M5"]
+    assert row_faults(qm.parse_map(qm.MAP.read_text(encoding="utf-8"))["missing"]) == []
+
+
 def test_endpoint_returns_the_derivation():
     from backend.routers.signals_router import get_pyramid
     out = get_pyramid()

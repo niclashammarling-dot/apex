@@ -43,6 +43,34 @@ export function refName(ref) {
   return ref.replace(/^PARAM:data\/(live|demo)_config\.json:/, "$1 ").replace(/^PARAM:.*::/, "PARAM ");
 }
 
+// How far a question has come: "137 of 141 rows answered".
+export const come = (q) => (q.rows_total ? `${q.rows_answered} of ${q.rows_total} rows answered` : "");
+
+// A go group's state is what the rows under it say. Its go-live limit is another thing, and is said beside it, never in its place.
+export function limit(q) {
+  if (q.scored) return "limit set";
+  const missing = /^not set \((.+)\)/.exec(q.threshold || "");
+  return (q.threshold || "").startsWith("partly set") ? "limit partly set" : `limit not set yet${missing ? `: ${missing[1]}` : ""}`;
+}
+
+const BREAKS = [["open", "OPEN"], ["waits", "WAITS"], ["set aside", "SET ASIDE"]];
+
+// The missing rows by their state, one plain sentence each. The register holds the rest (audit/QUESTIONS.md § Missing rows).
+export function Breaks({ rows }) {
+  const of = (state) => rows.filter((b) => (b.state || "open") === state);
+  return BREAKS.filter(([state]) => of(state).length).map(([state, title]) => (
+    <div key={state}>
+      <div className="t-meta" style={{ color: "var(--t-text-3)", letterSpacing: "0.08em" }}>{title} · {of(state).length}</div>
+      {of(state).map((b) => (
+        <div key={b.id} className="t-meta" style={{ marginTop: 4, color: state === "set aside" ? "var(--t-text-3)" : "var(--t-text-1)" }}>
+          <span style={{ color: "var(--t-text-3)", marginRight: 6 }}>{b.id}</span>{b.what}
+          {b.until && <div style={{ color: "var(--t-text-3)" }}>until: {b.until}</div>}
+        </div>
+      ))}
+    </div>
+  ));
+}
+
 function Row({ label, children }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 12, padding: "5px 0", borderTop: "1px solid var(--t-border)" }}>
@@ -167,11 +195,12 @@ export default function OverviewPyramid() {
           </div>
           <div className="t-card-body">
             <Band i={0} n={n} open={open === "O3"} onToggle={() => toggle("O3")} title="GO LIVE · O3" q={Q.O3}>
+              <div className="t-meta" style={{ color: "var(--t-text-3)", padding: "4px 0" }}>A group shows what the rows under it say. Its limit for real money is set when an edge is shown (R140 a).</div>
               {GROUPS.filter((g) => Q[g]).map((g) => (
                 <Row key={g} label={g}>
-                  <Chip text={Q[g].scored ? Q[g].state : "unscored"} state={Q[g].scored ? Q[g].state : "open"} />
+                  <Chip text={Q[g].state} state={Q[g].state} />
                   <span style={{ marginLeft: 6 }}>{Q[g].question}</span>
-                  <div style={{ color: "var(--t-text-3)" }}>threshold: {Q[g].threshold} · {countsLine(Q[g].counts) || `via ${Q[g].children.join(", ")}`}</div>
+                  <div style={{ color: "var(--t-text-3)" }}>{[come(Q[g]), limit(Q[g])].filter(Boolean).join(" · ")}</div>
                 </Row>
               ))}
             </Band>
@@ -193,13 +222,10 @@ export default function OverviewPyramid() {
         <div className="t-card">
           <div className="t-card-head">
             <div className="t-card-title">WHERE THE CHAIN BREAKS</div>
-            <div className="t-meta">ROWS NO REGISTER HOLDS YET</div>
+            <div className="t-meta">{data.breaks.length} QUESTIONS WITHOUT AN ANSWER</div>
           </div>
           <div className="t-card-body" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {data.breaks.map((b) => (
-              <div key={b.id} className="t-meta"><span style={{ color: "var(--t-text-1)", marginRight: 6 }}>{b.id}</span>{b.what}
-                <span style={{ color: "var(--t-text-3)" }}> · {b.needed_by}</span></div>
-            ))}
+            <Breaks rows={data.breaks} />
             <div className="t-meta" style={{ color: "var(--t-text-3)", marginTop: 6 }}>
               Open layers: {openQs.map(([name, q]) => `${name} (${q.state})`).join(", ") || "none"}
             </div>
