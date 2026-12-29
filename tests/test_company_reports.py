@@ -160,7 +160,7 @@ def _check(trades, prices, answered, hold=20, at="2026-11-19T15:00:00+00:00", ca
         s.enter_context(patch("backend.wallet.set_trade_exits_checked"))
         s.enter_context(patch("backend.wallet._trading_days_since", return_value=3))
         walked = s.enter_context(patch("backend.wallet._catch_up", return_value=caught))
-        s.enter_context(patch("backend.wallet.set_trade_exit_due", side_effect=lambda i, r, t: due.append((i, r))))
+        s.enter_context(patch("backend.wallet.set_trade_exit_due", side_effect=lambda i, r, t, price: due.append((i, r))))
         s.enter_context(patch("backend.wallet.close_trade", side_effect=lambda **k: closed.append((k["exit_reason"], k["outcome"], k["price_exit"]))))
         wallet.check_exits()
     return closed, due, walked
@@ -220,10 +220,10 @@ def test_bars_that_were_missed_are_walked_with_the_stop_loss_alone():
 def test_what_is_due_is_written_once(fresh_db):
     i = fresh_db.insert_trade({"timestamp": "2026-11-16T15:00:00+00:00", "ticker": "A", "sector": "S", "action": "BUY", "price": 100.0, "shares": 1.0, "amount": 100.0, "signal_score": 0.5, "sentiment_score": None,
                                "claude_confidence": None, "claude_reasoning": None, "outcome": "OPEN", "pnl": None, "added_to": None})
-    fresh_db.set_trade_exit_due(i, "TSL", "t1")
-    fresh_db.set_trade_exit_due(i, "TP", "t2")
+    fresh_db.set_trade_exit_due(i, "TSL", "t1", 104.0)
+    fresh_db.set_trade_exit_due(i, "TP", "t2", 106.0)
     t = fresh_db.get_open_trades()[0]
-    assert (t["exit_due"], t["exit_due_at"]) == ("TSL", "t1")
+    assert (t["exit_due"], t["exit_due_at"], t["exit_due_price"]) == ("TSL", "t1", 104.0)
 
 
 # ── the key ──────────────────────────────────────────────────────────────────────────────────────────────────────

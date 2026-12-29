@@ -38,8 +38,12 @@ NY = ZoneInfo("America/New_York")
 # The exits demo's form was tested with (demo_forms_2026_12). Written out and not read from demo's file: a wrong number there would
 # otherwise be wrong on both sides. tests/test_demo_watch.py holds them to the file, so a change by ruling is brought along here.
 TESTED = {"take_profit_pct": 0.06, "stop_loss_pct": 0.08, "profit_lock_trigger_pct": 0.04, "profit_lock_trail_pct": 0.01, "max_hold_days": 25}
+# And the change that lets a report hold a trade (R241 a, first_and_held_2026_12): so many sessions after the one that answers it, the stop
+# loss alone in force. It counts from the day it went into demo's list; until then no trade is held here either.
+HOLD, HELD = "report_hold_days", 20
 TWENTY = 20
 APART = 0.0075
+FAR = 99.0                                          # a target and a lock no share reaches: what a held trade is walked with
 MAY_BE_APART = 6
 
 
@@ -59,9 +63,51 @@ def five_minutes(ticker: str, start: datetime, end: datetime, client=None) -> li
     return regular(raw.get(symbol) or [])
 
 
-def by_the_test(bars: list[tuple], bought: datetime, price: float, seen_to: date) -> dict | None:
+def by_the_test(bars: list[tuple], bought: datetime, price: float, seen_to: date, held: Callable[[date], date | None] | None = None) -> dict | None:
     """Reason, result and minute of the test's own sale of a trade bought at `bought`; None while it still holds it. `seen_to`: the last
-    finished session the bars cover."""
+    finished session the bars cover. `held`: the session a report holds the trade to when its own exit comes on the day given (held_past):
+    it is sold there at the close, or by the stop loss on the way."""
+    from backend.backtest.path_exits import replay
+    own = _own_exit(bars, bought, price, seen_to)
+    end = held(date.fromisoformat(own["at"][:10])) if held and own and own["reason"] != "SL" else None
+    if end is None:
+        return own
+    way = [b for b in bars if b[0] > bought.astimezone(NY).strftime("%Y-%m-%d %H:%M") and b[0][:10] <= end.isoformat()]
+    stopped = replay(way, price, [FAR, TESTED["profit_lock_trail_pct"]], FAR, TESTED["stop_loss_pct"])
+    if stopped:
+        return {"reason": stopped["reason"], "result": stopped["pnl"], "at": stopped["at"]}
+    return {"reason": own["reason"], "result": way[-1][4] / price - 1, "at": way[-1][0]} if end <= seen_to else None
+
+
+def held_past(trade: dict, answered: list[str], since: date | None) -> Callable[[date], date | None] | None:
+    """For one trade: the day its own exit comes -> the session its company's reports hold it to, or None. `since`: the day the hold went
+    into demo's list; None: it has not. The rule is wallet.held_to's; a report that comes while a trade is held holds it further."""
+    if since is None or not answered:
+        return None
+    from backend.wallet import held_to
+
+    def until(day: date) -> date | None:
+        end = held_to(trade, answered, HELD, day) if day >= since else None
+        while end and (later := held_to(trade, answered, HELD, end)) and later > end:
+            end = later
+        return end
+    return until
+
+
+def _reports(conn: sqlite3.Connection, ticker: str) -> list[str]:
+    """The sessions that answered a name's reports; none before the tables are made at the backend's start."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'company_reports'").fetchone():
+        return []
+    return [r[0] for r in conn.execute("SELECT DISTINCT answered_on FROM company_reports WHERE ticker = ? ORDER BY 1", (ticker,))]
+
+
+def _went_in(key: str, listed: dict | None = None) -> date | None:
+    row = (listed or json.loads(LIST.read_text(encoding="utf-8")))["differences"].get(key)
+    return date.fromisoformat(row["since"].removeprefix("demo ")[:10]) if row else None
+
+
+def _own_exit(bars: list[tuple], bought: datetime, price: float, seen_to: date) -> dict | None:
+    """The test's sale of a trade that no report holds."""
     from backend.backtest.path_exits import replay
     from backend.market_calendar import session_after
     at = bought.astimezone(NY)
@@ -112,18 +158,18 @@ def summary(rows: list[dict], since: str) -> dict:
             "unread": [{"ticker": r["ticker"], "why": r["unread"]} for r in last if r.get("unread")], "wrong": len(apart) > MAY_BE_APART}
 
 
-def sold_again(conn: sqlite3.Connection, since: str, now: datetime | None = None, client=None, kept: Path = KEPT) -> dict:
+def sold_again(conn: sqlite3.Connection, since: str, now: datetime | None = None, client=None, kept: Path = KEPT, listed: dict | None = None) -> dict:
     """Every closed trade of the series sold once more. What is settled is kept, so its prices are asked for once."""
     from backend.data.daily_bars import DELAY, last_finished
     now = now or datetime.now(UTC)
-    seen_to, known, rows = last_finished(now), _kept(kept), []
+    seen_to, known, rows, holds = last_finished(now), _kept(kept), [], _went_in(HOLD, listed)
     for t in closed_trades(conn, since):
         row = known.get(str(t["id"]))
         if row is None or row["apart"] is None:
             try:
                 bought = datetime.fromisoformat(t["timestamp"])
                 bars = five_minutes(t["ticker"], bought, now - DELAY, client)
-                row = compare(t, by_the_test(bars, bought, t["price"], seen_to)) if bars else {**compare(t, None), "unread": "no prices"}
+                row = compare(t, by_the_test(bars, bought, t["price"], seen_to, held_past(t, _reports(conn, t["ticker"]), holds))) if bars else {**compare(t, None), "unread": "no prices"}
             except Exception as e:  # noqa: BLE001 — a name that does not answer is told, and is asked again the next night
                 row = {**compare(t, None), "unread": f"{type(e).__name__}: {e}"[:200]}
         rows.append(row)
@@ -239,6 +285,15 @@ def _added_names_scored(conn, since, live, demo) -> Seen:
     return Seen(w["scored"], w["asked"], f"{w['scored']} of {w['asked']} prices of the added names came over {w['sessions']} session(s)")
 
 
+def _held_past_its_exit(conn, since, live, demo) -> Seen:
+    q = "FROM trades WHERE COALESCE(exit_due_at, exited_at) >= ?"
+    chances = conn.execute(f"SELECT COUNT(*) {q}", (since,)).fetchone()[0]                      # an own exit came, held or not
+    rows = conn.execute(f"SELECT price, price_exit, exit_due_price {q} AND exit_due IS NOT NULL", (since,)).fetchall()
+    sold = [r[1] / r[2] - 1 for r in rows if r[1] and r[2]]
+    gave = f", {len(sold)} sold since at {sum(sold) / len(sold):+.1%} on average against the price when it came" if sold else ""
+    return Seen(len(rows), chances, f"{len(rows)} of {chances} trades held past their own exit by a report{gave}")
+
+
 COUNTERS = {
     "l2_risk_sector_cap_max": Counter(_over_lives_cap),
     "l2_risk_max_positions_count": Counter(_more_than_lives_places, by=42),
@@ -250,6 +305,7 @@ COUNTERS = {
     "l3_score_threshold_on": Counter(_under_the_old_bar, by=10),
     "l5_positioning_leading_price": Counter(_both_price_checks_no, by=10),
     "names_added_count": Counter(_added_names_scored, by=1),
+    HOLD: Counter(_held_past_its_exit, by=21),                                                    # the tests held 844 of 5,912, one in seven
 }
 
 

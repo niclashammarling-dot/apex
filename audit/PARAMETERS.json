@@ -266,6 +266,20 @@
       "source": "R223 a (Niclas 2026-12-23): live may follow when twenty of demo's trades have closed and behaved as the test said.",
       "date": "2026-12-23"
     },
+    "backend/demo_watch.py::FAR": {
+      "value": 99.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "The same number as backend/wallet.py's: a target and a lock no share reaches, what a trade held by a report is walked with. No trade is sold by it.",
+      "date": "2026-12-29"
+    },
+    "backend/demo_watch.py::HELD": {
+      "value": 20,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "R241 a (Niclas 2026-12-24: \"241: a\"; \"ja lägg till detta\"): vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md, result of part 2. Written out beside demo's file, as TESTED is, and held to demo's list by tests/test_demo_watch.py.",
+      "date": "2026-12-29"
+    },
     "backend/gate/l1_eligibility.py::_FOMC_PRE_EVENT_DAYS": {
       "value": 2,
       "kind": "chosen",

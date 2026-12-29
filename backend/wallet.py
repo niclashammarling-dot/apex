@@ -318,7 +318,7 @@ def check_exits() -> list[dict]:
         if end is not None and reason != "SL":
             if reason and not due:
                 due = reason
-                set_trade_exit_due(trade["id"], reason, now.isoformat())
+                set_trade_exit_due(trade["id"], reason, now.isoformat(), current)
                 logger.info(f"Exit [{ticker}]: {reason} has come at ${current:.2f} ({pnl_pct:+.1%}); held to {end} by its company's report")
             reason = due if today == end and _closing(now) else None
         elif end is None and due:

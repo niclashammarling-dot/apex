@@ -70,7 +70,7 @@ ACTS_IN = [(re.compile(p, re.I), q) for p, q in (
     # what is bought, and what stops a purchase for what it says of the name or the market
     (r"[:_](?:l1_eligibility_(?:macro|vix|market_trend)|l2_risk_(?:earnings|etf)|l3_|l4_sentiment_grok|l6_review_claude|names_added)", "Q-SIG"),
     # how much, how many at once, how soon again, and when it is sold
-    (r"[:_](?:l0_portfolio|l1_eligibility_(?:cooloff|exit_cooloff|position_open)|l2_risk_|max_(?:hold|position)|stop_loss|take_profit|profit_lock|"
+    (r"[:_](?:l0_portfolio|l1_eligibility_(?:cooloff|exit_cooloff|position_open)|l2_risk_|max_(?:hold|position)|report_hold|stop_loss|take_profit|profit_lock|"
      r"trailing_stop|time_stop|starting_balance|avg_(?:win|loss)_pct|base_win_rate|win_rate_min)", "Q-EXE"),
     # waits, retries, workers and how long a thing is kept: whether the machinery runs
     (r"timeout|(?:_ttl|_interval|_interval_\w+|_retry\w*|retry_\w+|_retries|_waits|_attempts|_workers|_cooldown|_poll_s|_readback_s|_wait_s|_step_s|"

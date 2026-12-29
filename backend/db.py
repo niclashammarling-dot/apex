@@ -169,11 +169,12 @@ def set_trade_exits_checked(trade_id: int, at: str) -> None:
         conn.close()
 
 
-def set_trade_exit_due(trade_id: int, reason: str, at: str) -> None:
-    """The first of a held trade's own exits that has come (wallet.check_exits, R241 a); a later one does not move it."""
+def set_trade_exit_due(trade_id: int, reason: str, at: str, price: float) -> None:
+    """The first of a held trade's own exits that has come (wallet.check_exits, R241 a), and the price it would have sold at, which the hold
+    is judged by; a later one does not move it."""
     conn = get_db()
     try:
-        conn.execute("UPDATE trades SET exit_due = ?, exit_due_at = ? WHERE id = ? AND exit_due IS NULL", (reason, at, trade_id))
+        conn.execute("UPDATE trades SET exit_due = ?, exit_due_at = ?, exit_due_price = ? WHERE id = ? AND exit_due IS NULL", (reason, at, price, trade_id))
         conn.commit()
     finally:
         conn.close()

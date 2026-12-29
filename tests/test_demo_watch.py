@@ -78,6 +78,60 @@ def test_bars_before_the_purchase_do_not_count_and_a_trade_may_still_be_held():
     assert dw.by_the_test(held, bought, 100.0, date(2027, 2, 3)) == {"reason": "TIME", "result": pytest.approx(0.025), "at": f"{last} 15:55"}
 
 
+def _walk(closes_by_day: dict, answered: list[str], since: str | None, seen_to: date):
+    from backend.backtest.path_exits import regular
+    bars = [b for d, closes in closes_by_day.items() for b in regular(day(d, *closes))]
+    trade = {"timestamp": BOUGHT}
+    return dw.by_the_test(bars, datetime.fromisoformat(BOUGHT), 100.0, seen_to, dw.held_past(trade, answered, since and date.fromisoformat(since)))
+
+
+def test_a_trade_its_report_holds_is_sold_when_the_time_is_out_and_not_at_its_own_exit():
+    """Without this the night would tell that demo sells otherwise than its test from the day the hold goes in (R241 a; 2026-12-29)."""
+    path = {"2026-12-29": (101, 107), "2027-01-15": (107, 104), "2027-01-28": (104, 110), "2027-01-29": (110, 120)}
+    held, on = ["2026-12-29"], "2026-12-28"                                # answered 12-29; the 20th session after it is 01-28
+    got = _walk(path, held, on, date(2027, 1, 29))
+    assert (got["reason"], got["at"][:10], round(got["result"], 4)) == ("TP", "2027-01-28", 0.10)
+    assert _walk(path, held, on, date(2027, 1, 27)) is None                                   # the test still holds it
+    for answered, since in (([], on), (held, None), (held, "2027-01-12"), (["2026-12-28"], on), (["2027-01-04"], on)):
+        own = _walk(path, answered, since, date(2027, 1, 29))              # no report, not gone in yet, answered on the day it was bought, or later than the exit
+        assert (own["reason"], own["at"][:10], round(own["result"], 4)) == ("TP", "2026-12-29", 0.06), (answered, since)
+
+
+def test_the_stop_loss_sells_a_held_trade_and_a_report_on_the_way_holds_it_further():
+    path = {"2026-12-29": (101, 107), "2027-01-15": (107, 91), "2027-01-28": (95, 96)}
+    got = _walk(path, ["2026-12-29"], "2026-12-28", date(2027, 1, 29))
+    assert (got["reason"], got["at"][:10]) == ("SL", "2027-01-15")
+    until = dw.held_past({"timestamp": BOUGHT}, ["2026-12-29", "2027-01-20"], date(2026, 12, 28))
+    from backend.market_calendar import session_after
+    assert until(date(2026, 12, 29)) == session_after(date(2027, 1, 20), dw.HELD)
+
+
+def test_the_hold_is_the_one_demo_s_list_says_and_the_night_reads_it_from_there(book):
+    listed = json.loads(dw.LIST.read_text(encoding="utf-8"))
+    said = [r["demo"] for r in listed["next"] if r["key"] == dw.HOLD] + [r["demo"] for k, r in listed["differences"].items() if k == dw.HOLD]
+    assert said == [dw.HELD]
+    book.conn.execute("CREATE TABLE company_reports (ticker, answered_on)")
+    book.conn.execute("INSERT INTO company_reports VALUES ('AAA', '2026-12-29')")
+    book.add(price_exit=106.0, exited_at="2026-12-29T14:40:00+00:00", exit_reason="TP")
+    source, night = Source(day("2026-12-29", 101, 107)), datetime(2027, 1, 5, 11, 0, tzinfo=UTC)
+    into = {"differences": {dw.HOLD: {"since": "demo 2026-12-28"}}}
+    assert dw.sold_again(book.conn, SINCE, night, source, book.kept, {"differences": {}})["still_held"] == 0
+    book.kept.unlink()
+    assert dw.sold_again(book.conn, SINCE, night, source, book.kept, into)["still_held"] == 1          # demo sold what the test still holds
+
+
+def test_the_held_trades_are_counted_with_what_the_waiting_gave(book):
+    for col in ("exit_due", "exit_due_at", "exit_due_price REAL"):
+        book.conn.execute(f"ALTER TABLE trades ADD COLUMN {col}")
+    came = {"exit_due": "TP", "exit_due_at": "2027-01-13T15:00:00+00:00", "exit_due_price": 106.0}
+    book.add(**came, price_exit=111.3, exited_at="2027-02-01T20:55:00+00:00", exit_reason="TP")
+    book.add(**came)
+    book.add(price_exit=92.0, exited_at="2027-01-14T15:00:00+00:00", exit_reason="SL")
+    book.add(price_exit=106.0, exited_at="2027-01-05T15:00:00+00:00", exit_reason="TP")                # before the hold went in
+    got = seen(book, dw.HOLD, 0, 20, "demo 2027-01-12")
+    assert got["words"] == "2 of 3 trades held past their own exit by a report, 1 sold since at +5.0% on average against the price when it came"
+
+
 def test_a_trade_is_apart_by_its_reason_or_by_more_than_the_bar():
     t = {"id": 1, "ticker": "AAA", "timestamp": BOUGHT, "price": 100.0, "price_exit": 106.5, "exited_at": "2026-12-29T16:00:00+00:00", "exit_reason": "TP"}
     test = {"reason": "TP", "result": 0.06, "at": "2026-12-29 10:55"}
@@ -217,7 +271,7 @@ def test_the_check_reads_the_database_by_itself_and_before_the_first_trade_there
     monkeypatch.setattr(core, "findings", [])
     monkeypatch.setattr(core, "idle", [])
     monkeypatch.setattr(dw, "KEPT", book.kept)
-    monkeypatch.setattr(dw.sold_again, "__defaults__", (None, None, book.kept))
+    monkeypatch.setattr(dw.sold_again, "__defaults__", (None, None, book.kept, None))
     monkeypatch.setattr(dw, "LIST", book.kept.parent.parent / "list.json")
     dw.LIST.write_text(json.dumps({"differences": {}, "next": []}))
     cd.check119(conn=book.conn, since=SINCE)

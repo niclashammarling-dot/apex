@@ -610,6 +610,7 @@ def init_db(allow_production: bool = False) -> None:
         # R241 a (2026-12-24): what would have sold a trade its company's report holds, and when; it is sold for it when its time is out.
         _add_column_if_missing(conn, "trades",      "exit_due", "TEXT")
         _add_column_if_missing(conn, "trades",      "exit_due_at", "TEXT")
+        _add_column_if_missing(conn, "trades",      "exit_due_price", "REAL")
         # S23 (2026-12-23): a name bought once more at or under its entry is a trade of its own; this is the id of the first.
         _add_column_if_missing(conn, "trades",      "added_to", "INTEGER")
         _add_column_if_missing(conn, "live_trades", "peak_price", "REAL")
