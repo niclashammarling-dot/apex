@@ -71,6 +71,16 @@ export function Breaks({ rows }) {
   ));
 }
 
+// A count, with the names behind a press: fifty-eight names in a row hid what stood above them (2026-12-29).
+function Named({ text, names }) {
+  return (
+    <details className="t-meta" style={{ color: "var(--t-text-3)" }}>
+      <summary style={{ cursor: "pointer" }}>{text}</summary>
+      {names.map((n) => <div key={n} style={{ overflowWrap: "anywhere" }}>{n}</div>)}
+    </details>
+  );
+}
+
 function Row({ label, children }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 12, padding: "5px 0", borderTop: "1px solid var(--t-border)" }}>
@@ -235,9 +245,9 @@ export default function OverviewPyramid() {
             <Notes data={data} />
             {data.cards_unread && <div className="t-meta" style={{ color: "var(--t-sev-medium, var(--t-text-1))" }}>cards unread: {data.cards_unread}</div>}
             {data.cards_invalid && data.cards_invalid.length > 0 && (
-              <div className="t-meta">cards with a malformed frontmatter: {data.cards_invalid.map((c) => c.slug).join(", ")}</div>)}
+              <Named text={`${data.cards_invalid.length} test notes without a verdict the page can read`} names={data.cards_invalid.map((c) => c.slug)} />)}
             {data.cards_unfielded && data.cards_unfielded.length > 0 && (
-              <div className="t-meta">cards that name no question: {data.cards_unfielded.join(", ")}</div>)}
+              <Named text={`${data.cards_unfielded.length} without the question they answer`} names={data.cards_unfielded} />)}
           </div>
         </div>
       </div>

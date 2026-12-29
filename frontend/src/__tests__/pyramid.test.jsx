@@ -47,6 +47,15 @@ describe("the pyramid", () => {
       .toEqual(["limit set", "limit partly set", "limit not set yet", "limit not set yet"]);
     expect(come({ rows_total: 0 })).toBe("");
   });
+  it("counts the notes it cannot read, with their names behind a press", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ ...data, cards_invalid: [{ slug: "a-note" }, { slug: "b-note" }], cards_unfielded: ["c-note"] }) })));
+    render(<OverviewPyramid />);
+    const line = await screen.findByText("2 test notes without a verdict the page can read");
+    expect(line.tagName).toBe("SUMMARY");
+    expect(line.parentElement.open).toBe(false);
+    expect(line.parentElement.textContent).toContain("a-noteb-note");
+    expect(screen.getByText("1 without the question they answer")).toBeTruthy();
+  });
   it("lists the missing rows by their state, a sentence each, with what a waiting one waits for", () => {
     const { container } = render(<Breaks rows={[{ id: "M9", what: "beats chance?", state: "waits", until: "the monthly read" }, { id: "M1", what: "a list", state: "open", until: "" }, { id: "M13", what: "which days?", state: "set aside", until: "live's form" }]} />);
     expect(container.textContent).toBe("OPEN · 1M1a listWAITS · 1M9beats chance?until: the monthly readSET ASIDE · 1M13which days?until: live's form");
