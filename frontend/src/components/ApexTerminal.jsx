@@ -191,7 +191,7 @@ function Wallet({ D, mode }) {
   // plus unrealized (553.39 beside +5.60 %, which is 560.12). Without a known start the trades' sum is what there is.
   const total = w.starting ? w.balance - w.starting : (w.unrealized ?? 0) + (w.realized ?? 0);
   const known = (v, text) => v == null ? "—" : text(v);      // no statistics is not a record of zero (M12)
-  const from = w.statsSince ? ` · FROM ${w.statsSince.slice(0, 10)}` : "";            // a rate says which trades it counts (2026-12-29)
+  const from = w.statsSince ? ` FROM ${w.statsSince.slice(0, 10)}` : "";            // a rate says which trades it counts (2026-12-29)
   const rate = v => (v * 100).toFixed(0) + "%", part = v => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%`;
   return (
     <div className="t-card">

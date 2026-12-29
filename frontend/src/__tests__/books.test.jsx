@@ -79,8 +79,8 @@ describe("demo's old trades and its new ones are never one figure (Niclas 2026-1
   const tests = { win_rate: 0.6737, a_trade: 0.00722, trades: 5912 };
   it("the rate says from which day it counts, the tests' figure stands beside it and the older trades on a line of their own", () => {
     const t = textIn("demo", { demoStats: { since: "2026-12-28", overall: { trades: 4, win_rate: 0.5, a_trade: -0.011 }, by_class: {}, tests, before } });
-    expect(t).toContain("WIN RATE · FROM 2026-12-2850%");
-    expect(t).toContain("CLOSED · FROM 2026-12-284");
+    expect(t).toContain("WIN RATE FROM 2026-12-2850%");
+    expect(t).toContain("CLOSED FROM 2026-12-284");
     expect(t).toContain("A TRADE GIVES−1.1%");
     expect(t).toContain("THE TESTS GAVE67% · +0.7%");
     expect(t).toContain("BOUGHT BEFORE, FROM 2026-03-3064% of 119 won · +0.4% a trade");
@@ -89,11 +89,11 @@ describe("demo's old trades and its new ones are never one figure (Niclas 2026-1
     const given = { demoStats: { since: "2026-12-28", overall: { trades: 0, win_rate: null, a_trade: null }, by_class: {}, tests, before } };
     const w = buildTerminalData({ ...input(given), wallet: { balance: 1, win_rate: 0.61, total_trades: 119 } }).books.demo.wallet;
     expect([w.winRate, w.trades]).toEqual([null, 0]);
-    expect(textIn("demo", given)).toContain("WIN RATE · FROM 2026-12-28—");
+    expect(textIn("demo", given)).toContain("WIN RATE FROM 2026-12-28—");
   });
   it("live's rate counts from its reset and has neither line", () => {
     const t = textIn("live", { liveStats: { since: "2026-07-07T00:00:00+00:00", overall: { trades: 121, win_rate: 0.61, a_trade: 0.003 }, by_class: {} } });
-    expect(t).toContain("WIN RATE · FROM 2026-07-0761%");
+    expect(t).toContain("WIN RATE FROM 2026-07-0761%");
     expect(t).not.toContain("THE TESTS GAVE");
     expect(t).not.toContain("BOUGHT BEFORE");
   });

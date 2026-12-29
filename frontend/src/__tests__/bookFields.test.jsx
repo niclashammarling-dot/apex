@@ -52,7 +52,7 @@ const MAY_DIFFER = {
     "ORDER HISTORY": { only: "live", why: "the simulator sends no orders to anybody" },
   },
   "live and real": {
-    "WALLET": { live: ["ALPACA · PAPER", "$20.00", "WIN RATE · FROM 2026-07-07", "50%", "CLOSED · FROM 2026-07-07", "2", "+2.5%", "50% · n 2", "2.00", "FEES", "−", "$1.87"],
+    "WALLET": { live: ["ALPACA · PAPER", "$20.00", "WIN RATE FROM 2026-07-07", "50%", "CLOSED FROM 2026-07-07", "2", "+2.5%", "50% · n 2", "2.00", "FEES", "−", "$1.87"],
                 real: ["ALPACA", "—", "WIN RATE", "—", "CLOSED", "—", "—", "—", "—"], why: PHASE_1 },
     "OPEN POSITIONS": { live: ["9", "30% SECTOR CAP BASE", "Entry", "The profit lock starts here", "−16.4%", "−3.6%", "of", "23"], real: ["—", "SECTOR CAP —", "—"], why: PHASE_1 },
     "REALISED P&L": { real: ["No trades booked for", "(phase 1 reads the account only)"], why: PHASE_1 },
