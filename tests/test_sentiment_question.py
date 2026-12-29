@@ -199,3 +199,30 @@ def test_the_gates_own_questions_are_read_back(monkeypatch, tmp_path):
     assert again.main(["stored", str(tmp_path / "q.jsonl"), "--since", "2026-12-28"]) == 0
     got = [json.loads(x) for x in (tmp_path / "q.jsonl").read_text().splitlines()]
     assert [(r["ticker"], r["day"], r["question"], r["model"]) for r in got] == [("N1", "2026-12-30", "Q1", "grok-4.3"), ("N0", "2026-12-30", "Q0", "grok-4.3")]
+
+
+def test_the_question_without_its_figures_is_the_one_the_gate_asks_when_yahoo_refuses():
+    from backend.gate import l4_sentiment as l4
+    news = {"alpaca": ["2026-12-24 A"], "yahoo": [], "seeking_alpha": None}
+    signals = {"company_name": "Nvidia", "analyst_mean": 1.8, "analyst_label": "Buy", "analyst_count": 40, "short_pct_float": 0.16, "short_ratio": 1.5}
+    whole, bare = l4.build_question("NVDA", signals, news), l4.build_question("NVDA", {"company_name": "Nvidia"}, news)
+    assert again.without_figures(whole) == bare != whole
+    gap = "ANALYST SIGNALS:\ngone\n\nSHORT INTEREST:\ngone\n\n"
+    told = again.without_figures(whole, "gone")
+    assert gap + "NEWS OF THE COMPANY" in told and told.replace(gap, "") == bare
+
+
+def test_the_gaps_are_made_of_each_names_first_whole_question():
+    q = "Today is D.\nN.\n\nANALYST SIGNALS:\na\n\nSHORT INTEREST:\ns\n\nNEWS OF THE COMPANY x"
+    row = {"day": "2026-12-28", "score": 0.5, "conviction": "high", "analysts": 9, "question": q}
+    g = again.gaps([{**row, "id": 1, "ticker": "B", "analysts": 0}, {**row, "id": 2, "ticker": "B"}, {**row, "id": 3, "ticker": "A"}, {**row, "id": 4, "ticker": "B", "score": 0.9},
+                    {**row, "id": 5, "ticker": "C", "question": q.replace("SHORT INTEREST", "")}])
+    assert [(r["ticker"], r["score"]) for r in g["stored"]] == [("B", 0.5), ("A", 0.5)] and [r["question"] for r in g["full"]] == [q, q]
+    assert g["silent"][0]["question"] == "Today is D.\nN.\n\nNEWS OF THE COMPANY x" and "did not answer" in g["named"][0]["question"]
+
+
+def test_gaps_writes_its_four_files(monkeypatch, tmp_path):
+    row = {"id": 1, "ticker": "A", "day": "2026-12-28", "score": 0.5, "conviction": "high", "analysts": 9, "question": "D\n\nSHORT INTEREST:\ns\n\nNEWS OF THE COMPANY x"}
+    monkeypatch.setattr(again, "stored", lambda db, since: [row, {**row, "id": 2, "ticker": "B", "day": "2026-12-29"}])
+    assert again.main(["gaps", str(tmp_path / "w"), "--day", "2026-12-28"]) == 0
+    assert {p.stem: len(p.read_text().splitlines()) for p in (tmp_path / "w").iterdir()} == {"stored": 1, "full": 1, "silent": 1, "named": 1}

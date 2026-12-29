@@ -4,6 +4,8 @@
     venv/bin/python scripts/ask_grok_again.py stored Q.jsonl --since 2026-12-28    the questions the gate has asked (sentiment_answers), with the answers it got
     venv/bin/python -u scripts/ask_grok_again.py ask Q.jsonl OUT.jsonl [--times 2] [--search]     one call a question; each answer is written as it comes
     venv/bin/python scripts/ask_grok_again.py read OUT.json A.jsonl B.jsonl ...    the first file is what the others are held against
+    venv/bin/python scripts/ask_grok_again.py gaps DIR --day 2026-12-28            what a refused Yahoo call costs: the day's whole questions as they were
+                                                                                    (full), without the figures (silent), and told of the gap (named)
 
 --search turns xAI's x_search on, from a week before the question's day up to that day and not into it (`to_date` is not included), so a
 stored question can be asked long after and be told nothing of what came later. The web cannot be bounded so and is left out. What the model
@@ -44,6 +46,22 @@ def stored(db: Path, since: str) -> list[dict]:
     con.row_factory = sqlite3.Row
     return [{**dict(r), "day": r["at"][:10]} for r in con.execute("SELECT id, at, ticker, form, question, model, score, conviction, analysts, alpaca, yahoo, seeking_alpha "
                                                                   "FROM sentiment_answers WHERE at >= ? ORDER BY id", (since,))]
+
+
+def without_figures(question: str, say: str | None = None) -> str:
+    """The gate's question as Grok gets it when Yahoo refuses the analysts and the short interest; with `say`, that is said in their place."""
+    top, rest = question.split("NEWS OF THE COMPANY", 1)
+    gap = "".join(f"{head}:\n{say}\n\n" for head in ("ANALYST SIGNALS", "SHORT INTEREST")) if say else ""
+    return top.split("\n\n")[0] + "\n\n" + gap + "NEWS OF THE COMPANY" + rest
+
+
+def gaps(rows: list[dict]) -> dict[str, list[dict]]:
+    """Each name's first question that had both figures, in three wordings, and the answer it got (stored)."""
+    first = {r["ticker"]: r for r in reversed(rows) if r["analysts"] and "SHORT INTEREST" in r["question"]}
+    q = {"full": lambda x: x, "silent": without_figures, "named": lambda x: without_figures(x, "not available, the source did not answer")}
+    day = sorted(first.values(), key=lambda r: r["id"])
+    return {"stored": [{k: r[k] for k in ("ticker", "day", "score", "conviction")} for r in day],
+            **{name: [{"ticker": r["ticker"], "day": r["day"], "question": words(r["question"])} for r in day] for name, words in q.items()}}
 
 
 def answer_of(reply: dict) -> dict:
@@ -107,6 +125,12 @@ def main(argv: list[str]) -> int:
         rows = written(argv[2:], datetime.now(ZoneInfo("America/New_York")).date()) if what == "write" else stored(Path.home() / "apex/data/apex.db", argv[argv.index("--since") + 1])
         out.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
         print(f"{len(rows)} questions in {out}")
+    elif what == "gaps":
+        day = argv[argv.index("--day") + 1]
+        out.mkdir(parents=True, exist_ok=True)
+        for name, rows in gaps([r for r in stored(Path.home() / "apex/data/apex.db", day) if r["day"] == day]).items():
+            (out / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+            print(f"{len(rows)} in {out / name}.jsonl")
     elif what == "read":
         from backend.backtest import archive
         files = {Path(p).stem: _rows(p) for p in argv[2:]}

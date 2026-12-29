@@ -48,6 +48,8 @@ GROK_SERVED = "grok-4.3"
 # (tests/test_l4_sentiment.py holds the two together). Before 2026-12-28: another question, whose text was not kept.
 FORM = "2026-12-28"
 
+CERTAINTIES = ("high", "medium", "low")      # the words the question offers; "Low" or "none" is not the word the lock stops at, and passed until 2026-12-29
+
 MAX_ATTEMPTS = 3
 RETRY_WAITS  = [5, 15]   # waits between attempts; length must be MAX_ATTEMPTS - 1
 
@@ -106,7 +108,9 @@ def written_of(ticker: str) -> tuple[dict[str, list[str] | None], list[tuple[str
 
 def build_question(ticker: str, signals: dict, news: dict[str, list[str] | None]) -> str:
     """The question, in words that are true of the call (R243 a): no search is asked for, since none is turned on; the day is told, since Grok
-    knows none, and each title has its own; a source that did not answer is named, since silence there is not silence about the name."""
+    knows none, and each title has its own; a source that did not answer is named, since silence there is not silence about the name.
+    Analysts and short interest that Yahoo refused are left out without a word, on purpose: told of the gap, Grok turned 38 of 102 verdicts
+    against its answer to the whole question, 22 in silence, and 7 when the whole question was asked again (51 names, 2026-12-29)."""
     company = signals.get("company_name", ticker)
     blocks  = [f"Today is {datetime.now(ZoneInfo('America/New_York')).date().isoformat()}.\nSentiment evaluation for {company} ({ticker})."]
 
@@ -226,9 +230,11 @@ def _call_grok(ticker: str, question: str) -> dict | None:
             resp.raise_for_status()
             reply   = resp.json()
             result  = json.loads(reply["choices"][0]["message"]["content"])
-            result["score"], result["conviction"] = float(result["score"]), str(result["conviction"])
+            result["score"], result["conviction"] = float(result["score"]), str(result["conviction"]).strip().lower()
             if not -1.0 <= result["score"] <= 1.0:                      # 85 would pass every limit, and so would no number at all (NaN)
                 raise ValueError(f"score {result['score']} is not between -1 and 1")
+            if result["conviction"] not in CERTAINTIES:
+                raise ValueError(f"certainty {result['conviction']!r} is none of {', '.join(CERTAINTIES)}")
             result |= {k: as_text(result.get(k)) for k in ("sentiment", "summary")}
             _record_success()
             _heard_from(reply.get("model"))

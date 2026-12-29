@@ -64,13 +64,22 @@ def test_one_answer_serves_both_books_each_with_its_own_limit(grok):
 
 
 @pytest.mark.parametrize("answer", [{"conviction": "high"}, {"score": None, "conviction": "high"}, {"score": 0.8}, "no json", ["score"], 500, httpx.ConnectError("down"),
-                                    {"score": 85, "conviction": "high"}, {"score": float("nan"), "conviction": "high"}],
-                         ids=["no score", "null score", "no conviction", "no json", "a list", "http 500", "no connection", "a score of 85", "no number"])
+                                    {"score": 85, "conviction": "high"}, {"score": float("nan"), "conviction": "high"},
+                                    {"score": 0.8, "conviction": None}, {"score": 0.8, "conviction": ""}, {"score": 0.8, "conviction": "very low"}],
+                         ids=["no score", "null score", "no conviction", "no json", "a list", "http 500", "no connection", "a score of 85", "no number",
+                              "certainty null", "certainty empty", "a certainty of its own"])
 def test_an_answer_without_its_score_is_no_answer(grok, answer):
     grok.answers.append(answer)
     r = l4.evaluate("NVDA", 0.1)
     assert not r.passed and r.data["unavailable"] is True and r.data["score"] is None and "failing closed" in r.reason
     assert len(grok.asked) == l4.MAX_ATTEMPTS and grok.slept == l4.RETRY_WAITS and l4._cache == {}
+
+
+def test_a_low_certainty_stops_however_it_is_written(grok):
+    """The lock stops at the word "low"; "Low" went by it, and by every count of the word."""
+    grok.answers.append({"score": 0.9, "conviction": " Low"})
+    r = l4.evaluate("NVDA", 0.1)
+    assert not r.passed and (r.reason, r.data["conviction"]) == ("conviction too low", "low") and len(grok.asked) == 1
 
 
 def test_a_sentence_that_comes_as_a_list_is_written_out(grok):
