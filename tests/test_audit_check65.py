@@ -1,5 +1,6 @@
 """CHECK 65 — posterior saturation monitor: pin duration, and divergence independence."""
 import json
+import sqlite3
 
 import pytest
 
@@ -218,3 +219,70 @@ def test_lr_ticker_at_the_cap_is_named_when_it_pins_a_sector(run_check):
     out = run_check([_row("2026-12-15", "Healthcare", 0.97, 0.62, lr_ticker=_clamp_lr(raw))])
     assert [sev for sev, _ in out] == ["WARNING"]
     assert f"dominant lr_ticker={_clamp_lr(raw):g}" in out[0][1] and "escaped calibration" in out[0][1]
+
+
+# ── CRITICAL is held to what the layer can do (2026-12-29) ────────────────────
+
+@pytest.fixture
+def book(tmp_path, monkeypatch, run_check):
+    """Live buys by the layer with a bar of 0.65; the scores of one day, the sectors' own thresholds, the watchlist."""
+    def _seed(day, scores, thresholds=None, watched=(), **cfg):
+        live = {"l1_eligibility_regime_on": True, "l3_score_threshold_on": True, "l3_score_threshold_min": 0.65, **cfg}
+        (tmp_path / "data/live_config.json").write_text(json.dumps(live))
+        (tmp_path / "data/demo_config.json").write_text(json.dumps({"l1_eligibility_regime_on": False}))
+        conn = sqlite3.connect(tmp_path / "data/apex.db")
+        conn.executescript("DROP TABLE IF EXISTS signals; DROP TABLE IF EXISTS ticker_thresholds; DROP TABLE IF EXISTS watchlist;"
+                           "CREATE TABLE signals (ticker, sector, signal_score, timestamp);"
+                           "CREATE TABLE ticker_thresholds (sector, threshold); CREATE TABLE watchlist (ticker)")
+        conn.executemany("INSERT INTO signals VALUES (?,?,?,?)", [(t, s, v, f"{day}T{h}:00:00+00:00") for t, s, h, v in scores])
+        conn.executemany("INSERT INTO ticker_thresholds VALUES (?,?)", list((thresholds or {}).items()))
+        conn.executemany("INSERT INTO watchlist VALUES (?)", [(t,) for t in watched])
+        conn.commit()
+        conn.close()
+    return _seed
+
+
+ENERGY = [dict(_row("2026-12-28", "Energy", 0.9535, 0.4331), allocation=0.078),
+          dict(_row("2026-12-28", "Defense", 0.8209, 0.7058), allocation=0.2391)]
+
+
+def test_a_level_that_moves_no_purchase_is_a_warning_and_says_why(run_check, book):
+    """Founding case, Energy 2026-12-28: five names, the nearest 0.4993 against a watchlist bar of 0.5165."""
+    book("2026-12-28", [("CVX", "Energy", 15, 0.4993), ("COP", "Energy", 15, 0.4709)], {"Energy": 0.6076}, ("CVX", "COP"))
+    out = run_check(ENERGY)
+    assert [s for s, _ in out] == ["WARNING", "WARNING"]
+    divergence = next(d for _, d in out if "divergence" in d)
+    assert "moves no purchase" in divergence and "nearest CVX, 0.4993 against 0.5165 in live" in divergence
+
+
+def test_a_name_over_the_locks_own_bar_keeps_it_critical(run_check, book):
+    """The bar is the lock's, not the book's flat 0.65: 0.52 is over a watchlist name's 0.5165, and one poll of the day is enough."""
+    book("2026-12-28", [("CVX", "Energy", 15, 0.5200), ("CVX", "Energy", 20, 0.4000)], {"Energy": 0.6076}, ("CVX",))
+    assert any(s == "CRITICAL" and "CVX is over live's bar" in d for s, d in run_check(ENERGY))
+    book("2026-12-28", [("CVX", "Energy", 15, 0.5200)], {"Energy": 0.6076})                     # not watched: 0.6076 is asked
+    assert {s for s, _ in run_check(ENERGY)} == {"WARNING"}
+    book("2026-12-28", [("CVX", "Energy", 15, 0.0100)], l3_score_threshold_on=False)             # a book without a bar buys any
+    assert "CRITICAL" in {s for s, _ in run_check(ENERGY)}
+
+
+def test_the_sector_with_the_highest_allocation_keeps_it_critical(run_check, book):
+    """Every other sector's cap is a ratio to the highest, so its level moves purchases with no name of its own over a bar."""
+    book("2026-12-28", [("CVX", "Energy", 15, 0.4993)], {"Energy": 0.6076})
+    rows = [dict(ENERGY[0], allocation=0.30), ENERGY[1]]
+    assert any(s == "CRITICAL" and "holds the highest allocation" in d for s, d in run_check(rows))
+
+
+def test_a_sustained_pin_is_held_the_same_way(run_check, book):
+    rows = [dict(_row(d, "Energy", 0.96, 0.60), allocation=0.05) for d in ("2026-12-24", "2026-12-28")] + [ENERGY[1]]
+    book("2026-12-28", [("CVX", "Energy", 15, 0.4993)], {"Energy": 0.6076})
+    assert [(s, "session 2" in d) for s, d in run_check(rows)] == [("WARNING", True)]
+    book("2026-12-28", [("CVX", "Energy", 15, 0.7000)], {"Energy": 0.6076})
+    assert [(s, "session 2" in d) for s, d in run_check(rows)] == [("CRITICAL", True)]
+
+
+def test_what_cannot_be_read_never_lowers_it(run_check, book, tmp_path):
+    book("2026-12-23", [("CVX", "Energy", 15, 0.4993)], {"Energy": 0.6076})                      # scores older than the trace
+    assert any(s == "CRITICAL" and "could not be read" in d for s, d in run_check(ENERGY))
+    (tmp_path / "data/apex.db").unlink()
+    assert any(s == "CRITICAL" and "could not be read" in d for s, d in run_check(ENERGY))
+    assert not (tmp_path / "data/apex.db").exists()                                               # the read makes no file

@@ -935,6 +935,50 @@ def _regime_books() -> list[str]:
     return out
 
 
+def _moves_a_purchase(sector: str, upto: str, books: list[str], allocations: dict[str, float]) -> tuple[bool, str]:
+    """
+    Whether a too-high level for `sector` can change what one of `books` buys, and the words for it.
+
+    Two ways it can: a name of the sector has a score over the lowest bar the book asks (l3_score.bar, the lock's own:
+    the sector's calibrated threshold, 15 % lower for a watchlist name, which the pre-rotation path gives it), or the
+    sector holds the highest allocation, which every other sector's cap is a ratio to (sector_caps._bayesian_weight).
+    Each name's highest score of the newest day with scores is taken, so a name that was over at any poll counts.
+    What cannot be read counts as a way it can: the severity is lowered on evidence only.
+    """
+    top = max(allocations.values(), default=0.0)
+    if top > 0 and allocations.get(sector, 0.0) >= top:
+        return True, f"{sector} holds the highest allocation, which every other sector's cap is a ratio to."
+    try:
+        from backend.gate.l3_score import bar
+        conn = sqlite3.connect(f"file:{REPO / 'data/apex.db'}?mode=ro", uri=True)
+        try:
+            rows = conn.execute(
+                "SELECT ticker, MAX(signal_score), date(timestamp) FROM signals WHERE sector = ? AND date(timestamp) = "
+                "(SELECT MAX(date(timestamp)) FROM signals WHERE sector = ?) GROUP BY ticker", (sector, sector)).fetchall()
+            thresholds = dict(conn.execute("SELECT sector, threshold FROM ticker_thresholds").fetchall())
+            watched    = {r[0] for r in conn.execute("SELECT ticker FROM watchlist")}
+        finally:
+            conn.close()
+        due = _nyse_sessions((date.fromisoformat(upto) - timedelta(days=7)).isoformat(), upto)[0][-1]
+        if not rows or rows[0][2] < due:
+            raise LookupError(f"no score of {sector} since {due}")
+        nearest = None
+        for book in books:
+            cfg = json.loads((REPO / f"data/{book}_config.json").read_text())
+            for ticker, score, _ in rows:
+                need = (bar(sector, thresholds, cfg["l3_score_threshold_min"], ticker in watched)
+                        if cfg["l3_score_threshold_on"] else 0.0)
+                if nearest is None or score - need > nearest[0]:
+                    nearest = (score - need, ticker, score, need, book)
+    except (sqlite3.Error, OSError, ValueError, KeyError, LookupError, ImportError) as e:
+        return True, f"Whether a name of {sector} reaches a bar could not be read ({e!r}), so the severity stands."
+    gap, ticker, score, need, book = nearest
+    if gap >= 0:
+        return True, f"{ticker} is over {book}'s bar ({score:.4f} against {need:.4f}), so the level can let a purchase through."
+    return False, (f"It moves no purchase: no name of {sector} reaches a bar (nearest {ticker}, {score:.4f} against {need:.4f} "
+                   f"in {book}), and another sector holds the highest allocation. WARNING for that reason, else CRITICAL.")
+
+
 def check65():
     """
     Posterior saturation monitor — reports ceiling pins by *duration*, and conviction/
@@ -975,6 +1019,9 @@ def check65():
     printed "lr_ipo_raw=1.0; check all LR formulas for uncapped range" on 2026-09-23,
     where the dominant term was lr_ticker=4.0 and no LR had been near LR_WARN_CEIL in the
     whole trace. Stale remediation text is the CHECK 81 failure repeated.
+
+    CRITICAL is held to what the layer can do (2026-12-29, Energy of 12-28: 0.95 beside a score of 0.43, and none of its
+    five names over live's bar): where the level can move no purchase (_moves_a_purchase) the line is a WARNING and says why.
 
     Host-only; SKIPPED in CI. Fires on the latest date present in the trace.
 
@@ -1028,6 +1075,15 @@ def check65():
     for r in records:
         if r.get("date") == latest_date and r.get("sector"):
             today_rows[r["sector"]] = r
+
+    allocations = {k: r["allocation"] for k, r in today_rows.items() if isinstance(r.get("allocation"), (int, float))}
+
+    def held(sev: str, sector: str) -> tuple[str, str]:
+        """A CRITICAL that can move no purchase is a WARNING; the words go on the line either way."""
+        if sev != "CRITICAL":
+            return sev, ""
+        moves, why = _moves_a_purchase(sector, latest_date, books, allocations)
+        return ("CRITICAL" if moves else "WARNING"), " " + why
 
     for _sector, r in sorted(today_rows.items()):
         sector    = r.get("sector", "?")
@@ -1087,10 +1143,12 @@ def check65():
                            f"(weekend/holiday catch-up) were counted but not used as links.")
             if not st["basis"].startswith("NYSE"):
                 detail += f" Session basis: {st['basis']}."
+            sev, why = held(sev, sector)
+            detail += why
             flag(65, "posterior saturation monitor", sev, "data/regime_signal_trace.jsonl", detail)
 
         if diverging:
-            sev = "CRITICAL" if pinned else "WARNING"
+            sev, why = held("CRITICAL" if pinned else "WARNING", sector)
             detail = (
                 f"{sector}: conviction/momentum divergence — pre_clamp={pre:.4f} > "
                 f"{CHECK65_DIVERGENCE_PRE} while {where} on {latest_date}"
@@ -1100,7 +1158,7 @@ def check65():
                 f"(_compute_bayesian_multipliers divides by the level ticker_allocations "
                 f"multiplies back) and survives only in sector_caps._bayesian_weight, which is "
                 f"a ratio to the top sector — so read live exposure from open positions in this "
-                f"sector before treating this as a capital problem."
+                f"sector before treating this as a capital problem.{why}"
             )
             flag(65, "posterior saturation monitor", sev, "data/regime_signal_trace.jsonl", detail)
 
