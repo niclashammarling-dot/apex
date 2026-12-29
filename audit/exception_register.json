@@ -105,6 +105,16 @@
       "treatment": "expected",
       "why": "until 2026-12-28 the same refused call was caught here and Grok was asked without the figures (9 firings on that day, the founding case of _ask's row); since then this catch holds only a figure of an unseen form, which leaves that field empty and is counted by CHECK 17",
       "read": "2026-12-28"
+    },
+    "backend/data/yahoo_bars.py:download.<locals>.ask:Empty": {
+      "treatment": "expected",
+      "why": "the names of a question are dealt to several hands from a queue; a hand that finds it empty is done and returns. One firing a hand and question: 1,096 in the first session and a half (2026-12-28, 12-29), and no name is lost by it: what each name answered is counted by the caller",
+      "read": "2026-12-29"
+    },
+    "backend/data/two_sources.py:after_poll:LookupError": {
+      "treatment": "expected",
+      "why": "Alpaca had no bar of the session yet for SPY at the first poll, 15:30:53 on 2026-12-29, 53 seconds after the open: the two sources are not laid side by side that poll, and the row says so in `cause`. The books' prices are Yahoo's and stand; the next poll is laid beside as usual",
+      "read": "2026-12-29"
     }
   }
 }

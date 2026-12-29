@@ -24,6 +24,10 @@ import pytest
 # host suite sees CI's value; a test that needs it true patches the module binding.
 os.environ["LIVE_ENABLED"] = "false"
 
+# The audit's check modules take their root (REPO) by name when they are first loaded. Loaded here, before any test, they take the real one;
+# one first loaded while a test held another root kept that root for every test after it (2026-12-29; tests/test_audit_root_stays.py).
+from audit import checks_code, checks_config, checks_data, checks_gate, checks_sector  # noqa: E402, F401
+
 # Interpreter guard (R143 a, 2026-11-24). A run under an interpreter that lacks a runtime package from requirements.txt
 # is refused before collection, with one message. Found 10-23 and three times on 11-22..24: under /usr/bin/python3
 # (no pandas-market-calendars) the calendar code fell back to weekdays behind `except Exception`, and the 11-24 run
