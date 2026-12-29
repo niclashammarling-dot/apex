@@ -144,7 +144,7 @@ def lead(pnl: np.ndarray, held: np.ndarray, base_pnl: np.ndarray, base_held: np.
         return r * s0 / s - r0
     drawn, now = lead_of(W), float(lead_of(np.ones((1, W.shape[1])))[0])
     (r, _), (r0, _) = side(pnl, held, np.ones((1, W.shape[1]))), side(base_pnl, base_held, np.ones((1, W.shape[1])))
-    return {"odds of 100": round(100 * float((drawn > 0).mean())), "a day held, more at an equal swing": now, "lower end": float(np.percentile(drawn, od.LOWER)), "ci95": [float(v) for v in np.percentile(drawn, [2.5, 97.5])],
+    return {"odds of 100": round(100 * float((drawn > 0).mean())), "wrong": float((drawn <= 0).mean()), "a day held, more at an equal swing": now, "lower end": float(np.percentile(drawn, od.LOWER)), "ci95": [float(v) for v in np.percentile(drawn, [2.5, 97.5])],
             "a day held": float(r[0]), "a day held, Saturday's": float(r0[0]), "a trade": float(pnl.mean()), "a trade, Saturday's": float(base_pnl.mean()), "sessions held": float(held.mean()),
             "worst twentieth": od.tail(pnl.astype(float))["worst twentieth"], "worst twentieth, Saturday's": od.tail(base_pnl.astype(float))["worst twentieth"], "trades": len(pnl)}
 
