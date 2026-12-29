@@ -23,13 +23,14 @@ from backend.backtest import exit_grid_2026_12 as eg
 
 WHY = "raw/notes/2026-12/2026-12-29-apex-the-exit-cards-read-and-the-one-question-left-exits-by-vix-preregistration.md"
 HOLDS = [5, 10, 15, 20]
-LEVELS = [(0.04, 0.04), (0.04, 0.05), (0.04, 0.06), (0.05, 0.05), (0.05, 0.06), (0.06, 0.06), (0.05, 0.08)]      # target, stop
-CALM, HIGH = "VIX under 20", "VIX 20 to 30"
-CLASSES = {CALM: (0.0, 20.0), HIGH: (20.0, 30.0)}
+LEVELS = [[0.04, 0.04], [0.04, 0.05], [0.04, 0.06], [0.05, 0.05], [0.05, 0.06], [0.06, 0.06], [0.05, 0.08]]      # target, stop
+CLASSES = {"VIX under 20": [0.0, 20.0], "VIX 20 to 30": [20.0, 30.0]}
+CALM, HIGH = CLASSES
 T, S, LOCK, HOLD = eg.SATURDAY
 ARMS = [(T, S, LOCK, h) for h in HOLDS] + [(t, s, LOCK, HOLD) for t, s in LEVELS]
 LOOKS = len(ARMS) * len(CLASSES)
-AHEAD, NOT_THERE = 80, 60                    # odds of 100: enough in the class, and too much in the other for it to be VIX
+AHEAD = 80                                   # odds of 100: enough in the class
+NOT_THERE = 60                               # and too much in the other for it to be VIX
 SAME = 1e-9
 GAIN = "a day held, more at an equal swing"
 

@@ -5382,6 +5382,91 @@
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-m2-part-4-the-exits-on-real-prices-every-number-at-once-preregistration.md: its form from 2026-12-26: target, stop, lock, sessions. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
     },
+    "backend/backtest/exits_by_vix_2026_12.py::HOLDS": {
+      "value": [
+        5,
+        10,
+        15,
+        20
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-29-apex-the-exit-cards-read-and-the-one-question-left-exits-by-vix-preregistration.md: the longest holds asked, in sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-29"
+    },
+    "backend/backtest/exits_by_vix_2026_12.py::LEVELS": {
+      "value": [
+        [
+          0.04,
+          0.04
+        ],
+        [
+          0.04,
+          0.05
+        ],
+        [
+          0.04,
+          0.06
+        ],
+        [
+          0.05,
+          0.05
+        ],
+        [
+          0.05,
+          0.06
+        ],
+        [
+          0.06,
+          0.06
+        ],
+        [
+          0.05,
+          0.08
+        ]
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-29-apex-the-exit-cards-read-and-the-one-question-left-exits-by-vix-preregistration.md: target and stop, Niclas's words of 2026-10-27 and three beside them. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-29"
+    },
+    "backend/backtest/exits_by_vix_2026_12.py::CLASSES": {
+      "value": {
+        "VIX under 20": [
+          0.0,
+          20.0
+        ],
+        "VIX 20 to 30": [
+          20.0,
+          30.0
+        ]
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-29-apex-the-exit-cards-read-and-the-one-question-left-exits-by-vix-preregistration.md: VIX at the purchase, from and under. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-29"
+    },
+    "backend/backtest/exits_by_vix_2026_12.py::AHEAD": {
+      "value": 80,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-29-apex-the-exit-cards-read-and-the-one-question-left-exits-by-vix-preregistration.md: odds of 100 that are enough in the class. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-29"
+    },
+    "backend/backtest/exits_by_vix_2026_12.py::NOT_THERE": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-29-apex-the-exit-cards-read-and-the-one-question-left-exits-by-vix-preregistration.md: odds of 100 in the other class that make it no question of VIX. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-29"
+    },
+    "backend/backtest/exits_by_vix_2026_12.py::SAME": {
+      "value": 1e-09,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-29-apex-the-exit-cards-read-and-the-one-question-left-exits-by-vix-preregistration.md: two figures that are one, rounded. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-29"
+    },
     "backend/backtest/sign_dial_2026_12.py::PARTS_ON": {
       "value": [
         0.3333333,
