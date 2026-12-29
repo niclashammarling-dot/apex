@@ -2,10 +2,12 @@
 
     venv/bin/python -m backend.backtest.past_reports_2026_12 OUTDIR --ours S30DIR --index INDEXDIR --reports REPORTS.json --filings FILINGS     # past_reports.json
     … --paths PATHDIR                                                                                                            # past_reports_real.json
+    … --nobody-sells                                                                         # nobody_sells.json: part 4, with PATHDIR's trades beside
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-
 preregistration.md § Part 2. PATHDIR: target_path_2026_12's trades and their five-minute bars (M2 part 3). The trades, the reports and the days are after_reports_2026_12's (S45). A trade that ends by its target, its lock
 or its time so soon after the market's answer is held to the close of that session instead, with the stop loss alone in force.
+Part 4 (§ Part 4, Niclas 2026-12-29: "Ingen ska sälja innan 20 dagar efter rapporten?") takes the stop loss away too, and reads the two holds against each other.
 """
 from __future__ import annotations
 
@@ -34,16 +36,16 @@ SURE = 80                                    # odds of 100 there
 OURS, INDEX = af.OURS, af.INDEX
 
 
-def longer(e: pd.DataFrame, v: np.ndarray, j: np.ndarray, h: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def longer(e: pd.DataFrame, v: np.ndarray, j: np.ndarray, h: int, stop: float | None = STOP) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """(what each trade makes, how long it lasts, whether it was held longer) with at least `h` sessions after the answer. `v`: closes,
-    sessions x names; `j`: each trade's column."""
+    sessions x names; `j`: each trade's column. `stop` None: nobody sells before, and a trade its stop loss ended is held on as the others."""
     k, end = e["k"].to_numpy(int), (e["k"] + e["hold"]).to_numpy(int)
     at = e["next"].to_numpy(int) + h
-    held = (end <= at) & (at < len(v)) & (e["reason"] != "SL").to_numpy()
+    held = (end <= at) & (at < len(v)) & ((e["reason"] != "SL").to_numpy() | (stop is None))
     pnl, hold = e["pnl"].to_numpy(float).copy(), e["hold"].to_numpy(int).copy()
     for n in np.flatnonzero(held):
         path = v[end[n]:at[n] + 1, j[n]] / v[k[n], j[n]] - 1
-        stopped = np.flatnonzero(path <= -STOP)
+        stopped = np.flatnonzero(path <= -stop) if stop is not None else ()
         m = int(stopped[0]) if len(stopped) else len(path) - 1
         if np.isnan(path[m]):
             held[n] = False
@@ -139,6 +141,34 @@ def on_real_prices(lists: dict[str, tuple[pd.DataFrame, pd.DataFrame]], days: li
             f"both lists, at least {h} sessions after": together, **each}
 
 
+# ── part 4: nobody sells, the stop loss neither ───────────────────────────────
+
+def nobody_sells(d: pd.DataFrame, close: pd.DataFrame, days: list[str]) -> tuple[dict, pd.DataFrame]:
+    """The hold without the stop loss less the hold as ruled, the same trades; and each trade's difference with its month."""
+    c = close.reindex(days).ffill()
+    e = d[d["early"].notna() & (d["reason"] != "END")].reset_index(drop=True)
+    j, v = e["ticker"].map({t: n for n, t in enumerate(c.columns)}).to_numpy(int), c.to_numpy(float)
+    ruled, _, _ = longer(e, v, j, AT_LEAST[-1])
+    free, _, _ = longer(e, v, j, AT_LEAST[-1], stop=None)
+    more = free - ruled
+    parted = more != 0
+    out = {"trades": len(e), "parted by the stop loss, of all": float(parted.mean()), **en.cell(pd.Series(more).groupby(e["date"]).mean(), 1),
+           "of those parted, more a trade": float(more[parted].mean()) if parted.any() else None, "of those parted, better without it": float((more[parted] > 0).mean()) if parted.any() else None,
+           "as ruled": {"a trade": float(ruled.mean()), **od.tail(ruled), "the worst": float(ruled.min())}, "nobody sells": {"a trade": float(free.mean()), **od.tail(free), "the worst": float(free.min())}}
+    return out, pd.DataFrame({"more": more, "month": e["date"].str[:7]})
+
+
+def together(parts: list[pd.DataFrame]) -> dict:
+    both = pd.concat(parts, ignore_index=True)
+    r = wh.mean_ci(both["more"].to_numpy(float), both["month"].to_numpy(str))
+    return {**od.of_trades(r), "ci95": r["ci95"], "sees": r["sees"]}
+
+
+def without_the_stop(index: dict, ours: dict, real: dict) -> str:
+    good = index["odds of 100"] >= 90 and ours["odds of 100"] >= 60 and real["gain a trade"] > 0
+    return "whole books, before it is put to him" if good else "the stop loss stays in force during the hold"
+
+
 def answer(index: dict, ours: dict) -> str:
     good = [h for h in AT_LEAST if index[f"at least {h} sessions after"]["of the looks taken together"] >= 90 and ours[f"at least {h} sessions after"]["odds of 100"] >= 60]
     return f"the exits are held back {good} sessions after a report, in a book of its own" if good else "the trade's own exit decides, on both sides of it: neither sooner nor later"
@@ -152,7 +182,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--reports", type=Path, required=True, help="our own list's reports")
     ap.add_argument("--filings", type=Path, required=True, help="the index's, by company")
     ap.add_argument("--paths", type=Path, help="ask the trades with stored five-minute prices")
+    ap.add_argument("--nobody-sells", action="store_true", help="part 4: the hold without the stop loss, against the hold as ruled")
     a = ap.parse_args(argv)
+    if a.nobody_sells and not a.paths:
+        ap.error("--nobody-sells reads the stored five-minute prices too: --paths")
     a.outdir.mkdir(parents=True, exist_ok=True)
     days, spy = ar.sessions(), ht.spy_closes(a.outdir)
     bars = pd.read_parquet(a.index / "bars.parquet", columns=["ticker", "date", "Close"]).pivot(index="date", columns="ticker", values="Close")
@@ -161,6 +194,15 @@ def main(argv: list[str] | None = None) -> int:
     if a.paths:
         t = real_trades(a.paths)
         real = {k: (ar.with_reactions(ar.around(t[t["list"] == k].reset_index(drop=True), e, days), c, spy, days), c) for k, (e, c) in told.items()}
+        if a.nobody_sells:
+            trades = {INDEX: ia.table(a.index, a.ours)[0], OURS: dr.table(a.ours)[0]}
+            model = {k: nobody_sells(ar.with_reactions(ar.around(trades[k], e, days), c, spy, days), c, days)[0] for k, (e, c) in told.items()}
+            by = {k: nobody_sells(d, c, days) for k, (d, c) in real.items()}
+            both = together([p for _, p in by.values()])
+            archive.write(a.outdir / "nobody_sells.json", {"the answer": without_the_stop(model[INDEX], model[OURS], both), "the daily model": model,
+                                                           "real prices": {"both lists": both, **{k: r for k, (r, _) in by.items()}}}, why=WHY)
+            print("nobody_sells.json written")
+            return 0
         archive.write(a.outdir / "past_reports_real.json", {"trades followed": len(t), **on_real_prices(real, days)}, why=WHY)
         print("past_reports_real.json written")
         return 0

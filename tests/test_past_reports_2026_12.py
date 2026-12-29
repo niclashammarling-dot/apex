@@ -106,3 +106,40 @@ def test_both_lists_are_read_and_written(tmp_path, monkeypatch):
     assert why == pr.WHY and r[pr.OURS]["trades"] == r[pr.INDEX]["trades"] == len(e)
     monkeypatch.setattr(pr, "real_trades", lambda paths: pd.concat([e.assign(list=k) for k in (pr.OURS, pr.INDEX)]))
     assert pr.main([str(tmp_path), *(x for k in ("ours", "index", "reports", "filings", "paths") for x in (f"--{k}", str(tmp_path)))]) == 0 and got["past_reports_real.json"][0]["trades followed"] == 2 * len(e)
+    folders = [str(tmp_path), *(x for k in ("ours", "index", "reports", "filings") for x in (f"--{k}", str(tmp_path)))]
+    assert pr.main([*folders, "--paths", str(tmp_path), "--nobody-sells"]) == 0
+    free = got["nobody_sells.json"][0]
+    assert free["the answer"] == "the stop loss stays in force during the hold" and free["the daily model"][pr.INDEX]["trades"] == free["real prices"][pr.OURS]["trades"] == len(e)
+    with pytest.raises(SystemExit):
+        pr.main([*folders, "--nobody-sells"])
+
+
+def test_with_nobody_selling_a_stopped_trade_is_held_on_like_the_others():
+    close = np.full((60, 1), 100.0)
+    close[15:, 0] = 90.0
+    close[18, 0] = 104.0
+    e = pd.DataFrame([_trade(reason="SL", pnl=-0.08), _trade(), _trade(hold=20, reason="SL", pnl=-0.08), _trade(next=57.0, hold=48, reason="SL", pnl=-0.08)])
+    pnl, hold, held = pr.longer(e, close, np.zeros(4, int), 5, stop=None)
+    assert held.tolist() == [True, True, False, False] and pnl.tolist() == pytest.approx([0.04, 0.04, -0.08, -0.08]) and hold.tolist() == [8, 8, 20, 48]
+    assert pr.longer(e, close, np.zeros(4, int), 5)[0].tolist() == pytest.approx([-0.08, -0.10, -0.08, -0.08])
+
+
+def _stopped(back):
+    """Names that go down through the stop loss on the answer, and come `back` that much a session for twenty sessions."""
+    moves, rows = rng_moves(5), []
+    for n in range(40):
+        for r in range(20 + n % 5, 360, 60):
+            moves.iloc[r, n] = -0.10
+            moves.iloc[r + 1:r + 21, n] += back
+            rows.append({"ticker": f"N{n:02d}", "date": DAYS[r - 2], "k": r - 2, "hold": 2, "next": float(r), "pnl": -0.10, "reason": "SL", "early": 0.0})
+    return pd.DataFrame(rows), 100 * (1 + moves).cumprod()
+
+
+def test_what_the_stop_loss_is_worth_in_the_hold_is_read_both_ways():
+    up, parts = pr.nobody_sells(*_stopped(0.004), DAYS)
+    down, _ = pr.nobody_sells(*_stopped(-0.004), DAYS)
+    assert up["mean"] > 0.04 and up["odds of 100"] == 100 and up["parted by the stop loss, of all"] == 1.0 and up["of those parted, better without it"] > 0.9
+    assert down["mean"] < -0.04 and down["odds of 100"] == 0 and down["nobody sells"]["worst twentieth"] < down["as ruled"]["worst twentieth"]
+    real = pr.together([parts, parts])
+    assert pr.without_the_stop(up, up, real).startswith("whole books")
+    assert pr.without_the_stop(down, up, real) == pr.without_the_stop(up, down, real) == pr.without_the_stop(up, up, {"gain a trade": 0.0}) == "the stop loss stays in force during the hold"
