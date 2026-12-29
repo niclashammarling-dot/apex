@@ -13,13 +13,13 @@ from backend.backtest import first_and_held_2026_12 as fh
 DAYS = [d.date().isoformat() for d in pd.bdate_range("2017-01-03", periods=30)]
 
 
-def _sold(prices, events, h, stop=0.08):
+def _sold(prices, events, h, sells=True):
     """The day and the reason a trade bought at 100 on the first day is sold, on closes alone."""
-    t = {"ticker": "A", "sector": "S", "entry_date": DAYS[0], "entry_price": 100.0, "peak_price": 100.0, "shares": 1.0, "amount": 100.0, "signal_score": 0.5, "tp": 0.06, "sl": stop}
+    t = {"ticker": "A", "sector": "S", "entry_date": DAYS[0], "entry_price": 100.0, "peak_price": 100.0, "shares": 1.0, "amount": 100.0, "signal_score": 0.5, "tp": 0.06, "sl": 0.08}
     cache = {("A", d): p for d, p in zip(DAYS, prices)}
-    with fh.held_back(events, h, DAYS):
+    with fh.held_back(events, h, DAYS, stop=sells):
         for k, d in enumerate(DAYS[1:len(prices)], 1):
-            got = ef._check_exits_fast([t], cache, date.fromisoformat(d), d, 0.06, stop, 25, None, 0.04, 0.01)
+            got = ef._check_exits_fast([t], cache, date.fromisoformat(d), d, 0.06, 0.08, 25, None, 0.04, 0.01)
             if got:
                 assert got[0]["_trade"] is t
                 return k, got[0]["record"]["exit_reason"], round(got[0]["record"]["pnl_pct"], 4)
@@ -34,6 +34,13 @@ def test_a_trade_open_at_a_report_is_kept_until_so_many_sessions_after_it():
     assert _sold([100, 101, 102, 107, 101, 91.9, 95, 96, 97, 98], {"A": [DAYS[2]]}, 5) == (5, "SL", -0.081)              # the stop loss is in force all along
     assert _sold([100, 101, 105, 103, 101, 100, 99, 98, 97, 96], {"A": [DAYS[2]]}, 5) == (7, "TSL", -0.02)               # the lock would have sold on day 3
     assert _sold([100, 101, 102, 103, 103, 103, 103, 103, 103, 107], {"A": [DAYS[2]]}, 5) == (9, "TP", 0.07)             # nothing would have sold it meanwhile: its own rules go on
+
+
+def test_with_nobody_selling_the_stop_loss_waits_for_the_last_session_too():
+    fell = [100, 101, 102, 91.9, 80, 85, 95, 97, 98, 99]
+    assert _sold(fell, {"A": [DAYS[2]]}, 5) == (3, "SL", -0.081) and _sold(fell, {"A": [DAYS[2]]}, 5, sells=False) == (7, "SL", -0.03)
+    assert _sold([100, 101, 102, 107, 80, 85, 95, 97, 98, 99], {"A": [DAYS[2]]}, 5, sells=False) == (7, "TP", -0.03)       # its target had come, and the fall after it sells nothing
+    assert _sold(fell, {}, 5, sells=False) == (3, "SL", -0.081) and _sold(fell, {"A": [DAYS[4]]}, 5, sells=False) == (3, "SL", -0.081)       # no report, or one after it was sold
 
 
 def test_the_engines_own_exits_come_back_after_the_block():
@@ -129,7 +136,7 @@ def test_only_the_reports_a_share_rose_on_hold_it_and_the_better_form_is_the_one
         x = np.random.default_rng(draw).normal(0.0004, 0.01, 899) + gain.pop("now", 0.0)
         return {"days": days, "returns": x.tolist(), "trades": 1, "closed_fall": 0.0, "book": pd.DataFrame({"invested": [0.5]}), "log": [(1, 2, 3, 9)]}
     monkeypatch.setattr(fh.sa, "book", book)
-    fh.run_all(*[tmp_path] * 7, 1, lambda m: None, risen=True)
+    fh.run_all(*[tmp_path] * 7, 1, lambda m: None, more="risen")
     assert not (tmp_path / "risen_OLD1.json").exists() and {r["arm"] for r in json.loads((tmp_path / "risen_IS.json").read_text())["books"]} == {fh.sa.TODAY, fh.PLAIN, fh.RISEN}
     assert fh._SHARED["risen"] == {"A": [], "OWN": [DAYS[3]]}                                         # our own names' closes stand beside the index's
     r = fh.read_risen(tmp_path)
@@ -137,7 +144,7 @@ def test_only_the_reports_a_share_rose_on_hold_it_and_the_better_form_is_the_one
     gain.update(risen=0.0001)
     for f in tmp_path.glob("risen_*"):
         f.unlink()
-    fh.run_all(*[tmp_path] * 7, 1, lambda m: None, risen=True)
+    fh.run_all(*[tmp_path] * 7, 1, lambda m: None, more="risen")
     assert fh.read_risen(tmp_path)["the form put to him"] == fh.PLAIN
 
 
@@ -159,3 +166,34 @@ def test_an_arm_is_put_to_him_only_when_both_lists_say_so(tmp_path, monkeypatch)
     assert fh.main([str(tmp_path), "--read"]) == 0
     with pytest.raises(SystemExit):
         fh.main([str(tmp_path)])
+
+
+@pytest.mark.parametrize(("gain", "said"), [(0.0004, "put to him"), (-0.0004, "the stop loss stays in force during the hold")])
+def test_the_hold_without_the_stop_loss_is_run_beside_the_plain_one_and_read_against_it(tmp_path, monkeypatch, gain, said):
+    days = [d.date().isoformat() for d in pd.bdate_range("2017-01-03", periods=900)]
+    pd.DataFrame({"XLE": [0.0] * 5}, index=DAYS[:5]).to_parquet(tmp_path / "moves_IS.parquet")
+    (tmp_path / "runs_IS.json").write_text(json.dumps({"sector_etf": {"Energy": "XLE"}}))
+    monkeypatch.setattr(fh.wh, "RUNS", {"IS": ("2019-01-02", "2026-10-16")})
+    monkeypatch.setattr(fh.ar, "ours_of", lambda *a: {"A": [DAYS[2]]})
+    monkeypatch.setattr(fh.ar, "events_of", lambda *a: {"A": [DAYS[3]]})
+    monkeypatch.setattr(fh.archive, "producer", lambda why: {"commit": "c"})
+    monkeypatch.setattr(fh.sa, "as_m2s", lambda rows, plateau, w: 1)
+
+    def windows(outdir, high, s30, index, stored):
+        for w in ("OLD1", "OOS", "IS", "index_OOS", "index_IS"):
+            if not stored(w):
+                monkeypatch.setattr(fh.sa, "_SHARED", {"window": w, "order": None, "pre": {"trading_days": [date.fromisoformat(d) for d in DAYS], "ticker_sector": {}}})
+                yield w
+    monkeypatch.setattr(fh.sa, "each_window", windows)
+    now = {}
+    monkeypatch.setattr(fh, "held_back", lambda events, h, d, stop=True: fh.nullcontext(now.update(gain=0.0 if stop else gain)))
+
+    def book(draw):
+        x = np.random.default_rng(draw).normal(0.0004, 0.01, 899) + now.pop("gain", 0.0)
+        return {"days": days, "returns": x.tolist(), "trades": 1, "closed_fall": 0.0, "book": pd.DataFrame({"invested": [0.5]}), "log": [(1, 2, 3, 9)]}
+    monkeypatch.setattr(fh.sa, "book", book)
+    fh.run_all(*[tmp_path] * 7, 1, lambda m: None, more="nobody_sells")
+    assert not (tmp_path / "nobody_sells_OLD1.json").exists() and {r["arm"] for r in json.loads((tmp_path / "nobody_sells_IS.json").read_text())["books"]} == {fh.sa.TODAY, fh.PLAIN, fh.FREE}
+    got = {}
+    monkeypatch.setattr(fh.archive, "write", lambda path, r, why: got.update({path.name: r}))
+    assert fh.main([str(tmp_path), "--read", "--nobody-sells"]) == 0 and got["nobody_sells.json"]["the answer"] == said

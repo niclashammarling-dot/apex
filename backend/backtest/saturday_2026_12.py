@@ -74,10 +74,11 @@ def sold_out(days: set[str]):
 
 
 @contextmanager
-def held_back(events: dict[str, list[str]], h: int, days: list[str]):
+def held_back(events: dict[str, list[str]], h: int, days: list[str], stop: bool = True):
     """engine_fast's exits with a trade that stood open at a report kept until `h` sessions after the market's answer, for this block: what
     would have sold it in between sells it at that session's close, and the stop loss alone is in force until then. Demo's own from
-    2027-01-12 (R241 a, wallet.check_exits)."""
+    2027-01-12 (R241 a, wallet.check_exits). `stop` False: nobody sells it before (S45 part 4); one the stop loss would have sold goes at the
+    last session's close as the others do."""
     from backend.backtest import engine_fast as ef
     plain, at = ef._check_exits_fast, {d: k for k, d in enumerate(days)}
     answers = {t: [at[d] for d in es if d in at] for t, es in events.items()}
@@ -95,12 +96,14 @@ def held_back(events: dict[str, list[str]], h: int, days: list[str]):
                 free.append(t)
                 continue
             copy = dict(t)
-            if t.get("due"):                                                 # its own exit has come: the stop loss alone, from the day after
+            if t.get("due") and not stop:
+                hit = []
+            elif t.get("due"):                                               # its own exit has come: the stop loss alone, from the day after
                 copy.update(tp=FAR, pl_trig=None, pl_trail=None)
                 hit = plain([copy], price_cache, today, today_str, FAR, sl, math.inf, None, None, None, **kw)
             else:
                 hit = plain([copy], price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw)
-            if hit and hit[0]["record"]["exit_reason"] == "SL":
+            if hit and hit[0]["record"]["exit_reason"] == "SL" and stop:
                 out.append({"_trade": t, "record": hit[0]["record"]})
                 continue
             if hit:
