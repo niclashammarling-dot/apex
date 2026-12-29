@@ -8,7 +8,7 @@ from tests.book_cfg import demo_cfg
 
 
 def _book():
-    return {"closed_total": 2, "wins": 1, "losses": 1, "realized_pnl": 10.0, "regime_exits": 0, "regime_pnl": 0.0,
+    return {"forms": {"new": {"closed": 1, "wins": 1, "a_trade": 0.05}, "before": {"closed": 1, "wins": 0, "a_trade": -0.05}}, "closed_total": 2, "wins": 1, "losses": 1, "realized_pnl": 10.0, "regime_exits": 0, "regime_pnl": 0.0,
             "balance": 2010.0, "starting": 2000.0, "open_positions": 1}
 
 

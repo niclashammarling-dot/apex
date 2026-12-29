@@ -25,7 +25,7 @@ def _ref(prior: dict[str, dict[str, int]], oldest: str) -> dict:
     """Eight reference weeks, oldest first at `oldest`, all prior rows in the newest."""
     from datetime import datetime, timedelta
     start = datetime.fromisoformat(oldest)
-    closed = {"closed_total": 0, "wins": 0, "realized_pnl": 0.0}
+    closed = {"closed_total": 0, "wins": 0, "realized_pnl": 0.0, "forms": {k: {"closed": 0, "wins": 0, "a_trade": None} for k in ("new", "before")}}
     weeks = [{"since": (start + timedelta(weeks=7 - k)).isoformat(), "partial": 0,
               "closed": {b: closed for b in wr.BOOKS},
               "funnel": {b: wr._funnel_shape(prior[b] if k == 0 else {}) for b in wr.BOOKS}} for k in range(8)]
@@ -37,7 +37,7 @@ def _read(week: dict, prior: dict, oldest: str, until: str):
     dfun, lfun = wr._funnel_shape(week["demo"]), wr._funnel_shape(week["live"])
     rdemo, rlive = wr._ref_book(ref, "demo"), wr._ref_book(ref, "live")
     changes = wr._rule_changes(dfun, lfun, rdemo, rlive, ref["weeks"][-1]["since"], until)
-    stats = {"closed_total": 0, "wins": 0, "realized_pnl": 0.0}
+    stats = {"closed_total": 0, "wins": 0, "realized_pnl": 0.0, "forms": {k: {"closed": 0, "wins": 0, "a_trade": None} for k in ("new", "before")}}
     rows = {r[0]: r[1:] for r in wr._reference_rows(stats, stats, dfun, lfun, rdemo, rlive, changes)}
     return changes, rows
 

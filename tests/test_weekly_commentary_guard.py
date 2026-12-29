@@ -14,16 +14,22 @@ STORED = {
 TAKEN_OUT = {"W43": 3, "W48": 0, "W50": 3, "W51": 2}
 
 
+def _closed(n: int, new: int = 0) -> dict:
+    """A week's closed trades, `new` of them bought in demo's new form."""
+    return {"closed_total": n, "wins": n // 2, "realized_pnl": 1.0,
+            "forms": {"new": {"closed": new, "wins": new, "a_trade": None}, "before": {"closed": n - new, "wins": (n - new) // 2, "a_trade": None}}}
+
+
 def _ref(n):
     funnel = {"entered": 1, "total": 50, "locks": []}
-    week = {"closed": {b: {"closed_total": n, "wins": n // 2, "realized_pnl": 1.0} for b in wr.BOOKS}, "funnel": dict.fromkeys(wr.BOOKS, funnel), "partial": False}
+    week = {"closed": {b: _closed(n) for b in wr.BOOKS}, "funnel": dict.fromkeys(wr.BOOKS, funnel), "partial": False}
     return {"weeks": [week] * 4, "sectors": {}}
 
 
 def _guard(text, demo, live, ref_n=10, sectors=None):
     s = sectors or {"Energy": 2, "Healthcare": 3}
     pnl = {b: [{"sector": k, "n": n, "wins": 1, "pnl": 1.0} for k, n in s.items()] for b in wr.BOOKS}
-    return wr._commentary_guard(text, {"closed_total": demo}, {"closed_total": live}, pnl, _ref(ref_n))
+    return wr._commentary_guard(text, _closed(demo), _closed(live), pnl, _ref(ref_n))
 
 
 @pytest.mark.parametrize("week", list(STORED))
@@ -69,7 +75,7 @@ def test_a_sector_is_judged_on_its_own_trades():
 def test_without_a_reference_nothing_can_be_called_high():
     text = "The live account outperformed."
     pnl = {b: [] for b in wr.BOOKS}
-    assert wr._commentary_guard(text, {"closed_total": 20}, {"closed_total": 20}, pnl, None)[1] == [text]
+    assert wr._commentary_guard(text, _closed(20), _closed(20), pnl, None)[1] == [text]
 
 
 def test_the_report_stores_what_was_taken_out(monkeypatch, tmp_path):
@@ -80,3 +86,10 @@ def test_the_report_stores_what_was_taken_out(monkeypatch, tmp_path):
     _, html, plain = wr.build_report(recal_changes=None, capture=cap)
     assert len(cap["commentary_dropped"]) == 3 and "a perfect 100% win rate" not in html + plain
     assert cap["commentary"] in html and "3 sentences taken out" in plain
+
+
+def test_a_rate_on_demos_few_new_trades_goes_though_the_week_closed_many():
+    text = "Demo's new form had a perfect win rate."
+    pnl = {b: [] for b in wr.BOOKS}
+    assert wr._commentary_guard(text, _closed(15, new=3), _closed(20), pnl, _ref(40))[1] == [text]
+    assert wr._commentary_guard(text, _closed(30, new=15), _closed(20), pnl, _ref(40))[1] == []

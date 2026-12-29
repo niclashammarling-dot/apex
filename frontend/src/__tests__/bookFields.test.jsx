@@ -16,7 +16,7 @@ const IN = "2026-12-01T15:00:00+00:00", OUT = "2026-12-10T16:00:00+00:00";
 const position = { ticker: "NVDA", sector: "Technology", current_price: 110, unrealized_pnl: 30, unrealized_pct: 0.1, days_held: 4, sl_price: 92, id: 7 };
 const won = { ticker: "AAPL", sector: "Technology", timestamp: IN, exited_at: OUT, pnl: 40, outcome: "WIN", exit_reason: "TP" };
 const lost = { ...won, pnl: -20, outcome: "LOSS", exit_reason: "SL" };
-const stats = { since: "2026-07-07", overall: { trades: 2, wins: 1, win_rate: 0.5, realized: 20, avg_win: 40, avg_loss: 20 },
+const stats = { since: "2026-07-07", overall: { trades: 2, wins: 1, win_rate: 0.5, realized: 20, avg_win: 40, avg_loss: 20, a_trade: 0.025 },
   by_class: { in_session: { trades: 2, wins: 1, win_rate: 0.5, profit_factor: 2 } } };
 const equity = [{ ts: "Start", balance: 10000 }, { ts: "2026-12-10", balance: 10100 }, { ts: "2026-12-17", balance: 10050 }];
 const locks = { columns: [{ lock: 1, head: "ONE", label: "ELIGIBILITY" }], marks: { pass: "✓" }, config_labels: {}, detail_labels: {} };
@@ -52,7 +52,8 @@ const MAY_DIFFER = {
     "ORDER HISTORY": { only: "live", why: "the simulator sends no orders to anybody" },
   },
   "live and real": {
-    "WALLET": { live: ["ALPACA · PAPER", "$20.00", "50%", "2", "50% · n 2", "2.00", "FEES", "−", "$1.87"], real: ["ALPACA", "—", "—", "—", "—", "—"], why: PHASE_1 },
+    "WALLET": { live: ["ALPACA · PAPER", "$20.00", "WIN RATE · FROM 2026-07-07", "50%", "CLOSED · FROM 2026-07-07", "2", "+2.5%", "50% · n 2", "2.00", "FEES", "−", "$1.87"],
+                real: ["ALPACA", "—", "WIN RATE", "—", "CLOSED", "—", "—", "—", "—"], why: PHASE_1 },
     "OPEN POSITIONS": { live: ["9", "30% SECTOR CAP BASE", "Entry", "The profit lock starts here", "−16.4%", "−3.6%", "of", "23"], real: ["—", "SECTOR CAP —", "—"], why: PHASE_1 },
     "REALISED P&L": { real: ["No trades booked for", "(phase 1 reads the account only)"], why: PHASE_1 },
     ...Object.fromEntries(["TODAY, AND WHY", "NAMES", "GATE ACTIVITY", "TRADE HISTORY", "RISK"].map(card => [card, { only: "live", why: PHASE_1 }])),

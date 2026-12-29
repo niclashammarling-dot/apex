@@ -190,7 +190,11 @@ def figures(rows: list[dict]) -> dict:
 # with the new entries (demo_forms_2026_12). With SPY under its average no build that did not take reached it, over it one in four.
 # Positions carry no mark. Vault 2026-12-23-apex-demo-from-monday-the-three-changes-together-preregistration.md, Read 6; no month is
 # read in which VIX closed both books throughout.
-SERIES = {"since": "2026-12-28", "after": 21, "more_than_live": {"under": 15, "over": 8}}
+# `tests`: what a trade of this form gave when the tests sold it on real five-minute prices (backend/backtest/expected_trade_2026_12.py, 5,912
+# purchases 2017-2026; vault data/2026-12-29-apex-expected-trade.json): the share that ended over what was paid, and the mean of a trade before
+# costs. Demo's own trades since the series began are read beside them, and never added to the older ones (Niclas 2026-12-29).
+SERIES = {"since": "2026-12-28", "after": 21, "more_than_live": {"under": 15, "over": 8},
+          "tests": {"win_rate": 0.6737, "a_trade": 0.00722, "trades": 5912}}
 
 
 def series(now: datetime) -> dict | None:

@@ -756,9 +756,13 @@ def live_trade_stats(since: str | None = None) -> dict:
 
 
 def _trade_summary(rs: list[dict]) -> dict:
-    """One book's closed-trade figures, the same for every book (the wallet panel renders them side by side)."""
-    wins   = [r for r in rs if r["outcome"] == "WIN"]
-    losses = [r for r in rs if r["outcome"] != "WIN"]
+    """One book's closed-trade figures, the same for every book (the wallet panel renders them side by side).
+    A win is a trade that ended over what was paid, whatever sold it: until 2026-12-29 one sold on time in profit (outcome EXPIRED) was
+    counted as a loss, three of demo's five."""
+    wins   = [r for r in rs if (r["pnl"] or 0) > 0]
+    losses = [r for r in rs if (r["pnl"] or 0) <= 0]
+    paid   = [(r["pnl"], r.get("amount") or (r.get("entry_price") or 0) * (r.get("qty") or 0)) for r in rs]      # live's row holds price and shares
+    parts  = [p / a for p, a in paid if p is not None and a]
     gw = sum(r["pnl"] or 0 for r in wins)
     gl = abs(sum(r["pnl"] or 0 for r in losses))
     return {
@@ -769,6 +773,7 @@ def _trade_summary(rs: list[dict]) -> dict:
         "avg_win":       round(gw / len(wins), 2) if wins else None,
         "avg_loss":      round(gl / len(losses), 2) if losses else None,
         "profit_factor": round(gw / gl, 2) if gl else None,
+        "a_trade":       round(sum(parts) / len(parts), 5) if parts else None,      # of what was paid
     }
 
 
@@ -780,16 +785,20 @@ _DEMO_ENTRY_MATCH_S = 600
 def demo_trade_stats() -> dict:
     """
     Closed demo-trade statistics, overall and per signal_class, in live_trade_stats' form (2026-12-21, Niclas 12-20:
-    "Det är bra om både demo och live visar samma saker i wallet modulen"). Demo's trades carry no signal_class: each
+    "Det är bra om både demo och live visar samma saker i wallet modulen"), over the trades bought since demo's series began
+    (cockpit.SERIES), as live's count from its reset. The older ones are kept under `before` and never added to them (Niclas
+    2026-12-29: "detta är en soft reset kan man säga … De gamla affärerna arkiveras och behålls som data. De nya affärerna observeras
+    mot testernas hypotes"); `tests` is what those tests gave. Demo's trades carry no signal_class: each
     is classified from its own executing gate row (same ticker, TRADE_EXECUTED, at or before the trade and within
     _DEMO_ENTRY_MATCH_S) by freshness.signal_class on that row's signal_ts. Rows before signal_ts was recorded
     (2026-10-10) or with no matching gate row are "unclassified", never counted as in_session.
     """
+    from backend.cockpit import SERIES
     from backend.gate.freshness import signal_class
     conn = get_db()
     try:
         trades = [dict(r) for r in conn.execute(
-            "SELECT id, ticker, timestamp, outcome, pnl FROM trades "
+            "SELECT id, ticker, timestamp, outcome, pnl, amount FROM trades "
             "WHERE outcome IN ('WIN','LOSS','EXPIRED') ORDER BY timestamp").fetchall()]
         for t in trades:
             g = conn.execute(
@@ -801,11 +810,15 @@ def demo_trade_stats() -> dict:
             t["signal_class"] = signal_class(g["signal_ts"], t["timestamp"]) if near and g["signal_ts"] else None
     finally:
         conn.close()
-    classes: dict[str, list[dict]] = {}
-    for t in trades:
-        classes.setdefault(t["signal_class"] or "unclassified", []).append(t)
-    return {"since": trades[0]["timestamp"][:10] if trades else None, "overall": _trade_summary(trades),
-            "by_class": {k: _trade_summary(v) for k, v in sorted(classes.items())}}
+    def of(rows: list[dict]) -> dict:
+        classes: dict[str, list[dict]] = {}
+        for t in rows:
+            classes.setdefault(t["signal_class"] or "unclassified", []).append(t)
+        return {"overall": _trade_summary(rows), "by_class": {k: _trade_summary(v) for k, v in sorted(classes.items())}}
+    since = SERIES["since"]
+    old = [t for t in trades if t["timestamp"] < since]
+    return {"since": since, **of([t for t in trades if t["timestamp"] >= since]), "tests": SERIES["tests"],
+            "before": {"since": old[0]["timestamp"][:10], **of(old)} if old else None}
 
 
 

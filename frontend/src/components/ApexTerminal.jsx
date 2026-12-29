@@ -191,6 +191,8 @@ function Wallet({ D, mode }) {
   // plus unrealized (553.39 beside +5.60 %, which is 560.12). Without a known start the trades' sum is what there is.
   const total = w.starting ? w.balance - w.starting : (w.unrealized ?? 0) + (w.realized ?? 0);
   const known = (v, text) => v == null ? "—" : text(v);      // no statistics is not a record of zero (M12)
+  const from = w.statsSince ? ` · FROM ${w.statsSince.slice(0, 10)}` : "";            // a rate says which trades it counts (2026-12-29)
+  const rate = v => (v * 100).toFixed(0) + "%", part = v => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%`;
   return (
     <div className="t-card">
       <div className="t-card-head">
@@ -210,8 +212,20 @@ function Wallet({ D, mode }) {
             <KV k={book.kind !== "sim" ? "REALIZED" : "REALIZED · PRE-FEE"} v={known(w.realized, v => <span className={v >= 0 ? "t-pos" : "t-neg"}>{fmtSigned(v)}</span>)} />
           </div>
           <KV k="UNREALIZED" v={<span className={(w.unrealized ?? 0) >= 0 ? "t-pos" : "t-neg"}>{fmtSigned(w.unrealized ?? 0)}</span>} />
-          <KV k="WIN RATE"   v={known(w.winRate, v => (v * 100).toFixed(0) + "%")} />
-          <KV k="TRADES"     v={known(w.trades, v => v)} />
+          <KV k={`WIN RATE${from}`} v={known(w.winRate, rate)} />
+          <KV k={`CLOSED${from}`}   v={known(w.trades, v => v)} />
+          <KV k="A TRADE GIVES"     v={known(w.aTrade, part)} />
+          {w.tests && (
+            <div title={`What a trade of demo's form gave when the tests sold it on real five-minute prices: ${w.tests.trades} purchases, 2017 to 2026`}>
+              <KV k="THE TESTS GAVE" v={`${rate(w.tests.win_rate)} · ${part(w.tests.a_trade)}`} />
+            </div>
+          )}
+          {w.before && (
+            <div title="Trades bought before demo's new form, kept as data and never added to the ones above" style={{ gridColumn: "1 / -1" }}>
+              <KV k={`BOUGHT BEFORE, FROM ${w.before.since}`}
+                  v={`${known(w.before.overall.win_rate, rate)} of ${w.before.overall.trades} won · ${known(w.before.overall.a_trade, part)} a trade`} />
+            </div>
+          )}
           {/* Every book shows the in-session rows (2026-12-21): "—" where the book has no in-session closed trade. */}
           <KV k="IN-SESSION WR" v={w.inSession ? `${((w.inSession.win_rate ?? 0) * 100).toFixed(0)}% · n ${w.inSession.trades}` : "—"} />
           <KV k="IN-SESSION PF" v={w.inSession?.profit_factor != null ? w.inSession.profit_factor.toFixed(2) : "—"} />

@@ -276,7 +276,9 @@ function _maxDD(equityPoints) {
 
 // Demo's trade figures come from /api/demo/stats (db.demo_trade_stats), in live's form, so the wallet panel shows
 // the same figures for both books (2026-12-21, Niclas 12-20: "Det är bra om både demo och live visar samma saker i
-// wallet modulen"): in-session win rate and profit factor from demo's own rows, average win and loss.
+// wallet modulen"): in-session win rate and profit factor from demo's own rows, average win and loss. They count the trades bought
+// since demo's series began, as live's count from its reset; the older ones are `before`, a line of their own, and never added
+// (2026-12-29). The balance and REALIZED are the account's and hold every trade.
 function adaptWallet(wallet, equityPoints, demoStats) {
   if (!wallet) return null;
   const o = demoStats?.overall || {};
@@ -287,8 +289,11 @@ function adaptWallet(wallet, equityPoints, demoStats) {
     invested:   wallet.invested ?? 0,
     realized:   wallet.realized_pnl ?? 0,
     unrealized: wallet.unrealized_pnl ?? 0,
-    winRate:    wallet.win_rate ?? 0,
-    trades:     wallet.total_trades ?? 0,
+    winRate:    o.win_rate ?? null,   // none closed yet is not a rate of zero
+    trades:     o.trades ?? null,
+    aTrade:     o.a_trade ?? null,
+    tests:      demoStats?.tests ?? null,
+    before:     demoStats?.before ?? null,
     avgWin:     o.avg_win ?? 0,
     avgLoss:    o.avg_loss ?? 0,
     inSession:  demoStats?.by_class?.in_session || null,
@@ -317,6 +322,7 @@ function adaptLiveWallet(account, livePositions, starting, equityPoints, liveSta
     unrealized,
     winRate:    o.win_rate ?? null,   // fraction, like the demo wallet
     trades:     o.trades ?? null,
+    aTrade:     o.a_trade ?? null,
     avgWin:     o.avg_win ?? 0,
     avgLoss:    o.avg_loss ?? 0,
     inSession:  is,                // { trades, wins, win_rate, profit_factor, ... } or null

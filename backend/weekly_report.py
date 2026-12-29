@@ -80,6 +80,7 @@ Rules:
 - `reference` holds the prior weeks recomputed from the DB: pooled lock and win rates with their n, and the median and range of weekly counts and P&L. Call a number high or low only against its reference, and only when this week's n and the reference n are both at least {COMMENTARY_MIN_N}. Config changed inside the reference window, so a difference describes the system as it ran, not a cause. `reference.rule_changes` lists rules that moved, were added or were split inside the window: read a lock's rate net of a moved or added rule, and a split rule summed with its parent
 - Thresholds: pass rates are this week's rows against a threshold computed over the sector's full history (window_share = this week's fraction of it). Do not attribute a pass rate to a market move, a selloff or the regime floor, and do not suggest recalibration — what calibration did this week is in `calibration`
 - Concentration: only from open_positions_by_sector, never from thresholds or scores
+- Demo changed form: `demo.by_form` holds the trades bought in the new form and those bought before it. Never add the two or give one win rate for both, and hold each against `reference.demo.forms` of the same form only
 - If live trading had 0 trades this week, skip it entirely
 - Tone: direct, data-driven, no filler phrases like "Overall" or "In summary"
 """
@@ -159,16 +160,27 @@ _CLOSED_TABLES = {
 
 
 def _closed_summary(book: str, since: str, until: str) -> dict:
-    """Closed-trade outcome counts and P&L for one book over [since, until)."""
+    """Closed-trade outcome counts and P&L for one book over [since, until). Demo's also by form: `new` holds the trades bought since its
+    series began (cockpit.SERIES), `before` the older ones, and no rate is taken over both (Niclas 2026-12-29). A win is a trade that ended
+    over what was paid, whatever sold it."""
+    from backend.cockpit import SERIES
     from backend.db import get_db, not_annotated
     table, extra = _CLOSED_TABLES[book]
+    forms = {k: {"closed": 0, "wins": 0, "a_trade": None} for k in ("new", "before")} if book == "demo" else None
     conn = get_db()
     try:
+        if forms:
+            for f in conn.execute(f"""
+                SELECT CASE WHEN timestamp >= ? THEN 'new' ELSE 'before' END AS form, COUNT(*) AS closed,
+                       SUM(CASE WHEN pnl > 0 THEN 1 ELSE 0 END) AS wins, AVG(pnl / NULLIF(amount, 0)) AS a_trade
+                FROM {table} WHERE exited_at >= ? AND exited_at < ? AND outcome IN ('WIN','LOSS','EXPIRED') {extra} AND {not_annotated(table)}
+                GROUP BY form
+            """, (SERIES["since"], since, until)).fetchall():
+                forms[f["form"]] = {k: f[k] for k in ("closed", "wins", "a_trade")}
         r = conn.execute(f"""
             SELECT
                 COUNT(*) AS total,
-                SUM(CASE WHEN outcome='WIN'  THEN 1 ELSE 0 END) AS wins,
-                SUM(CASE WHEN outcome IN ('LOSS','EXPIRED') THEN 1 ELSE 0 END) AS losses,
+                SUM(CASE WHEN pnl > 0 THEN 1 ELSE 0 END) AS wins,
                 COALESCE(SUM(pnl), 0) AS realized_pnl,
                 SUM(CASE WHEN exit_reason='REGIME' THEN 1 ELSE 0 END) AS regime_exits,
                 COALESCE(SUM(CASE WHEN exit_reason='REGIME' THEN pnl ELSE 0 END), 0) AS regime_pnl
@@ -181,11 +193,39 @@ def _closed_summary(book: str, since: str, until: str) -> dict:
     return {
         "closed_total": r["total"]  or 0,
         "wins":         r["wins"]   or 0,
-        "losses":       r["losses"] or 0,
+        "losses":       (r["total"] or 0) - (r["wins"] or 0),
         "realized_pnl": round(r["realized_pnl"] or 0, 2),
         "regime_exits": r["regime_exits"] or 0,
         "regime_pnl":   round(r["regime_pnl"] or 0, 2),
+        **({"forms": forms} if forms else {}),
     }
+
+
+def _form_names() -> dict[str, str]:
+    from backend.cockpit import SERIES
+    return {"new": f"bought from {SERIES['since']}", "before": f"bought before {SERIES['since']}"}
+
+
+def _by_form(demo: dict, text) -> str:
+    """Demo's figure for each form that closed a trade, each with its name; one form's alone where only one did."""
+    names = _form_names()
+    return " · ".join(f"{text(f)} {names[k]}" for k, f in demo["forms"].items() if f["closed"]) or text({"closed": 0, "wins": 0})
+
+
+def _won_lost(f: dict) -> str:
+    return f"{f['wins']}W / {f['closed'] - f['wins']}L"
+
+
+def _series_text(until: str) -> str | None:
+    """Demo's trades since its series began, to the week's end, beside what its tests gave; None for a week before it."""
+    from backend.cockpit import SERIES
+    if until <= SERIES["since"]:
+        return None
+    f, tests = _closed_summary("demo", SERIES["since"], until)["forms"]["new"], SERIES["tests"]
+    gave = f"the tests gave {tests['win_rate']:.0%} and {tests['a_trade']:+.1%} a trade"
+    if not f["closed"]:
+        return f"none closed yet; {gave}"
+    return f"{f['closed']} closed, {f['wins'] / f['closed']:.0%} won, {f['a_trade'] or 0:+.1%} a trade; {gave}"
 
 
 # What demo's week holds that is true on the day it is asked alone, and so is stored with the week.
@@ -398,6 +438,8 @@ def _ref_book(ref: dict, book: str) -> dict:
         "partial":  sum(1 for w in ws if w["partial"]),
         "n":        sum(c["closed_total"] for c in closed),
         "wins":     sum(c["wins"] for c in closed),
+        **({"forms": {k: {"closed": sum(c["forms"][k]["closed"] for c in closed), "wins": sum(c["forms"][k]["wins"] for c in closed)}
+                      for k in ("new", "before")}} if book == "demo" else {}),
         "closed":   _spread([c["closed_total"] for c in closed]),
         "pnl":      _spread([c["realized_pnl"] for c in closed]),
         "entered":  _spread([f["entered"] for f in funnels]),
@@ -836,7 +878,9 @@ def _commentary_guard(text: str, demo: dict, live: dict, sector_pnl: dict, ref: 
     """(the text to send, the sentences taken out): a sentence that judges a result (a rate, or high and low) goes when a book
     or sector it speaks of closed fewer than COMMENTARY_MIN_N trades this week, or in the reference it is held against.
     A sentence that names no book speaks of both. The text says how many were taken out and why."""
-    week = {"demo": demo["closed_total"], "live": live["closed_total"]}
+    # Demo's two forms are two groups: a rate stands on the smaller of those that closed anything.
+    week = {"demo": min([f["closed"] for f in demo["forms"].values() if f["closed"]], default=0),
+            "live": live["closed_total"]}
     past = {b: _ref_book(ref, b)["n"] for b in BOOKS} if ref and ref["weeks"] else dict.fromkeys(BOOKS, 0)
     sectors = {b: {r["sector"].lower(): r["n"] for r in sector_pnl[b]} for b in BOOKS}
     kept, dropped = [], []
@@ -879,7 +923,6 @@ def _gpt4o_commentary(
         from backend.demo_config import get_demo_config
         cfg = get_demo_config()
 
-        demo_wr = demo["wins"] / demo["closed_total"] if demo["closed_total"] else None
         live_wr = live["wins"] / live["closed_total"] if live["closed_total"] else None
         demo_return = (demo["balance"] - demo["starting"]) / demo["starting"]
 
@@ -897,9 +940,8 @@ def _gpt4o_commentary(
             "partial_sessions": partials,
             "demo": {
                 "closed_trades":  demo["closed_total"],
-                "wins":           demo["wins"],
-                "losses":         demo["losses"],
-                "win_rate":       round(demo_wr, 3) if demo_wr is not None else None,
+                "by_form":        {k: {"what": _form_names()[k], "closed_trades": f["closed"], "wins": f["wins"],
+                                       "win_rate": round(f["wins"] / f["closed"], 3) if f["closed"] else None} for k, f in demo["forms"].items()},
                 "realized_pnl":   demo["realized_pnl"],
                 "regime_exits":   demo["regime_exits"],
                 "regime_pnl":     demo["regime_pnl"],
@@ -919,7 +961,7 @@ def _gpt4o_commentary(
             },
             "gate_funnel": {"demo": funnel_payload(dfunnel), "live": funnel_payload(lfunnel)},
             "reference": {
-                **{b: _ref_book(ref, b) for b in BOOKS},
+                **{b: {k: v for k, v in _ref_book(ref, b).items() if not (b == "demo" and k == "wins")} for b in BOOKS},     # demo's by form
                 "closed_by_sector": ref["sectors"],
                 "rule_changes": ref.get("rule_changes", []),
             } if ref else None,
@@ -1045,6 +1087,18 @@ def _ratio_text(k: int, n: int) -> str:
     return f"{k}/{n} ({k / n * 100:.0f}%)" if n else "0/0"
 
 
+def _won_rows(demo: dict, live: dict, rdemo: dict, rlive: dict) -> list[tuple[str, str, str, str, str]]:
+    """Won of closed: live's beside demo's older trades until none of them is left in the window, demo's new ones in a row of their own."""
+    names, lives = _form_names(), (_ratio_text(live["wins"], live["closed_total"]), _ratio_text(rlive["wins"], rlive["n"]))
+    rows = []
+    for k in ("before", "new"):
+        f, r = demo["forms"][k], rdemo["forms"][k]
+        if f["closed"] or r["closed"]:
+            rows.append((f"Won / closed, demo's {names[k]}", _ratio_text(f["wins"], f["closed"]), _ratio_text(r["wins"], r["closed"]), *lives))
+            lives = ("", "")
+    return rows or [("Won / closed", _ratio_text(0, 0), _ratio_text(0, 0), *lives)]
+
+
 def _reference_rows(demo: dict, live: dict, dfunnel: dict, lfunnel: dict,
                     rdemo: dict, rlive: dict, changes: list[dict] | None = None) -> list[tuple[str, str, str, str, str]]:
     """(measure, demo this week, demo prior weeks, live this week, live prior weeks). A lock with a rule moved or
@@ -1053,8 +1107,7 @@ def _reference_rows(demo: dict, live: dict, dfunnel: dict, lfunnel: dict,
     rows = [
         ("Closed trades", str(demo["closed_total"]), _spread_text(rdemo["closed"]),
          str(live["closed_total"]), _spread_text(rlive["closed"])),
-        ("Won / closed", _ratio_text(demo["wins"], demo["closed_total"]), _ratio_text(rdemo["wins"], rdemo["n"]),
-         _ratio_text(live["wins"], live["closed_total"]), _ratio_text(rlive["wins"], rlive["n"])),
+        *_won_rows(demo, live, rdemo, rlive),
         ("Realized P&L", f"${demo['realized_pnl']:+,.2f}", _spread_text(rdemo["pnl"], money=True),
          f"${live['realized_pnl']:+,.2f}", _spread_text(rlive["pnl"], money=True)),
         ("Entered", str(dfunnel["entered"]), _spread_text(rdemo["entered"]),
@@ -1206,9 +1259,10 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
         return f"<th style='{th_style}'>{label}</th>"
 
     # Demo / Live comparison table
-    demo_wr = demo["wins"] / demo["closed_total"] if demo["closed_total"] else None
+    demo_wr = _by_form(demo, lambda f: _pct(f["wins"] / f["closed"] if f["closed"] else None))
     live_wr = live["wins"] / live["closed_total"] if live["closed_total"] else None
     demo_return = (demo["balance"] - demo["starting"]) / demo["starting"]
+    series = _series_text(until)
 
     perf_table = f"""
     <table style='border-collapse:collapse;width:100%;font-size:13px;color:#e5e7eb;'>
@@ -1220,8 +1274,9 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
         {_row(_td('of which: regime exits'),
               _td(f"{demo['regime_exits']} (${demo['regime_pnl']:+,.2f})" if demo['regime_exits'] else '—', color='#9ca3af'),
               _td(f"{live['regime_exits']} (${live['regime_pnl']:+,.2f})" if live['regime_exits'] else '—', color='#9ca3af'))}
-        {_row(_td('Wins / Losses'), _td(f"{demo['wins']}W / {demo['losses']}L"), _td(f"{live['wins']}W / {live['losses']}L"))}
-        {_row(_td('Win rate (week)'), _td(_pct(demo_wr)), _td(_pct(live_wr)))}
+        {_row(_td('Wins / Losses'), _td(_by_form(demo, _won_lost)), _td(f"{live['wins']}W / {live['losses']}L"))}
+        {_row(_td('Win rate (week)'), _td(demo_wr), _td(_pct(live_wr)))}
+        {_row(_td(f"All {_form_names()['new']}"), _td(series), _td('—')) if series else ''}
         {_row(_td('Realized P&amp;L (week)', bold=True),
               _td(f"${demo['realized_pnl']:+,.2f}", bold=True, color=_pnl_color(demo['realized_pnl'])),
               _td(f"${live['realized_pnl']:+,.2f}", bold=True, color=_pnl_color(live['realized_pnl'])))}
@@ -1520,7 +1575,8 @@ def build_report(recal_changes: dict[str, tuple[float, float]] | None = None,
 
     plain += f"""
 PERFORMANCE
-  Demo: {demo['closed_total']} closed ({demo['wins']}W/{demo['losses']}L) | Regime exits: {demo['regime_exits']} ({plain_pnl(demo['regime_pnl'])}) | Win rate: {_pct(demo_wr)} | Realized P&L: {plain_pnl(demo['realized_pnl'])} | Unrealized: {plain_pnl(demo['unrealized_pnl'])}{_at_cost(demo)} | Total equity: ${demo['balance']:,.2f} ({_pct(demo_return)})
+  Demo: {demo['closed_total']} closed ({_by_form(demo, _won_lost)}) | Regime exits: {demo['regime_exits']} ({plain_pnl(demo['regime_pnl'])}) | Win rate: {demo_wr} | Realized P&L: {plain_pnl(demo['realized_pnl'])} | Unrealized: {plain_pnl(demo['unrealized_pnl'])}{_at_cost(demo)} | Total equity: ${demo['balance']:,.2f} ({_pct(demo_return)})
+  Demo, all {_form_names()['new']}: {series or '—'}
   Live: {live['closed_total']} closed ({live['wins']}W/{live['losses']}L) | Regime exits: {live['regime_exits']} ({plain_pnl(live['regime_pnl'])}) | Win rate: {_pct(live_wr)} | P&L: {plain_pnl(live['realized_pnl'])}
 
 {_plain_funnel("Demo", dfunnel)}
