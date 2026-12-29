@@ -32,6 +32,7 @@ import pandas as pd
 import yfinance as yf
 from loguru import logger
 
+from backend.data import yahoo_bars
 from backend.gate.types import LockResult
 from backend.gate.pcr_baseline import pcr_threshold_for
 
@@ -56,6 +57,7 @@ _YF_SEMAPHORE = threading.Semaphore(4)
 # but bounding acquire() means everyone else degrades to "fewer slots
 # available" instead of every future caller blocking forever once permits run out.
 _YF_CALL_TIMEOUT_S      = 15
+_BARS_BOUND_S           = 12   # the bars' own clock, under the caller's 15: the question ends itself and gives its permit back
 _YF_SEMAPHORE_TIMEOUT_S = 20
 
 LOCK_ID  = 5
@@ -493,8 +495,7 @@ def _check_relative_strength(ticker: str, sector: str) -> dict:
             time.sleep(1.5)
         try:
             with _yf_slot():
-                raw = yf.download([ticker, etf], period="8d", progress=False,
-                                   auto_adjust=True)
+                raw = yahoo_bars.download([ticker, etf], period="8d", bound_s=_BARS_BOUND_S)
         except yf.exceptions.YFRateLimitError:
             return {"pass": False, "error": True, "reason": "Yahoo 429 rate limit"}
         except Exception as e:
@@ -670,7 +671,7 @@ def _check_volume_accumulation(ticker: str) -> dict:
             time.sleep(1.5)
         try:
             with _yf_slot():
-                raw = yf.download(ticker, period="30d", progress=False, auto_adjust=True)
+                raw = yahoo_bars.download(ticker, period="30d", bound_s=_BARS_BOUND_S)
         except yf.exceptions.YFRateLimitError:
             return {"pass": False, "error": True, "reason": "Yahoo 429 rate limit"}
         except Exception as e:

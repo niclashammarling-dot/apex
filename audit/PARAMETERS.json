@@ -2439,7 +2439,7 @@
       "value": 60,
       "kind": "chosen",
       "tier": "ops",
-      "source": "Hand-set 2026-12-17: one bound on the weekly report's yf.download of the open demo tickers (a handful), several times yfinance's own 10 s per-request timeout so a slow but live fetch completes; past it the positions are valued at cost and the report says so. Timing only: no gate, size or exit reads it.",
+      "source": "Hand-set 2026-12-17: one bound on the weekly report's question for the open demo tickers' bars (backend/data/yahoo_bars.py since 2026-12-29) (a handful), several times yfinance's own 10 s per-request timeout so a slow but live fetch completes; past it the positions are valued at cost and the report says so. Timing only: no gate, size or exit reads it.",
       "commit": "97206ac",
       "date": "2026-12-17"
     },
@@ -7824,6 +7824,41 @@
       "tier": "ops",
       "source": "Share of the newest day's questions without analysts or short interest before CHECK 17 warns: half the share of 2026-12-28 (19 of 93), which the bar at half did not see.",
       "date": "2026-12-28"
+    },
+    "backend/data/yahoo_bars.py::BOUND_S": {
+      "value": 30,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-12-29: three times yfinance's own 10 seconds a request, so a slow answer that is alive comes through; on that day's real questions one name or three were answered in under a second. Timing only: past it the name goes without, as a failed download always did.",
+      "date": "2026-12-29"
+    },
+    "backend/data/yahoo_bars.py::BOUND_MANY_S": {
+      "value": 120,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "Set 2026-12-29: the 118 names of the evening's regime question were answered in 4 to 7 seconds that day (measured on both ways of asking), and with every request at its 10 second limit eight at a time end in 150. Past it a name goes without, and more than a tenth without ends the job as before.",
+      "date": "2026-12-29"
+    },
+    "backend/data/yahoo_bars.py::AT_ONCE": {
+      "value": 8,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Set 2026-12-29: the number yf.download itself uses on this host, two for each of its four cores, so Yahoo is asked no faster than before.",
+      "date": "2026-12-29"
+    },
+    "backend/gate/l5_positioning.py::_BARS_BOUND_S": {
+      "value": 12,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Set 2026-12-29: under the caller's 15 (_YF_CALL_TIMEOUT_S) and over yfinance's own 10 seconds a request, so the question ends itself and gives its place among the calls back, where an abandoned one kept it.",
+      "date": "2026-12-29"
+    },
+    "backend/gate/l1_eligibility.py::_NO_ANSWER_TTL": {
+      "value": 300,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Set 2026-12-29: longer than one cycle takes to ask its candidates and shorter than the time between two cycles, so a source that does not answer holds a cycle once and not once for every name, and the next cycle asks again.",
+      "date": "2026-12-29"
     }
   }
 }

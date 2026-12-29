@@ -33,7 +33,7 @@ def test_the_group_is_what_the_lock_s_two_checks_answer(monkeypatch):
             if isinstance(what, str):
                 return part[what]
             return pd.concat({"Close": part.xs("Close", axis=1, level=1)[what]}, axis=1)
-        monkeypatch.setattr(l5.yf, "download", asked)
+        monkeypatch.setattr(l5.yahoo_bars, "download", asked)
         for t, s in OF.items():
             lock = l5._check_relative_strength(t, s)["pass"] or l5._check_volume_accumulation(t)["pass"]
             assert bool(got.iloc[i][t]) == lock, (t, i)

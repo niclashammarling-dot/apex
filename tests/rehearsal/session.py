@@ -43,6 +43,7 @@ import backend.main as main  # noqa: E402
 import backend.scheduler as S  # noqa: E402
 
 W.take_over(CLONE)
+W.use_in_yahoo_bars()
 
 RAISED, PAGES, BOOKS = [], [], []
 main.app.state.scheduler_lock = object()

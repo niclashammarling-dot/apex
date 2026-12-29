@@ -264,8 +264,6 @@ def test_an_added_name_without_todays_bar_gets_no_score(sources):
 
 @pytest.mark.parametrize("down", [False, True])
 def test_the_order_takes_the_added_names_closes_from_alpaca_and_ours_keep_their_places_without_it(sources, monkeypatch, tmp_path, down):
-    import yfinance as yf
-
     from backend import entry_order as eo
     sources.down, asked = down, []
 
@@ -275,7 +273,7 @@ def test_the_order_takes_the_added_names_closes_from_alpaca_and_ours_keep_their_
         got = pd.concat({"Close": pd.DataFrame({t: sources.series(t)["Close"] for t in symbols})}, axis=1)
         got.index = got.index.tz_localize(None)
         return got
-    monkeypatch.setattr(yf, "download", download)
+    monkeypatch.setattr("backend.data.yahoo_bars.download", download)
     monkeypatch.setattr(eo, "CLOSES_PATH", tmp_path / "closes.parquet")
     monkeypatch.setattr(eo, "YEAR", 100)
     monkeypatch.setattr(eo, "LOOKS", {k: (min(a, 90), b if b < 90 else 40, less) for k, (a, b, less) in eo.LOOKS.items()})

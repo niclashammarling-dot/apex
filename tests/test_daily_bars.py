@@ -292,11 +292,11 @@ def test_a_polls_rows_are_one_write_and_all_or_none(tmp_path, monkeypatch):
 
 
 def test_the_market_rule_reads_yesterday_and_not_the_day_before(alpaca, monkeypatch):
-    import yfinance as yf
+    from backend.data import yahoo_bars
 
     from backend.gate import l1_eligibility as l1
     monkeypatch.setattr(l1, "_market_today", lambda: date(2026, 12, 23))
-    monkeypatch.setattr(yf, "download", lambda *a, **k: _without(_year("SPY", None)))
+    monkeypatch.setattr(yahoo_bars, "download", lambda *a, **k: _without(_year("SPY", None)))
     l1._trend_cache.clear()
     got = l1._get_market_trend()
     l1._trend_cache.clear()
@@ -305,12 +305,12 @@ def test_the_market_rule_reads_yesterday_and_not_the_day_before(alpaca, monkeypa
 
 
 def test_demos_order_gets_every_session_and_a_table_that_lacks_one_is_a_failed_download(alpaca, monkeypatch):
-    import yfinance as yf
+    from backend.data import yahoo_bars
 
     from backend import entry_order as eo
     names = ["AAA", "BBB", "XLK"]
     full = pd.concat({"Close": pd.DataFrame({t: _year(t, None)["Close"] for t in names})}, axis=1)
-    monkeypatch.setattr(yf, "download", lambda *a, **k: _without(full))
+    monkeypatch.setattr(yahoo_bars, "download", lambda *a, **k: _without(full))
     got = eo._download(names, "2025-12-01")
     assert got.index[-2:].tolist() == ["2026-12-22", "2026-12-23"] and got["AAA"].tolist() == pytest.approx(full["Close"]["AAA"].tolist())
     db.forget()
@@ -322,9 +322,9 @@ def test_demos_order_gets_every_session_and_a_table_that_lacks_one_is_a_failed_d
 def test_the_twenty_days_of_volume_hold_the_day_yahoo_left_out(alpaca, monkeypatch):
     from backend.gate import l5_positioning as l5
     full = _year("AAA", None).tail(30)
-    monkeypatch.setattr(l5.yf, "download", lambda *a, **k: full)
+    monkeypatch.setattr(l5.yahoo_bars, "download", lambda *a, **k: full)
     want = l5._check_volume_accumulation("AAA")
-    monkeypatch.setattr(l5.yf, "download", lambda *a, **k: _without(full))
+    monkeypatch.setattr(l5.yahoo_bars, "download", lambda *a, **k: _without(full))
     assert l5._check_volume_accumulation("AAA") == want and "ratio" in want
     db.forget()
     alpaca.down = True
@@ -353,7 +353,7 @@ def test_the_days_down_are_counted_with_the_day_yahoo_left_out(alpaca, monkeypat
 
 @pytest.mark.parametrize("down", [False, True])
 def test_the_regimes_evening_run_has_the_sessions_own_bar_or_none(alpaca, monkeypatch, down):
-    import yfinance as yf
+    from backend.data import yahoo_bars
 
     from backend import scheduler as sch
     from backend.regime import ipo_sentiment
@@ -362,7 +362,7 @@ def test_the_regimes_evening_run_has_the_sessions_own_bar_or_none(alpaca, monkey
     monkeypatch.setattr(ipo_sentiment, "IpoSentiment", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no EDGAR in tests")))
     raw = pd.concat({t: _year(t, None) for t in names}, axis=1)
     raw = raw[[d <= GONE for d in db.days(raw)]]
-    monkeypatch.setattr(yf, "download", lambda *a, **k: _without(raw))
+    monkeypatch.setattr(yahoo_bars, "download", lambda *a, **k: _without(raw))
     monkeypatch.setattr("backend.db.get_latest_sector_scores", lambda **k: [])
     alpaca.down = down
     got = sch._eod_inputs(GONE, live=False)

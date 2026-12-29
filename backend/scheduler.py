@@ -353,7 +353,7 @@ def _eod_cutoff_utc(d: date) -> str:
 def _eod_inputs(target: date, live: bool):
     """Assemble (raw_data, sector_snapshots, ipo_shares) for the EOD update, as of `target`.
     Returns None if the OHLCV download fails (nothing sensible can run without it)."""
-    import yfinance as yf
+    from backend.data import yahoo_bars
 
     from backend.db import get_latest_sector_scores
     from backend.regime.ipo_sentiment import IpoSentiment
@@ -383,22 +383,15 @@ def _eod_inputs(target: date, live: bool):
             for t in cfg["tickers"] + [cfg["etf"]]
         })
         if live:
-            raw_data = yf.download(
-                all_symbols,
-                period="60d",
-                auto_adjust=True,
-                progress=False,
-                group_by="ticker",
-            )
+            raw_data = yahoo_bars.download(all_symbols, period="60d", group_by="ticker", bound_s=yahoo_bars.BOUND_MANY_S)
         else:
             # 60 trading days ≈ 90 calendar days; `end` is exclusive in yfinance.
-            raw_data = yf.download(
+            raw_data = yahoo_bars.download(
                 all_symbols,
                 start=(target - timedelta(days=90)).isoformat(),
                 end=(target + timedelta(days=1)).isoformat(),
-                auto_adjust=True,
-                progress=False,
                 group_by="ticker",
+                bound_s=yahoo_bars.BOUND_MANY_S,
             )
             raw_data = raw_data[raw_data.index.date <= target]
     except Exception as e:

@@ -97,11 +97,12 @@ def _added_closes(names: list[str], start: str) -> dict[str, pd.Series]:
 
 
 def _download(symbols: list[str], start: str) -> pd.DataFrame:
-    import yfinance as yf
     from yfinance.exceptions import YFException
+
+    from backend.data import yahoo_bars
     try:
-        got = yf.download(symbols, start=start, interval="1d", auto_adjust=True, progress=False, threads=True, timeout=30)
-    except YFException as e:
+        got = yahoo_bars.download(symbols, start=start, timeout=30, bound_s=yahoo_bars.BOUND_MANY_S)
+    except (YFException, TimeoutError) as e:
         raise ValueError(f"{type(e).__name__}: {e}") from e
     if got is None or got.empty:
         raise ValueError("the download gave no rows")

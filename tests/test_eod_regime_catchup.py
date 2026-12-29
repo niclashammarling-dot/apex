@@ -97,7 +97,7 @@ def test_run_eod_regime_as_of_stamps_target_and_truncates_inputs():
             class R: ipo_shares = {}; total_ipos = 0; risk_off = False
             return R()
 
-    with patch("yfinance.download", return_value=frame) as dl, \
+    with patch("backend.data.yahoo_bars.download", return_value=frame) as dl, \
          patch.object(sched, "_get_regime_bayes", return_value=FakeRB()), \
          patch("backend.regime.ipo_sentiment.IpoSentiment", FakeIpo), \
          patch("backend.db.get_latest_sector_scores", side_effect=lambda as_of=None: {"as_of": as_of}), \
@@ -122,7 +122,7 @@ def test_insert_history_stamps_written_at():
 
 
 def test_run_eod_regime_refuses_as_of_before_close():
-    with patch.object(sched, "_get_regime_bayes") as rb, patch("yfinance.download") as dl:
+    with patch.object(sched, "_get_regime_bayes") as rb, patch("backend.data.yahoo_bars.download") as dl:
         sched.run_eod_regime(as_of=date(2099, 1, 2))
     rb.assert_not_called(); dl.assert_not_called()
 

@@ -113,14 +113,10 @@ def _fetch_prices(tickers: list[str]) -> dict[str, float]:
     if not tickers:
         return {}
     try:
-        import yfinance as yf
-        from concurrent.futures import ThreadPoolExecutor, TimeoutError as _Timeout
-        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="weekly-prices")
-        fut = pool.submit(yf.download, tickers, period="2d", progress=False, auto_adjust=True)
-        pool.shutdown(wait=False)
+        from backend.data import yahoo_bars
         try:
-            data = fut.result(timeout=_FETCH_BOUND_S)
-        except _Timeout:
+            data = yahoo_bars.download(tickers, period="2d", bound_s=_FETCH_BOUND_S)
+        except TimeoutError:
             logger.warning(f"Weekly report: price fetch for {len(tickers)} ticker(s) still running after "
                            f"{_FETCH_BOUND_S}s, abandoned; open positions valued at cost")
             return {}

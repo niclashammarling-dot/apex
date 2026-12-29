@@ -1,6 +1,5 @@
 """The signal layer's last functions without a test (the apex Friday 2027-01-01 order, item 2; R021's rounds): what L1 is told of the market and
 the regime, the thresholds' week, the days a backfill already has, and the rate of winners stored with a score."""
-import sys
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -101,7 +100,7 @@ def vix(monkeypatch):
             if isinstance(answer, Exception):
                 raise answer
             return pd.DataFrame({"Close": answer})
-        monkeypatch.setitem(sys.modules, "yfinance", SimpleNamespace(download=download))
+        monkeypatch.setattr("backend.data.yahoo_bars.download", download)
         return l1._get_vix
     set_to.asked = asked
     yield set_to
@@ -113,6 +112,16 @@ def test_vix_is_the_last_close_and_is_asked_for_once_a_while(vix):
     assert get() == 18.25 and get() == 18.25 and len(vix.asked) == 1
     l1._vix_cache["expires_at"] = 0
     assert get() == 18.25 and len(vix.asked) == 2
+
+
+def test_a_vix_nobody_answers_for_is_asked_once_and_not_by_every_candidate(vix):
+    """The clock ends the question after half a minute: a cycle of ninety names must not wait it out ninety times (2026-12-29)."""
+    get = vix(TimeoutError("no answer"))
+    assert get() is None and get() is None and len(vix.asked) == 1
+    l1._vix_cache["expires_at"] = 0
+    assert get() is None and len(vix.asked) == 2
+    get = vix(RuntimeError("refused"))                                       # any other failure is asked again at once, as before
+    assert get() is None and get() is None and len(vix.asked) == 2
 
 
 def test_a_vix_that_cannot_be_is_no_reading(vix):

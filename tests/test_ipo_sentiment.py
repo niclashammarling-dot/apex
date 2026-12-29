@@ -41,7 +41,7 @@ def edgar(monkeypatch, tmp_path):
         return r
     monkeypatch.setattr(ipo.requests, "get", get)
     monkeypatch.setattr(ipo.time, "sleep", lambda s: None)
-    monkeypatch.setattr(ipo.yf, "download", lambda t, **k: pd.DataFrame({"Close": [1.0]}, index=[pd.Timestamp(st.first[t])]) if st.first.get(t) else pd.DataFrame())
+    monkeypatch.setattr(ipo.yahoo_bars, "download", lambda t, **k: pd.DataFrame({"Close": [1.0]}, index=[pd.Timestamp(st.first[t])]) if st.first.get(t) else pd.DataFrame())
     monkeypatch.setattr(ipo, "CACHE_PATH", tmp_path / "cache.json")
     monkeypatch.setattr(ipo, "HISTORY_PATH", tmp_path / "history.json")
     st.cache, st.history = tmp_path / "cache.json", tmp_path / "history.json"

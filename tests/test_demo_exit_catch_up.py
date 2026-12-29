@@ -95,7 +95,7 @@ def test_bars_since_reads_5_minute_bars_after_the_gap_start(monkeypatch):
     df = pd.DataFrame({"Open": [100.0, 99.0, float("nan")], "High": [101.0, 99.5, 98.0],
                        "Low": [99.0, 93.5, 97.0], "Close": [100.5, 94.0, 97.5]}, index=idx)
     calls = {}
-    monkeypatch.setattr(wallet.yf, "download", lambda t, **k: calls.update(k) or df)
+    monkeypatch.setattr(wallet.yahoo_bars, "download", lambda t, **k: calls.update(k) or df)
     since = datetime(2026, 10, 22, 18, 0, tzinfo=timezone.utc)
     bars = wallet._bars_since("ZZZ", since)
     assert calls["interval"] == "5m"
@@ -105,10 +105,10 @@ def test_bars_since_reads_5_minute_bars_after_the_gap_start(monkeypatch):
 
 def test_bars_since_returns_none_when_nothing_can_be_read(monkeypatch):
     import pandas as pd
-    monkeypatch.setattr(wallet.yf, "download", lambda t, **k: pd.DataFrame())
+    monkeypatch.setattr(wallet.yahoo_bars, "download", lambda t, **k: pd.DataFrame())
     assert wallet._bars_since("ZZZ", datetime(2026, 10, 22, tzinfo=timezone.utc)) is None
 
     def boom(t, **k):
         raise RuntimeError("no network")
-    monkeypatch.setattr(wallet.yf, "download", boom)
+    monkeypatch.setattr(wallet.yahoo_bars, "download", boom)
     assert wallet._bars_since("ZZZ", datetime(2026, 10, 22, tzinfo=timezone.utc)) is None

@@ -144,11 +144,11 @@ def test_put_call_is_read_over_two_expiries_and_silence_is_none(monkeypatch):
 
 
 def test_the_vix_of_the_evening(monkeypatch):
-    monkeypatch.setattr(col.yf, "download", lambda *a, **k: pd.DataFrame({"Close": [17.0, 31.5]}))
+    monkeypatch.setattr(col.yahoo_bars, "download", lambda *a, **k: pd.DataFrame({"Close": [17.0, 31.5]}))
     assert col._fetch_vix() == 31.5
-    monkeypatch.setattr(col.yf, "download", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr(col.yahoo_bars, "download", lambda *a, **k: pd.DataFrame())
     assert col._fetch_vix() is None
-    monkeypatch.setattr(col.yf, "download", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(col.yahoo_bars, "download", lambda *a, **k: 1 / 0)
     assert col._fetch_vix() is None
 
 

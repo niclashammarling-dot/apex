@@ -22,6 +22,7 @@ import yfinance as yf
 from loguru import logger
 
 from backend.config import EXIT_CHECK_INTERVAL
+from backend.data import yahoo_bars
 from backend.data.daily_bars import whole
 from backend.market_calendar import NY
 from backend.db import (
@@ -523,7 +524,7 @@ CATCH_UP_GAP_MIN = 1.5 * EXIT_CHECK_INTERVAL
 def _bars_since(ticker: str, since: datetime) -> list[dict] | None:
     """5-minute bars (ts, open, high, low) after `since`, oldest first; None when they cannot be read."""
     try:
-        df = yf.download(ticker, start=since.date().isoformat(), interval="5m", auto_adjust=True, progress=False)
+        df = yahoo_bars.download(ticker, start=since.date().isoformat(), interval="5m")
         if df is None or df.empty:
             return None
         if isinstance(df.columns, pd.MultiIndex):
@@ -591,7 +592,7 @@ def _batch_prices(tickers: list[str]) -> dict[str, float]:
             if pd.isna(v):
                 return {}
             return {tickers[0]: float(v)}
-        data   = yf.download(tickers, period="1d", auto_adjust=True, progress=False)
+        data   = yahoo_bars.download(tickers, period="1d")
         closes = data["Close"]
         result = {}
         for t in tickers:

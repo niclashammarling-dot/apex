@@ -32,6 +32,7 @@ Usage:
 from __future__ import annotations
 
 import json
+from backend.data import yahoo_bars
 from backend.json_io import write_json_atomic
 import re
 import time
@@ -41,7 +42,6 @@ from pathlib import Path
 from typing import Optional
 
 import requests
-import yfinance as yf
 from loguru import logger
 
 # ── Constants ─────────────────────────────────────────────────────────────────
@@ -487,13 +487,7 @@ class IpoSentiment:
         for c in candidates:
             ticker = c["ticker"]
             try:
-                hist = yf.download(
-                    ticker,
-                    start=fetch_start,
-                    end=ref.isoformat(),
-                    auto_adjust=True,
-                    progress=False,
-                )
+                hist = yahoo_bars.download(ticker, start=fetch_start, end=ref.isoformat())
                 if hist.empty:
                     continue
 

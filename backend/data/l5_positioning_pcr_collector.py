@@ -29,6 +29,7 @@ from pathlib import Path
 import yfinance as yf
 from loguru import logger
 
+from backend.data import yahoo_bars
 from backend.db import insert_pcr_alpaca_observation, insert_pcr_observation
 from backend.ticker_config import get_sectors
 
@@ -49,7 +50,7 @@ VIX_DISLOCATION_THRESHOLD = 30.0
 
 def _fetch_vix() -> float | None:
     try:
-        data = yf.download("^VIX", period="1d", interval="1m", progress=False, auto_adjust=True)
+        data = yahoo_bars.download("^VIX", period="1d", interval="1m")
         return float(data["Close"].values.flatten()[-1]) if not data.empty else None
     except Exception as e:
         logger.warning(f"PCR collector: VIX fetch failed — {e}")

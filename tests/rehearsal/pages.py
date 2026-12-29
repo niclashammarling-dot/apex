@@ -23,6 +23,8 @@ assert str(db.DB_PATH).startswith(str(CLONE)), db.DB_PATH
 db.init_db(allow_production=True)
 import backend.main as main  # noqa: E402
 
+W.use_in_yahoo_bars()
+
 held: set[str] = set()
 
 

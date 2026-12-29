@@ -52,6 +52,7 @@ LOCK_ID = 1
 _vix_cache: dict = {}
 _vix_lock  = threading.Lock()
 _VIX_TTL   = 30 * 60   # 30 minutes
+_NO_ANSWER_TTL = 5 * 60  # a question the clock ended is not asked again for every candidate of the cycle, and is asked at the next one
 
 # ── Economic calendar ─────────────────────────────────────────────────────────
 # Imported at the top from backend/macro_calendar.py.
@@ -356,14 +357,18 @@ def _get_market_trend() -> dict | None:
         if _trend_cache.get("expires_at", 0) > time.time():
             return _trend_cache["value"]
     try:
-        import yfinance as yf
-        data = yf.download(MARKET_TREND_TICKER, period="6mo", interval="1d", progress=False, auto_adjust=True,
-                           threads=False)
+        from backend.data import yahoo_bars
+        data = yahoo_bars.download(MARKET_TREND_TICKER, period="6mo")
         closes = data["Close"].squeeze() if not data.empty else None
         if closes is not None:                       # yesterday left out at Yahoo would judge the market by the day before (2026-12-23)
             from backend.data.daily_bars import whole
             closes = whole(closes.to_frame("Close"), MARKET_TREND_TICKER).bars["Close"]
         value = market_trend_from_closes(closes, _market_today()) if closes is not None else None
+    except TimeoutError as e:
+        logger.warning(f"L1 ELIGIBILITY: market trend fetch failed — {e}")
+        with _trend_lock:
+            _trend_cache.update(value=None, expires_at=time.time() + _NO_ANSWER_TTL)
+        return None
     except Exception as e:
         logger.warning(f"L1 ELIGIBILITY: market trend fetch failed — {e}")
         return None                                  # not cached: the next candidate tries again
@@ -390,8 +395,8 @@ def _get_vix() -> float | None:
             return _vix_cache["value"]
 
     try:
-        import yfinance as yf
-        data  = yf.download("^VIX", period="1d", interval="1m", progress=False, auto_adjust=True)
+        from backend.data import yahoo_bars
+        data  = yahoo_bars.download("^VIX", period="1d", interval="1m")
         value = float(data["Close"].values.flatten()[-1]) if not data.empty else None
         if value is not None and value > _VIX_SANITY_CEILING:
             logger.warning(
@@ -404,6 +409,11 @@ def _get_vix() -> float | None:
             _vix_cache["expires_at"] = time.time() + _VIX_TTL
         logger.debug(f"L1 ELIGIBILITY: VIX={value:.2f}" if value else "L1 ELIGIBILITY: VIX fetch empty")
         return value
+    except TimeoutError as e:
+        logger.warning(f"L1 ELIGIBILITY: VIX fetch failed — {e}")
+        with _vix_lock:
+            _vix_cache.update(value=None, expires_at=time.time() + _NO_ANSWER_TTL)
+        return None
     except Exception as e:
         logger.warning(f"L1 ELIGIBILITY: VIX fetch failed — {e}")
         return None

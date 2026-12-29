@@ -139,12 +139,12 @@ def test_batch_prices_many_tickers_drop_missing_columns_and_nan(monkeypatch):
     import pandas as pd
     closes = pd.DataFrame({"NVDA": [100.0], "MSFT": [float("nan")]})
     frame = pd.concat({"Close": closes}, axis=1)
-    monkeypatch.setattr(wallet.yf, "download", lambda *a, **k: frame)
+    monkeypatch.setattr(wallet.yahoo_bars, "download", lambda *a, **k: frame)
     assert wallet._batch_prices(["NVDA", "MSFT", "AAPL"]) == {"NVDA": 100.0}
 
 
 def test_batch_prices_a_failed_fetch_returns_nothing(monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("no network")
-    monkeypatch.setattr(wallet.yf, "download", boom)
+    monkeypatch.setattr(wallet.yahoo_bars, "download", boom)
     assert wallet._batch_prices(["NVDA", "MSFT"]) == {}

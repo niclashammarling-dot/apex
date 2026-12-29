@@ -27,13 +27,20 @@ def test_todays_partial_bar_is_not_read():
     assert t["date"] == "2026-12-15" and t["close"] == 90.0
 
 
+def test_a_trend_nobody_answers_for_is_asked_once_and_still_fails_closed():
+    l1m._trend_cache.clear()
+    with patch("backend.data.yahoo_bars.download", side_effect=TimeoutError("no answer")) as asked:
+        assert l1m._get_market_trend() is None and l1m._get_market_trend() is None and asked.call_count == 1
+    l1m._trend_cache.clear()
+
+
 def test_fewer_than_50_closes_is_unreadable():
     assert l1m.market_trend_from_closes(_closes([100.0] * 49, "2026-12-15"), date(2026, 12, 16)) is None
 
 
 def test_a_failed_fetch_is_none_and_not_cached():
     l1m._trend_cache.clear()
-    with patch("yfinance.download", side_effect=RuntimeError("down")):
+    with patch("backend.data.yahoo_bars.download", side_effect=RuntimeError("down")):
         assert l1m._get_market_trend() is None
     assert "value" not in l1m._trend_cache
 

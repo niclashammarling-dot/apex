@@ -416,6 +416,13 @@ def expiries():
 yf.download, yf.Ticker = download, Ticker
 
 
+def use_in_yahoo_bars():
+    """The server's own question for bars (backend/data/yahoo_bars.py) is answered by the same stand-in, in this thread: its clock and its
+    threads have tests of their own, and answers drawn in the order threads happen to run would not be the same twice."""
+    from backend.data import yahoo_bars
+    yahoo_bars.download = lambda tickers, bound_s=None, **asked: download(tickers, **asked)
+
+
 # ── Alpaca ──
 class Session:
     def request(self, *a, **k):

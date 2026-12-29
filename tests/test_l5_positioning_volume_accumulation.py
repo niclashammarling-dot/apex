@@ -43,7 +43,7 @@ def _make_price_data(closes: list[float], volumes: list[int], ticker: str = "NVD
 
 # ── Unit tests: _check_volume_accumulation ────────────────────────────────────
 
-@patch("backend.gate.l5_positioning.yf.download")
+@patch("backend.gate.l5_positioning.yahoo_bars.download")
 def test_accumulation_pass(mock_dl):
     """60%+ volume on up days → ratio > 1.2 → pass."""
     # 20 alternating days: 10 up (large vol), 10 down (small vol) → ratio = 3.0
@@ -56,7 +56,7 @@ def test_accumulation_pass(mock_dl):
     assert result["ratio"] > VOL_ACCUM_THRESHOLD
 
 
-@patch("backend.gate.l5_positioning.yf.download")
+@patch("backend.gate.l5_positioning.yahoo_bars.download")
 def test_distribution_fail(mock_dl):
     """Heavy volume on down days → ratio < 1.2 → fail."""
     closes  = [100.0] + [99.0, 101.0] * 10
@@ -68,7 +68,7 @@ def test_distribution_fail(mock_dl):
     assert result["ratio"] < VOL_ACCUM_THRESHOLD
 
 
-@patch("backend.gate.l5_positioning.yf.download")
+@patch("backend.gate.l5_positioning.yahoo_bars.download")
 def test_neutral_fail(mock_dl):
     """Roughly equal volume on up/down days → ratio near 1.0 → fail."""
     closes  = [100.0] + [101.0, 99.0] * 10
@@ -80,7 +80,7 @@ def test_neutral_fail(mock_dl):
     assert result["ratio"] < VOL_ACCUM_THRESHOLD
 
 
-@patch("backend.gate.l5_positioning.yf.download")
+@patch("backend.gate.l5_positioning.yahoo_bars.download")
 def test_all_up_days_passes(mock_dl):
     """All up days (zero down volume) → ratio = inf → pass."""
     closes  = list(range(100, 122))        # 22 strictly rising values
@@ -92,7 +92,7 @@ def test_all_up_days_passes(mock_dl):
     assert result["down_vol"] == 0
 
 
-@patch("backend.gate.l5_positioning.yf.download")
+@patch("backend.gate.l5_positioning.yahoo_bars.download")
 def test_at_threshold_boundary_fails(mock_dl):
     """Ratio exactly at threshold (not strictly greater) → fail."""
     # up_vol = 1.2, down_vol = 1.0 → ratio = 1.2 exactly → not > 1.2
@@ -107,7 +107,7 @@ def test_at_threshold_boundary_fails(mock_dl):
     assert result["pass"] is False
 
 
-@patch("backend.gate.l5_positioning.yf.download")
+@patch("backend.gate.l5_positioning.yahoo_bars.download")
 def test_insufficient_history_fails(mock_dl):
     """Fewer than 20 trading days → fail with reason."""
     closes  = [100.0, 101.0, 99.0]
@@ -119,7 +119,7 @@ def test_insufficient_history_fails(mock_dl):
     assert "only" in result["reason"]
 
 
-@patch("backend.gate.l5_positioning.yf.download")
+@patch("backend.gate.l5_positioning.yahoo_bars.download")
 def test_empty_data_fails(mock_dl):
     """Empty DataFrame → fail gracefully."""
     mock_dl.return_value = pd.DataFrame()

@@ -102,7 +102,7 @@ def _no_inputs_run(monkeypatch, download, as_of=date(2026, 9, 25)):
     conn.close()
     sent, updated = [], []
     monkeypatch.setattr("backend.alerts.alert_eod_regime_failed", lambda s, e: sent.append((s, e)))
-    monkeypatch.setattr("yfinance.download", download)
+    monkeypatch.setattr("backend.data.yahoo_bars.download", download)
     monkeypatch.setattr("backend.regime.ipo_sentiment.IpoSentiment.compute",
                         lambda self, reference_date=None: (_ for _ in ()).throw(RuntimeError("offline")))
 

@@ -118,28 +118,36 @@ def test_the_book_s_weights_are_every_window_s_formula_over_all_the_trades():
 
 def test_the_download_gives_closes_by_day_and_its_failures_are_the_fetch_s(monkeypatch):
     import yfinance as yf
+
+    from backend.data import yahoo_bars
     days = pd.DatetimeIndex(["2026-12-21", "2026-12-22", "2026-12-23"])
     raw = pd.concat({"Close": pd.DataFrame({"A": [1.0, 2.0, np.nan], "XT": [5.0, 6.0, np.nan]}, index=days), "Volume": pd.DataFrame({"A": [1, 1, 1], "XT": [1, 1, 1]}, index=days)}, axis=1)
     asked = {}
     from backend.data import daily_bars
     monkeypatch.setattr(daily_bars, "last_finished", lambda now=None: date(2026, 12, 22))                                        # 12-23 is not over yet
-    monkeypatch.setattr(yf, "download", lambda symbols, **kw: asked.update(kw, symbols=symbols) or raw)
+    monkeypatch.setattr(yahoo_bars, "download", lambda symbols, **kw: asked.update(kw, symbols=symbols) or raw)
     got = eo._download(["A", "XT"], "2025-11-01")
     assert list(got.index) == ["2026-12-21", "2026-12-22"] and got.loc["2026-12-22"].to_dict() == {"A": 2.0, "XT": 6.0}       # a day without any close is none
-    assert asked["symbols"] == ["A", "XT"] and asked["start"] == "2025-11-01" and asked["auto_adjust"] and asked["timeout"] == 30
+    assert asked["symbols"] == ["A", "XT"] and asked["start"] == "2025-11-01" and asked["timeout"] == 30 and asked["bound_s"] == yahoo_bars.BOUND_MANY_S
     monkeypatch.setattr(daily_bars, "last_finished", lambda now=None: date(2026, 12, 23))
     monkeypatch.setattr(daily_bars, "bars", lambda *a, **kw: {})
     daily_bars.forget()
     with pytest.raises(ValueError, match="a finished session lacks its close for 2 of 2"):                                         # and once it is, a close that nobody has is told
         eo._download(["A", "XT"], "2025-11-01")
-    monkeypatch.setattr(yf, "download", lambda *a, **kw: pd.DataFrame())
+    monkeypatch.setattr(yahoo_bars, "download", lambda *a, **kw: pd.DataFrame())
     with pytest.raises(ValueError, match="no rows"):
         eo._download(["A"], "2025-11-01")
 
     def limited(*a, **kw):
         raise yf.exceptions.YFRateLimitError()
-    monkeypatch.setattr(yf, "download", limited)
+    monkeypatch.setattr(yahoo_bars, "download", limited)
     with pytest.raises(ValueError, match="YFRateLimitError"):
+        eo._download(["A"], "2025-11-01")
+
+    def silent(*a, **kw):
+        raise TimeoutError("Yahoo gave no answer")
+    monkeypatch.setattr(yahoo_bars, "download", silent)
+    with pytest.raises(ValueError, match="TimeoutError: Yahoo gave no answer"):
         eo._download(["A"], "2025-11-01")
 
 
