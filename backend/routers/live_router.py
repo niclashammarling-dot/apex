@@ -147,21 +147,17 @@ def live_trades():
 @router.get("/gate/history")
 def live_gate_history():
     import json as _json
-    from datetime import datetime, time
-    from zoneinfo import ZoneInfo
+    from datetime import datetime, timezone
 
     from backend.db import (
         get_live_gate_funnel_counts,
         get_live_gate_history,
         get_ticker_thresholds,
+        todays_or_the_last,
     )
     from backend.live_config import get_live_config
 
-    ET = ZoneInfo("America/New_York")
-    today_et = datetime.now(ET).date()
-    market_open = datetime.combine(today_et, time(9, 30), tzinfo=ET).isoformat()
-
-    rows = get_live_gate_history(since=market_open)
+    rows, day = todays_or_the_last(get_live_gate_history, datetime.now(timezone.utc))
     thresholds = get_ticker_thresholds()
     flat = get_live_config()["l3_score_threshold_min"]
     for row in rows:
@@ -194,7 +190,7 @@ def live_gate_history():
             blocked_reason = f"not told: the broker or the book's file could not be read ({type(e).__name__})"
 
     from backend.gate.lock_codes import as_api, decorate_rows
-    return {"rows": decorate_rows(rows, "live"), "funnel": funnel, "blocked_reason": blocked_reason, "locks": as_api()}
+    return {"rows": decorate_rows(rows, "live"), "earlier_day": day, "funnel": funnel, "blocked_reason": blocked_reason, "locks": as_api()}
 
 
 @router.post("/config/promote")

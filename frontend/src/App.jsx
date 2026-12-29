@@ -354,12 +354,12 @@ export function buildTerminalData(s) {
     books: {
       demo: { label: "DEMO", kind: "sim", offline: null, equity: eq,
               wallet: adaptWallet(s.wallet, eq, s.demoStats), funnel: adaptFunnel(s.gateHist?.funnel),
-              positions: adaptPositions(s.wallet?.open_positions ?? []), gateRows: adaptGateRows(s.gateHist?.rows),
+              positions: adaptPositions(s.wallet?.open_positions ?? []), gateRows: adaptGateRows(s.gateHist?.rows), gateDay: s.gateHist?.earlier_day ?? null, gateRead: !!s.gateHist?.locks,
               gateBlocked: null, trades: s.demoTrades, stats: s.demoStats ?? null, orders: null },
       live: { label: "LIVE", kind: "paper", offline: null, equity: liveEq,
               wallet: adaptLiveWallet(s.liveAccount, s.livePositions, s.settings?.live?.starting_balance ?? null, liveEq, s.liveStats),     // the file's, or unknown (M12)
               funnel: adaptFunnel(s.liveGateHist?.funnel), positions: adaptPositions(s.livePositions),
-              gateRows: adaptGateRows(s.liveGateHist?.rows), gateBlocked: s.liveGateHist?.blocked_reason || null,
+              gateRows: adaptGateRows(s.liveGateHist?.rows), gateDay: s.liveGateHist?.earlier_day ?? null, gateRead: !!s.liveGateHist?.locks, gateBlocked: s.liveGateHist?.blocked_reason || null,
               trades: s.liveTrades, stats: s.liveStats, orders: s.liveOrders },
       // Phase 1 reads only: no gate, no booked trades. No file says what the account began with, so it is where its own curve begins, as the card
       // above the wallet says; until 2026-12-26 the two gave one account's change as +$50.00 and +$30.00 (tests: bookFields.test.jsx).

@@ -104,3 +104,31 @@ describe("the wallet and the positions say one thing per fact (2026-12-22)", () 
     expect(t).toContain("L3 · Score · counted since 2026-12-23");     // the other lines reach back to April (lock labels 4b M6)
   });
 });
+
+describe("the gate's card on a day nobody is asked (Niclas 2026-12-29: \"ser jag ingen gate activity på demo? Togs den modulen bort?\")", () => {
+  const row = { ticker: "NEE", sector: "Utilities", timestamp: "2026-12-28T14:39:20+00:00", signal_score: 0.4969, gate_decision: "TRADE_EXECUTED", badge: "EXECUTED", badge_kind: "executed" };
+  const show = async (gateHist, asks = { days: 7, asked: 35, bought: 12, under_bar: 12, ended: "book_full" }) => {
+    vi.stubGlobal("fetch", vi.fn(u => Promise.resolve({ ok: String(u).includes("cockpit"), status: 503,
+      json: () => Promise.resolve({ books: {}, challenger: { keys: [], since_start: { since: "2026-07-07", demo: { closed: 0 }, live: { closed: 0 } }, asks } }) })));
+    const data = buildTerminalData({ sectors: [], settings: null, equity: [], demoTrades: [], gateHist, wallet: null });
+    const { container } = render(<ApexTerminal tweaks={{ mode: "demo" }} data={data} marketOpen={false} />);
+    await screen.findByText("DEMO AGAINST LIVE");
+    return [...container.querySelectorAll(".t-card")].find(c => c.querySelector(".t-card-title")?.textContent === "GATE ACTIVITY");
+  };
+  const locks = { columns: [], marks: {} };
+  it("says that nobody is asked and why, and keeps the last day's rows a press away", async () => {
+    const card = await show({ rows: [row], earlier_day: "2026-12-28", funnel: null, locks });
+    expect(card.textContent).toContain("NOBODY ASKED TODAY: EVERY PLACE WAS TAKEN · LAST ASKED 2026-12-28 · 1 · DEMO");
+    fireEvent.click(card.querySelector(".t-card-head"));
+    expect(card.textContent).toContain("NEE");
+  });
+  it("a server that gives no earlier day still says why", async () => {
+    expect((await show({ rows: [], funnel: null, locks })).textContent).toBe("GATE ACTIVITYDEMO · NOBODY ASKED TODAYLast stop: every place was taken.");
+  });
+  it("rows that were never read are not a quiet day", async () => {
+    expect((await show({ rows: [], funnel: null }, null)).textContent).toBe("GATE ACTIVITYDEMO · NOT READ YET");
+  });
+  it("a day with rows is today's", async () => {
+    expect((await show({ rows: [row], earlier_day: null, funnel: null, locks })).textContent).toBe("GATE ACTIVITYTODAY · 1 · DEMO▼");
+  });
+});

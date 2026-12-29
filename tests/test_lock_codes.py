@@ -145,6 +145,39 @@ def test_both_gate_history_rows_carry_the_score_threshold_under_its_key(monkeypa
     monkeypatch.setattr(demo_config, "get_demo_config", lambda: demo_cfg(l3_score_threshold_on=False))
     assert gate_history()["rows"][0]["l3_score_threshold_min"] is None      # demo without a bar: the feed coloured a bought name's score red by it
 
+
+def test_a_day_nobody_is_asked_shows_the_last_day_somebody_was():
+    # 2026-12-29: demo was full after its first session, nobody was asked, and its card was gone from the page.
+    from datetime import datetime
+
+    from backend.db_gate import todays_or_the_last
+    held = [{"ticker": t, "timestamp": at} for t, at in (("NEE", "2026-12-28T14:39:20+00:00"), ("JBHT", "2026-12-28T14:36:27+00:00"),
+                                                         ("OLD", "2026-12-24T17:56:01+00:00"))]
+
+    def read(since=None, limit=500):
+        return [r for r in held if since is None or r["timestamp"] >= since][:limit]
+
+    def shown(at: str, of=read):
+        rows, day = todays_or_the_last(of, datetime.fromisoformat(at))
+        return [r["ticker"] for r in rows], day
+    assert shown("2026-12-28T20:00:00+00:00") == (["NEE", "JBHT"], None)                # its own day
+    assert shown("2026-12-29T20:00:00+00:00") == (["NEE", "JBHT"], "2026-12-28")        # the day after, a full book
+    assert shown("2026-12-29T04:30:00+00:00") == (["NEE", "JBHT"], None)                # half past eleven in New York is still the 28th
+    assert shown("2026-12-29T20:00:00+00:00", lambda since=None, limit=500: []) == ([], None)
+
+
+def test_both_gate_histories_say_which_day_their_rows_are_from(monkeypatch):
+    import backend.db as db
+    import backend.routers.live_router as lr
+    from backend.routers.signals_router import gate_history
+    monkeypatch.setattr(lr, "LIVE_ENABLED", False)
+    row = {"ticker": "LCX", "sector": "Energy", "gate_decision": "FILTERED_L3_SCORE_THRESHOLD", "timestamp": "2026-12-28T14:39:20+00:00"}
+    for name in ("get_live_gate_history", "get_demo_gate_history"):
+        monkeypatch.setattr(db, name, lambda since=None, **kw: [dict(row)] if since is None or since <= row["timestamp"] else [])
+    for told in (gate_history(), lr.live_gate_history()):
+        assert (told["earlier_day"], [r["ticker"] for r in told["rows"]]) == ("2026-12-28", ["LCX"])
+
+
 LIVE_PASSED = {K(o, r): PASS for o, r in (
     (0, "drawdown_guard"), (0, "halt_m4_drawdown"), (0, "loss_cap"), (0, "halt_m4_expectancy"), (1, "blocklist"), (1, "position_open"),
     (1, "cooloff"), (1, "exit_cooloff"), (1, "exit_cooloff_win"), (1, "notional_too_small"), (1, "price_missing"), (1, "regime"),

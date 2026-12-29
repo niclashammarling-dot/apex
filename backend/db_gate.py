@@ -5,7 +5,9 @@ backend/db.py gives these names on, so `from backend.db import insert_live_gate_
 """
 import json
 import sqlite3
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import datetime, time, timezone
+from zoneinfo import ZoneInfo
 
 from loguru import logger
 
@@ -450,6 +452,22 @@ def get_demo_gate_history(since: str | None = None, limit: int | None = 500) -> 
         return [dict(r) for r in rows]
     finally:
         conn.close()
+
+
+def todays_or_the_last(read: Callable[..., list[dict]], now: datetime) -> tuple[list[dict], str | None]:
+    """A book's gate rows of the day in New York, and None; where the day has none, those of the last day that has any, and its date.
+    A full book without a score bar asks nobody (gate_runner._in_order), and nobody is asked before the open: until 2026-12-29 the page
+    was given no row then and left its card out (Niclas: "ser jag ingen gate activity på demo? Togs den modulen bort?")."""
+    ny = ZoneInfo("America/New_York")
+
+    def of(day) -> list[dict]:
+        return read(since=datetime.combine(day, time(0), tzinfo=ny).astimezone(timezone.utc).isoformat())
+    rows = of(now.astimezone(ny).date())
+    newest = [] if rows else read(limit=1)
+    if not newest:
+        return rows, None
+    day = datetime.fromisoformat(newest[0]["timestamp"]).astimezone(ny).date()
+    return of(day), day.isoformat()
 
 
 GATE_JOB = {"demo_gate_history": "run_gate", "live_gate_history": "run_live_gate"}

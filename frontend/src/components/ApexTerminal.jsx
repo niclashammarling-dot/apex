@@ -37,7 +37,7 @@ import RosterPanel from "./RosterPanel.jsx";
 import M4ResetPanel from "./M4ResetPanel.jsx";
 import SectorRotation from "./SectorRotation.jsx";
 import RotationForecast from "./RotationForecast.jsx";
-import { ChallengerCard, LevelBar, RiskCard, StatusLine, TodayCard, useCockpit } from "./Cockpit.jsx";
+import { ChallengerCard, LevelBar, RiskCard, StatusLine, TodayCard, WALK_ENDED, useCockpit } from "./Cockpit.jsx";
 import { withLevels } from "../risk.js";
 import Watchlist     from "./Watchlist.jsx";
 import DemoTradeLog  from "./DemoTradeLog.jsx";
@@ -486,27 +486,32 @@ function getGateLockStates(r, locks) {
   return r.lock_states ?? (locks?.columns ?? []).map(() => null);
 }
 
-function GateFeed({ D, mode }) {
+// A day without a row still has its card: a full book asks nobody, and nobody is asked before the open. It says why the gate last stopped, where the
+// book keeps that, and holds the rows of the last day somebody was asked.
+function GateFeed({ D, mode, cockpit }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState({});
   const book = bookOf(D, mode);
   const rows = book.gateRows || [];
   const cols = D.gateLocks?.columns ?? [];
-  if (rows.length === 0) {
-    if (book.gateBlocked) {
-      return (
-        <div className="t-card">
-          <div className="t-card-head">
-            <div className="t-card-title">GATE ACTIVITY</div>
-            <span className="t-meta">{book.label} · BLOCKED</span>
-          </div>
-          <div className="t-card-body" style={{ padding: "10px 14px" }}>
-            <span className="t-meta" style={{ color: "var(--t-red)" }}>{book.gateBlocked}</span>
-          </div>
+  if (!book.gateRows) return null;                 // a book without a gate (REAL, phase 1)
+  const quiet = rows.length === 0 || !!book.gateDay;
+  const ended = quiet && mode === "demo" ? cockpit?.challenger?.asks?.ended : null;
+  if (rows.length === 0 || (quiet && book.gateBlocked)) {
+    return (
+      <div className="t-card">
+        <div className="t-card-head">
+          <div className="t-card-title">GATE ACTIVITY</div>
+          <span className="t-meta">{book.label} · {book.gateBlocked ? "BLOCKED" : book.gateRead ? "NOBODY ASKED TODAY" : "NOT READ YET"}</span>
         </div>
-      );
-    }
-    return null;
+        {(book.gateBlocked || ended) && (
+          <div className="t-card-body" style={{ padding: "10px 14px" }}>
+            {book.gateBlocked ? <span className="t-meta" style={{ color: "var(--t-red)" }}>{book.gateBlocked}</span>
+              : <span className="t-meta">Last stop: {WALK_ENDED[ended] || ended}.</span>}
+          </div>
+        )}
+      </div>
+    );
   }
 
   const grouped = rows.reduce((acc, r) => {
@@ -533,7 +538,7 @@ function GateFeed({ D, mode }) {
       <div className="t-card-head" style={{ cursor: "pointer", userSelect: "none" }} onClick={() => setOpen(v => !v)}>
         <div className="t-card-title">GATE ACTIVITY</div>
         <div className="t-row" style={{ gap: 10 }}>
-          <span className="t-meta">TODAY · {grouped.length} · {book.label}</span>
+          <span className="t-meta">{quiet ? `NOBODY ASKED TODAY${ended ? `: ${(WALK_ENDED[ended] || ended).toUpperCase()}` : ""} · LAST ASKED ${book.gateDay}` : "TODAY"} · {grouped.length} · {book.label}</span>
           <span className="t-meta">{open ? "▲" : "▼"}</span>
         </div>
       </div>
@@ -875,7 +880,7 @@ export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromo
                 : <Names book={mode} meta={D.sectorMeta} fallback={<SectorGrid D={D} />}
                          tiles={(s, names) => <div className="t-sec-tiles">{names.map(n => <Tile key={n.t} t={D.tickerOf(n)} />)}</div>} />}
               <SectorRotation />
-              <GateFeed D={D} mode={mode} />
+              <GateFeed D={D} mode={mode} cockpit={cockpit} />
               <Watchlist />
               {(() => {
                 const book = bookOf(D, mode);

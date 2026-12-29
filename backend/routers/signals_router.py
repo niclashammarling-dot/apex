@@ -257,21 +257,17 @@ def get_wallet():
 @router.get("/gate/history")
 def gate_history():
     import json as _json
-    from datetime import datetime, time
-    from zoneinfo import ZoneInfo
+    from datetime import datetime, timezone
 
     from backend.db import (
         get_demo_gate_funnel_counts,
         get_demo_gate_history,
         get_ticker_thresholds,
+        todays_or_the_last,
     )
     from backend.demo_config import DemoConfigUnavailable, get_demo_config
 
-    ET = ZoneInfo("America/New_York")
-    today_et = datetime.now(ET).date()
-    market_open = datetime.combine(today_et, time(9, 30), tzinfo=ET).isoformat()
-
-    rows = get_demo_gate_history(since=market_open)
+    rows, day = todays_or_the_last(get_demo_gate_history, datetime.now(timezone.utc))
     thresholds = get_ticker_thresholds()
     try:
         cfg = get_demo_config()
@@ -286,7 +282,7 @@ def gate_history():
             except Exception:
                 row["l5_positioning_checks"] = None
     from backend.gate.lock_codes import as_api, decorate_rows
-    return {"rows": decorate_rows(rows, "demo"), "funnel": get_demo_gate_funnel_counts(), "locks": as_api()}
+    return {"rows": decorate_rows(rows, "demo"), "earlier_day": day, "funnel": get_demo_gate_funnel_counts(), "locks": as_api()}
 
 
 @router.get("/demo/trades")

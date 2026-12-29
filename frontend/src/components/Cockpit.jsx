@@ -225,7 +225,7 @@ function NextChanges({ rows, open, setOpen }) {
 }
 
 // A book without a score bar asks down an order of its own: how many it asked for each one it bought, and why it last stopped.
-const WALK_ENDED = { filled: "the last place was taken", book_full: "every place was taken", all_asked: "everybody was asked", nothing_learned: "the market's rules or a silent source stopped a whole round",
+export const WALK_ENDED = { filled: "the last place was taken", book_full: "every place was taken", all_asked: "everybody was asked", nothing_learned: "the market's rules or a silent source stopped a whole round",
   notional_too_small: "the money ran out", order_unavailable: "no order could be made" };
 
 function AsksLine({ asks }) {

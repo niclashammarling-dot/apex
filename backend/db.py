@@ -1348,6 +1348,7 @@ from backend.db_gate import (  # noqa: E402, F401
     prune_signals,
     resolve_broker_unknown,
     set_broker_reread,
+    todays_or_the_last,
 )
 from backend.db_market import (  # noqa: E402, F401
     _PRICE_POLL,
