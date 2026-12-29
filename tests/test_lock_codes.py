@@ -341,8 +341,8 @@ def test_gate_history_rows_carry_marks_badge_and_reason_label(monkeypatch):
     from backend.routers import live_router
     from backend.routers.live_router import live_gate_history
     monkeypatch.setattr(live_router, "LIVE_ENABLED", False)   # no broker call (conftest refuses it)
-    # The endpoint serves rows since today's 09:30 ET; a row stamped "now" is outside it before the open
-    # (failed every morning in Stockholm, found 2026-10-29 10:08), so stamp it at the open.
+    # The endpoint serves New York's day from its midnight (from 09:30 until 2026-12-29: a row stamped "now" then failed every
+    # morning in Stockholm, found 2026-10-29 10:08), so the open of that day is in it at any hour.
     et = ZoneInfo("America/New_York")
     at_open = datetime.combine(datetime.now(et).date(), time(9, 30), tzinfo=et).isoformat()
     states = json.dumps({K(5, "leading"): PASS, K(2, "overflow"): FAIL})
