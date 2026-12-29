@@ -4,7 +4,7 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import OverviewPyramid, { Breaks, come, limit, notes, refName } from "../components/OverviewPyramid.jsx";
+import OverviewPyramid, { Breaks, come, limit, machinery, notes, refName } from "../components/OverviewPyramid.jsx";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -55,6 +55,30 @@ describe("the pyramid", () => {
     expect(line.parentElement.open).toBe(false);
     expect(line.parentElement.textContent).toContain("a-noteb-note");
     expect(screen.getByText("1 without the question they answer")).toBeTruthy();
+  });
+  describe("whether the machinery runs as intended", () => {
+    const day = (date, more = {}) => ({ date, cycles: 19, expected: 19, live_cycles: 20, live_expected: 20, launcher: "closed", ...more });
+    const clean = { tabs: [{ id: "Q-OPS", findings: [] }] };
+    const days = [day("2026-10-06", { launcher: "not_started" }), day("2026-10-07"), day("2026-10-08", { live_cycles: 19 }), day("2026-10-09"), day("2026-10-12"), day("2026-10-13", { launcher: "running", cycles: 3 })];
+    it("is yes when tonight found nothing and the last finished session was whole, and names the days that were not", () => {
+      expect(machinery(clean, { sessions: days })).toEqual({ yes: true, why: "tonight's checks found nothing · 2 whole sessions in a row · 3 of 4 since 2026-10-07, not 2026-10-08" });
+    });
+    it("is no after a finding, a missed cycle, a launcher that ended early or one that never started", () => {
+      expect(machinery({ tabs: [{ id: "Q-OPS", findings: [{}] }] }, { sessions: days })).toMatchObject({ yes: false });
+      for (const broken of [{ cycles: 18 }, { live_cycles: 19 }, { launcher: "ended_early" }, { launcher: "not_started" }]) {
+        expect(machinery(clean, { sessions: [day("2026-10-07"), day("2026-10-08", broken)] }).yes).toBe(false);
+      }
+    });
+    it("says nothing when a source could not be read", () => {
+      expect([machinery(null, { sessions: days }), machinery(clean, null), machinery({ ...clean, error: "x" }, { sessions: days }), machinery(clean, { sessions: [] })]).toEqual([null, null, null, null]);
+    });
+    it("stands on the page as a yes, not as answered", async () => {
+      const answers = { "/api/ops/layers": clean, "/api/ops/window?days=90": { sessions: days } };
+      vi.stubGlobal("fetch", vi.fn(async (u) => ({ ok: true, json: async () => answers[u] ?? data })));
+      render(<OverviewPyramid />);
+      expect(await screen.findByText("YES")).toBeTruthy();
+      expect(screen.getByText(/2 whole sessions in a row/)).toBeTruthy();
+    });
   });
   it("lists the missing rows by their state, a sentence each, with what a waiting one waits for", () => {
     const { container } = render(<Breaks rows={[{ id: "M9", what: "beats chance?", state: "waits", until: "the monthly read" }, { id: "M1", what: "a list", state: "open", until: "" }, { id: "M13", what: "which days?", state: "set aside", until: "live's form" }]} />);

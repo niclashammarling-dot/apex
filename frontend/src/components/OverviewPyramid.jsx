@@ -53,6 +53,26 @@ export function limit(q) {
   return (q.threshold || "").startsWith("partly set") ? "limit partly set" : `limit not set yet${missing ? `: ${missing[1]}` : ""}`;
 }
 
+// The lowest question is a yes or a no, and "answered" says neither (Niclas 2026-12-29: "Är svaret ja eller nej?"). Yes: tonight's checks
+// found nothing in the layer and the last finished session was whole (every cycle of both books, the launcher closed by itself). The count
+// starts at the first session the launcher ran; today's is left out until it has closed. Null when either source could not be read.
+export function machinery(layers, window) {
+  const tab = layers?.tabs?.find((t) => t.id === "Q-OPS");
+  if (!tab || layers.error || !window?.sessions) return null;
+  const days = [...window.sessions].sort((a, b) => a.date.localeCompare(b.date));
+  const first = days.findIndex((s) => s.launcher !== "not_started");
+  const past = first < 0 ? [] : days.slice(first).filter((s) => s.launcher !== "running");
+  if (!past.length) return null;
+  const whole = (s) => s.launcher === "closed" && s.cycles >= s.expected && s.live_cycles >= s.live_expected;
+  const broken = past.filter((s) => !whole(s)).map((s) => s.date);
+  const row = past.length - 1 - past.findLastIndex((s) => !whole(s));
+  return {
+    yes: tab.findings.length === 0 && row > 0,
+    why: [tab.findings.length ? `${tab.findings.length} findings in tonight's checks` : "tonight's checks found nothing", `${row} whole sessions in a row`,
+      `${past.length - broken.length} of ${past.length} since ${past[0].date}${broken.length ? `, not ${broken.join(", ")}` : ""}`].join(" · "),
+  };
+}
+
 const BREAKS = [["open", "OPEN"], ["waits", "WAITS"], ["set aside", "SET ASIDE"]];
 
 // The missing rows by their state, one plain sentence each. The register holds the rest (audit/QUESTIONS.md § Missing rows).
@@ -138,7 +158,7 @@ function Notes({ data }) {
   return notes(data).map((t) => <div key={t} className="t-meta" style={{ color: "var(--t-text-3)" }}>{t}</div>);
 }
 
-function Band({ i, n, open, onToggle, title, q, children }) {
+function Band({ i, n, open, onToggle, title, q, answer, children }) {
   // Width grows toward the base: top 40 %, base 100 %.
   const w = 40 + (60 * i) / (n - 1);
   const inset = (100 - w) / 2;
@@ -159,10 +179,10 @@ function Band({ i, n, open, onToggle, title, q, children }) {
             </div>
             <div className="t-meta" style={{ marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{q.question}</div>
             <div className="t-meta" style={{ marginTop: 2, color: "var(--t-text-3)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {countsLine(q.counts)}
+              {answer ? answer.why : countsLine(q.counts)}
             </div>
           </div>
-          <Chip text={q.state} state={q.state} />
+          <Chip text={answer ? (answer.yes ? "yes" : "no") : q.state} state={answer ? (answer.yes ? "answered" : "open") : q.state} />
         </div>
       </div>
       {open && (
@@ -179,10 +199,13 @@ export default function OverviewPyramid() {
   const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).get("layer"));
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
+  const [runs, setRuns] = useState(null);
   useEffect(() => {
     fetch("/api/ops/pyramid")
       .then(async (r) => (r.ok ? r.json() : Promise.reject((await r.json().catch(() => ({}))).detail || `HTTP ${r.status}`)))
       .then(setData).catch((e) => setErr(String(e)));
+    Promise.all(["/api/ops/layers", "/api/ops/window?days=90"].map((u) => fetch(u).then((r) => (r.ok ? r.json() : null))))
+      .then(([layers, window]) => setRuns(machinery(layers, window))).catch(() => setRuns(null));
   }, []);
   const toggle = (k) => setOpen(open === k ? null : k);
 
@@ -205,19 +228,20 @@ export default function OverviewPyramid() {
           </div>
           <div className="t-card-body">
             <Band i={0} n={n} open={open === "O3"} onToggle={() => toggle("O3")} title="GO LIVE · O3" q={Q.O3}>
-              <div className="t-meta" style={{ color: "var(--t-text-3)", padding: "4px 0" }}>A group shows what the rows under it say. Its limit for real money is set when an edge is shown (R140 a).</div>
+              <div className="t-meta" style={{ color: "var(--t-text-3)", padding: "4px 0" }}>A group shows what the rows under it say. The limits on risk wait for a shown edge; the one on operations does not.</div>
               {GROUPS.filter((g) => Q[g]).map((g) => (
                 <Row key={g} label={g}>
                   <Chip text={Q[g].state} state={Q[g].state} />
                   <span style={{ marginLeft: 6 }}>{Q[g].question}</span>
-                  <div style={{ color: "var(--t-text-3)" }}>{[come(Q[g]), limit(Q[g])].filter(Boolean).join(" · ")}</div>
+                  <div style={{ color: "var(--t-text-3)" }}>{[g === "G5" && runs && `runs as intended: ${runs.yes ? "yes" : "no"}`, come(Q[g]), limit(Q[g])].filter(Boolean).join(" · ")}</div>
                 </Row>
               ))}
             </Band>
             {LAYERS.map(([id, name], k) => Q[id] && (
-              <Band key={id} i={k + 1} n={n} open={open === id} onToggle={() => toggle(id)} title={name} q={Q[id]}>
+              <Band key={id} i={k + 1} n={n} open={open === id} onToggle={() => toggle(id)} title={name} q={Q[id]} answer={id === "Q-OPS" ? runs : null}>
                 <Row label="ANSWERS UP">{Q[id].answers.join(", ")}</Row>
                 {Q[id].children.length > 0 && <Row label="VIA">{Q[id].children.join(", ")}</Row>}
+                {id === "Q-OPS" && <Row label="RUNS">{runs ? `${runs.yes ? "yes" : "no"}: ${runs.why}` : "not read: the sessions' record or tonight's checks could not be fetched"}</Row>}
                 <Rows q={Q[id]} />
                 <Cards q={Q[id]} />
               </Band>
