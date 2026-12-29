@@ -702,11 +702,12 @@ _C74_REVIEWED: dict[str, tuple[str, str, str]] = {
     "tests/test_inputs_of_the_gate.py": (
         "reviewed 2026-12-26 (written the day before): fetch_market_signals reads actions made two days and thirty-two days before now; the feeds' and the put/call collection's days "
         "are given them as now= and today=; the page's window is asked for as many days as have gone since 2026-11-18 and has no longest, so its three November days stay in it; "
-        "re-reviewed 2026-12-28 after the refused call's test: its one grade is dated this moment and read within fourteen days of it",
-        "2027-06-26", "0a8ef59cbe834254"),
+        "re-reviewed 2026-12-28 after the refused call's test: its one grade is dated this moment and read within fourteen days of it; "
+        "re-reviewed 2026-12-29 after the stubs moved from yf.download to yahoo_bars.download (the same frames; no date change)",
+        "2027-06-26", "6c0b6676fd0e417d"),
     "tests/test_demo_exit_catch_up.py": (
         "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the trade's timestamp is now minus at most 150 minutes against max_hold_days 25; the dated "
-        "bars feed _walk_bars, which reads no clock", "2027-06-10", "d9ce476cb2910c9e"),
+        "bars feed _walk_bars, which reads no clock; re-reviewed 2026-12-29 after the stubs moved from yf.download to yahoo_bars.download (the same frames; no date change)", "2027-06-10", "b4c66610eea37cea"),
     "tests/test_e1_remainder.py": (
         "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the cooloff rows are now minus 30 h; CYCLE feeds only the client order id; the 2031 trades "
         "are read with an injected now", "2027-06-10", "b45a5756f1a3efe1"),

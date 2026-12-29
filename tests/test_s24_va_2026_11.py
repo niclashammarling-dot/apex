@@ -37,7 +37,7 @@ def test_va_at_d_uses_no_bar_after_d():
 def test_va_matches_live_l5_check_on_one_fixture(monkeypatch):
     import backend.gate.l5_positioning as l5
     close, vol = _bars(25, seed=3)
-    monkeypatch.setattr(l5.yf, "download", lambda *a, **k: pd.DataFrame({"Close": close, "Volume": vol}))
+    monkeypatch.setattr(l5.yahoo_bars, "download", lambda *a, **k: pd.DataFrame({"Close": close, "Volume": vol}))
     live = l5._check_volume_accumulation("A")
     ours = s24.va_series(close, vol).iloc[-1]
     assert abs(live["up_vol"] / live["down_vol"] - ours) < 1e-9
