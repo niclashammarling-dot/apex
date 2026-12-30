@@ -183,19 +183,20 @@ def turnover_places(new: Path) -> list[tuple[str, dict[str, int]]]:
         return [(r["date"], {t: k for k, t in enumerate(r["tickers"].split(","))}) for r in csv.DictReader(f)]
 
 
-def gone(new: Path) -> set[str]:
-    """The names whose prices ended before they were due: bought up, bankrupt or taken off the market while on the list or soon after."""
+def gone(new: Path) -> tuple[set[str], list[str]]:
+    """The names whose prices ended before they were due: bought up, bankrupt or taken off the market while on the list or soon after. And
+    those on the list that have no prices at all (false_jumps_2026_12.ANOTHERS)."""
     last = pd.read_parquet(new / "bars.parquet", columns=["ticker", "date"]).groupby("ticker")["date"].max()
     due = {t: first for first, places in turnover_places(new) for t in places}
 
     def end(first: str) -> str:
         return min((date.fromisoformat(first) + timedelta(days=92 + nu.AFTER)).isoformat(), unread.until())
-    return {t for t, first in due.items() if last[t] < (date.fromisoformat(end(first)) - timedelta(days=GONE)).isoformat()}
+    return {t for t, first in due.items() if t in last and last[t] < (date.fromisoformat(end(first)) - timedelta(days=GONE)).isoformat()}, sorted(set(due) - set(last.index))
 
 
 def beside(d: pd.DataFrame, new: Path, late: dict) -> dict:
     """What stands beside the question on the new names and decides nothing."""
-    rows, left = turnover_places(new), gone(new)
+    rows, (left, without) = turnover_places(new), gone(new)
     firsts = [first for first, _ in rows]
     k = [rows[bisect_right(firsts, x) - 1][1].get(t, nu.LIST) for x, t in zip(d["date"], d["ticker"])]
     upper = np.array(k) < nu.LIST // 2
@@ -203,7 +204,8 @@ def beside(d: pd.DataFrame, new: Path, late: dict) -> dict:
     top = d.loc[place > 1 - dr.FIFTH, "pnl"].to_numpy(float), d.loc[place <= 1 - dr.FIFTH, "pnl"].to_numpy(float)
     return {"by its place": dp.by_place(d.drop(columns=bl.ORDER), late, d, SINCE[NEW]), "today's score": en.cell(dr.fifths(d, "score"), 1),
             "the half most traded": en.cell(dr.fifths(d[upper], bl.ORDER), 1), "the half less traded": en.cell(dr.fifths(d[~upper], bl.ORDER), 1),
-            "names that have left the market": len(left & set(d["ticker"])), "without those that have left": en.cell(dr.fifths(d[~d["ticker"].isin(left)], bl.ORDER), 1),
+            "on the list without prices": without, "names that have left the market": len(left & set(d["ticker"])),
+            "without those that have left": en.cell(dr.fifths(d[~d["ticker"].isin(left)], bl.ORDER), 1),
             "each figure alone": {x: {y: z for y, z in en.cell(dr.fifths(d, x), 1).items() if y in ("odds of 100", "gain a trade", "ci95")} for x in dr.KNOWN},
             "the highest fifth's trades, and the others'": [od.tail(x) for x in top]}
 

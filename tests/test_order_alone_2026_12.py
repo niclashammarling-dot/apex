@@ -89,7 +89,7 @@ def stored(tmp_path, monkeypatch):
     new = tmp_path / "new"
     new.mkdir()
     (tmp_path / "direction.json").write_text(json.dumps({"B, the score chosen beforehand": {"weights": weights}}))
-    lists = "\n".join(["date,tickers", f'2018-12-31,"{",".join(f"U{n}" for n in range(40))}"'])
+    lists = "\n".join(["date,tickers", f'2018-12-31,"{",".join(f"U{n}" for n in range(41))}"'])                 # U40 was left out of the prices
     (new / "members.csv").write_text(lists + "\n")
     (new / "unread.json").write_text(json.dumps({"names": 40}))
     pd.DataFrame([(f"U{n}", "2019-01-10" if n == 3 else "2019-06-01") for n in range(40)], columns=["ticker", "date"]).to_parquet(new / "bars.parquet")
@@ -112,7 +112,7 @@ def test_the_whole_read_says_the_answer_with_its_figures(stored):
     assert before["odds of 100"] < 95 <= after["odds of 100"]                   # the mended index is the one that is laid with the new names
     assert set(got["C. whole books"]) == {*oa.WINDOWS, "the index and the new names together"}
     side = got["D. beside"]
-    assert side["names that have left the market"] == 1 and side["by its place"]["places 1 to 1"]["gain a trade"] > 0 and side["today's score"]["odds of 100"] >= 95
+    assert side["on the list without prices"] == ["U40"] and side["names that have left the market"] == 1 and side["by its place"]["places 1 to 1"]["gain a trade"] > 0 and side["today's score"]["odds of 100"] >= 95
     assert json.dumps(got)
 
 
