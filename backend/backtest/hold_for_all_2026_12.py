@@ -47,7 +47,6 @@ LISTS = (oa.NEW, sa.INDEX)
 MADE_AGAIN = (1, 2)                          # draws of the two stored forms that are made once more and must come out the same
 RIGHT = 0.95                                 # of today's members, whose numbers are known, the share the forms have to find
 EVEN = 50                                    # odds of 100: under it on either list the rule goes back to Niclas
-STARTS = "2027-01-12"                        # the day the rule goes into demo
 
 _SHARED: dict = {}
 
@@ -154,15 +153,15 @@ def answer(ruled: dict[str, dict], both: dict) -> str:
     """The note's table. `ruled`: list -> the hold as ruled less today's form."""
     alone = {k: r["the same at an equal swing"] for k, r in ruled.items()}
     if min(alone.values()) < EVEN or max(r["deeper by"] for r in ruled.values()) > ns.DEEPER:
-        return f"put to Niclas before {STARTS}: what he ruled on was read on those who stayed"
+        return "put to Niclas before it goes into demo: what he ruled on was read on those who stayed"
     if both["the same at an equal swing"] >= ns.PROBABLE:
-        return f"it goes into demo on {STARTS} as ruled"
-    return f"it goes into demo on {STARTS} as ruled, as probable and no more: asked once more of the unread quarter"
+        return "it goes into demo as ruled"
+    return "it goes into demo as ruled, as probable and no more: asked once more of the unread quarter"
 
 
 def his_form(his: dict[str, dict], both: dict) -> str:
     good = both["the same at an equal swing"] >= ns.PROBABLE and min(r["the same at an equal swing"] for r in his.values()) >= EVEN
-    return f"put to him as another form for {STARTS}" if good else "nothing"
+    return "put to him as another form for the day the hold goes in" if good else "nothing"
 
 
 def read(outdir: Path, new: Path, high: Path, s30: Path, index: Path) -> dict:

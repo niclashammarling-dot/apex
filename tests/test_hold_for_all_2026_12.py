@@ -128,7 +128,7 @@ def test_the_hold_is_run_for_everybody_and_on_the_index_for_those_who_stayed_too
     assert by["new_IS"] == {ha.RULED, ha.TODAY, ha.HIS} and by["index_IS"] == {ha.RULED, ha.STAYED, ha.TODAY, ha.HIS}
     assert sorted(n for w, a, n in asked if (w, a) == ("new_IS", ha.TODAY)) == [1, 2] and sum(a == ha.RULED for _, a, _ in asked) == 4 * 20
     got = ha.read(out, *[out] * 4)
-    assert got["the answer"] == "it goes into demo on 2027-01-12 as ruled" and got["his form"] == "nothing" and got["trade by trade"] == {"asked": True}
+    assert got["the answer"] == "it goes into demo as ruled" and got["his form"] == "nothing" and got["trade by trade"] == {"asked": True}
     apart = got["the index, the hold on those who stayed"]
     assert apart["the hold as ruled less it"]["the same at an equal swing"] > 90 and set(got["the hold as ruled less today's form"]) == set(ha.LISTS)
     before = len(asked)
