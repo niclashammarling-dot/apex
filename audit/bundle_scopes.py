@@ -46,6 +46,8 @@ BY_CHECK: dict[int, str] = {
           "them. Demo sold later than the test and at a worse price → were the exits checked then (job_runs, `exits_checked_at`)? Another reason on "
           "many trades → is a setting other than the tested (demo_watch.TESTED against data/demo_config.json)? A change that never acted → its switch "
           "is read where the gate decides, or its chances were counted wrongly. More than the bar allows, and live waits (R223 a). ~20 min."),
+    121: ("A read of his that is due has no price. Scope: `venv/bin/python -m backend.hand_reads` in ~/apex. The symbol changed or left the market → "
+          "score it by hand from its last close and say so in the line; Alpaca did not answer → the next night asks again. ~5 min."),
     106: ("A backtest window's census. Stale → the caches' code has changed: run engine_fast.precompute for both of battery_2026_10.WINDOWS "
           "in ~/apex (1 to 7 min a window; it writes data/backtest_coverage/). A gap with no treatment, or a value that differs from the stated "
           "one → read what the consumer holds on the gap days, state it in backend/backtest/coverage_treatments.json with its PRODUCTION_GAP "

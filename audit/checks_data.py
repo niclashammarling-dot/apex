@@ -1840,6 +1840,33 @@ def check120(now: datetime | None = None) -> None:
     names = len({t["ticker"] for t in trades})
     flag(120, name, "INFO", where, f"{day}: {names - len(unknown)} of {names} names asked, {len(held)} trade(s) held by a report" + (f": {', '.join(held)}" if held else ""))
 
+def check121(reads: list[dict] | None = None, get=None, today: date | None = None) -> None:
+    """
+    CHECK 121 — Niclas's own reads of the market are scored when they fall due (2026-12-30; backend/hand_reads.py, scope item 6 of vault
+    raw/notes/2026-12/2026-12-22-apex-demo-runs-on-the-tests-results-scope.md). A read said in passing is remembered when it was right.
+      WARNING  a read is due and its prices could not be read
+      INFO     how many were right against what the things do by themselves, and the odds that they are worth more than a lot
+    Idle while none is written down. `reads`, `get`, `today`: for tests.
+    """
+    from backend import hand_reads
+    name, where = "His own reads of the market are scored", "data/hand_reads.json"
+    if reads is None:
+        if not require_data_file(121, name, REPO / where):
+            return
+        reads = hand_reads.kept(REPO / where)
+    if not reads:
+        nothing_to_judge(121, name, where, "no read is written down yet: `venv/bin/python -m backend.hand_reads add`, the day he makes one")
+        return
+    try:
+        s = hand_reads.standing(reads, get or hand_reads.closes, today)
+    except Exception as e:  # noqa: BLE001 — a source that does not answer is told, and the night goes on
+        flag(121, name, "WARNING", where, f"the prices could not be read: {type(e).__name__}: {e}")
+        return
+    if s["unread"]:
+        flag(121, name, "WARNING", where, f"due and without a price: {', '.join(s['unread'])}")
+    flag(121, name, "INFO", where, hand_reads.told(s))
+
+
 def run() -> None:
     check14()
     check15()
@@ -1863,3 +1890,4 @@ def run() -> None:
     check118()
     check119()
     check120()
+    check121()

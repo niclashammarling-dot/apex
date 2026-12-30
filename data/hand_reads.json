@@ -1,0 +1,4 @@
+{
+  "_doc": "Niclas's own reads of the market, each written down before its outcome (backend/hand_reads.py; scope 2026-12-22 item 6). A line is added by `venv/bin/python -m backend.hand_reads add`, never changed and never taken out: a read that went wrong is what the right ones are held against.",
+  "reads": []
+}
