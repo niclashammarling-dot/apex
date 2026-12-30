@@ -267,3 +267,29 @@ def test_what_is_put_to_him_counts_the_looks(both, alone, deeper, looks, good):
 @pytest.mark.parametrize("odds, said", [((97, 10, 10), "put to Niclas: a"), ((50, 40, 10), "struck as planned"), ((51, 40, 10), "asked once more")])
 def test_purchases_before_a_report_follow_table_b(odds, said):
     assert said in ha.bought_when(dict(zip("abc", (_pair(o) for o in odds))))
+
+
+# ── part 3 ────────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("a_day, said", [(0.002, "the rule stands on real prices too"), (0.0001, "asked once more of the unread quarter"), (-0.001, "put to Niclas: the books rest on a daily model")])
+def test_real_prices_are_asked_with_those_that_left_too(tmp_path, monkeypatch, a_day, said):
+    names = ["STAY", "GONE", "OWN"]
+    close = pd.DataFrame({t: 100 * (1 + a_day) ** np.arange(len(DAYS)) for t in names}, index=DAYS)
+    close.stack().rename("Close").reset_index().set_axis(["date", "ticker", "Close"], axis=1).to_parquet(tmp_path / "bars.parquet", index=False)
+    (tmp_path / "s30").mkdir()
+    for w in ha.wh.RUNS:
+        close.pct_change().to_parquet(tmp_path / "s30" / f"moves_{w}.parquet")
+    told = {t: [DAYS[k] for k in range(5, 290, 60)] for t in names}
+    trades = pd.DataFrame([{"ticker": t, "date": DAYS[k], "list": ha.pr.OURS if t == "OWN" else ha.pr.INDEX, "sector": "S", "pnl": (1 + a_day) ** 5 - 1, "reason": "TP", "hold": 5} for t in names for k in range(63, 280, 60)])
+    monkeypatch.setattr(ha.ar, "sessions", lambda: DAYS)
+    monkeypatch.setattr(ha.ht, "spy_closes", lambda out: pd.Series(1.0, index=DAYS))
+    monkeypatch.setattr(ha.ar, "ours_of", lambda reports, days: {"OWN": told["OWN"]})
+    monkeypatch.setattr(ha, "events", lambda out, days: {ha.sa.INDEX: {t: told[t] for t in ("STAY", "GONE")}, ha.STAYED: {"STAY": told["STAY"]}})
+    monkeypatch.setattr(ha.pr, "real_trades", lambda paths: trades)
+    monkeypatch.setattr(ha.pr.wh, "DRAWS", 200)
+    got = ha.real_prices(tmp_path, tmp_path, tmp_path, tmp_path, tmp_path)
+    assert got["the answer"] == said and got["the index's trades open at a report"] == {"of members of today": 4, "of those that have left": 4}
+    assert got[ha.pr.INDEX]["trades"] == 8 and got[ha.pr.OURS]["trades"] == 4
+    wrote = {}
+    monkeypatch.setattr(ha.archive, "write", lambda path, r, why: wrote.update({path.name: r["the answer"]}))
+    assert ha.main([str(tmp_path), "--real", *(x for k in ("high", "index", "reports", "paths") for x in (f"--{k}", str(tmp_path)))]) == 0 and wrote == {"real_prices.json": said}

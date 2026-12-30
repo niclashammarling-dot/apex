@@ -7,6 +7,7 @@
     venv/bin/python -m $C OUTDIR --read --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR                   # hold_for_all.json
     venv/bin/python -u -m $C OUTDIR --why --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR [--workers 4]    # part 2's books
     venv/bin/python -m $C OUTDIR --read-why                                                                          # why_it_pays.json
+    venv/bin/python -m $C OUTDIR --real --high HIGHDIR --index INDEXDIR --reports REPORTS.json --paths PATHDIR       # real_prices.json, part 3
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-
 companies-no-test-had-read-preregistration.md. S45 asked the index of the 397 companies outside our own list that are its members today, and
@@ -14,7 +15,8 @@ sold the others in its books, those that have left and our own names, as they al
 lists and prices are order_alone_2026_12's, and NOSTOPDIR holds no_stop_2026_12's part 2, whose books of today's form and of ten sessions
 without a stop loss stand here too, after two draws of each have been made again and come out the same. Part 2 asks whether it is the report
 that makes the hold pay (the same hold with every report's day moved to the middle of the quarter, and every trade kept as long, report or
-not), and once more whether purchases right before a report should be left alone; the first part's books stand for the forms they share.
+not), and once more whether purchases right before a report should be left alone; the first part's books stand for the forms they share. Part 3 is S45's read on real five-minute prices
+(past_reports_2026_12, whose PATHDIR and REPORTS these are) with everybody's reports.
 """
 from __future__ import annotations
 
@@ -33,6 +35,7 @@ import pandas as pd
 from backend.backtest import archive
 from backend.backtest import around_reports_2026_12 as ar
 from backend.backtest import before_reports_2026_12 as br
+from backend.backtest import direction_2026_12 as dr
 from backend.backtest import halt_2026_12 as ht
 from backend.backtest import index_as_it_was_2026_12 as ia
 from backend.backtest import insiders_2026_12 as ins
@@ -44,6 +47,7 @@ from backend.backtest import releases_2026_12 as rl
 from backend.backtest import saturday_2026_12 as sa
 from backend.backtest import short_sellers_2026_12 as s5
 from backend.backtest import wide_2026_12 as wd
+from backend.backtest import wider_history_2026_12 as wh
 
 WHY = "raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md"
 TODAY, HIS = sa.TODAY, "no stop loss, 10 sessions"
@@ -264,11 +268,30 @@ def read_why(outdir: Path) -> dict:
             "purchases before a report": bought_when({a: pairs[f"{a}, less {RULED}"] for a in br.LAST}), **{k: {**each, "the two lists together": both} for k, (each, both) in pairs.items()}}
 
 
+# ── part 3 ────────────────────────────────────────────────────────────────────
+
+def real_prices(outdir: Path, high: Path, index: Path, reports: Path, paths: Path) -> dict:
+    """The trades with stored five-minute prices, held longer less as they went, with everybody's reports on the index."""
+    days, spy = ar.sessions(), ht.spy_closes(outdir)
+    bars = pd.read_parquet(index / "bars.parquet", columns=["ticker", "date", "Close"]).pivot(index="date", columns="ticker", values="Close")
+    own = ar.closes_of(dr.one_series([pd.read_parquet(high / "s30" / f"moves_{w}.parquet") for w in wh.RUNS]))
+    told = events(outdir, days)
+    lists = {pr.INDEX: (told[sa.INDEX], bars[bars.index <= ar.LAST]), pr.OURS: (ar.ours_of(reports, days), own)}
+    t = pr.real_trades(paths)
+    d = {k: ar.with_reactions(ar.around(t[t["list"] == k].reset_index(drop=True), e, days), c, spy, days) for k, (e, c) in lists.items()}
+    got = pr.on_real_prices({k: (d[k], c) for k, (_, c) in lists.items()}, days)
+    both = got[f"both lists, at least {HOLD} sessions after"]
+    alone = [got[k][f"at least {HOLD} sessions after"]["mean"] for k in lists]
+    said = "the rule stands on real prices too" if both["gain a trade"] >= pr.HALF and both["odds of 100"] >= pr.SURE and min(alone) > 0 else "asked once more of the unread quarter" if both["gain a trade"] > 0 else "put to Niclas: the books rest on a daily model"
+    open_ = d[pr.INDEX][d[pr.INDEX]["early"].notna()]["ticker"].isin(told[STAYED])
+    return {**got, "the answer": said, "the index's trades open at a report": {"of members of today": int(open_.sum()), "of those that have left": int((~open_).sum())}}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("outdir", type=Path)
     needs = {"numbers": ("new", "high", "s30", "index", "forms"), "fetch": (), "books": ("new", "high", "s30", "index", "stored"), "read": ("new", "high", "s30", "index"),
-             "why": ("new", "high", "s30", "index"), "read-why": ()}
+             "why": ("new", "high", "s30", "index"), "read-why": (), "real": ("high", "index", "reports", "paths")}
     for name in dict.fromkeys(n for ns_ in needs.values() for n in ns_):
         ap.add_argument(f"--{name}", type=Path)
     ap.add_argument("--workers", type=int, default=4)
@@ -296,6 +319,9 @@ def main(argv: list[str] | None = None) -> int:
     elif a.what == "read-why":
         archive.write(a.outdir / "why_it_pays.json", read_why(a.outdir), why=WHY)
         log("why_it_pays.json written")
+    elif a.what == "real":
+        archive.write(a.outdir / "real_prices.json", real_prices(a.outdir, a.high, a.index, a.reports, a.paths), why=WHY)
+        log("real_prices.json written")
     else:
         archive.write(a.outdir / "hold_for_all.json", read(a.outdir, a.new, a.high, a.s30, a.index), why=WHY)
         log("hold_for_all.json written")
