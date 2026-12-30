@@ -256,8 +256,9 @@ def score(polled: dict, frames: dict[str, pd.DataFrame], ours: set[str], poll_ts
     return out
 
 
-def fetch_all_sectors() -> list[dict]:
-    """Fetch every configured sector. Called by the scheduler. All of a poll's rows share its timestamp, so that comparisons over time hold."""
+def fetch_all_sectors(came: set[str] | None = None) -> list[dict]:
+    """Fetch every configured sector. Called by the scheduler. All of a poll's rows share its timestamp, so that comparisons over time hold.
+    `came` is filled with the added names whose series came: a name may come and still have no row, by a rule of the score's own (RSI 80)."""
     from backend import config
     poll_ts = datetime.now(timezone.utc).isoformat()
     polled, ours = polled_sectors(), roster()                    # open in at least one book (R220 b); one score for both
@@ -267,6 +268,8 @@ def fetch_all_sectors() -> list[dict]:
         frames = {**_from_alpaca(own, "asked for at Yahoo"), **_from_alpaca(added, "not scored")}
     else:
         frames = _from_alpaca(added, "not scored")
+    if came is not None:
+        came.update(t for t in added if t in frames)
     all_signals = score(polled, frames, ours, poll_ts)
     lacked = [r for r in all_signals if r.get("bars_put_back") or r.get("bars_lacking")]
     if lacked:

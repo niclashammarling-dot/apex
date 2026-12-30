@@ -146,7 +146,8 @@ def poll_all_sectors(force: bool = False) -> None:
         return
 
     logger.info("Polling all sectors…")
-    signals = fetch_all_sectors()
+    came: set[str] = set()
+    signals = fetch_all_sectors(came)
     if not signals:
         logger.error("Sector poll returned 0 signals — Yahoo rate-limit or API outage")
         try:
@@ -170,7 +171,7 @@ def poll_all_sectors(force: bool = False) -> None:
     # Last, when the scores are stored: what each source gave, and our own names read from both (R235 a)
     try:
         from backend.data.two_sources import after_poll
-        after_poll(signals)
+        after_poll(signals, came)
     except Exception as e:
         logger.warning(f"two sources: no row for this poll — {type(e).__name__}: {e}")
 

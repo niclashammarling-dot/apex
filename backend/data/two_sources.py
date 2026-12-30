@@ -6,7 +6,7 @@ stood apart: `price_polls`. Nothing trades on it and nothing in the poll waits f
 
   May our own names, live's too, be read from Alpaca first (config.PRICE_SOURCE_FIRST, 2027-01-19)? If in AGREE_POLLS of the polls the first
   FIRST names of demo's order were the same but for one, and at most AGREE_NAMES of the names stood on the other side of their bar.
-  May demo's list grow by its next step (R233 a)? If CAME of the added names were scored over the last WEEK sessions (scripts/demo_apply.py).
+  May demo's list grow by its next step (R233 a)? If the prices of CAME of the added names came over the last WEEK sessions (scripts/demo_apply.py).
 """
 from __future__ import annotations
 
@@ -50,8 +50,10 @@ def _order(polled: dict):
     return places if entry_order.CLOSES_PATH.exists() else None
 
 
-def after_poll(rows: list[dict]) -> dict:
-    """One row for the poll that has just stored `rows`. A failure is on the row with its cause; the poll is never told."""
+def after_poll(rows: list[dict], came: set[str]) -> dict:
+    """One row for the poll that has just stored `rows`. A failure is on the row with its cause; the poll is never told. `came`: the added names
+    whose series the source gave. What R233 a counts is a price request that failed; until 2026-12-31 a name without a score was counted, and one
+    of 78 over RSI 80 for a week would have kept the next step of the list out (seen in a rehearsal of a rising day)."""
     from backend import config, db
     from backend.config import SPY_TICKER
     from backend.data import fetcher_yahoo as poll
@@ -60,7 +62,7 @@ def after_poll(rows: list[dict]) -> dict:
     added = {t for c in polled.values() for t in c["tickers"]} - ours
     own = [r for r in rows if r["ticker"] in ours]
     out = {"at": rows[0]["timestamp"], "source": config.PRICE_SOURCE_FIRST, "names": sum(t in ours for c in polled.values() for t in c["tickers"]), "scored": len(own),
-           "added": len(added), "added_scored": sum(r["ticker"] in added for r in rows),
+           "added": len(added), "added_scored": len(added & came),
            "put_back": sum(bool(r.get("bars_put_back")) for r in rows), "lacking": sum(bool(r.get("bars_lacking")) for r in rows)}
     if config.PRICE_SOURCE_FIRST == "yahoo":
         try:
@@ -85,7 +87,7 @@ def _in_session(rows: list[dict]) -> list[dict]:
 
 
 def came(now: datetime | None = None) -> dict:
-    """The added names over the last WEEK sessions that polled any: scored of asked, and whether the list may grow."""
+    """The added names over the last WEEK sessions that polled any: those whose prices came of those asked, and whether the list may grow."""
     from backend import db
     rows = [r for r in _in_session(db.get_price_polls((now or datetime.now(UTC)) - timedelta(days=21))) if r["added"]]
     days = sorted({r["at"][:10] for r in rows})[-WEEK:]

@@ -342,7 +342,8 @@ def init_db(allow_production: bool = False) -> None:
 
             -- One row a poll (R235 a and R233 a, 2026-12-23; backend/data/two_sources.py): what each source gave, and how far our own
             -- names stood apart when read from both. beside NULL: not laid side by side (cause says why, or Alpaca is asked first).
-            -- first_same: of the first 14 of demo's order; NULL before any closes are stored. Never pruned.
+            -- first_same: of the first 14 of demo's order; NULL before any closes are stored. added_scored: the added names whose prices
+            -- came, scored or not. Never pruned.
             CREATE TABLE IF NOT EXISTS price_polls (
                 at           TEXT PRIMARY KEY,
                 source       TEXT NOT NULL,

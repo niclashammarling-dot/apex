@@ -256,6 +256,29 @@ def test_an_added_name_listed_this_quarter_gets_no_score_and_no_mail(sources, mo
     assert "DDD" not in fetcher_yahoo._history_fail_count
 
 
+def test_an_added_name_whose_prices_came_is_counted_though_a_rule_gives_it_no_score(sources, monkeypatch):
+    """Found in the rehearsal of a rising day (2026-12-31): one of the 78 stood over RSI 80, was counted as a price that had not come, and 77 of 78
+    is under the 99 of 100 that the next step of the list asks for (R233 a)."""
+    from backend import db, scheduler
+    from backend.data import daily_bars, fetcher_yahoo, two_sources
+    asked, given = daily_bars.bars, []
+    up = lambda df: df.assign(Close=[*df["Close"].iloc[:-20], *(float(df["Close"].iloc[-21]) * 1.02 ** k for k in range(1, 21))])  # noqa: E731
+    monkeypatch.setattr(daily_bars, "bars", lambda names, start, **k: {t: up(df) if t == "DDD" else df for t, df in asked(names, start).items()})
+    monkeypatch.setattr(scheduler, "is_market_open", lambda: True)
+    for step in ("_snapshot_sectors", "_record_ticker_history"):
+        monkeypatch.setattr(scheduler, step, lambda rows: None)
+    monkeypatch.setattr(scheduler, "_sync_watchlist", lambda: None)
+    monkeypatch.setattr(scheduler, "insert_signals", lambda rows: given.append({r["ticker"] for r in rows}))
+    monkeypatch.setattr(db, "insert_price_poll", given.append)
+    monkeypatch.setattr(two_sources, "apart", lambda *a: {})
+    scheduler.poll_all_sectors()
+    assert given[0] == {"AAA", "BBB", "CCC"} and (given[1]["added"], given[1]["added_scored"]) == (2, 2)
+    sources.late = {"DDD"}                                                # and a name whose bar of today has not come is not counted
+    came: set[str] = set()
+    fetcher_yahoo.fetch_all_sectors(came)
+    assert came == {"CCC"}
+
+
 def test_an_added_name_without_todays_bar_gets_no_score(sources):
     from backend.data import fetcher_yahoo
     sources.late = {"DDD"}

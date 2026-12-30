@@ -63,7 +63,7 @@ def world(tmp_path, monkeypatch):
 def test_the_same_bars_stand_nowhere_apart_and_the_row_says_what_came(world):
     rows = fetcher_yahoo.fetch_all_sectors()
     asked = list(world.yahoo)
-    got = two_sources.after_poll(rows)
+    got = two_sources.after_poll(rows, set())
     assert (got["source"], got["names"], got["scored"], got["added"], got["put_back"], got["lacking"]) == ("yahoo", 20, len(rows), 0, 0, 0)
     assert (got["beside"], got["other_side"], got["price_apart"], got["score_apart"]) == (len(rows), 0, 0.0, 0.0) and "first_same" not in got
     assert world.yahoo == asked and world.alpaca == [sorted([*NAMES, "SPY", "XLK", "XLE"])]                  # nothing more is asked of Yahoo
@@ -74,10 +74,10 @@ def test_the_same_bars_stand_nowhere_apart_and_the_row_says_what_came(world):
 def test_a_price_apart_moves_names_over_the_bar_and_out_of_the_first(world):
     pd.DataFrame({t: _series(t)["Close"].to_numpy() for t in [*NAMES, "XLK", "XLE"]}, index=[d.isoformat() for d in DAYS]).to_parquet(entry_order.CLOSES_PATH)
     rows = fetcher_yahoo.fetch_all_sectors()
-    same = two_sources.after_poll(rows)
+    same = two_sources.after_poll(rows, set())
     assert same["first_same"] == two_sources.FIRST
     world.tilt = {t: 1.25 if k % 2 else 0.8 for k, t in enumerate(NAMES)}
-    moved = two_sources.after_poll(rows)
+    moved = two_sources.after_poll(rows, set())
     assert moved["other_side"] > 0 and moved["price_apart"] > 0.15 and moved["score_apart"] > 0 and moved["first_same"] < two_sources.FIRST
 
 
@@ -85,7 +85,7 @@ def test_a_price_apart_moves_names_over_the_bar_and_out_of_the_first(world):
 def test_when_alpaca_does_not_answer_the_row_says_why(world, how):
     rows = fetcher_yahoo.fetch_all_sectors()
     world.down, world.lacks = how == "down", {"SPY"} if how == "no session" else set()
-    got = two_sources.after_poll(rows)
+    got = two_sources.after_poll(rows, set())
     assert "no bars of the session" in got["cause"] and db.get_price_polls()[0]["beside"] is None and got["scored"] == len(rows)
 
 
@@ -95,7 +95,7 @@ def test_the_poll_stores_its_scores_first_and_a_reading_that_breaks_is_only_said
     monkeypatch.setattr(scheduler, "_snapshot_sectors", lambda rows: None)
     monkeypatch.setattr(scheduler, "_record_ticker_history", lambda rows: None)
     monkeypatch.setattr(scheduler, "_sync_watchlist", lambda: None)
-    monkeypatch.setattr(two_sources, "after_poll", lambda rows: (_ for _ in ()).throw(RuntimeError("broken")))
+    monkeypatch.setattr(two_sources, "after_poll", lambda rows, came: (_ for _ in ()).throw(RuntimeError("broken")))
     monkeypatch.setattr(scheduler.logger, "warning", said.append)
     scheduler.poll_all_sectors()
     assert len(db.latest_signals(limit=-1)) == len(NAMES) and any("no row for this poll" in s and "broken" in s for s in said)
@@ -110,7 +110,7 @@ def test_with_alpaca_first_yahoo_is_asked_only_for_what_alpaca_does_not_give(wor
     world.lacks = {"T03", "XLE"}
     got = {r["ticker"]: r["signal_score"] for r in fetcher_yahoo.fetch_all_sectors()}
     assert sorted(world.yahoo) == ["T03", "XLE"] and got == before
-    assert two_sources.after_poll([{"ticker": "T00", "timestamp": "2027-01-19T15:00:00+00:00"}])["source"] == "alpaca" and db.get_price_polls()[-1]["beside"] is None
+    assert two_sources.after_poll([{"ticker": "T00", "timestamp": "2027-01-19T15:00:00+00:00"}], set())["source"] == "alpaca" and db.get_price_polls()[-1]["beside"] is None
 
 
 def test_with_alpaca_first_and_down_every_name_of_ours_comes_from_yahoo(world, monkeypatch):

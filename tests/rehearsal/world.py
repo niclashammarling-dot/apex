@@ -462,7 +462,7 @@ class SimStock:
                 x.index = x.index.tz_localize(NY).tz_convert("UTC")
                 keep = (x.index >= start) & (x.index <= end)
             else:
-                x = pd.DataFrame({f: FIVES[f][y] for f in F}).dropna(subset=["Close"])
+                x = pd.DataFrame({f: FIVES[f][y] for f in F}).dropna()          # a bar without a trade is left out, as at Alpaca
                 x.index = x.index.tz_convert("UTC")
                 keep = (x.index >= start) & (x.index <= end)
             rows = [{"t": i.isoformat().replace("+00:00", "Z"), "o": r.Open, "h": r.High, "l": r.Low, "c": r.Close, "v": int(r.Volume), "n": 1, "vw": r.Close} for i, r in x[keep].iterrows()]
