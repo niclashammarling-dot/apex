@@ -84,9 +84,9 @@ export default function DemoTradeLog({ trades = [], stats = null }) {
   const since = stats?.since ?? null;
 
   const [shown, older] = useMemo(() => {
-    const closed = trades.filter(t => !isOpenRow(t)).sort(byExitDesc);
+    const closedTrades = trades.filter(t => !isOpenRow(t)).sort(byExitDesc);
     const isOlder = t => since != null && (t.timestamp ?? "") < since;
-    return [[...trades.filter(isOpenRow), ...closed.filter(t => !isOlder(t))], closed.filter(isOlder)];
+    return [[...trades.filter(isOpenRow), ...closedTrades.filter(t => !isOlder(t))], closedTrades.filter(isOlder)];
   }, [trades, since]);
 
   const o      = stats?.overall;
