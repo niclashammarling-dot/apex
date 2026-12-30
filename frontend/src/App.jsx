@@ -352,18 +352,18 @@ export function buildTerminalData(s) {
     gateLocks:     s.gateHist?.locks || s.liveGateHist?.locks || null,
     settings:      s.settings,
     books: {
-      demo: { label: "DEMO", kind: "sim", offline: null, equity: eq,
+      demo: { label: "DEMO", kind: "sim", offline: null, equity: s.equity ? eq : null,
               wallet: adaptWallet(s.wallet, eq, s.demoStats), funnel: adaptFunnel(s.gateHist?.funnel),
               positions: adaptPositions(s.wallet?.open_positions ?? []), gateRows: adaptGateRows(s.gateHist?.rows), gateDay: s.gateHist?.earlier_day ?? null, gateRead: !!s.gateHist?.locks,
               gateBlocked: null, trades: s.demoTrades, stats: s.demoStats ?? null, orders: null },
-      live: { label: "LIVE", kind: "paper", offline: null, equity: liveEq,
+      live: { label: "LIVE", kind: "paper", offline: null, equity: s.liveEquity ? liveEq : null,
               wallet: adaptLiveWallet(s.liveAccount, s.livePositions, s.settings?.live?.starting_balance ?? null, liveEq, s.liveStats),     // the file's, or unknown (M12)
               funnel: adaptFunnel(s.liveGateHist?.funnel), positions: adaptPositions(s.livePositions),
               gateRows: adaptGateRows(s.liveGateHist?.rows), gateDay: s.liveGateHist?.earlier_day ?? null, gateRead: !!s.liveGateHist?.locks, gateBlocked: s.liveGateHist?.blocked_reason || null,
               trades: s.liveTrades, stats: s.liveStats, orders: s.liveOrders },
       // Phase 1 reads only: no gate, no booked trades. No file says what the account began with, so it is where its own curve begins, as the card
       // above the wallet says; until 2026-12-26 the two gave one account's change as +$50.00 and +$30.00 (tests: bookFields.test.jsx).
-      real: { label: "REAL", kind: "real", offline: realOffline, equity: realOffline ? null : realEq,
+      real: { label: "REAL", kind: "real", offline: realOffline, equity: realOffline || !s.realEquity ? null : realEq,
               wallet: realOffline ? null : adaptLiveWallet(s.realAccount, s.realPositions, realEq[0]?.value ?? null, realEq, null),
               funnel: null, positions: realOffline ? null : adaptPositions(s.realPositions),
               gateRows: null, gateBlocked: null, trades: null, stats: null,
@@ -802,7 +802,7 @@ export default function App() {
   const [sectors,     setSectors]     = useState([]);
   const [wallet,      setWallet]      = useState(null);
   const [gateHist,    setGateHist]    = useState({ rows: [], funnel: null });
-  const [equity,      setEquity]      = useState([]);
+  const [equity,      setEquity]      = useState(null);          // null until it has answered
   const [demoTrades,  setDemoTrades]  = useState([]);
 
   // ── Live state ─────────────────────────────────────────────────────────────
@@ -814,14 +814,14 @@ export default function App() {
   const [liveStats,     setLiveStats]     = useState(null);
   const [demoStats,     setDemoStats]     = useState(null);
   const [liveGateHist,  setLiveGateHist]  = useState({ rows: [], funnel: null });
-  const [liveEquity,    setLiveEquity]    = useState([]);
+  const [liveEquity,    setLiveEquity]    = useState(null);
 
   // ── REAL state (phase 1, read-only: backend/routers/real_router.py) ─────────
   const [realStatus,    setRealStatus]    = useState(null);
   const [realAccount,   setRealAccount]   = useState(null);
   const [realPositions, setRealPositions] = useState([]);
   const [realOrders,    setRealOrders]    = useState([]);
-  const [realEquity,    setRealEquity]    = useState([]);
+  const [realEquity,    setRealEquity]    = useState(null);
 
   // ── UI state ────────────────────────────────────────────────────────────────
   const [settings,      setSettings]      = useState(null);

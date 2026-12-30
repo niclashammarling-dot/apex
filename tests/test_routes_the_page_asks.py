@@ -62,14 +62,10 @@ def test_the_trades_of_both_books_come_as_the_database_has_them(monkeypatch):
 
 # ── demo's curve, the lists and the thresholds ───────────────────────────────
 
-def test_demos_curve_is_marked_at_the_prices_of_what_is_open(monkeypatch):
-    asked = []
-    monkeypatch.setattr(db, "get_all_trades", lambda: [{"ticker": "A", "outcome": "OPEN"}, {"ticker": "B", "outcome": "WIN"}])
-    monkeypatch.setattr("backend.wallet._batch_prices", lambda t: asked.append(t) or {"A": 5.0})
-    monkeypatch.setattr(db, "get_equity_curve", lambda current_prices: [current_prices])
-    assert sr.wallet_equity() == [{"A": 5.0}] and asked == [["A"]]
-    monkeypatch.setattr(db, "get_all_trades", lambda: [])
-    assert sr.wallet_equity() == [{}] and len(asked) == 1                         # nothing open: nobody is asked
+def test_demos_curve_is_marked_at_the_newest_poll_and_yahoo_is_not_asked(monkeypatch):
+    monkeypatch.setattr("backend.wallet._batch_prices", lambda t: pytest.fail(f"Yahoo was asked for {t}"))
+    monkeypatch.setattr(db, "get_equity_curve", lambda current_prices=None: [current_prices])
+    assert sr.wallet_equity() == [None]
 
 
 @pytest.mark.parametrize("typed, kept", [("rtx", "RTX"), (" LLY ", "LLY"), ("BRK.B", None), ("TOOLONG", None), ("", None), ("A1", None)])

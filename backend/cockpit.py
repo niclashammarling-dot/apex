@@ -295,9 +295,19 @@ def challenger(at: datetime | None = None) -> dict:
             "changed": [{"key": c["key"], "old": json.loads(c["old"]) if c["old"] else None,
                          "new": json.loads(c["new"]) if c["new"] else None} for c in newest],
             "keys": [{"key": k, "live": v["live"], "demo": v["demo"], "since": v["since"], "why": v["why"], "counted": counted.get(k)} for k, v in keys.items()],
-            "next": [{"key": r["key"], "day": r["in"], "from": now.get(r["key"]), "to": r["demo"], "why": r["why"], "odds": r["odds"], "risk": r["risk"],
-                      "waits": (re.search(r"waits for Niclas \((R\d+)\)", r["answer"]) or [None, None])[1]}      # a find that fell: no day is promised
-                     for r in listed.get("next", [])]}
+            "next": coming(listed.get("next", []), now)}
+
+
+def coming(rows: list[dict], now: dict) -> list[dict]:
+    """The changes that wait for their day, in the order they come, each from what the file will hold by then: the new companies come in four steps
+    under one key, 0 to 78 and then 78 to 156. A find that fell promises no day, and nothing after it counts on it."""
+    held, out = dict(now), []
+    for r in sorted(rows, key=lambda r: r["in"]):
+        waits = (re.search(r"waits for Niclas \((R\d+)\)", r["answer"]) or [None, None])[1]
+        out.append({"key": r["key"], "day": r["in"], "from": held.get(r["key"]), "to": r["demo"], "why": r["why"], "odds": r["odds"], "risk": r["risk"], "waits": waits})
+        if not waits:
+            held[r["key"]] = r["demo"]
+    return out
 
 
 # ── does it work ──────────────────────────────────────────────────────────────

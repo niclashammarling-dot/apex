@@ -423,26 +423,16 @@ def get_equity_curve(current_prices: dict[str, float] | None = None) -> list[dic
             points.append({"ts": r["ts"][:10], "balance": round(balance, 2), "mtm": False})
 
         # Mark open positions to market
-        open_trades = conn.execute("""
-            SELECT t.ticker, t.price AS entry_price, t.amount,
-                   s.price AS signal_price
-            FROM trades t
-            LEFT JOIN (
-                SELECT ticker, price
-                FROM signals s1
-                WHERE timestamp = (
-                    SELECT MAX(timestamp) FROM signals s2 WHERE s2.ticker = s1.ticker
-                )
-            ) s ON s.ticker = t.ticker
-            WHERE t.outcome = 'OPEN' AND t.action = 'BUY'
-        """).fetchall()
+        open_trades = conn.execute("SELECT ticker, price AS entry_price, amount FROM trades WHERE outcome = 'OPEN' AND action = 'BUY'").fetchall()
+        if current_prices is None:
+            # One look at each open name's rows. Joined with every signal and its newest one asked for beside it, the question took 3.5 s on
+            # 38,097 rows with 14 names open, and more for each day that went (2026-12-30).
+            current_prices = {n: r["price"] for n in {t["ticker"] for t in open_trades}
+                              if (r := conn.execute("SELECT price FROM signals WHERE ticker = ? ORDER BY timestamp DESC LIMIT 1", (n,)).fetchone())}
 
         unrealised = 0.0
         for t in open_trades:
-            if current_prices is not None:
-                price = current_prices.get(t["ticker"])
-            else:
-                price = t["signal_price"]
+            price = current_prices.get(t["ticker"])
             if price and t["entry_price"] and t["entry_price"] > 0:
                 unrealised += t["amount"] * (price - t["entry_price"]) / t["entry_price"]
 

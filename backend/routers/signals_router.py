@@ -308,11 +308,10 @@ def get_demo_pnl_calendar():
 
 @router.get("/wallet/equity")
 def wallet_equity():
-    from backend.db import get_all_trades, get_equity_curve
-    from backend.wallet import _batch_prices
-    open_tickers = [t["ticker"] for t in get_all_trades() if t["outcome"] == "OPEN"]
-    prices = _batch_prices(open_tickers) if open_tickers else {}
-    return get_equity_curve(current_prices=prices)
+    """Demo's curve, its last point at the newest poll's prices. The page lays the wallet's own balance on that point (App.jsx, adaptEquity), so the
+    open names are not asked of Yahoo a second time each half minute, which kept the curve waiting for three to six seconds (2026-12-30)."""
+    from backend.db import get_equity_curve
+    return get_equity_curve()
 
 
 # ── Backtest ──────────────────────────────────────────────────────────────────

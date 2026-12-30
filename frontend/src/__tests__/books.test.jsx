@@ -45,6 +45,17 @@ describe("each book shows only its own data", () => {
   }
 });
 
+describe("a curve that has not answered yet is not called empty", () => {     // 2026-12-30: six seconds of "No equity data" at each load, with 121 points on their way
+  for (const [mode, key] of [["demo", "equity"], ["live", "liveEquity"], ["real", "realEquity"]]) {
+    it(mode, () => {
+      const said = v => render(<ApexTerminal tweaks={{ mode }} data={buildTerminalData({ ...input(REAL_ON), [key]: v })} marketOpen={false} />).container.textContent;
+      expect(said(null)).not.toContain("No equity data");
+      cleanup();
+      expect(said([])).toContain("No equity data");
+    });
+  }
+});
+
 describe("REAL without keys is OFFLINE, never another book's data", () => {
   it("shows OFFLINE and no demo or live sentinel", () => {
     const text = textIn("real", { realStatus: { configured: false, connected: false } });

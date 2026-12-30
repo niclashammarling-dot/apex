@@ -162,6 +162,15 @@ def test_the_challenger_compares_the_same_days_and_lists_the_listed_keys(base, m
     assert [r["waits"] for r in c["next"]] == [r["answer"][-5:-1] if "waits for Niclas" in r["answer"] else None for r in listed["next"]]
 
 
+def test_a_setting_that_changes_in_steps_is_counted_from_the_step_before():
+    """2026-12-30: the page said 0 to 78, 0 to 156, 0 to 234 and 0 to 312 of the new companies that come on four Mondays."""
+    def row(day, key, to, answer="probable"):
+        return {"in": day, "key": key, "demo": to, "why": "w", "odds": "o", "risk": "r", "answer": answer}
+    rows = [row("2027-01-11", "names", 156), row("2027-01-04", "names", 78), row("2027-01-12", "hold", 20, "fell; waits for Niclas (R257)"), row("2027-01-19", "hold", 5)]
+    assert [(r["day"][5:], r["key"], r["from"], r["to"], r["waits"]) for r in cockpit.coming(rows, {"names": 0, "hold": 0})] == [
+        ("01-04", "names", 0, 78, None), ("01-11", "names", 78, 156, None), ("01-12", "hold", 0, 20, "R257"), ("01-19", "hold", 0, 5, None)]
+
+
 def test_the_trades_bought_once_more_are_counted(base):
     assert cockpit.added() is None
     for t, out, pnl, first in (("A", "WIN", 6.0, None), ("A", "WIN", 6.0, 1), ("B", "LOSS", -4.0, 7), ("C", "OPEN", None, 9)):

@@ -62,7 +62,7 @@ function EquityHero({ D, mode }) {
     return (
       <div className="t-card">
         <div className="t-card-head"><div className="t-card-title">EQUITY · {book.label}</div></div>
-        <div className="t-card-body" style={{ color: "var(--t-text-2)", fontFamily: "var(--mono)", fontSize: 12 }}>No equity data</div>
+        <div className="t-card-body" style={{ color: "var(--t-text-2)", fontFamily: "var(--mono)", fontSize: 12 }}>{eq ? "No equity data" : "…"}</div>
       </div>
     );
   }

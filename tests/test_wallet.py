@@ -112,6 +112,17 @@ def test_equity_curve_starts_at_the_configured_balance_and_adds_closed_pnl():
     assert curve[-1].get("mtm") and abs(curve[-1]["balance"] - (start + 100.0)) < 0.01
 
 
+def test_the_curves_last_point_stands_on_each_open_names_newest_poll():
+    """2026-12-30: the newest price was found by asking for the newest poll once for every row there is, 3.5 s in production and growing."""
+    for name in ("EQA", "EQB", "EQC"):
+        _open(name, price=100.0, amount=1000.0)                                         # EQC has no poll yet: nothing is said of it
+    for name, price in (("EQA", 90.0), ("EQB", 100.0), ("EQA", 110.0), ("EQD", 1.0)):   # polled in this order
+        _gate_result(name, "Energy", price)
+    start = starting_balance()
+    assert get_equity_curve()[-1]["unrealised"] == 100.0 and get_equity_curve()[-1]["balance"] == start + 100.0
+    assert get_equity_curve({"EQA": 90.0, "EQC": 120.0})[-1]["unrealised"] == 100.0     # the prices it is given are the ones it takes
+
+
 # ── _batch_prices: the price source every demo exit reads (stubbed yfinance) ──────────────────────
 # Added 2026-12-17: the old script reached _batch_prices through the network; the rewrite above stubs it, which
 # left it unexercised (CI 496/497 ratchet). These run its own branches on a stubbed yf.
