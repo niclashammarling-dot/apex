@@ -143,22 +143,28 @@ def reports(cik: int, get) -> list[tuple[str, str]]:
     return sorted(set(out))
 
 
+def by_forms(span: pd.DataFrame, forms: Path) -> dict:
+    """{key: the number at the SEC that most of the insiders' forms carried which were filed under its `symbol` from its `min` to its `max`},
+    those that had any."""
+    under = {s: list(zip(g.index, g["min"], g["max"])) for s, g in span.groupby("symbol")}
+    votes: dict = {}
+    for path in sorted(forms.glob("*.zip")):
+        d = ins.forms(path)
+        for s, cik, filed in d.loc[d["symbol"].isin(under), ["symbol", "cik", "filed"]].itertuples(index=False):
+            for key, first, last in under[s]:
+                if first <= filed <= last:
+                    votes.setdefault(key, Counter())[int(cik)] += 1
+    return {key: v.most_common(1)[0][0] for key, v in votes.items()}
+
+
 def numbers(index: Path, high: Path, forms: Path) -> dict[str, int]:
-    """{name: its number at the SEC}: today's members by the index's own list, the others by the number most of the insiders' forms under
-    their symbol carried while they stood in the tables."""
+    """{name: its number at the SEC}: today's members by the index's own list, the others by the forms filed while they stood in the tables."""
     now = {str(p): n for p, n in zip(s5.plain(pd.Series(list(qu.numbers(index)), dtype=str)), qu.numbers(index).values())}
     others, ours = ia.table(high / "index", high / "s30")[0], dr.table(high / "s30", unfinished=True)[0]
     span = pd.concat([others, ours])[["ticker", "date"]].groupby("ticker")["date"].agg(["min", "max"])
-    known = {t: now[p] for t, p in zip(span.index, s5.plain(pd.Series(span.index, dtype=str))) if p in now}
-    left = span[~span.index.isin(known)]
-    symbol = dict(zip(s5.plain(pd.Series(left.index, dtype=str)), left.index))
-    votes: dict[str, Counter] = {t: Counter() for t in left.index}
-    for path in sorted(forms.glob("*.zip")):
-        d = ins.forms(path)
-        for s, cik, filed in d.loc[d["symbol"].isin(symbol), ["symbol", "cik", "filed"]].itertuples(index=False):
-            if left.loc[symbol[s], "min"] <= filed <= left.loc[symbol[s], "max"]:
-                votes[symbol[s]][int(cik)] += 1
-    return {**known, **{t: v.most_common(1)[0][0] for t, v in votes.items() if v}}
+    span["symbol"] = s5.plain(pd.Series(span.index, index=span.index, dtype=str))
+    known = {t: now[p] for t, p in span["symbol"].items() if p in now}
+    return {**known, **by_forms(span[~span.index.isin(known)], forms)}
 
 
 def paced(a_second: float):

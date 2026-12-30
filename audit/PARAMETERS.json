@@ -8288,6 +8288,37 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: how many forms part 2 asks, which its odds are corrected for. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-30"
+    },
+    "backend/backtest/hold_for_all_2026_12.py::HOLD": {
+      "value": 20,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: sessions after the one that answers a report, R241 a. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/hold_for_all_2026_12.py::MADE_AGAIN": {
+      "value": [
+        1,
+        2
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: draws of the stored forms made once more as the control. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/hold_for_all_2026_12.py::RIGHT": {
+      "value": 0.95,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: the share of known numbers the insiders' forms have to find. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/hold_for_all_2026_12.py::EVEN": {
+      "value": 50,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: odds of 100 under which the rule goes back to Niclas. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
     }
   }
 }

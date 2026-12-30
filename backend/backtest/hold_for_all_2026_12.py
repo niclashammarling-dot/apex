@@ -1,0 +1,217 @@
+"""The hold after a report (R241 a), asked of the companies that have left the index too and of companies no test had read.
+
+    C=backend.backtest.hold_for_all_2026_12
+    venv/bin/python -u -m $C OUTDIR --numbers --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR --forms FORMS  # numbers.json
+    venv/bin/python -u -m $C OUTDIR --fetch                                                                          # filings/, by number
+    venv/bin/python -u -m $C OUTDIR --books --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR --stored NOSTOPDIR [--workers 4]
+    venv/bin/python -m $C OUTDIR --read --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR                   # hold_for_all.json
+
+Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-
+companies-no-test-had-read-preregistration.md. S45 asked the index of the 397 companies outside our own list that are its members today, and
+sold the others in its books, those that have left and our own names, as they always are. FORMS holds the insiders' forms (insiders_2026_12), by which a company that is gone has its number at the SEC; the
+lists and prices are order_alone_2026_12's, and NOSTOPDIR holds no_stop_2026_12's part 2, whose books of today's form and of ten sessions
+without a stop loss stand here too, after two draws of each have been made again and come out the same.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+from datetime import timedelta
+from pathlib import Path
+
+import pandas as pd
+
+from backend.backtest import archive
+from backend.backtest import around_reports_2026_12 as ar
+from backend.backtest import halt_2026_12 as ht
+from backend.backtest import index_as_it_was_2026_12 as ia
+from backend.backtest import insiders_2026_12 as ins
+from backend.backtest import no_stop_2026_12 as ns
+from backend.backtest import order_alone_2026_12 as oa
+from backend.backtest import past_reports_2026_12 as pr
+from backend.backtest import quality_2026_12 as qu
+from backend.backtest import releases_2026_12 as rl
+from backend.backtest import saturday_2026_12 as sa
+from backend.backtest import short_sellers_2026_12 as s5
+from backend.backtest import wide_2026_12 as wd
+
+WHY = "raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md"
+TODAY, HIS = sa.TODAY, "no stop loss, 10 sessions"
+RULED, STAYED = "the hold as ruled", "the hold on those who stayed"
+HOLD = 20                                    # sessions after the one that answers a report (R241 a)
+LISTS = (oa.NEW, sa.INDEX)
+MADE_AGAIN = (1, 2)                          # draws of the two stored forms that are made once more and must come out the same
+RIGHT = 0.95                                 # of today's members, whose numbers are known, the share the forms have to find
+EVEN = 50                                    # odds of 100: under it on either list the rule goes back to Niclas
+STARTS = "2027-01-12"                        # the day the rule goes into demo
+
+_SHARED: dict = {}
+
+
+# ── the companies' numbers, and the days of their reports ─────────────────────
+
+def spans(d: pd.DataFrame) -> pd.DataFrame:
+    """Each name's symbol and its first and last day in the tables. X~2 is the second company called X."""
+    out = d.groupby("ticker")["date"].agg(["min", "max"])
+    return out.assign(symbol=s5.plain(pd.Series([t.split("~")[0] for t in out.index], index=out.index, dtype=str)))
+
+
+def numbers(new: Path, high: Path, s30: Path, index: Path, forms: Path) -> dict:
+    """{list: {name: its number}} of everybody the books hold: today's members of the index by its own list, every other company by the forms;
+    and how the forms do on those whose number is known."""
+    held = wd.everybody(high / "s30", index)[0]
+    both, ours = pd.concat({oa.NEW: spans(ia.table(new, s30)[0]), sa.INDEX: spans(held)}), set(held.loc[held["ours"], "ticker"])
+    found = rl.by_forms(both, forms)
+    now = dict(zip(s5.plain(pd.Series(list(qu.numbers(index)), dtype=str)), qu.numbers(index).values()))
+    known = {t: now[s] for t, s in both.loc[sa.INDEX, "symbol"].items() if s in now}
+    told = {t: found.get((sa.INDEX, t)) for t in known}
+    right = sum(told[t] == n for t, n in known.items()) / len(known)
+    if right < RIGHT:
+        raise RuntimeError(f"the forms find {right:.0%} of the numbers that are known: the way is not used")
+    out = {k: {t: n for (of, t), n in found.items() if of == k} for k in LISTS}
+    out[sa.INDEX].update(known)
+    return {**out, "stayed": sorted(set(known) - ours), "ours": sorted(ours), "of those known, right by the forms": right, "wrong": sorted(t for t, n in told.items() if n is not None and n != known[t]),
+            "not found": sorted(t for t, n in told.items() if n is None), "names": {k: len(both.loc[k]) for k in LISTS}}
+
+
+def ask(url: str) -> dict:
+    import requests
+    r = requests.get(url, headers=ins.who(), timeout=(5, 30))
+    r.raise_for_status()
+    return r.json()
+
+
+def fetch(outdir: Path, asked: dict, log, get=ask) -> int:
+    """Every company's filings that are not stored, one file a number, several at a time and no more questions a second than the SEC's bound."""
+    folder, paced = outdir / "filings", rl.paced(rl.A_SECOND)
+    left = sorted({str(n) for k in LISTS for n in asked[k].values()} - {p.stem for p in folder.glob("*.json")})
+    with ThreadPoolExecutor(rl.THREADS) as pool:
+        return sum(pool.map(lambda part: ar.fetch(folder, {n: int(n) for n in part}, lambda url: paced(get, url), 0.0, log), [left[k::rl.THREADS] for k in range(rl.THREADS)]))
+
+
+def events(outdir: Path, days: list[str]) -> dict[str, dict[str, list[str]]]:
+    """{list: {name: the sessions that answered its reports}}; a company that sends no such form has none."""
+    asked, of = json.loads((outdir / "numbers.json").read_text()), ar.events_of(outdir / "filings", days)
+    if lacks := {str(n) for k in LISTS for n in asked[k].values()} - set(of):
+        raise RuntimeError(f"{len(lacks)} companies are not fetched: {sorted(lacks)[:5]}")
+    out = {k: {t: of[str(n)] for t, n in asked[k].items() if of[str(n)]} for k in LISTS}
+    return {**out, STAYED: {t: e for t, e in out[sa.INDEX].items() if t in set(asked["stayed"])}}
+
+
+# ── the books ─────────────────────────────────────────────────────────────────
+
+def _job(job: tuple[str, int]) -> dict:
+    arm, draw = job
+    days = [d.isoformat() for d in sa._SHARED["pre"]["trading_days"]]
+    with sa.held_back(_SHARED[arm], HOLD, days) if arm in _SHARED else nullcontext():
+        return ns.as_kept(arm, draw, sa.book(draw, keys=ns.EVERY.get(arm)))
+
+
+def the_stored(folder: Path, window: str, again: list[dict]) -> list[dict]:
+    """The books of today's form and of his that are stored; those made `again` have to be among them, to the last day."""
+    there = {(b["arm"], b["draw"]): b for b in json.loads((folder / f"again_{window}.json").read_text())["books"] if b["arm"] in (TODAY, HIS)}
+    apart = [(b["arm"], b["draw"]) for b in again if b["returns"] != there[b["arm"], b["draw"]]["returns"]]
+    if apart or not again:
+        raise RuntimeError(f"{window}: not the stored books: {apart or 'none made again'}")
+    return list(there.values())
+
+
+def run_books(outdir: Path, new: Path, high: Path, s30: Path, index: Path, stored: Path, workers: int, log) -> None:
+    global _SHARED
+    from backend.backtest.excluded_sectors_2026_12 import _map
+    started, told = archive.producer(WHY), events(outdir, ar.sessions())
+    for w, e in oa.each_list(outdir, new, high, s30, index, lambda w: w in sa.WINDOWS[sa.OURS] or (outdir / f"hold_{w}.json").exists()):
+        days, k = sa._SHARED["days"], sa.INDEX if w.startswith(ht.INDEX) else oa.NEW
+        sa._SHARED["order"] = oa.as_the_book_reads(e[e["date"].between(days[0], days[-1])], True)
+        _SHARED = {RULED: told[k], **({STAYED: told[STAYED]} if k == sa.INDEX else {})}
+        rows = list(_map(_job, [(a, n) for a in _SHARED for n in range(1, oa.DRAWS[oa.ORDER] + 1)] + [(a, n) for a in (TODAY, HIS) for n in MADE_AGAIN], workers))
+        before = the_stored(stored, w, [r for r in rows if r["arm"] in (TODAY, HIS)])
+        (outdir / f"hold_{w}.json").write_text(json.dumps({"producer": started, "books": [r for r in rows if r["arm"] in _SHARED] + before}))
+        log(f"{w}: {len(rows)} books, {len(before)} stored ones beside them")
+
+
+# ── the read ──────────────────────────────────────────────────────────────────
+
+def singles(outdir: Path, folders: dict[str, tuple[Path, Path]]) -> dict:
+    """The trades open at a report, held longer less as they went, and how much of each list has a known day. The index's are those outside our
+    own list, as in S45."""
+    days, spy, out = ar.sessions(), ht.spy_closes(outdir), {}
+    told = events(outdir, days)
+    for k, (folder, s30) in folders.items():
+        close = pd.read_parquet(folder / "bars.parquet", columns=["ticker", "date", "Close"]).pivot(index="date", columns="ticker", values="Close")
+        close, trades = close[close.index <= ar.LAST], ia.table(folder, s30)[0]
+        d = ar.with_reactions(ar.around(trades, told[k], days), close, spy, days)
+        parts = {k: d} | ({"the index's members of today": d[d["ticker"].isin(told[STAYED])], "those that have left it": d[~d["ticker"].isin(told[STAYED])]} if k == sa.INDEX else {})
+        out |= {n: {"names": int(x["ticker"].nunique()), "of the list's names and days": len(x) / len(trades), **pr.of_list(x.reset_index(drop=True), close, days)} for n, x in parts.items()}
+    return out
+
+
+def answer(ruled: dict[str, dict], both: dict) -> str:
+    """The note's table. `ruled`: list -> the hold as ruled less today's form."""
+    alone = {k: r["the same at an equal swing"] for k, r in ruled.items()}
+    if min(alone.values()) < EVEN or max(r["deeper by"] for r in ruled.values()) > ns.DEEPER:
+        return f"put to Niclas before {STARTS}: what he ruled on was read on those who stayed"
+    if both["the same at an equal swing"] >= ns.PROBABLE:
+        return f"it goes into demo on {STARTS} as ruled"
+    return f"it goes into demo on {STARTS} as ruled, as probable and no more: asked once more of the unread quarter"
+
+
+def his_form(his: dict[str, dict], both: dict) -> str:
+    good = both["the same at an equal swing"] >= ns.PROBABLE and min(r["the same at an equal swing"] for r in his.values()) >= EVEN
+    return f"put to him as another form for {STARTS}" if good else "nothing"
+
+
+def read(outdir: Path, new: Path, high: Path, s30: Path, index: Path) -> dict:
+    books = {k: sa.stored_books(outdir, "hold", oa.WINDOWS[k]) for k in LISTS}
+    if len({c for _, c in books.values()}) != 1:
+        raise ValueError("the two lists were run on different commits")
+    runs = {k: r for k, (r, _) in books.items()}
+    joint = oa.half_in_each(runs[sa.INDEX], runs[oa.NEW])
+    ruled, his = ({k: ns.of_arm(runs[k], a, b, 1) for k in LISTS} for a, b in ((RULED, TODAY), (HIS, RULED)))
+    together = {"the hold as ruled less today's form": oa.with_interval(joint, RULED, TODAY), "his form less the hold as ruled": oa.with_interval(joint, HIS, RULED)}
+    was = json.loads((outdir / "numbers.json").read_text())
+    return {"run at commit": next(iter(books.values()))[1], "the answer": answer(ruled, together["the hold as ruled less today's form"]), "his form": his_form(his, together["his form less the hold as ruled"]),
+            "the hold as ruled less today's form": ruled, "his form less the hold as ruled": his, "the two lists together": together,
+            "the index, the hold on those who stayed": {"less today's form": ns.of_arm(runs[sa.INDEX], STAYED, TODAY, 1), "the hold as ruled less it": ns.of_arm(runs[sa.INDEX], RULED, STAYED, 1)},
+            "the numbers": {**{k: was[k] for k in ("names", "wrong", "not found", "of those known, right by the forms")}, "with a number": {k: len(was[k]) for k in (*LISTS, "stayed", "ours")}},
+            "trade by trade": singles(outdir, {oa.NEW: (new, s30), sa.INDEX: (index, high / "s30")})}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("outdir", type=Path)
+    needs = {"numbers": ("new", "high", "s30", "index", "forms"), "fetch": (), "books": ("new", "high", "s30", "index", "stored"), "read": ("new", "high", "s30", "index")}
+    for name in dict.fromkeys(n for ns_ in needs.values() for n in ns_):
+        ap.add_argument(f"--{name}", type=Path)
+    ap.add_argument("--workers", type=int, default=4)
+    what = ap.add_mutually_exclusive_group(required=True)
+    for name in needs:
+        what.add_argument(f"--{name}", dest="what", action="store_const", const=name)
+    a = ap.parse_args(argv)
+    if lacks := [n for n in needs[a.what] if getattr(a, n) is None]:
+        ap.error(f"--{a.what} needs {', '.join('--' + n for n in lacks)}")
+    a.outdir.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+
+    def log(text: str) -> None:
+        print(f"[{timedelta(seconds=round(time.time() - t0))}] {text}", flush=True)
+    if a.what == "numbers":
+        got = numbers(a.new, a.high, a.s30, a.index, a.forms)
+        archive.write(a.outdir / "numbers.json", got, why=WHY)
+        log(f"numbers: {({k: len(got[k]) for k in LISTS})} of {got['names']}; of those known, right by the forms {got['of those known, right by the forms']:.3f}, wrong {got['wrong']}, not found {len(got['not found'])}")
+    elif a.what == "fetch":
+        log(f"{fetch(a.outdir, json.loads((a.outdir / 'numbers.json').read_text()), log)} companies fetched")
+    elif a.what == "books":
+        run_books(a.outdir, a.new, a.high, a.s30, a.index, a.stored, a.workers, log)
+    else:
+        archive.write(a.outdir / "hold_for_all.json", read(a.outdir, a.new, a.high, a.s30, a.index), why=WHY)
+        log("hold_for_all.json written")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

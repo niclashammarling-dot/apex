@@ -64,7 +64,11 @@ def _job(job: tuple[str, int]) -> dict:
     arm, draw = job
     days = [d.isoformat() for d in sa._SHARED["pre"]["trading_days"]]
     with held_back(_SHARED["events"], AFTER[arm][0], days, stop=AFTER[arm][1]) if arm in AFTER else nullcontext():
-        got = sa.book(draw, keys=EVERY.get(arm))
+        return as_kept(arm, draw, sa.book(draw, keys=EVERY.get(arm)))
+
+
+def as_kept(arm: str, draw: int, got: dict) -> dict:
+    """A book as it is stored here: its days, and what its trades were."""
     made = np.array([p for *_, p, _ in got["log"]], float)
     return {"arm": arm, "draw": draw, **sa.kept(got), "sessions held": float(np.mean([h for *_, h in got["log"]])), "a trade": float(made.mean()),
             "worst twentieth": od.tail(made)["worst twentieth"], "worst trade": float(made.min())}
