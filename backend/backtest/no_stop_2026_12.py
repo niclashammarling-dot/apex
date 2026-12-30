@@ -188,7 +188,7 @@ def run_again(outdir: Path, new: Path, high: Path, s30: Path, index: Path, worke
     for w, e in oa.each_list(outdir, new, high, s30, index, lambda w: w in sa.WINDOWS[sa.OURS] or (outdir / f"again_{w}.json").exists()):
         days = sa._SHARED["days"]
         sa._SHARED["order"] = oa.as_the_book_reads(e[e["date"].between(days[0], days[-1])], True)
-        rows = list(_map(_job, [(a, n) for a in (sa.TODAY, *AGAIN) for n in range(1, sa.ht.INDEX_DRAWS + 1)], workers))
+        rows = list(_map(_job, [(a, n) for a in (sa.TODAY, *AGAIN) for n in range(1, oa.DRAWS[oa.ORDER] + 1)], workers))
         (outdir / f"again_{w}.json").write_text(json.dumps({"producer": started, "books": rows}))
         log(f"{w}: {len(rows)} books")
 

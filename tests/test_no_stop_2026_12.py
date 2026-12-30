@@ -191,7 +191,7 @@ def again(tmp_path, monkeypatch):
     order = tmp_path / "order"
     order.mkdir()
     for w in (*ns.oa.WINDOWS[ns.oa.NEW], *ns.sa.WINDOWS[ns.sa.INDEX]):
-        rows = [{"arm": ns.oa.ORDER, "draw": n, "returns": _book(0.0, n)["returns"]} for n in range(1, ns.sa.ht.INDEX_DRAWS + 1)]
+        rows = [{"arm": ns.oa.ORDER, "draw": n, "returns": _book(0.0, n)["returns"]} for n in range(1, ns.oa.DRAWS[ns.oa.ORDER] + 1)]
         (order / f"books_{w}.json").write_text(json.dumps({"books": [*rows, {"arm": ns.oa.LOT, "draw": 1, "returns": []}]}))
     return tmp_path, order, gain, asked
 
@@ -207,7 +207,7 @@ def test_part_two_runs_two_forms_and_todays_on_the_new_names_and_the_index_alone
     assert {w for w, *_ in asked} == {"new_OOS", "new_IS", "index_OOS", "index_IS"} and {a for _, a, _ in asked} == {ns.sa.TODAY, *ns.AGAIN}
     assert all(days == ["2017-01-03", "2017-01-04"] for *_, days in asked)                 # the window's own days
     got = ns.read_again(out, order)
-    assert got["the answer"] == f"the rule holds outside our own list, put to him: {ns.AGAIN[0]}" and set(got["draws that are the order test's own"].values()) == {ns.sa.ht.INDEX_DRAWS}
+    assert got["the answer"] == f"the rule holds outside our own list, put to him: {ns.AGAIN[0]}" and set(got["draws that are the order test's own"].values()) == {ns.oa.DRAWS[ns.oa.ORDER]}
     assert got["less today's form"][ns.oa.NEW][ns.AGAIN[0]]["after the looks"] == 100 and got["the index and the new names together"][ns.AGAIN[0]]["windows"] == 2
 
 
