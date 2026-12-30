@@ -127,7 +127,7 @@ describe("one account shown as each of the three books", () => {
     const lacks = { ...facts, livePositions: [{ ...held[0], days_held: null }], demoStats: null };
     const got = differences("demo", "live", await page("demo", lacks), await page("live", lacks));
     expect(got["OPEN POSITIONS"]).toEqual({ demo: ["4d", "23"], live: ["—", "19"] });
-    expect(got["TRADE HISTORY"]).toEqual({ demo: [], live: ["SINCE", "2026-07-07"] });
+    expect(got["TRADE HISTORY"]).toEqual({ demo: ["STATS UNAVAILABLE"], live: ["1", "W", "1", "L", "SINCE", "2026-07-07"] });
   });
   it("every difference has its reason", () => {
     for (const pair of Object.values(MAY_DIFFER)) for (const d of Object.values(pair)) expect(d.why.length).toBeGreaterThan(20);
@@ -138,6 +138,19 @@ describe("what the first run found (2026-12-26)", () => {
   it("one account's change is one sum on real's page", async () => {
     const real = await page("real");
     for (const card of ["EQUITY", "WALLET"]) expect(real[card]).toEqual(expect.arrayContaining(["50.00", "+0.50%"]));
+  });
+  it("demo's log counts the trades bought since its series began, and keeps the older ones under their own line", async () => {      // 2026-12-30: "73W 41L SINCE 2026-12-28", all of them older
+    const trade = (id, ticker, day, outcome) => ({ id, ticker, sector: "Technology", timestamp: `${day}T15:00:00+00:00`, exited_at: outcome === "OPEN" ? null : OUT, price: 100, price_exit: outcome === "OPEN" ? null : 110, pnl: 1, outcome });
+    const series = { ...stats, since: "2026-12-08", overall: { ...stats.overall, trades: 1, wins: 1 }, before: { since: "2026-03-30", overall: { ...stats.overall, trades: 3, wins: 2 } } };
+    const log = async demoStats => (await page("demo", { ...facts, demoStats, demoTrades: [trade(1, "OLDX", "2026-12-07", "WIN"), trade(2, "HELD", "2026-12-07", "OPEN"), trade(3, "NEWX", "2026-12-08", "WIN")] }))["TRADE HISTORY"].join(" ");
+    const said = await log(series);
+    expect(said).toMatch(/^TRADE HISTORY 1 W 0 L SINCE 2026-12-08 1 OPEN /);
+    expect(["HELD", "NEWX", "BOUGHT BEFORE", "2 W 1 L", "OLDX"].map(s => said.indexOf(s))).toEqual(["HELD", "NEWX", "BOUGHT BEFORE", "2 W 1 L", "OLDX"].map(s => said.indexOf(s)).sort((x, y) => x - y));
+    expect(said).toContain("BOUGHT BEFORE 2026-12-08 , KEPT AS DATA");
+    const unread = await log(null);
+    expect(unread).toContain("STATS UNAVAILABLE");
+    expect(unread).not.toContain("BOUGHT BEFORE");
+    expect(unread).toContain("OLDX");                                              // nothing is hidden for want of the figures
   });
   it("an account that has not answered is not one with nothing in it", async () => {
     const live = await page("live", { ...facts, liveAccount: null });

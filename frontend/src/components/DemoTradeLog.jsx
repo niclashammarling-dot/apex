@@ -74,20 +74,24 @@ function TradeRow({ t }) {
   );
 }
 
-// `since`: the first trade the figures hold, as live's own log says it (2026-12-26).
-export default function DemoTradeLog({ trades = [], since }) {
+const isOpenRow = t => !t.outcome || t.outcome === "OPEN";
+
+// The header counts what the wallet's card counts, the trades bought since demo's series began (stats, db.demo_trade_stats), as live's log does.
+// The older ones are kept, under their own line (Niclas 2026-12-29: "detta är en soft reset kan man säga … De gamla affärerna arkiveras och
+// behålls som data"). Until 2026-12-30 it said "73W 41L SINCE 2026-12-28" of trades that all were older.
+export default function DemoTradeLog({ trades = [], stats = null }) {
   const [open, setOpen] = useState(false);
+  const since = stats?.since ?? null;
 
-  const sorted = useMemo(() => {
-    const openTrades   = trades.filter(t => !t.outcome || t.outcome === "OPEN");
-    const closedTrades = trades.filter(t =>  t.outcome && t.outcome !== "OPEN")
-                               .sort(byExitDesc);
-    return [...openTrades, ...closedTrades];
-  }, [trades]);
+  const [shown, older] = useMemo(() => {
+    const closed = trades.filter(t => !isOpenRow(t)).sort(byExitDesc);
+    const isOlder = t => since != null && (t.timestamp ?? "") < since;
+    return [[...trades.filter(isOpenRow), ...closed.filter(t => !isOlder(t))], closed.filter(isOlder)];
+  }, [trades, since]);
 
-  const wins   = trades.filter(t => t.outcome === "WIN").length;
-  const losses = trades.filter(t => t.outcome === "LOSS").length;
-  const openN  = trades.filter(t => !t.outcome || t.outcome === "OPEN").length;
+  const o      = stats?.overall;
+  const before = stats?.before?.overall;
+  const openN  = trades.filter(isOpenRow).length;
 
   return (
     <div className="t-card">
@@ -98,9 +102,15 @@ export default function DemoTradeLog({ trades = [], since }) {
             <span className="t-meta">NO TRADES YET</span>
           ) : (
             <>
-              <span className="t-pos" style={{ fontFamily: "var(--mono)", fontSize: 11 }}>{wins}W</span>
-              <span className="t-neg" style={{ fontFamily: "var(--mono)", fontSize: 11 }}>{losses}L</span>
-              {since && <span className="t-meta">SINCE {since}</span>}
+              {o ? (
+                <>
+                  <span className="t-pos" style={{ fontFamily: "var(--mono)", fontSize: 11 }}>{o.wins}W</span>
+                  <span className="t-neg" style={{ fontFamily: "var(--mono)", fontSize: 11 }}>{o.trades - o.wins}L</span>
+                  <span className="t-meta">SINCE {since}</span>
+                </>
+              ) : (
+                <span className="t-meta">STATS UNAVAILABLE</span>
+              )}
               {openN > 0 && <span className="t-meta">{openN} OPEN</span>}
             </>
           )}
@@ -114,7 +124,13 @@ export default function DemoTradeLog({ trades = [], since }) {
         </div>
       )}
 
-      {open && sorted.map((t, i) => <TradeRow key={i} t={t} />)}
+      {open && shown.map(t => <TradeRow key={t.id} t={t} />)}
+      {open && older.length > 0 && (
+        <div className="t-meta" style={{ borderTop: "1px solid var(--t-border)", padding: "8px 14px" }}>
+          BOUGHT BEFORE {since}, KEPT AS DATA{before && <> · {before.wins}W {before.trades - before.wins}L</>}
+        </div>
+      )}
+      {open && older.map(t => <TradeRow key={t.id} t={t} />)}
     </div>
   );
 }

@@ -886,7 +886,7 @@ export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromo
               {(() => {
                 const book = bookOf(D, mode);
                 if (book.kind === "paper") return <LiveTradeLog trades={book.trades || []} stats={book.stats} />;
-                if (book.kind === "sim") return <DemoTradeLog trades={book.trades || []} since={book.stats?.since} />;
+                if (book.kind === "sim") return <DemoTradeLog trades={book.trades || []} stats={book.stats} />;
                 return null;            // REAL phase 1 books no trades
               })()}
               {bookOf(D, mode).orders && <LiveOrderLog orders={bookOf(D, mode).orders} label={bookOf(D, mode).label} />}
