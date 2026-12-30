@@ -52,6 +52,15 @@ def test_a_name_nobody_asked_about_is_a_warning(tmp_path, monkeypatch):
     assert "1 of 4 names asked" in out[1][1]
 
 
+def test_the_days_question_is_not_missed_before_the_open(tmp_path, monkeypatch):
+    """The audit also runs at noon in Stockholm, when the backend has not started: the day before is then the last one that could be asked."""
+    asked = [("A", "2026-11-19T21:42:00+00:00", None)]
+    early, opened = datetime(2026, 11, 20, 11, 6, tzinfo=UTC), datetime(2026, 11, 20, 14, 30, tzinfo=UTC)
+    assert _run(tmp_path, monkeypatch, [("A", OLD, None)], asked, now=early) == [("INFO", "2026-11-19: 1 of 1 names asked, 0 trade(s) held by a report")]
+    (tmp_path / "data" / "apex.db").unlink()
+    assert _run(tmp_path, monkeypatch, [("A", OLD, None)], asked, now=opened)[0][0] == "WARNING"
+
+
 def test_a_trade_that_stands_past_its_day_is_a_warning(tmp_path, monkeypatch):
     late = datetime(2026, 12, 18, 21, 33, tzinfo=UTC)
     out = _run(tmp_path, monkeypatch, [("B", OLD, "TP")], [("B", "2026-12-18T14:25:00+00:00", None)], [("B", "2026-11-18")], now=late)

@@ -1781,7 +1781,8 @@ def check120(now: datetime | None = None) -> None:
     Built 2026-12-24 with R241 a (Niclas: "ja lägg till detta"): a trade that stood open at its company's report is held at least
     report_hold_days sessions after the answer, so an exit that does not know of a report sells as before without a word. The names are asked
     about at the backend's start and five minutes before the open (scheduler.ask_company_reports; company_report_asks holds when, and the
-    fault). Read over demo's open trades bought before the latest session:
+    fault). Read over demo's open trades bought before the latest session that has opened: before 09:30 in New York the day's question is not
+    due yet (2026-12-30: the noon run in Stockholm told all 14 names as not asked about):
 
       WARNING  a name not asked about since that session's day began, or whose last question failed: its report, if one came, holds nothing
       WARNING  a trade whose own exit has come (exit_due) and whose time is out still stands open
@@ -1795,8 +1796,9 @@ def check120(now: datetime | None = None) -> None:
     db = REPO / "data/apex.db"
     if not require_data_file(120, name, db):
         return
-    today = (now or datetime.now(timezone.utc)).astimezone(ny).date()
-    day = max(d for y in (today.year - 1, today.year) for d in _nyse_year(y) if d <= today)
+    at = (now or datetime.now(timezone.utc)).astimezone(ny)
+    today, opened = at.date(), at.hour * 60 + at.minute >= 9 * 60 + 30
+    day = max(d for y in (today.year - 1, today.year) for d in _nyse_year(y) if d < today or d == today and opened)
     try:
         conn = _ro(db)
         conn.row_factory = sqlite3.Row
