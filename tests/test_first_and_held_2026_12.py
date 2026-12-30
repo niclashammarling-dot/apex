@@ -128,6 +128,21 @@ def test_a_held_trade_is_not_the_locks_to_sell_on_the_day_its_peak_is_made(lock_
     assert sold({"A": [DAYS[1]]}) == (21, "TSL", 103.0)                                              # held to the 20th session after the answer
 
 
+def test_a_held_trade_that_something_else_sold_stops_the_book():
+    """The next layer someone puts over the exits is not known here: what a rule holds is counted from day to day instead."""
+    def day(k, trades):
+        cache = {("A", d): 101.0 for d in DAYS}
+        return ef._check_exits_fast(trades, cache, date.fromisoformat(DAYS[k]), DAYS[k], 0.06, 0.08, 25, None, 0.04, 0.01)
+    t = {"ticker": "A", "sector": "S", "entry_date": DAYS[0], "entry_price": 100.0, "peak_price": 100.0, "shares": 1.0, "amount": 100.0, "signal_score": 0.5, "tp": 0.06, "sl": 0.08}
+    with fh.held_back({"A": [DAYS[2]]}, 5, DAYS):
+        assert day(1, [t]) == [] and day(2, []) == []                                                   # not held yet on day 1: gone is no fault
+        assert day(3, [t]) == []
+        with pytest.raises(RuntimeError, match=f"{DAYS[4]}: A, bought {DAYS[0]}, was held and is gone"):
+            day(4, [])
+    with fh.held_back({"A": [DAYS[2]]}, 5, DAYS):
+        assert day(3, [t]) == [] and day(1, []) == []                                                   # the days begin again: another book
+
+
 def test_only_the_reports_a_share_rose_on_hold_it_and_the_better_form_is_the_one_put_to_him(tmp_path, monkeypatch):
     close = pd.DataFrame({"A": [100, 101, 102, 101, 103.0], "B": [100, 99, 98, 99, 98.0]}, index=DAYS[:5])
     assert fh.rose_on({"A": [DAYS[2], DAYS[3]], "B": [DAYS[3], DAYS[4]], "Z": [DAYS[1]]}, close) == {"A": [DAYS[2]], "B": [DAYS[3]], "Z": []}

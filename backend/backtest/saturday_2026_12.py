@@ -92,13 +92,20 @@ def held_until(until: Callable[[dict, int], int | None], days: list[str], stop: 
     this block: what would have sold it in between sells it at that session's close, and the stop loss alone is in force until then. `stop`
     False: one the stop loss would have sold goes at the last session's close as the others do. It lies outermost: the lock's sale on the
     day of a peak, which real_book_2026_12.one_run lays over the exits inside this block, goes under it (until 2026-12-30 it lay over it,
-    and sold held trades a per cent under their peaks)."""
+    and sold held trades a per cent under their peaks). A held trade that is gone the next day without having been sold here stops the book."""
     from backend.backtest import engine_fast as ef
     at = {d: k for k, d in enumerate(days)}
+    kept: dict[int, dict] = {}                                                   # held when the day before was over, and that day's place
+    last = [-1]
 
     def over(plain):
         def checked(open_trades, price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw):
             k, free, out = at[today_str], [], []
+            here = {id(t) for t in open_trades}
+            if k > last[0] and (gone := [t for i, t in kept.items() if i not in here]):          # a day that is not later begins another book
+                raise RuntimeError(f"{today_str}: {gone[0]['ticker']}, bought {gone[0]['entry_date']}, was held and is gone: something that lies over the hold sold it")
+            last[0] = k
+            kept.clear()
             for t in open_trades:
                 end = until(t, k)
                 if end is None:
@@ -125,6 +132,8 @@ def held_until(until: Callable[[dict, int], int | None], days: list[str], stop: 
                     out.append({"_trade": t, "record": ef.TradeRecord(ticker=t["ticker"], sector=t["sector"], entry_date=t["entry_date"], exit_date=today_str, entry_price=t["entry_price"], exit_price=round(now, 4),
                                                                      shares=t["shares"], amount=t["amount"], pnl=round(t["amount"] * pnl, 2), pnl_pct=round(pnl, 4), outcome="WIN" if pnl >= 0 else "LOSS", exit_reason=t["due"],
                                                                      signal_score=t["signal_score"], days_held=ef._trading_days_count(t["entry_date"], today_str, kw.get("session_calendar", True)))})
+                else:
+                    kept[id(t)] = t
             return out + (plain(free, price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw) if free else [])
         checked.lay, checked.under = over, plain
         return checked
