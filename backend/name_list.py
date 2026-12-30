@@ -59,7 +59,7 @@ def _happened(book: str, cfg: dict, rows: list[dict]) -> dict[str, dict]:
     bought = {r["ticker"] for r in rows if r["gate_decision"] == "TRADE_EXECUTED"}
     at = {r["ticker"]: r["timestamp"] for r in rows}
     out = {t: {"state": "resting", "why": w} for t, w in _resting(book, cfg).items()}
-    out |= {t: {"state": "stopped", "why": g["words"], "at": at[t]} for g in reasons(rows) for t in g["tickers"] if (g["code"] or "") and t not in held}
+    out |= {t: {"state": "stopped", "why": g["words"], "at": at[t]} for g in reasons(rows, cfg.get("l3_score_threshold_on", True)) for t in g["tickers"] if (g["code"] or "") and t not in held}
     out |= {t: {"state": "held"} for t in held}
     return out | {t: {"state": "bought", "at": at[t]} for t in bought}
 

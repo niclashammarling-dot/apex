@@ -7,6 +7,7 @@ Every part that cannot be read is given as {"error": cause}, never as an empty o
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -124,8 +125,9 @@ def risk(book: str) -> dict:
 
 # ── why nothing was bought ────────────────────────────────────────────────────
 
-def reasons(rows: list[dict]) -> list[dict]:
-    """The day's tickers by the rule that stopped each at its newest look, the most common first."""
+def reasons(rows: list[dict], bar: bool = True) -> list[dict]:
+    """The day's tickers by the rule that stopped each at its newest look, the most common first. `bar` False: the book asks no score, so
+    it has no extra place to be too low for, and full is full (gate_runner._needs)."""
     from backend.gate.lock_codes import parse_stop_code
     newest: dict[str, dict] = {}
     for r in rows:
@@ -137,7 +139,8 @@ def reasons(rows: list[dict]) -> list[dict]:
             continue
         code = r.get("stop_code") or "UNKNOWN"
         try:
-            words = WORDS[parse_stop_code(code)]
+            rule = parse_stop_code(code)
+            words = WORDS[(2, "max_positions") if rule == (2, "overflow") and not bar else rule]
         except KeyError:
             words = code.lower()
         g = out.setdefault(code, {"code": code, "words": words, "tickers": [], "detail": None})
@@ -154,6 +157,7 @@ def today(book: str, now: datetime) -> dict:
     from backend.market_calendar import trading_days_since
     ny = ZoneInfo("America/New_York")
     table, trades = GATE_TABLE[book], "trades" if book == "demo" else "live_trades"
+    bar = json.loads((REPO / "data" / f"{book}_config.json").read_text(encoding="utf-8")).get("l3_score_threshold_on", True)
     conn = get_db()
     try:
         last = conn.execute(f"SELECT MAX(timestamp) FROM {table}").fetchone()[0]
@@ -169,7 +173,7 @@ def today(book: str, now: datetime) -> dict:
         conn.close()
     return {"session": day.isoformat() if day else None, "is_today": day == now.astimezone(ny).date(),
             "looked_at": len({r["ticker"] for r in rows}), "under_bar": sum(l3_refused(table, start)["last"].values()) if day else 0, "bought": sorted({r["ticker"] for r in rows if r["gate_decision"] == "TRADE_EXECUTED"}),
-            "sold": exits, "reasons": reasons(rows), "last_bought": bought,
+            "sold": exits, "reasons": reasons(rows, bar), "last_bought": bought,
             "sessions_since_bought": trading_days_since(bought) if bought else None}
 
 
@@ -291,7 +295,8 @@ def challenger(at: datetime | None = None) -> dict:
             "changed": [{"key": c["key"], "old": json.loads(c["old"]) if c["old"] else None,
                          "new": json.loads(c["new"]) if c["new"] else None} for c in newest],
             "keys": [{"key": k, "live": v["live"], "demo": v["demo"], "since": v["since"], "why": v["why"], "counted": counted.get(k)} for k, v in keys.items()],
-            "next": [{"key": r["key"], "day": r["in"], "from": now.get(r["key"]), "to": r["demo"], "why": r["why"], "odds": r["odds"], "risk": r["risk"]}
+            "next": [{"key": r["key"], "day": r["in"], "from": now.get(r["key"]), "to": r["demo"], "why": r["why"], "odds": r["odds"], "risk": r["risk"],
+                      "waits": (re.search(r"waits for Niclas \((R\d+)\)", r["answer"]) or [None, None])[1]}      # a find that fell: no day is promised
                      for r in listed.get("next", [])]}
 
 

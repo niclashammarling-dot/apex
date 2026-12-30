@@ -86,6 +86,12 @@ def test_the_reasons_count_each_ticker_once_at_its_newest_look():
     assert out[0]["detail"] == "SPY under"
 
 
+def test_a_full_book_without_a_score_bar_says_full_and_not_that_the_score_was_low():
+    """Demo's card of 2026-12-28: three names "too low for an extra place", in a book that has none (gate_runner._needs is infinite there)."""
+    rows = [_stop("OXY", "FILTERED_L2_RISK_OVERFLOW", "1")]
+    assert [cockpit.reasons(rows, bar)[0]["words"] for bar in (True, False)] == ["the book is full and the score too low for an extra place", "the book is full"]
+
+
 def test_figures_are_per_trade_on_what_it_cost():
     f = cockpit.figures([{"pnl": 10, "notional": 100}, {"pnl": -5, "notional": 100}, {"pnl": None, "notional": 100}])
     assert (f["entries"], f["closed"], f["pnl"], f["profit_factor"], f["win_rate"]) == (3, 2, 5, 2.0, 0.5)
@@ -153,6 +159,7 @@ def test_the_challenger_compares_the_same_days_and_lists_the_listed_keys(base, m
     assert {k["key"] for k in c["keys"] if k["counted"]} == {k for k, v in listed["differences"].items() if v.get("counts")} and c["replays"] is None   # demo_watch
     assert [(r["key"], r["day"], r["to"]) for r in c["next"]] == [(r["key"], r["in"], r["demo"]) for r in listed["next"]]
     assert all(r["odds"] and r["risk"] for r in c["next"])
+    assert [r["waits"] for r in c["next"]] == [r["answer"][-5:-1] if "waits for Niclas" in r["answer"] else None for r in listed["next"]]
 
 
 def test_the_trades_bought_once_more_are_counted(base):

@@ -134,6 +134,14 @@ it("the challenger's card shows what demo gets next, with its odds and its risk 
   expect(screen.getByText("Risk: 5 points deeper")).toBeTruthy();
 });
 
+it("a change that fell when it was asked again promises no day, and says that it waits for his answer", () => {
+  const next = [{ key: "report_hold_days", day: "2027-01-12", from: 0, to: 20, why: "w", odds: "45 of 100", risk: "r", waits: "R257" }];
+  render(<ChallengerCard cockpit={{ ...cockpit, challenger: { ...challenger, next } }} />);
+  const row = screen.getByText("Held After a Report").closest("tr");
+  expect(row.textContent).toContain("waits for your answer, R257");
+  expect(row.textContent).not.toContain("01-12");
+});
+
 it("a book that asks down its order says how many it asked for what it bought, and one with a bar says nothing", () => {
   const asks = { days: 7, asked: 42, bought: 6, under_bar: 4, ended: "filled", cause: null };
   const { container, rerender } = render(<ChallengerCard cockpit={{ ...cockpit, challenger: { ...challenger, asks } }} />);

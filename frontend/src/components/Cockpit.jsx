@@ -210,10 +210,11 @@ function NextChanges({ rows, open, setOpen }) {
         {rows.map(r => (
           <React.Fragment key={r.key}>
             <tr onClick={() => setOpen(o => o === `next ${r.key}` ? null : `next ${r.key}`)} style={{ cursor: "pointer" }} title="Odds and risk">
-              <td><button className="t-plain" aria-expanded={open === `next ${r.key}`}>{CONFIG_LABELS[r.key] || r.key}</button></td>
+              <td style={{ whiteSpace: "normal" }}><button className="t-plain" aria-expanded={open === `next ${r.key}`}>{CONFIG_LABELS[r.key] || r.key}</button>
+                {r.waits && <div className="t-meta">fell when it was asked again; waits for your answer, {r.waits}</div>}</td>
               <td style={{ textAlign: "right" }}>{configValue(r.key, r.from)}</td>
               <td style={{ textAlign: "right" }}>{configValue(r.key, r.to)}</td>
-              <td style={{ textAlign: "right" }}>{r.day.slice(5)}</td>
+              <td style={{ textAlign: "right" }}>{r.waits ? "–" : r.day.slice(5)}</td>
             </tr>
             {open === `next ${r.key}` && <tr><td colSpan={4} style={{ whiteSpace: "normal", lineHeight: 1.5, color: "var(--t-text-2)" }}>
               <div>{r.why}</div><div>Odds: {r.odds}</div><div>Risk: {r.risk}</div></td></tr>}

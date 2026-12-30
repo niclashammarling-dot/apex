@@ -109,8 +109,6 @@ export default function Watchlist() {
       .catch(() => {});
   }
 
-  if (loading) return null;
-
   const sorted = [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
 
   return (
@@ -118,7 +116,7 @@ export default function Watchlist() {
       <div className="t-card-head" style={{ cursor: "pointer", userSelect: "none" }} onClick={() => setOpen(v => !v)}>
         <div className="t-card-title">
           WATCHLIST
-          {!open && items.length > 0 && <span className="t-meta" style={{ marginLeft: 8 }}>{items.length}</span>}
+          {!open && (loading || items.length > 0) && <span className="t-meta" style={{ marginLeft: 8 }}>{loading ? "…" : items.length}</span>}
         </div>
         <div className="t-row" style={{ gap: 10 }}>
           {open && <span className="t-meta">PRE-BREAKOUT CANDIDATES</span>}
@@ -158,7 +156,9 @@ export default function Watchlist() {
             </div>
           )}
 
-          {!error && items.length === 0 && (
+          {loading && <div className="t-card-body t-meta">The list is being read.</div>}
+
+          {!error && !loading && items.length === 0 && (
             <div className="t-card-body" style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--t-text-3)" }}>
               No tickers — RECOVERING tickers are added automatically after each poll.
             </div>
