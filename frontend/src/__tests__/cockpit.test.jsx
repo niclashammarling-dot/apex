@@ -23,7 +23,7 @@ const gate = { age_min: 5, late: false, halted: false };
 const status = { gate: { demo: gate, live: gate }, scores: { age_min: 9, late: false }, criticals: { open: 0 }, night: { critical: 0, warning: 10 } };
 const fig = (closed, r, pf = 1.2) => ({ closed, win_rate: 0.6, profit_factor: closed ? pf : null, mean_return: closed ? r : null });
 const challenger = { since_start: { since: "2026-07-07", demo: fig(87, 0.0024), live: fig(90, 0.0055) },
-  since_change: { since: "2026-12-22T15:26:45", demo: fig(0), live: fig(0) },
+  since_series: { since: "2026-12-28", demo: fig(0), live: fig(0) },
   keys: [{ key: "stop_loss_pct", demo: 0.08, live: 0.06, why: "8 % read best" }, { key: "starting_balance", demo: 2000, live: 10000, why: "size" }] };
 const cockpit = { status, challenger, books: { demo: book(), live: book() } };
 
@@ -117,6 +117,7 @@ it("the day's card counts the names under their sector's bar, once the gate has 
 
 it("demo against live: the results over the same days, the keys that are a contest, and why each differs", () => {
   const { container } = render(<ChallengerCard cockpit={cockpit} />);
+  expect(container.textContent).toContain("Since demo runs on the tests' results, 2026-12-28");
   expect(container.textContent).toContain("1 KEYS DIFFER");
   expect(container.textContent).toMatch(/LIVE ahead.*\+0\.55%/);
   expect(container.textContent).not.toContain("2000");

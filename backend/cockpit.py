@@ -277,23 +277,19 @@ def watched(since: str) -> tuple[dict | None, dict[str, str]]:
 
 
 def challenger(at: datetime | None = None) -> dict:
-    """Demo against live over the same days: since live's sample began, and since demo's newest change; and every key the
-    two differ on, with why and since when, and the changes that wait for their day with their odds and risk
-    (data/config_book_differences.json, held to the files by its test; scripts/demo_apply.py puts the waiting ones in)."""
+    """Demo against live over the same days: since live's sample began, and since demo's series did; and every key the two differ
+    on, with why and since when, and the changes that wait for their day with their odds and risk (data/config_book_differences.json,
+    held to the files by its test; scripts/demo_apply.py puts the waiting ones in). Until 2026-12-30 the second count began at
+    demo's newest change, and would have begun anew at each of January's four additions of names."""
     from backend import db
     start = db.live_sample_since()
-    changes = [c for c in db.get_config_changes(limit=200) if c["file"] == "demo_config.json"]
-    since = max((c["ts"] for c in changes), default=None)
 
     def both(t: str) -> dict:
         return {"since": t, "demo": figures(db.demo_m4_rows(t)[0]), "live": figures(db.live_sample_rows(t))}
-    newest = [c for c in changes if c["ts"] == since]
     listed = json.loads((REPO / "data" / "config_book_differences.json").read_text(encoding="utf-8"))
     keys, now = listed["differences"], json.loads((REPO / "data" / "demo_config.json").read_text(encoding="utf-8"))
     replays, counted = watched(SERIES["since"])
-    return {"since_start": both(start), "since_change": both(since) if since else None, "asks": asks(at or datetime.now(UTC)), "added": added(), "replays": replays,
-            "changed": [{"key": c["key"], "old": json.loads(c["old"]) if c["old"] else None,
-                         "new": json.loads(c["new"]) if c["new"] else None} for c in newest],
+    return {"since_start": both(start), "since_series": both(SERIES["since"]), "asks": asks(at or datetime.now(UTC)), "added": added(), "replays": replays,
             "keys": [{"key": k, "live": v["live"], "demo": v["demo"], "since": v["since"], "why": v["why"], "counted": counted.get(k)} for k, v in keys.items()],
             "next": coming(listed.get("next", []), now)}
 

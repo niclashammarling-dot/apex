@@ -270,7 +270,6 @@ export function ChallengerCard({ cockpit }) {
   if (!c) return null;
   if (c.error) return <Card title="DEMO AGAINST LIVE"><Unread what="The comparison" why={c.error} /></Card>;
   const keys = c.keys.filter(k => CONFIG_LABELS[k.key]);           // the account's own facts are not a contest
-  const day = c.since_change?.since?.slice(0, 10);
   return (
     <Card title="DEMO AGAINST LIVE" meta={`${keys.length} KEYS DIFFER`}>
       <SeriesLine series={cockpit.series} />
@@ -278,7 +277,7 @@ export function ChallengerCard({ cockpit }) {
         <thead><tr><th>BOOK</th>{["CLOSED", "WIN", "PF", "PER TRADE"].map(h => <th key={h} style={{ textAlign: "right" }}>{h}</th>)}</tr></thead>
         <tbody>
           <Compare label={`Since ${c.since_start.since}`} both={c.since_start} />
-          {c.since_change && <Compare label={`Since demo changed, ${day}`} both={c.since_change} />}
+          {c.since_series && <Compare label={`Since demo runs on the tests' results, ${c.since_series.since}`} both={c.since_series} />}
         </tbody>
       </table>
       <table className="t-tbl" style={{ marginTop: 14 }}>

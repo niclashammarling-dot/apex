@@ -145,15 +145,11 @@ def test_a_part_that_fails_says_so_and_the_others_answer(base, monkeypatch):
 
 def test_the_challenger_compares_the_same_days_and_lists_the_listed_keys(base, monkeypatch):
     monkeypatch.setattr(db, "live_sample_since", lambda: "2026-07-07")
-    monkeypatch.setattr(db, "get_config_changes", lambda limit=20: [
-        {"ts": "2026-12-22T15:26:45", "file": "demo_config.json", "key": "stop_loss_pct", "old": "0.07", "new": "0.08"},
-        {"ts": "2026-12-11T12:36:28", "file": "live_config.json", "key": "max_hold_days", "old": "30", "new": "25"}])
     asked = []
     monkeypatch.setattr(db, "demo_m4_rows", lambda t: (asked.append(("demo", t)) or [], 0.0, 0.0))
     monkeypatch.setattr(db, "live_sample_rows", lambda t: asked.append(("live", t)) or [])
     c = cockpit.challenger()
-    assert asked == [("demo", "2026-07-07"), ("live", "2026-07-07"), ("demo", "2026-12-22T15:26:45"), ("live", "2026-12-22T15:26:45")]
-    assert c["changed"] == [{"key": "stop_loss_pct", "old": 0.07, "new": 0.08}]
+    assert asked == [("demo", "2026-07-07"), ("live", "2026-07-07"), ("demo", "2026-12-28"), ("live", "2026-12-28")]          # the series' start, whatever demo gets after it
     listed = json.loads((cockpit.REPO / "data/config_book_differences.json").read_text())
     assert [k["key"] for k in c["keys"]] == list(listed["differences"])
     assert {k["key"] for k in c["keys"] if k["counted"]} == {k for k, v in listed["differences"].items() if v.get("counts")} and c["replays"] is None   # demo_watch
