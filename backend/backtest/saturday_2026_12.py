@@ -74,8 +74,8 @@ def sold_out(days: set[str]):
 
 
 def held_back(events: dict[str, list[str]], h: int, days: list[str], stop: bool = True):
-    """engine_fast's exits with a trade that stood open at a report kept until `h` sessions after the market's answer. Demo's own from
-    2027-01-12 (R241 a, wallet.check_exits). `stop` False: nobody sells it before (S45 part 4)."""
+    """engine_fast's exits with a trade that stood open at a report kept until `h` sessions after the market's answer. It is built into demo
+    (R241 a, wallet.check_exits) and stands at 0 there: made again without a fault it gives nothing (2026-12-30). `stop` False: nobody sells it before (S45 part 4)."""
     at = {d: k for k, d in enumerate(days)}
     answers = {t: [at[d] for d in es if d in at] for t, es in events.items()}
 
@@ -148,7 +148,7 @@ def held_until(until: Callable[[dict, int], int | None], days: list[str], stop: 
 def book(draw: int, keys: dict | None = None, scale: dict[str, float] | None = None, sold: set[str] | None = None, reports: tuple[dict[str, list[str]], int] | None = None) -> dict:
     """The form on the list and window _SHARED holds. `keys`: values in demo's file. `scale`: a day's share of a position, 0 for no purchase.
     `sold`: days that begin with everything held being sold. `reports`: (each name's answering sessions, how many sessions a trade that stood
-    open at one is held after it), demo's own from 2027-01-12 (R241 a)."""
+    open at one is held after it), which demo has and does not use (R241 a; fell 2026-12-30)."""
     from backend.backtest.excluded_sectors_2026_12 import only_open
     s = _SHARED
     _, regime, way, opened = ds.ARMS[ds.MONDAY]
