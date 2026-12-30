@@ -145,9 +145,9 @@ class Shadow:
 SHADOWS = (                                       # in the order they are read
     Shadow("Close to a report", "Buys nothing in the last two days before a company's report, and marks the score down in the fourteen before it", "2026-11-16",
            "backend/gate/l2_risk.py", ("L2_RISK_EARNINGS_SHADOW", "earnings_shadow"), _earnings,
-           "Answered 2026-12-25 and again 2026-12-30: it is of no use in any form. It was to go out when demo began to hold a trade past its "
-           "report; that hold fell on 2026-12-30, so what goes in then, and this with it, waits for Niclas",
-           "2027-01-11", 'INDEX "APEX demo holds a trade at least 20 sessions"'),
+           "Answered 2026-12-25 and again 2026-12-30: it is of no use in any form. It is asked once more with the hold after a report, on the "
+           "days no test has read (R257 a: nothing in the market is settled for good)",
+           "2027-03-30", 'INDEX "APEX demo holds a trade at least 20 sessions"'),
     Shadow("Sold after ten days", "Sells live's purchases at the tenth session's close, without a target, a stop or a lock", "2026-10-24",
            "backend/backtest/time10_shadow_2026_11.py", ("time10_shadow_2026_11",), _sold_after_ten_days,
            "Nothing is read until the reckoning gives its own control again (since 2026-12-18 it does not)",

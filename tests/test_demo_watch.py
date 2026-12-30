@@ -109,7 +109,7 @@ def test_the_stop_loss_sells_a_held_trade_and_a_report_on_the_way_holds_it_furth
 def test_the_hold_is_the_one_demo_s_list_says_and_the_night_reads_it_from_there(book):
     listed = json.loads(dw.LIST.read_text(encoding="utf-8"))
     said = [r["demo"] for r in listed["next"] if r["key"] == dw.HOLD] + [r["demo"] for k, r in listed["differences"].items() if k == dw.HOLD]
-    assert said == [dw.HELD]
+    assert set(said) <= {dw.HELD}                                         # out of the list since 2026-12-30 (R257 a); the day it is back, the night walks by the same number
     book.conn.execute("CREATE TABLE company_reports (ticker, answered_on)")
     book.conn.execute("INSERT INTO company_reports VALUES ('AAA', '2026-12-29')")
     book.add(price_exit=106.0, exited_at="2026-12-29T14:40:00+00:00", exit_reason="TP")

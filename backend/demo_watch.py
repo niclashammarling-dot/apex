@@ -39,7 +39,8 @@ NY = ZoneInfo("America/New_York")
 # otherwise be wrong on both sides. tests/test_demo_watch.py holds them to the file, so a change by ruling is brought along here.
 TESTED = {"take_profit_pct": 0.06, "stop_loss_pct": 0.08, "profit_lock_trigger_pct": 0.04, "profit_lock_trail_pct": 0.01, "max_hold_days": 25}
 # And the change that lets a report hold a trade (R241 a, first_and_held_2026_12): so many sessions after the one that answers it, the stop
-# loss alone in force. It counts from the day it went into demo's list; until then no trade is held here either.
+# loss alone in force. It counts from the day it went into demo's list; until then no trade is held here either. It fell before that day and is
+# asked again after 2027-03-29 (R257 a, 2026-12-30): the value stands at 0 in both books and the code waits.
 HOLD, HELD = "report_hold_days", 20
 TWENTY = 20
 APART = 0.0075
