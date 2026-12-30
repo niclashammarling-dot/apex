@@ -9,7 +9,8 @@ what a name did in its last month and its last year, reads it for a year after. 
 
 What tells them from news: on a day of news the price goes on moving and everybody trades, on the day of a spin-off neither. The limits were
 set by looking at which nights they take, with no trade read: vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-
-has-read-preregistration.md. A spin-off that took less than a quarter of the price is not looked for.
+has-read-preregistration.md. A spin-off that took less than a quarter of the price is not looked for. A day's low or high that no neighbouring
+price knows (UBS at 0.84 dollars on 2022-08-30, 14.51 at the close) is set to the day's own open or close.
 """
 from __future__ import annotations
 
@@ -36,6 +37,8 @@ STILL, CROWD = 0.09, 30                      # and on a still day with more
 ORDINARY = 3                                 # the same for a rise: a takeover bid makes a calm day too, but a crowd
 USUAL = 20                                   # sessions the usual volume is taken over
 REST = 10                                    # calendar days without a price after which the symbol may be another company's
+FAR = 2                                      # times beyond the day's own open and close, the close before and the open after that a low or a high is wrong
+ANOTHERS = {"XON": "from 2017-01-09 its bars are another's, a hundred shares a day at 2 to 610 dollars"}      # seen by eye, and left out
 PRICES = ["Open", "High", "Low", "Close"]
 BESIDE = ("members.csv", "current.csv", "unread.json", "source_commit.txt")   # what goes along with the prices
 
@@ -87,6 +90,19 @@ def mended(bars: pd.DataFrame, false: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def wrong_ends(bars: pd.DataFrame) -> tuple[pd.DataFrame, list[tuple[str, str]]]:
+    """The prices with a low or a high FAR beyond every neighbour, on a day of ordinary volume, set to the day's own open or close; and which days."""
+    d = bars.sort_values(["ticker", "date"], ignore_index=True)
+    of = d.groupby("ticker")
+    beside = pd.concat([d["Open"], d["Close"], of["Close"].shift(), of["Open"].shift(-1)], axis=1)
+    usual = of["Volume"].transform(lambda v: v.shift().rolling(USUAL, min_periods=5).median())
+    plain = d["Volume"] < ORDINARY * usual
+    low, high = plain & (d["Low"] * FAR < beside.min(axis=1)), plain & (d["High"] > FAR * beside.max(axis=1))
+    d.loc[low, "Low"] = d.loc[low, ["Open", "Close"]].min(axis=1)
+    d.loc[high, "High"] = d.loc[high, ["Open", "Close"]].max(axis=1)
+    return d, list(zip(d.loc[low | high, "ticker"], d.loc[low | high, "date"]))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("outdir", type=Path)
@@ -98,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.outdir.resolve() == a.of.resolve():
         raise ValueError("the mended prices would stand on the fetched")
     bars = pd.read_parquet(a.of / "bars.parquet")
+    bars, ends = wrong_ends(bars[~bars["ticker"].isin(ANOTHERS)])
     j = jumps(bars)
     j["raw"] = unadjusted(j, lp._keys(), lp.Pace(lp.CALLS_A_MINUTE))
     j["why"] = false_ones(j)
@@ -107,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
         if (a.of / name).exists():
             shutil.copy(a.of / name, a.outdir / name)
     archive.write(a.outdir / "false_jumps.json", {"names": int(bars["ticker"].nunique()), "nights looked at": len(j), "not found unadjusted": int((j["raw"].isna() & ~j["rested"]).sum()),
-                                                  "taken out": {w: int(n) for w, n in false["why"].value_counts().items()}, "nights": j.astype(object).where(j.notna(), None).to_dict("records")}, why=nu.WHY)
+                                                  "taken out": {w: int(n) for w, n in false["why"].value_counts().items()}, "lows and highs no neighbour knows": ends, "left out": ANOTHERS, "nights": j.astype(object).where(j.notna(), None).to_dict("records")}, why=nu.WHY)
     print(f"[{timedelta(seconds=int(time.time() - t0))}] {len(j)} nights looked at, {len(false)} taken out: {false['why'].value_counts().to_dict()}", flush=True)
     return 0
 

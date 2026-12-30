@@ -8274,6 +8274,13 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: calendar days without a price after which a symbol may be another company's. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-30"
+    },
+    "backend/backtest/false_jumps_2026_12.py::FAR": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: times beyond the day's own open and close, the close before and the open after that a low or a high is wrong. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
     }
   }
 }

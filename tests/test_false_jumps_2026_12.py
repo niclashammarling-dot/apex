@@ -72,10 +72,20 @@ def test_the_mended_prices_open_where_they_closed_and_keep_every_other_move():
     assert out[out["ticker"] == "B"]["Close"].tolist() == [5.0, 6.0]
 
 
+def test_a_low_no_neighbour_knows_is_the_days_own_and_a_real_fall_within_the_day_stands():
+    b = pd.concat([_bars("UBS", [14.5] * 10), _bars("HTZ", [14.5] * 10, volumes=[100] * 9 + [900]), _bars("BBBY", [35.0] * 10)], ignore_index=True)
+    last = b.groupby("ticker").tail(1).set_index("ticker")["date"].iloc[0]
+    b.loc[(b["date"] == last) & (b["ticker"] != "BBBY"), "Low"] = 0.84
+    b.loc[(b["date"] == last) & (b["ticker"] == "BBBY"), "High"] = 108.0
+    out, days = fj.wrong_ends(b)
+    end = out[out["date"] == last].set_index("ticker")
+    assert (end.at["UBS", "Low"], end.at["HTZ", "Low"], end.at["BBBY", "High"]) == (14.5, 0.84, 35.0) and days == [("BBBY", last), ("UBS", last)]
+
+
 def test_the_folder_is_whole_and_says_what_was_taken_out(tmp_path, monkeypatch):
     old, new = tmp_path / "old", tmp_path / "new"
     old.mkdir()
-    pd.concat([_bars("A", [10.0] * 8 + [4.0] * 2), _bars("B", [10.0] * 10)]).to_parquet(old / "bars.parquet")
+    pd.concat([_bars("A", [10.0] * 8 + [4.0] * 2), _bars("B", [10.0] * 10), _bars("XON", [10.0] * 10)]).to_parquet(old / "bars.parquet")
     (old / "members.csv").write_text("date,tickers\n")
     monkeypatch.setattr(fj.archive, "producer", lambda *a, **k: {"commit": "c"})
     monkeypatch.setattr(fj.lp, "_keys", dict)
@@ -83,6 +93,7 @@ def test_the_folder_is_whole_and_says_what_was_taken_out(tmp_path, monkeypatch):
     fj.main([str(new), "--of", str(old)])
     said = json.loads((new / "false_jumps.json").read_text())
     assert said["taken out"] == {"a fall and then a calm day": 1} and said["nights"][0]["raw"] is None and (new / "members.csv").exists() and not (new / "current.csv").exists()
+    assert set(pd.read_parquet(new / "bars.parquet")["ticker"]) == {"A", "B"} and "XON" in said["left out"]
     assert set(pd.read_parquet(new / "bars.parquet").query("ticker == 'A'")["Close"]) == {4.0} and set(pd.read_parquet(old / "bars.parquet")["Close"]) == {10.0, 4.0}
     with pytest.raises(ValueError, match="stand on the fetched"):
         fj.main([str(old), "--of", str(old)])
