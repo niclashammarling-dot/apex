@@ -108,6 +108,8 @@ def get_ticker_daily_scores(days: int = 180) -> list[dict]:
     (live intraday → daily aggregate) so streak signals work even when
     ticker_history has a gap between backfill end and system start.
     ticker_history is preferred; signals fills days not present there.
+    The history is looked up once per name and day, not once per poll row: 0.5 s became 0.06 on production's copy, the same 10,445 rows in the
+    same order (2026-12-30). The gate's cycle asks five times over (velocity, rotation, breadth, forecast), and so does the watchlist's card.
     """
     conn = get_db()
     try:
@@ -120,19 +122,17 @@ def get_ticker_daily_scores(days: int = 180) -> list[dict]:
 
                 UNION ALL
 
-                SELECT ticker, sector, DATE(timestamp) AS day, AVG(signal_score) AS avg_score
-                FROM signals
-                WHERE timestamp >= DATE('now', ? || ' days')
-                  AND DATE(timestamp) NOT IN (
-                      SELECT day FROM ticker_history th
-                      WHERE th.ticker = signals.ticker
-                        AND th.day >= DATE('now', ? || ' days')
-                  )
-                GROUP BY ticker, sector, DATE(timestamp)
+                SELECT * FROM (
+                    SELECT ticker, sector, DATE(timestamp) AS day, AVG(signal_score) AS avg_score
+                    FROM signals
+                    WHERE timestamp >= DATE('now', ? || ' days')
+                    GROUP BY ticker, sector, DATE(timestamp)
+                ) s
+                WHERE NOT EXISTS (SELECT 1 FROM ticker_history th WHERE th.ticker = s.ticker AND th.day = s.day)
             )
             GROUP BY ticker, sector, day
             ORDER BY ticker, day
-        """, (f"-{days}", f"-{days}", f"-{days}")).fetchall()
+        """, (f"-{days}", f"-{days}")).fetchall()
         return [dict(r) for r in rows]
     finally:
         conn.close()

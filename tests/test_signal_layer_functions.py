@@ -1,6 +1,6 @@
 """The signal layer's last functions without a test (the apex Friday 2027-01-01 order, item 2; R021's rounds): what L1 is told of the market and
 the regime, the thresholds' week, the days a backfill already has, and the rate of winners stored with a score."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pandas as pd
@@ -15,7 +15,7 @@ from backend.gate import l6_review
 @pytest.fixture
 def rows():
     """put(table, **columns) writes a row in the test's own database, and every row is taken out afterwards."""
-    tables = ("trades", "trade_annotations", "sector_snapshots", "ticker_history")
+    tables = ("trades", "trade_annotations", "sector_snapshots", "ticker_history", "signals")
 
     def clear():
         conn = db.get_db()
@@ -71,6 +71,18 @@ def test_the_days_a_backfill_already_has_are_read_from_both_tables(rows):
     for day in ("2026-08-31", "2026-09-01", "2026-09-03", "2026-09-04"):
         rows("ticker_history", ticker="XOM", sector="Energy", day=day, signal_score=0.5)
     assert db.get_existing_ticker_history_dates("2026-09-01", "2026-09-03") == {"2026-09-01", "2026-09-03"}
+
+
+def test_a_day_score_is_the_history_s_and_the_polls_mean_where_the_history_has_none(rows):
+    """What velocity, rotation and breadth are reckoned from. Written with the faster question of 2026-12-30: one name's history must not answer for another's."""
+    def day(ago):
+        return (datetime.now(timezone.utc) - timedelta(days=ago)).strftime("%Y-%m-%d")
+    rows("ticker_history", ticker="QXA", sector="Energy", day=day(2), signal_score=0.9)
+    rows("ticker_history", ticker="QXA", sector="Energy", day=day(400), signal_score=0.1)              # older than what is asked for
+    for name, ago, score in (("QXA", 2, 0.1), ("QXA", 1, 0.4), ("QXA", 1, 0.6), ("QXB", 2, 0.2), ("QXB", 2, 0.4), ("QXB", 200, 0.7)):
+        rows("signals", timestamp=f"{day(ago)}T15:00:00+00:00", ticker=name, sector="Energy", price=1.0, signal_score=score)
+    got = [(r["ticker"], r["day"], round(r["avg_score"], 6)) for r in db.get_ticker_daily_scores(days=180) if r["ticker"] in ("QXA", "QXB")]
+    assert got == [("QXA", day(2), 0.9), ("QXA", day(1), 0.5), ("QXB", day(2), 0.3)]
 
 
 def test_the_regime_is_the_scheduler_s_last_and_none_when_it_cannot_be_had(monkeypatch):
