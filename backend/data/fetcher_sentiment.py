@@ -33,6 +33,8 @@ def _ask(ticker: str, field: str, whole: Callable[[Any], bool]) -> Any:
             got = getattr(yf.Ticker(ticker), field)
             if whole(got):
                 _last_whole[ticker, field] = got
+                if n:                                     # else a day without refusals and a mend that works look the same
+                    logger.info(f"fetcher_sentiment [{ticker}]: {field} whole at try {n + 1} — {cause}")
                 return got
             cause = "a part of the answer is missing"
         except Exception as e:

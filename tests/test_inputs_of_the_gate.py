@@ -105,10 +105,13 @@ def test_a_refused_call_is_asked_again_and_the_days_last_whole_answer_stands_in(
     monkeypatch.setattr(fetcher_sentiment, "_WAIT_S", 0)
     monkeypatch.setattr(fetcher_sentiment, "_last_whole", {})
     monkeypatch.setattr(fetcher_sentiment.logger, "warning", said.append)
+    told = []
+    monkeypatch.setattr(fetcher_sentiment.logger, "info", told.append)
 
     answers[:] = [TypeError("None"), {"longName": "Axon"}, whole]                 # raises, half, whole: the third try is used
     r = fetcher_sentiment.fetch_market_signals("AXON")
     assert (r["analyst_count"], r["short_pct_float"], len(asked), said) == (20, 0.0889, 3, [])
+    assert told == ["fetcher_sentiment [AXON]: info whole at try 3 — a part of the answer is missing"]
 
     asked.clear()
     grades_now[0] = pd.DataFrame()                                                # an hour later Yahoo refuses every call
