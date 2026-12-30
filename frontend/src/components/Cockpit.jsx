@@ -207,16 +207,16 @@ function NextChanges({ rows, open, setOpen }) {
     <table className="t-tbl" style={{ marginTop: 14 }}>
       <thead><tr><th>DEMO GETS</th><th style={{ textAlign: "right" }}>FROM</th><th style={{ textAlign: "right" }}>TO</th><th style={{ textAlign: "right" }}>DAY</th></tr></thead>
       <tbody>
-        {rows.map(r => (
-          <React.Fragment key={r.key}>
-            <tr onClick={() => setOpen(o => o === `next ${r.key}` ? null : `next ${r.key}`)} style={{ cursor: "pointer" }} title="Odds and risk">
-              <td style={{ whiteSpace: "normal" }}><button className="t-plain" aria-expanded={open === `next ${r.key}`}>{CONFIG_LABELS[r.key] || r.key}</button>
+        {rows.map(r => ({ ...r, id: `next ${r.key} ${r.day}` })).map(r => (      // one setting may change on several days: the new companies come on four
+          <React.Fragment key={r.id}>
+            <tr onClick={() => setOpen(o => o === r.id ? null : r.id)} style={{ cursor: "pointer" }} title="Odds and risk">
+              <td style={{ whiteSpace: "normal" }}><button className="t-plain" aria-expanded={open === r.id}>{CONFIG_LABELS[r.key] || r.key}</button>
                 {r.waits && <div className="t-meta">fell when it was asked again; waits for your answer, {r.waits}</div>}</td>
               <td style={{ textAlign: "right" }}>{configValue(r.key, r.from)}</td>
               <td style={{ textAlign: "right" }}>{configValue(r.key, r.to)}</td>
               <td style={{ textAlign: "right" }}>{r.waits ? "–" : r.day.slice(5)}</td>
             </tr>
-            {open === `next ${r.key}` && <tr><td colSpan={4} style={{ whiteSpace: "normal", lineHeight: 1.5, color: "var(--t-text-2)" }}>
+            {open === r.id && <tr><td colSpan={4} style={{ whiteSpace: "normal", lineHeight: 1.5, color: "var(--t-text-2)" }}>
               <div>{r.why}</div><div>Odds: {r.odds}</div><div>Risk: {r.risk}</div></td></tr>}
           </React.Fragment>
         ))}

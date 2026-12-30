@@ -134,6 +134,21 @@ it("the challenger's card shows what demo gets next, with its odds and its risk 
   expect(screen.getByText("Risk: 5 points deeper")).toBeTruthy();
 });
 
+it("one setting that changes on four days has four rows, each opened by itself", () => {
+  // 2026-12-30: the new companies come on four Mondays under one key. A click on one opened all four, and React drops rows that share a key.
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const next = ["2027-01-04", "2027-01-11", "2027-01-19", "2027-01-25"].map((day, i) => (
+    { key: "names_added_count", day, from: i * 78, to: (i + 1) * 78, why: `group ${i + 1}`, odds: `odds ${i + 1}`, risk: "r" }));
+  render(<ChallengerCard cockpit={{ ...cockpit, challenger: { ...challenger, next } }} />);
+  fireEvent.click(screen.getByText("01-11").closest("tr"));
+  expect(["Odds: odds 1", "Odds: odds 2", "Odds: odds 3", "Odds: odds 4"].map(o => !!screen.queryByText(o))).toEqual([false, true, false, false]);
+  fireEvent.click(screen.getByText("01-25").closest("tr"));
+  expect(screen.queryByText("Odds: odds 2")).toBeNull();
+  expect(screen.getByText("Odds: odds 4")).toBeTruthy();
+  expect(errors).not.toHaveBeenCalled();
+  errors.mockRestore();
+});
+
 it("a change that fell when it was asked again promises no day, and says that it waits for his answer", () => {
   const next = [{ key: "report_hold_days", day: "2027-01-12", from: 0, to: 20, why: "w", odds: "45 of 100", risk: "r", waits: "R257" }];
   render(<ChallengerCard cockpit={{ ...cockpit, challenger: { ...challenger, next } }} />);
