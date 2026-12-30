@@ -83,7 +83,7 @@ def stored(tmp_path, monkeypatch):
             for n in range(40):
                 rows.append((d, f"{prefix}{n}", *known[n], known[n, 0], worth * known[n, 0] + rng.normal(0, 0.03), "TP" if n else "END", 5))
         return pd.DataFrame(rows, columns=["date", "ticker", *oa.dr.KNOWN, "score", "pnl", "reason", "hold"])
-    tables = {tmp_path / "high" / "index": trades("I", 0.02), tmp_path / "new": trades("U", 0.02)}
+    tables = {tmp_path / "high" / "index": trades("I", 0.0), tmp_path / "index": trades("I", 0.02), tmp_path / "new": trades("U", 0.02)}
     monkeypatch.setattr(oa.ia, "table", lambda folder, s30: (tables[folder].copy(), days))
     weights = {w: {k: float(k == oa.dr.KNOWN[0]) for k in oa.dr.KNOWN} for w in ("2015-2018", "2019-2022", "2023-2026")}
     new = tmp_path / "new"
@@ -104,10 +104,12 @@ def stored(tmp_path, monkeypatch):
 
 def test_the_whole_read_says_the_answer_with_its_figures(stored):
     folder, new = stored
-    got = oa.read(folder, new, folder / "high", folder, folder / "lots.json")
+    got = oa.read(folder, new, folder / "high", folder, folder / "index", folder / "lots.json")
     a = got["A. the new names"]
     assert a["odds of 100"] >= 95 and a["by lot"]["odds of 100"] >= 95 and a["ci95"][0] < a["gain a trade"] < a["ci95"][1] and a["names"] == 39
     assert got["B. the two together"]["odds of 100"] >= 95 and "certain" in got["the answer"]
+    before, after = got["the index, as read on 12-24"]["by months drawn"], got["the index with false nights out"]["by months drawn"]
+    assert before["odds of 100"] < 95 <= after["odds of 100"]                   # the mended index is the one that is laid with the new names
     assert set(got["C. whole books"]) == {*oa.WINDOWS, "the index and the new names together"}
     side = got["D. beside"]
     assert side["names that have left the market"] == 1 and side["by its place"]["places 1 to 1"]["gain a trade"] > 0 and side["today's score"]["odds of 100"] >= 95
@@ -120,7 +122,7 @@ def test_figures_other_than_the_index_gave_before_stop_the_read(stored):
     lots[oa.bl.INDEX][oa.bl.ORDER]["by months drawn"]["gain a trade"] += 0.001
     (folder / "lots.json").write_text(json.dumps(lots))
     with pytest.raises(RuntimeError, match="figures of 12-24"):
-        oa.read(folder, new, folder / "high", folder, folder / "lots.json")
+        oa.read(folder, new, folder / "high", folder, folder / "index", folder / "lots.json")
 
 
 def test_each_job_asks_in_its_own_order(monkeypatch):
@@ -151,3 +153,18 @@ def test_the_stored_books_of_a_window_are_held_to_m2s(tmp_path, monkeypatch):
     (tmp_path / "plateau_IS.json").write_text(json.dumps({"books": [{"arm": oa.sa.TODAY, "draw": 1, "returns": [0.1, 0.3]}]}))
     with pytest.raises(RuntimeError, match="not M2's book"):
         oa._run(tmp_path, "IS", _placed(), {"commit": "c"}, 1, said.append, tmp_path)
+
+
+def test_the_index_is_read_on_its_mended_prices_and_held_to_no_earlier_books(tmp_path, monkeypatch):
+    (tmp_path / "direction.json").write_text(json.dumps({"B, the score chosen beforehand": {"weights": {"2006-2008": {}, "2023-2026": {}}}}))
+    for w in oa.wd.WINDOWS:
+        (tmp_path / f"books_new_{w}.json").write_text("{}")
+    monkeypatch.setattr(oa.archive, "producer", lambda why: {"commit": "c"})
+    monkeypatch.setattr(oa.dr, "table", lambda folder, unfinished: ("our own list's", []))
+    monkeypatch.setattr(oa.wd, "everybody", lambda s30, index: (f"everybody by {index.name}", {}))
+    monkeypatch.setattr(oa, "placed", lambda d, weights: (d, sorted(weights)))
+    monkeypatch.setattr(oa.sa, "each_window", lambda outdir, high, s30, index, stored: iter(["IS", "index_IS"]))
+    ran = []
+    monkeypatch.setattr(oa, "_run", lambda outdir, name, e, started, workers, log, plateau=None: ran.append((name, e, plateau)))
+    oa.run_books(tmp_path, tmp_path / "new", tmp_path / "high", tmp_path, tmp_path / "mended", tmp_path / "m2", 1, print)
+    assert ran == [("IS", ("our own list's", ["2006-2008", "2023-2026"]), tmp_path / "m2"), ("index_IS", ("everybody by mended", ["2023-2026"]), None)]

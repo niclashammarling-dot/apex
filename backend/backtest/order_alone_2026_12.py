@@ -3,11 +3,12 @@ säkerställer vi detta nu").
 
     venv/bin/python -u -m backend.backtest.order_alone_2026_12 OUTDIR --books --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR
         --plateau M2DIR [--workers 3]                                                                                # books_<window>.json
-    venv/bin/python -m backend.backtest.order_alone_2026_12 OUTDIR --read --new NEWDIR --high HIGHDIR --s30 S30DIR --lots BY_LOT.json    # order_alone.json
+    venv/bin/python -m backend.backtest.order_alone_2026_12 OUTDIR --read --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR
+        --lots BY_LOT.json                                                                                           # order_alone.json
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-
-preregistration.md. NEWDIR is names_unread_2026_12's; the trades are read by the code of 12-24 (by_lot_2026_12), the books are M2's
-(saturday_2026_12). A lot gives every name another name's places for a quarter at a time, so it keeps to its names as long as the order does.
+preregistration.md. NEWDIR is names_unread_2026_12's and INDEXDIR index_as_it_was_2026_12's, both with false_jumps_2026_12's nights taken out
+and the trades made on those prices; the trades are read by the code of 12-24 (by_lot_2026_12), the books are M2's (saturday_2026_12). A lot gives every name another name's places for a quarter at a time, so it keeps to its names as long as the order does.
 A year is judged with both books swinging as much, as the other tests of whole books are; the plain figure stands beside.
 """
 from __future__ import annotations
@@ -133,9 +134,10 @@ def run_books(outdir: Path, new: Path, high: Path, s30: Path, index: Path, plate
                 sa._SHARED.update(pre=pre, closed=co.closed_market_days(pre), window=f"{sa.ht.INDEX}_{w}", demo=rb.files()[0], start=start,
                                   days=[x.isoformat() for x in pre["trading_days"] if x.isoformat() >= start])
                 _run(outdir, f"new_{w}", e, started, workers, log)
-    ours, theirs = (placed(d, w) for d, w in ((dr.table(high / "s30", unfinished=True)[0], weights), (wd.everybody(high / "s30", high / "index")[0], late)))
+    ours, theirs = (placed(d, w) for d, w in ((dr.table(high / "s30", unfinished=True)[0], weights), (wd.everybody(high / "s30", index)[0], late)))
     for w in sa.each_window(outdir, high, s30, index, stored):
-        _run(outdir, w, theirs if w.startswith(sa.ht.INDEX) else ours, started, workers, log, plateau)
+        wide = w.startswith(sa.ht.INDEX)                                        # M2's books on the index stood on the prices as fetched: no control there
+        _run(outdir, w, theirs if wide else ours, started, workers, log, None if wide else plateau)
 
 
 def _closed() -> set[str]:
@@ -220,15 +222,15 @@ def of_trades(d: pd.DataFrame, weights: dict) -> tuple[pd.DataFrame, pd.Series]:
     return d, dr.fifths(d, bl.ORDER)
 
 
-def read(outdir: Path, new: Path, high: Path, s30: Path, lots: Path) -> dict:
+def read(outdir: Path, new: Path, high: Path, s30: Path, index: Path, lots: Path) -> dict:
     weights = weights_of(s30)
     late = {w: b for w, b in weights.items() if w >= "2015"}
-    (old, old_days), (d, days) = (of_trades(ia.table(folder, s30)[0], weights) for folder in (high / "index", new))
+    (old, _), (right, right_days), (d, days) = (of_trades(ia.table(folder, s30)[0], weights) for folder in (high / "index", index, new))
     then, again = json.loads(lots.read_text())[bl.INDEX][bl.ORDER], bl.looked(old, bl.ORDER)
     if then["by months drawn"] != again["by months drawn"]:
         raise RuntimeError(f"the read does not give the index's figures of 12-24: {again['by months drawn']} for {then['by months drawn']}")
     a = {**en.cell(days, 1), "by lot": bl.looked(d, bl.ORDER)["by lot"]}
-    b = en.cell(pd.concat([old_days, days], axis=1, join="inner").mean(axis=1), 1)
+    b = en.cell(pd.concat([right_days, days], axis=1, join="inner").mean(axis=1), 1)
     runs, commits = {}, set()
     for k, windows in WINDOWS.items():
         runs[k], commit = sa.stored_books(outdir, "books", windows)
@@ -242,16 +244,16 @@ def read(outdir: Path, new: Path, high: Path, s30: Path, lots: Path) -> dict:
     shape = {k: {x: {"a year": wd.growth(r, x), **{c: float(np.mean([y[c] for rows in r.values() for y in rows if y["arm"] == x])) for c in ("trades", "a trade", "worst twentieth", "invested")}} for x in DRAWS} for k, r in runs.items()}
     return {"the answer": answer(a["odds of 100"], a["by lot"]["odds of 100"], b["odds of 100"], whole["the same at an equal swing"], books[sa.OURS][f"{ORDER} over {LOT}"]["gain a year"]),
             "run at commit": commits.pop(), "A. the new names": {**a, "names and days": len(d), "names": int(d["ticker"].nunique()), "names a day": float(d.groupby("date").size().mean()), "a trade": float(d["pnl"].mean())},
-            "the index, as read on 12-24": again, "B. the two together": b, "C. whole books": books, "the books themselves": shape, "D. beside": beside(d, new, late),
+            "the index, as read on 12-24": again, "the index with false nights out": bl.looked(right, bl.ORDER), "B. the two together": b, "C. whole books": books, "the books themselves": shape, "D. beside": beside(d, new, late),
             "the list": json.loads((new / "unread.json").read_text())}
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("outdir", type=Path)
-    for name in ("new", "high", "s30"):
+    for name in ("new", "high", "s30", "index"):
         ap.add_argument(f"--{name}", type=Path, required=True)
-    for name in ("index", "plateau", "lots"):
+    for name in ("plateau", "lots"):
         ap.add_argument(f"--{name}", type=Path)
     ap.add_argument("--books", action="store_true", help="run the whole books")
     ap.add_argument("--read", action="store_true", help="read what is stored")
@@ -266,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.books:
         run_books(a.outdir, a.new, a.high, a.s30, a.index, a.plateau, a.workers, log)
     if a.read:
-        archive.write(a.outdir / "order_alone.json", read(a.outdir, a.new, a.high, a.s30, a.lots), why=WHY)
+        archive.write(a.outdir / "order_alone.json", read(a.outdir, a.new, a.high, a.s30, a.index, a.lots), why=WHY)
         log("order_alone.json written")
     return 0
 
