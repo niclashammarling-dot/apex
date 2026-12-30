@@ -149,3 +149,38 @@ def test_many_follows_every_page_and_refuses_the_quarter_no_test_may_read(monkey
     assert [len(got[s]) for s in "AB"] == [2, 1] and "asof=2020-03-31" in asked[0] and "page_token=t" in asked[1]
     with pytest.raises(nu.unread.UnreadQuarter):
         nu.many(["A"], "2026-12-01", "2026-12-29", "2026-12-29", "raw", {}, nu.lp.Pace(100000))
+
+
+def test_a_name_made_again_takes_the_place_of_its_stored_rows_alone(laid, monkeypatch):
+    folder, q1, q2, _ = laid
+    s30 = folder / "s30"
+    s30.mkdir()
+    (s30 / "runs_IS.json").write_text(json.dumps({"sector_etf": {"Alpha": "AAA", "Beta": "BBB"}}))
+    exits = {"take_profit_pct": 0.06, "stop_loss_pct": 0.08, "profit_lock_trigger_pct": 0.04, "profit_lock_trail_pct": 0.01, "max_hold_days": 25}
+    monkeypatch.setattr(nu.rb, "files", lambda: (exits, {}))
+    days = pd.bdate_range(q1, periods=100)
+    market = pd.DataFrame(1.0, index=days, columns=pd.MultiIndex.from_product([["SPY", "AAA"], ["Close"]]))
+    monkeypatch.setattr(nu.rb, "_prepare", lambda w, outdir: {"raw_data": market, "trading_days": [d.date() for d in days]})
+    made, pnl = [], 0.01
+
+    def job(names):
+        made.append(list(names))
+        return [(n, d, 0.5, 0.0, 0.0, 0.0, 0.0, d, pnl, "TP", 3, pnl, "TP", 3, 10.0) for n in names for d in (q1, q2)]
+    monkeypatch.setattr(ia, "_chunk_job", job)
+
+    def rows(w):
+        d = pd.read_parquet(folder / f"trades_{w}.parquet")
+        return {(t, day): x for t, day, x in zip(d["ticker"], d["date"], d["pnl"])}
+    nu.trades(folder, s30, 1, lambda m: None)
+    first = {("ONE", q1): 0.01, ("ONE", q2): 0.01, ("TWO", q1): 0.01, ("TWO~2", q2): 0.01}
+    assert made == [["ONE", "TWO", "TWO~2"]] * 2 and rows("OOS") == rows("IS") == first
+    pnl = 0.02
+    nu.trades(folder, s30, 1, lambda m: None)
+    assert len(made) == 2                                                                             # a stored window stands
+    nu.trades(folder, s30, 1, lambda m: None, frozenset({"ONE"}))
+    assert made[2:] == [["ONE"]] * 2 and rows("IS") == {**first, ("ONE", q1): 0.02, ("ONE", q2): 0.02}
+    assert set(json.loads((folder / "trades_OOS.json").read_text())["made again"]) == {"ONE"}
+    bars = pd.read_parquet(folder / "bars.parquet")
+    bars[bars["ticker"] != "TWO"].to_parquet(folder / "bars.parquet")
+    nu.trades(folder, s30, 1, lambda m: None, frozenset({"TWO"}))
+    assert len(made) == 4 and set(rows("OOS")) == {("ONE", q1), ("ONE", q2), ("TWO~2", q2)}             # its prices are gone, and so are its trades

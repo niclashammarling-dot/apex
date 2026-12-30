@@ -37,6 +37,12 @@ def test_a_night_is_told_from_news_by_what_the_day_after_it_was(night, why):
     assert fj.false_ones(pd.DataFrame([night])).tolist() == [why]
 
 
+def test_a_night_named_by_hand_goes_out_whatever_its_day_was():
+    night = _night(0.505, calm=0.29, crowd=6.1)
+    j = pd.DataFrame([{**night, "ticker": "CFX", "date": "2022-04-05"}, {**night, "ticker": "CFX", "date": "2022-04-06"}, {**night, "date": "2022-04-05"}])
+    assert list(fj.false_ones(j)) == ["a company split off, seen by eye", "", ""]
+
+
 def test_a_night_is_looked_at_from_a_third_up_and_carries_the_day_and_the_volume():
     b = pd.concat([_bars("A", [10.0] * 8 + [5.0] * 2, volumes=[100] * 8 + [700, 100]), _bars("B", [10.0] * 8 + [12.0] * 2)])
     j = fj.jumps(b)

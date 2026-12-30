@@ -11,6 +11,9 @@ What tells them from news: on a day of news the price goes on moving and everybo
 set by looking at which nights they take, with no trade read: vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-
 has-read-preregistration.md. A spin-off that took less than a quarter of the price is not looked for. A day's low or high that no neighbouring
 price knows (UBS at 0.84 dollars on 2022-08-30, 14.51 at the close) is set to the day's own open or close.
+
+What the limits miss was looked for afterwards among the trades that ended with more than 45 % lost or 35 % gained, night by night
+(SPLIT_OFF). The order had not been read then, and the trades of those names alone were made again.
 """
 from __future__ import annotations
 
@@ -38,8 +41,11 @@ ORDINARY = 3                                 # the same for a rise: a takeover b
 USUAL = 20                                   # sessions the usual volume is taken over
 REST = 10                                    # calendar days without a price after which the symbol may be another company's
 FAR = 2                                      # times beyond the day's own open and close, the close before and the open after that a low or a high is wrong
-ANOTHERS = {"XON": "from 2017-01-09 its bars are another's, a hundred shares a day at 2 to 610 dollars"}      # seen by eye, and left out
+ANOTHERS = {"XON": "from 2017-01-09 its bars are another's, a hundred shares a day at 2 to 610 dollars",      # seen by eye, and left out
+            "PARA": "its bars are another's, at up to a hundred million dollars and no shares sold: Paramount's own stand under no symbol that was asked for"}
 WRONG_DAYS = {("JWN", "2018-03-26"): "its low is adjusted and its open, high and close are not: 51 dollars between two days at 37 and 38"}        # the same
+SPLIT_OFF = {("CFX", "2022-04-05"): "ESAB was split off and three shares made one, on a day neither calm nor still",
+             ("DLPH", "2017-12-05"): "the symbol went from Delphi Automotive to the company split off from it, and everybody traded"}     # what the limits miss
 PRICES = ["Open", "High", "Low", "Close"]
 BESIDE = ("members.csv", "current.csv", "unread.json", "source_commit.txt")   # what goes along with the prices
 
@@ -76,7 +82,9 @@ def false_ones(j: pd.DataFrame) -> pd.Series:
     wrongly = ((j["over"] / j["raw"] - 1).abs() > APART) & (size > raw)
     fall = down & ((j["calm"] < CALM) & (j["crowd"] < BUSY) | (j["calm"] < STILL) & ~(j["crowd"] >= CROWD))
     rise = ~down & (j["calm"] < CALM) & (j["crowd"] < ORDINARY)
-    return pd.Series(np.select([j["rested"], wrongly, fall, rise], ["the symbol had rested", "adjusted the wrong way", "a fall and then a calm day", "a rise and then an ordinary day"], ""), index=j.index)
+    seen = pd.Series(list(zip(j["ticker"], j["date"])), index=j.index).isin(list(SPLIT_OFF))
+    return pd.Series(np.select([seen, j["rested"], wrongly, fall, rise], ["a company split off, seen by eye", "the symbol had rested", "adjusted the wrong way", "a fall and then a calm day",
+                                                                          "a rise and then an ordinary day"], ""), index=j.index)
 
 
 def mended(bars: pd.DataFrame, false: pd.DataFrame) -> pd.DataFrame:

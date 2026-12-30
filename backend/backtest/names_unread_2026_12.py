@@ -379,8 +379,9 @@ def right_of_ten(index: Path, s30: Path) -> dict:
 
 # ── their trades ──────────────────────────────────────────────────────────────
 
-def trades(outdir: Path, s30: Path, workers: int, log) -> None:
-    """index_as_it_was_2026_12's trades on these names, the days of a high VIX included as demo buys on them."""
+def trades(outdir: Path, s30: Path, workers: int, log, anew: frozenset[str] = frozenset()) -> None:
+    """index_as_it_was_2026_12's trades on these names, the days of a high VIX included as demo buys on them. A stored window stands; with
+    `anew` these names alone are made again in it, and take the place of their stored rows."""
     from backend.backtest.excluded_sectors_2026_12 import _map
     demo, _ = rb.files()
     started, raw = archive.producer(WHY), json.loads((s30 / "runs_IS.json").read_text())
@@ -388,7 +389,8 @@ def trades(outdir: Path, s30: Path, workers: int, log) -> None:
     rows, bars, of = ia.members(outdir / "members.csv"), pd.read_parquet(outdir / "bars.parquet"), ia.sectors(outdir / "current.csv")
     for w in ("OOS", "IS"):
         path = outdir / f"trades_{w}.parquet"
-        if path.exists():
+        kept = pd.read_parquet(path) if path.exists() else None
+        if kept is not None and not anew & set(kept["ticker"]):
             continue
         pre = rb._prepare(w, outdir)
         funds = [t for t in [*sorted(set(raw["sector_etf"].values())), "SPY", "^VIX"] if t in pre["raw_data"].columns.get_level_values(0)]
@@ -396,15 +398,19 @@ def trades(outdir: Path, s30: Path, workers: int, log) -> None:
         market.index = pd.DatetimeIndex(market.index).tz_localize(None)
         days = [d for d in pre["trading_days"] if d.isoformat() >= ia.FROM]
         now = set().union(*(t for d, t in rows if d <= days[-1].isoformat() and d >= (days[0] - timedelta(days=100)).isoformat()))
-        names = sorted(now & set(bars["ticker"]))
+        names = sorted(now & set(bars["ticker"]) & (anew if kept is not None else now))
         ia._SHARED = {"bars": bars[bars["ticker"].isin(names)], "market": market, "sectors": of, "etf": raw["sector_etf"], "days": days, "vix": {}, "vix_max": np.inf, "exits": exits, "waits": exits,
                       "on": {d.isoformat(): ia.on(rows, d.isoformat()) for d in days}}
         got = [r for part in _map(ia._chunk_job, [names[k:k + ia.CHUNK] for k in range(0, len(names), ia.CHUNK)], workers) for r in part]
         d = pd.DataFrame(got, columns=ia.COLUMNS)
         d["member"] = [t in m for t, m in zip(d["ticker"], d["date"].map({x: ia.on(rows, x) for x in d["date"].unique()}))]
-        d = d[d["member"]].reset_index(drop=True)
+        d, by = d[d["member"]].reset_index(drop=True), started
+        if kept is not None:
+            d = pd.concat([x for x in (kept[~kept["ticker"].isin(anew)], d) if len(x)], ignore_index=True)          # a name without prices now goes out
+            first = json.loads((outdir / f"trades_{w}.json").read_text())
+            by = {**first, "made again": {**first.get("made again", {}), **{n: started for n in names}}}
         d.to_parquet(path, index=False)
-        (outdir / f"trades_{w}.json").write_text(json.dumps(started))
+        (outdir / f"trades_{w}.json").write_text(json.dumps(by))
         log(f"{w}: {len(d)} names and days, {d['ticker'].nunique()} names")
 
 
@@ -414,6 +420,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--index", type=Path, help="the index's members (index_as_it_was_2026_12)")
     ap.add_argument("--s30", type=Path, required=True, help="S30's stored names, moves and weights")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--anew", nargs="+", default=[], help="with --trades: these names alone are made again in the stored windows")
     for flag in ("list", "bars", "trades"):
         ap.add_argument(f"--{flag}", action="store_true")
     a = ap.parse_args(argv)
@@ -429,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
         fetch_bars(a.outdir, a.s30, log)
         log(f"the rule for sectors on the index's names: {right_of_ten(a.index, a.s30)}")
     if a.trades:
-        trades(a.outdir, a.s30, a.workers, log)
+        trades(a.outdir, a.s30, a.workers, log, frozenset(a.anew))
     return 0
 
 
