@@ -140,6 +140,15 @@ def update(findings: list, night: str, path: Path | None = None) -> dict:
     return led
 
 
+def acted_on(check: int, where: str, path: Path | None = None) -> str | None:
+    """What was done about the newest CRITICAL of this check and place ("fixed af2d01d"), or None while nobody has acted on it. For a check
+    that reads an event back over several days, with the event's own day in `where`: an event acted on is history, and the check tells it as
+    INFO (2026-12-30: a critical may stand a day, and an event read back over three stood three whatever was done about it)."""
+    episodes = [it for it in load(path).get("items", {}).values() if it.get("base") == f"{check}|{where}"]
+    done = max(episodes, key=lambda it: it["nights"][-1])["disposition"] if episodes else None
+    return f"{done['action']} {done['ref']}" if done else None
+
+
 def runtime_findings(night: str, path: Path | None = None) -> list[tuple]:
     """The runtime ledger-class alerts whose New York date is `night`, as finding rows (check "runtime", the alert,
     CRITICAL, "<alert>:<subject>", the latest title), one per alert and subject. A line that cannot be read is

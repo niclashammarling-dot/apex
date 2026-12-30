@@ -275,11 +275,11 @@ class TestCheck87:
         assert {x[1] for x in f} == {"INFO"}
         assert any("live: 1 of 1 in-session rows on a non-session bar (Technology 1/0 entered)" in x[2] for x in f)
 
-    def test_the_1007_shape_is_critical(self, run87):
+    def test_the_1007_shape_is_told(self, run87):
         """TT/NOW 10-07: entered 15:34 CEST on the 14:20 CEST signal."""
         f = run87(live=[("FRB", "TRADE_EXECUTED", self.CYC, "2031-03-07T13:20:00+00:00", "2031-03-06")])
-        crit = [x for x in f if x[1] == "CRITICAL"]
-        assert crit and "1 entered" in crit[0][2] and "FRB" in crit[0][2]
+        told = [x for x in f if x[1] == "WARNING"]
+        assert told and "outside the session bound" in told[0][2] and "1 entered" in told[0][2] and "FRB" in told[0][2]
 
     @pytest.mark.parametrize("cycle, of, polls, older", [
         (CYC, "2031-03-07T14:50:00+00:00", ["2031-03-07T14:35:00+00:00", "2031-03-07T14:50:00+00:00"], False),
@@ -287,18 +287,18 @@ class TestCheck87:
         (CYC, "2031-03-07T14:43:00+00:00", ["2031-03-07T14:43:00+00:00", "2031-03-07T14:58:00+00:00"], False),      # the newest was perhaps not written yet
         ("2031-03-07T15:24:00+00:00", "2031-03-07T14:35:00+00:00", ["2031-03-07T14:35:00+00:00"], True),            # nothing has polled for forty-nine minutes
     ])
-    def test_a_score_the_newest_poll_did_not_give_is_critical(self, run87, cycle, of, polls, older):
+    def test_a_score_the_newest_poll_did_not_give_is_told(self, run87, cycle, of, polls, older):
         # Production's own Thursday 2026-12-24 had two such rows in demo, META and NFLX.
         f = run87(demo=[("FRB", "TRADE_EXECUTED", cycle, of, SESSION)], polls=polls)
-        crit = [x[2] for x in f if x[1] == "CRITICAL"]
-        assert bool(crit) is older, f
-        assert not older or ("1 demo gate row(s) decided on a score the newest poll did not give (1 entered): FRB" in crit[0] and len(crit) == 1)
+        told = [x[2] for x in f if x[1] == "WARNING"]
+        assert bool(told) is older, f
+        assert not older or ("1 demo gate row(s) decided on a score the newest poll did not give (1 entered): FRB" in told[0] and len(told) == 1)
 
     def test_a_session_before_the_rule_is_not_held_to_it(self, run87, monkeypatch):
         import audit.checks_gate as cg
         monkeypatch.setattr(cg, "_C87_POLL_SINCE", "2031-03-08")
         f = run87(demo=[("FRB", "TRADE_EXECUTED", self.CYC, "2031-03-07T14:35:00+00:00", SESSION)], polls=["2031-03-07T14:35:00+00:00", "2031-03-07T14:50:00+00:00"])
-        assert not [x for x in f if x[1] == "CRITICAL"]
+        assert not [x for x in f if x[1] == "WARNING"]
 
     def test_unrecorded_rows_after_the_writer_existed_warn(self, run87):
         f = run87(live=[("FRC", "FILTERED_L2", self.CYC, None, None)],

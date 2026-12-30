@@ -44,7 +44,7 @@ def check6():
         for i, line in enumerate(fpath.read_text(errors="ignore").splitlines(), 1):
             if _PATTERN.search(line):
                 rel = str(fpath.relative_to(REPO))
-                flag(6, "Test DB isolation", "CRITICAL", f"{rel}:{i}",
+                flag(6, "Test DB isolation", "WARNING", f"{rel}:{i}",
                      "hardcoded reference to production DB path")
 
 
@@ -122,13 +122,13 @@ def check30():
     text = path.read_text()
 
     if "_check_missed_live_exits" not in text:
-        flag(30, "Startup live regime exit reconciliation", "CRITICAL",
+        flag(30, "Startup live regime exit reconciliation", "WARNING",
              "backend/scheduler.py",
              "_check_missed_live_exits not defined — live positions unprotected at startup")
         return
 
     if "_check_missed_live_exits()" not in text:
-        flag(30, "Startup live regime exit reconciliation", "CRITICAL",
+        flag(30, "Startup live regime exit reconciliation", "WARNING",
              "backend/scheduler.py",
              "_check_missed_live_exits never called in start_scheduler")
         return
@@ -136,7 +136,7 @@ def check30():
     eod_pos  = text.find("_check_missed_eod_regime()")
     live_pos = text.find("_check_missed_live_exits()")
     if eod_pos == -1 or live_pos <= eod_pos:
-        flag(30, "Startup live regime exit reconciliation", "CRITICAL",
+        flag(30, "Startup live regime exit reconciliation", "WARNING",
              "backend/scheduler.py",
              "_check_missed_live_exits must be called after _check_missed_eod_regime — "
              "regime result must be fresh before exit check fires")
@@ -156,6 +156,9 @@ def check31():
       2. check_live_exits in live_trades_tracker.py contains the position-reconciliation
          fallback (_find_exit_from_orders). Covers manual closes, expired bracket legs,
          OCA triggers, corporate actions.
+
+    CRITICAL for what lets a position stand without its stop, or unread against the broker; WARNING for the search that tells how a
+    position that is gone was sold, since the row is then frozen and live halts (CHECK 66).
 
     Prevented by: 2026-05-08. CAT entered April 10, bracket legs expired same day
     (DAY TIF), position sat at +14% for 4 weeks with no exit.
@@ -183,10 +186,9 @@ def check31():
             return
 
     if "_find_exit_from_orders" not in tracker_text:
-        flag(31, "Live bracket TIF and exit reconciliation", "CRITICAL",
+        flag(31, "Live bracket TIF and exit reconciliation", "WARNING",
              "backend/live_trades_tracker.py",
              "_find_exit_from_orders missing — no fallback for positions closed outside bracket mechanism")
-        return
 
     if "alpaca_positions" not in tracker_text:
         flag(31, "Live bracket TIF and exit reconciliation", "CRITICAL",
@@ -301,7 +303,7 @@ def check48():
     """
     lock4 = REPO / "backend/gate/l5_positioning.py"
     if not lock4.exists():
-        flag(48, "L5 POSITIONING yfinance retry coverage", "CRITICAL", str(lock4),
+        flag(48, "L5 POSITIONING yfinance retry coverage", "WARNING", str(lock4),
              "l5_positioning.py not found")
         return
 
@@ -312,7 +314,7 @@ def check48():
     try:
         tree = ast.parse(src)
     except SyntaxError as e:
-        flag(48, "L5 POSITIONING yfinance retry coverage", "CRITICAL", str(lock4),
+        flag(48, "L5 POSITIONING yfinance retry coverage", "WARNING", str(lock4),
              f"syntax error parsing l5_positioning.py: {e}")
         return
 
@@ -335,7 +337,7 @@ def check48():
             missing.append(fn)
 
     if missing:
-        flag(48, "L5 POSITIONING yfinance retry coverage", "CRITICAL",
+        flag(48, "L5 POSITIONING yfinance retry coverage", "WARNING",
              "backend/gate/l5_positioning.py",
              f"retry loop missing from: {', '.join(missing)} — "
              "silent yfinance failures under concurrent load will surface as permanent sub-check failures")
@@ -360,7 +362,7 @@ def check49():
     """
     lock4 = REPO / "backend/gate/l5_positioning.py"
     if not lock4.exists():
-        flag(49, "L5 POSITIONING group constraint", "CRITICAL", str(lock4),
+        flag(49, "L5 POSITIONING group constraint", "WARNING", str(lock4),
              "l5_positioning.py not found")
         return
 
@@ -370,7 +372,7 @@ def check49():
     try:
         tree = ast.parse(src)
     except SyntaxError as e:
-        flag(49, "L5 POSITIONING group constraint", "CRITICAL", str(lock4),
+        flag(49, "L5 POSITIONING group constraint", "WARNING", str(lock4),
              f"syntax error parsing l5_positioning.py: {e}")
         return
 
@@ -387,7 +389,7 @@ def check49():
     missing_vars = [v for v in ("price_group_pass", "options_group_pass")
                     if v not in evaluate_body]
     if missing_vars:
-        flag(49, "L5 POSITIONING group constraint", "CRITICAL",
+        flag(49, "L5 POSITIONING group constraint", "WARNING",
              "backend/gate/l5_positioning.py",
              f"group constraint variables missing from evaluate(): {', '.join(missing_vars)} — "
              "flat min_pass threshold reinstated; options-only passes will be approved when price checks error")
@@ -396,7 +398,7 @@ def check49():
     for fn in ("_check_relative_strength", "_check_volume_accumulation"):
         body = funcs.get(fn, "")
         if '"error": True' not in body and "'error': True" not in body:
-            flag(49, "L5 POSITIONING group constraint", "CRITICAL",
+            flag(49, "L5 POSITIONING group constraint", "WARNING",
                  "backend/gate/l5_positioning.py",
                  f"{fn}() missing '\"error\": True' on data-error return paths — "
                  "group logic cannot distinguish data errors from signal failures")
@@ -462,12 +464,12 @@ def check50():
         options_group = pcr_pass or uc_pass
 
         if not price_group:
-            flag(50, "L5 POSITIONING group constraint (live data)", "CRITICAL",
+            flag(50, "L5 POSITIONING group constraint (live data)", "WARNING",
                  f"data/apex.db:{table}",
                  f"{book} {ticker} @ {ts[:10]}: TRADE_EXECUTED with both price sub-checks failing "
                  f"(RS={rs_pass}, VA={va_pass}) — group constraint bypassed or code regressed")
         elif not options_group:
-            flag(50, "L5 POSITIONING group constraint (live data)", "CRITICAL",
+            flag(50, "L5 POSITIONING group constraint (live data)", "WARNING",
                  f"data/apex.db:{table}",
                  f"{book} {ticker} @ {ts[:10]}: TRADE_EXECUTED with both options sub-checks failing "
                  f"(PCR={pcr_pass}, UC={uc_pass}) — group constraint bypassed or code regressed")
@@ -520,7 +522,7 @@ def check58():
             }
             missing = REQUIRED_KEYS - present
             if missing:
-                flag(58, "Gate-result insert field completeness", "CRITICAL",
+                flag(58, "Gate-result insert field completeness", "WARNING",
                      f"{path.relative_to(REPO)}:{fn_name}() call at line {node.lineno}",
                      f"missing key(s) {sorted(missing)} — will raise sqlite3.ProgrammingError "
                      "if db.py has no fallback default for any of them")
@@ -549,7 +551,7 @@ def check59():
         stripped = line.strip()
         if stripped.startswith("from alpaca.") or stripped.startswith("import alpaca."):
             if line[0] in (" ", "\t"):  # indented = inside a function body
-                flag(59, "Alpaca SDK imports must be module-level", "CRITICAL",
+                flag(59, "Alpaca SDK imports must be module-level", "WARNING",
                      f"backend/brokers/alpaca.py:{i}",
                      f"'{stripped}' is imported inside a function — move to module top-level "
                      "to eliminate the concurrent-first-import deadlock")
@@ -593,7 +595,7 @@ def check60():
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                 and node.func.attr == "result"
                 and not any(kw.arg == "timeout" for kw in node.keywords)):
-            flag(60, "L5 POSITIONING futures must specify a timeout", "CRITICAL",
+            flag(60, "L5 POSITIONING futures must specify a timeout", "WARNING",
                  f"backend/gate/l5_positioning.py:{node.lineno}",
                  ".result() called without timeout= — a hung yfinance call can "
                  "block the gate cycle forever")
@@ -649,13 +651,13 @@ def check62():
     text = path.read_text()
 
     if not re.search(r'v\s+and\s+v\.get\(', text):
-        flag(62, "L5 POSITIONING NoneType guard missing", "CRITICAL",
+        flag(62, "L5 POSITIONING NoneType guard missing", "WARNING",
              "backend/gate/l5_positioning.py",
              "v and v.get() guard absent from evaluate() — bare v['pass'] crashes "
              "on None futures results from ThreadPoolExecutor")
 
     if not re.search(r'isinstance\(.*\.columns.*MultiIndex\)', text):
-        flag(62, "L5 POSITIONING MultiIndex normalization missing", "CRITICAL",
+        flag(62, "L5 POSITIONING MultiIndex normalization missing", "WARNING",
              "backend/gate/l5_positioning.py",
              "isinstance(raw.columns, MultiIndex) guard absent — concurrent yfinance "
              "session reuse can inject MultiIndex structure into single-ticker downloads")
@@ -919,7 +921,7 @@ def check76():
     new_fast = (fast - slow) - CHECK76_ACCEPTED_FAST_ONLY
     gone     = (CHECK76_ACCEPTED_SLOW_ONLY - (slow - fast)) | (CHECK76_ACCEPTED_FAST_ONLY - (fast - slow))
     if new_slow or new_fast:
-        flag(76, name, "CRITICAL", "backend/backtest/engine.py:run",
+        flag(76, name, "WARNING", "backend/backtest/engine.py:run",
              f"undocumented run() divergence — slow-only {sorted(new_slow)}, fast-only {sorted(new_fast)}; "
              f"record in PRODUCTION_GAP.md and CHECK76_ACCEPTED_* or make the engines agree")
     if gone:
@@ -981,7 +983,7 @@ def check76():
     if ks != kf:
         only_s, only_f = sorted(ks - kf), sorted(kf - ks)
         first = min(only_s + only_f, key=lambda k: k[1]) if (only_s or only_f) else None
-        flag(76, name, "CRITICAL", "backend/backtest/engine_fast.py:9",
+        flag(76, name, "WARNING", "backend/backtest/engine_fast.py:9",
              f"engines diverge on {CHECK76_WINDOW[0]}→{CHECK76_WINDOW[1]} with documented divergences "
              f"neutralised: slow {len(ks)} trades, fast {len(kf)}, common {len(ks & kf)}; "
              f"first differing entry {first} — an undocumented model difference, not a PRODUCTION_GAP.md row")
@@ -1096,7 +1098,7 @@ def check79():
     Scans comments and docstrings under backend/, audit/, scripts/ for marker
     vocabulary. Where the gate is machine-readable ("once <table> has N[-M]
     weeks") the table's age is read from apex.db and the marker is flagged when
-    past the upper bound: WARNING, CRITICAL beyond 2x the bound. A get_* accessor
+    past the upper bound: WARNING. A get_* accessor
     named beside the marker that is defined but never called is reported as the
     unbuilt-replacement tell. Markers with no machine-readable gate are listed
     in the finding text when any finding fires, and are otherwise not surfaced.
@@ -1147,18 +1149,13 @@ def check79():
                     past.append((rel, lineno, table, hi, age, _c79_uncalled_accessors(table) if not table.startswith('dated ') else []))
     if not past:
         return  # clean: no deferred-replacement marker past its gate
-    # Event vs level (2026-09-16): a marker that crossed its gate within the last
-    # week is the event — CRITICAL once, while it is news. A marker 17 weeks past
-    # a 4–8 week gate is a standing decision item (INDEX.md commitment) and reads
-    # WARNING; CRITICAL beyond 2x the bound made every scheduled run repeat it.
-    sev = "CRITICAL" if any(hi < age <= hi + 1 for _, _, _, hi, age, _ in past) else "WARNING"
     items = []
     for rel, lineno, table, hi, age, uncalled in past:
         tell = f"; {', '.join(uncalled)} defined but never called" if uncalled else ""
         items.append(f"{rel}:{lineno} gated on {table} >={hi}w, now {age:.0f}w{tell}")
     extra = (f" {len(ungated)} further marker(s) carry no machine-readable gate: "
              f"{', '.join(ungated[:6])}{' ...' if len(ungated) > 6 else ''}.") if ungated else ""
-    flag(79, name, sev, "backend/,audit/,scripts/ (comments and docstrings)",
+    flag(79, name, "WARNING", "backend/,audit/,scripts/ (comments and docstrings)",
          f"{len(past)} deferred replacement(s) past their stated gate — {'; '.join(items)}. "
          f"A marker past its gate is a decision item, not a build order: the design "
          f"intent may predate what the series now shows (PCR 25% design vs 58.4% realised, "
@@ -1559,7 +1556,7 @@ def check108(rows: list[dict] | None = None, register: Path | None = None, today
 
     backend/exception_census.py counts every exception handled inside backend/ per site and New York day into
     exception_census. A catch that turns a correct raise into a default hides a defect from everything downstream.
-      CRITICAL  a site registered as a fault fired in the last 7 days (an event: the defect ran).
+      WARNING   a site registered as a fault fired in the last 7 days (an event: the defect ran).
       WARNING   a site with no register row fired (register it with its treatment, read at the code); no census
                 row at all in 7 days (the census is not running: every serving start fires the migration probe);
                 the register or the table is unreadable (did not evaluate).
@@ -1617,7 +1614,7 @@ def check108(rows: list[dict] | None = None, register: Path | None = None, today
                  f"{key} fired {n} time(s) since {since} with no register row: read the catch and register its "
                  f"treatment (expected, with why, or fault)")
         elif entry.get("treatment") == "fault":
-            flag(108, name, "CRITICAL", where,
+            flag(108, name, "WARNING", where,
                  f"{key} is registered as a fault and fired {n} time(s) since {since}: {entry.get('why', '')}")
         else:
             expected_total += n

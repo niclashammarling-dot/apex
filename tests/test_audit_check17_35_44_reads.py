@@ -65,9 +65,9 @@ def test_check35_a_missing_column_does_not_read_as_a_missing_table(run):
     assert len(out) == 2 and all(o[1].startswith("did not evaluate: OperationalError: no such column: date") for o in out)
 
 
-def test_check44_a_missing_table_is_critical_never_ran(run):
+def test_check44_a_missing_table_is_told_as_never_ran(run):
     out = run(44)
-    assert len(out) == 1 and out[0][0] == "CRITICAL" and "table missing" in out[0][1]
+    assert len(out) == 1 and out[0][0] == "WARNING" and "table missing" in out[0][1]
 
 
 def test_check44_a_non_database_is_a_warning_not_a_critical(run):

@@ -26,6 +26,9 @@ so the watch had never judged a day. A miss is now told the same day or night,
 not before the open. The host counter-watch (audit/publish_state.py
 check_watcher_ran) reads the same record the evening after.
 
+It asks one thing more of the same day (2026-12-30): has the nightly audit run since the session before it closed? Every alarm that
+tells of a danger is read by that audit, and one that has stopped tells of nothing, its own silence least of all; the host only logged it.
+
     python scripts/heartbeat_watch.py                      # scheduled
     python scripts/heartbeat_watch.py --date 2026-09-25    # forced: that day, judged or not
 
@@ -43,6 +46,7 @@ from zoneinfo import ZoneInfo
 
 NY = ZoneInfo("America/New_York")
 DUE = time(8, 45)            # a session's heartbeat is there by then (the launcher pushes it about 08:20)
+CLOSE = time(16, 0)          # the audit runs 33 minutes after it, and at 12:00 Stockholm every day
 Status = Callable[[date], "bool | None"]
 
 
@@ -81,6 +85,22 @@ def evaluate(now_utc: datetime, heartbeat: dict | None, status: Status, force_da
         return "alert", f"heartbeat is for {got} (pushed {heartbeat.get('pushed_at_utc')}), not {day}{cal}", day
     return "ok", (f"heartbeat {got} pushed {heartbeat.get('pushed_at_et')} ET, "
                   f"commit {str(heartbeat.get('host_commit'))[:8]}"), day
+
+
+def audit_gap(day: date, audit: dict | None, status: Status) -> str | None:
+    """Why the audit is not known to have run since the session before `day` closed, or None when it has. `audit`: what origin/audit-state holds."""
+    before = next((d for d in (day - timedelta(days=n) for n in range(1, 11)) if d.weekday() < 5 and status(d) is not False), None)
+    if before is None:
+        return None
+    if audit is None:
+        return "no published audit is found: nothing has ever been pushed, or its branch was deleted"
+    try:
+        made = datetime.fromisoformat(audit["generated_at"])
+    except (KeyError, TypeError, ValueError):
+        return "the published audit does not say when it was made"
+    if made >= datetime.combine(before, CLOSE, NY):
+        return None
+    return f"the newest audit is from {made.astimezone(NY):%Y-%m-%d %H:%M} ET: none has run since the session of {before} closed"
 
 
 def session_status(d: date) -> bool | None:
@@ -176,6 +196,16 @@ def main() -> int:
             f"GitHub failed — check uvicorn is running before treating this as an outage).\n\n"
             f"Scope: this check proves 'started with lock by 08:45 ET', not 'alive at the open'."
             + ("\n\nThis is a FORCED test run (--date), not a scheduled check." if force else ""))
+    gap = audit_gap(day, _on_branch("audit-state", "latest.json"), session_status) if action in ("ok", "alert") else None
+    if gap:
+        print(f"audit: {gap}")
+        told = (f"{gap}.\n\nThe audit reads every night whether each position has its stop loss, whether the broker and the book agree and whether "
+                f"the locks are asked. Until it runs nobody is told when one of them fails.\n\nLook at: logs/ on the desk PC for "
+                f"publish_audit_state (evenings, 22:33) and the Windows task 'APEX audit publish' (every day, 12:00). To run it by hand, in the "
+                f"repo: venv/bin/python -m audit.publish_state --midday")
+        subject = (f"{subject}, and the audit has stopped" if action == "alert" else f"[APEX] CRITICAL — the nightly audit has stopped{tag}")
+        body = f"{body}\n\n{told}" if action == "alert" else told
+        action = "alert"
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
         body_path = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "heartbeat_alert.txt")

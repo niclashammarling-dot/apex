@@ -25,7 +25,7 @@ def stamped(tmp_path, monkeypatch):
 def test_a_clock_that_is_off_is_told_by_how_much_and_one_nobody_answers_for_is_not_well(stamped):
     well = stamped(-2.35)                                                                     # the most it has stood off by itself
     assert well["evaluated"] == [65, 117] and [f[0] for f in well["findings"]] == [65] and well["clock"]["ahead"] == -2.35
-    for ahead, level, words in ((-700.0, "CRITICAL", "700 seconds behind the broker's"), (8.0, "WARNING", "8 seconds ahead of the broker's")):
+    for ahead, level, words in ((-700.0, "WARNING", "700 seconds behind the broker's"), (8.0, "WARNING", "8 seconds ahead of the broker's")):
         n, name, got, where, text = stamped(ahead)["findings"][-1]
         assert (n, name, got, where) == (117, ps.CLOCK_NAME, level, "audit/publish_state.py:clock_ahead") and words in text
     dark = stamped(None, "the broker's: ConnectionError")

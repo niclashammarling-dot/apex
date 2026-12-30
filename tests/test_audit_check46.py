@@ -37,7 +37,7 @@ def test_check46_reads_the_ratchet_anchor_not_the_fill(monkeypatch, tmp_path):
         (93, "OLD", "p93", 100.00, None, 104.50, 0),        # no signal_price: the fill is the anchor
     ])
     out = _run(monkeypatch, tmp_path, cd.check46)
-    hit = sorted(f[4].split(" ")[0] for f in out if f[0] == 46 and f[2] == "CRITICAL")
+    hit = sorted(f[4].split(" ")[0] for f in out if f[0] == 46 and f[2] == "WARNING")
     assert hit == ["OLD", "XYZ"]
     assert any("peak_gain=4.3%" in f[4] for f in out if f[4].startswith("XYZ"))
 

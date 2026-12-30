@@ -3,6 +3,7 @@ name: APEX Session Heartbeat
 # Proves "the backend STARTED and HELD THE SCHEDULER LOCK by 08:45 ET" on every
 # NYSE session — nothing more. A crash after the heartbeat is not covered here.
 # Scope, window gate and why this lives off-host: scripts/heartbeat_watch.py.
+# The same run asks whether the nightly audit has run since the session before closed.
 #
 # A run judges the newest session whose 08:45 ET has passed, once: the record on
 # heartbeat-watch says which day was judged last. GitHub delivers these runs four

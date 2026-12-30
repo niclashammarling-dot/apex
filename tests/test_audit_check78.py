@@ -81,7 +81,7 @@ def test_the_source_that_decides_is_counted_too(run78):
     """R237 a: Alpaca's evening can fail for every name while yfinance's lands, and its count is the one L5 reads."""
     done = json.dumps({"date": S[-1].isoformat()})
     out, _ = run78(done, f"DELETE FROM pcr_history_alpaca WHERE date = '{S[-1]}'")
-    assert [s for s, _t in out] == ["CRITICAL"] and out[0][1].startswith(f"no Alpaca PCR rows for {S[-1]}")
+    assert [s for s, _t in out] == ["WARNING"] and out[0][1].startswith(f"no Alpaca PCR rows for {S[-1]}")
     out, _ = run78(done, "DELETE FROM pcr_history_alpaca")
     assert [s for s, _t in out] == ["WARNING"] and out[0][1].startswith("table empty")
     out, _ = run78(done, "DROP TABLE pcr_history_alpaca")

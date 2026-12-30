@@ -43,17 +43,17 @@ def test_level_breach_is_nothing_to_judge_not_a_removal(monkeypatch, tmp_path):
     assert [(i[0], "removing them would not clear it" in i[3]) for i in core.idle] == [(67, True)]
 
 
-def test_breach_caused_by_the_additions_stays_critical(monkeypatch, tmp_path):
+def test_breach_caused_by_the_additions_is_told(monkeypatch, tmp_path):
     # Originals at 0.60, additions at 0.10: without them the composite clears 0.48.
     _db(tmp_path, 0.41, {t: 0.60 for t in ORIG} | {"ETN": 0.10, "PWR": 0.10, "TT": 0.10})
     out = _run(monkeypatch, tmp_path)
-    assert [s for s, _ in out] == ["CRITICAL"] and "Without ETN/PWR/TT: 0.5975" in out[0][1]
+    assert [s for s, _ in out] == ["WARNING"] and "Without ETN/PWR/TT: 0.5975" in out[0][1]
 
 
 def test_no_recent_signals_keeps_the_severity_and_says_so(monkeypatch, tmp_path):
     _db(tmp_path, 0.30, {})
     out = _run(monkeypatch, tmp_path)
-    assert [s for s, _ in out] == ["CRITICAL"] and "not computable" in out[0][1]
+    assert [s for s, _ in out] == ["WARNING"] and "not computable" in out[0][1]
 
 
 def test_the_market_wide_decline_reads_each_sectors_newest_level_and_its_peak(monkeypatch, tmp_path):

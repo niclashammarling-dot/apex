@@ -32,14 +32,14 @@ def _raise_roster(cycle):
     raise tc.RosterUnavailable("tickers.json unreadable: induced; tickers.last_good.json missing")
 
 
-def test_a_live_cycle_raising_on_the_roster_is_critical(monkeypatch):
+def test_a_live_cycle_raising_on_the_roster_is_told(monkeypatch):
     _clear()
     for _ in range(2):
         with pytest.raises(tc.RosterUnavailable):
             run_recorded("run_live_gate", "scheduler", _raise_roster)
     run_recorded("run_gate", "scheduler", lambda cycle: [])
     out = _run105(monkeypatch, db_module.DB_PATH, datetime.now(UTC))
-    crit = [o for o in out if o[0] == "CRITICAL"]
+    crit = [o for o in out if o[0] == "WARNING"]
     day = datetime.now(UTC).date().isoformat()
     assert len(crit) == 1 and crit[0][1] == f"data/apex.db:gate_cycles:run_live_gate:{day}"
     assert f"live {day}: 2 cycle(s) raised" in crit[0][2] and "RosterUnavailable" in crit[0][2]

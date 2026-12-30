@@ -75,11 +75,11 @@ def test_check72_clean_read_is_info(monkeypatch, tmp_path):
     assert [s for s, _ in out] == ["INFO"] and "1 FILL row(s)" in out[0][1] and "hits in the last 3 log days: 0" in out[0][1]
 
 
-def test_check72_guard_raising_is_critical(monkeypatch, tmp_path):
+def test_check72_guard_raising_is_told(monkeypatch, tmp_path):
     def broken():
         raise alpaca.ActivitiesContractError("activities contract: /account/activities/FILL rows lack ['symbol']")
     out = _run72(monkeypatch, tmp_path, broken)
-    assert out[0][0] == "CRITICAL" and "['symbol']" in out[0][1]
+    assert out[0][0] == "WARNING" and "['symbol']" in out[0][1]
 
 
 def test_check72_no_rows_is_not_clean(monkeypatch, tmp_path):
@@ -94,7 +94,7 @@ def test_check72_counts_production_hits(monkeypatch, tmp_path):
     other = ("2026-12-08 15:53:24.445 | WARNING  | x - _find_exit_from_orders [EQIX]: activities corroboration "
              "unavailable — ReadTimeout\n")                                        # a network failure, not the guard
     out = _run72(monkeypatch, tmp_path, lambda: [{"ticker": "EQIX"}], log_text=line + other)
-    assert [s for s, _ in out] == ["CRITICAL", "INFO"] and out[0][1].startswith("1 exit corroboration(s)")
+    assert [s for s, _ in out] == ["WARNING", "INFO"] and out[0][1].startswith("1 exit corroboration(s)")
 
 
 def test_run_registers_check72():

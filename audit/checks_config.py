@@ -12,7 +12,7 @@ import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from audit._audit_core import run_tool, REPO, flag, nothing_to_judge, require_data_file, require_source
+from audit._audit_core import run_tool, MAY_STAND, REPO, flag, nothing_to_judge, require_data_file, require_source
 from backend.gate.lock_codes import upgrade_keys
 
 
@@ -51,7 +51,7 @@ def check9():
     live = upgrade_keys(json.loads(live_path.read_text()))
 
     checks = [
-        ("l3_score_threshold_min",  demo, "data/demo_config.json", lambda v: v < 0.60, "CRITICAL", "l3_score_threshold_min < 0.60 — in dead zone (demo floor is 0.60, intentional)"),
+        ("l3_score_threshold_min",  demo, "data/demo_config.json", lambda v: v < 0.60, "WARNING", "l3_score_threshold_min < 0.60 — in dead zone (demo floor is 0.60, intentional)"),
         ("l3_score_threshold_min",  live, "data/live_config.json", lambda v: v < 0.65, "WARNING",  "l3_score_threshold_min < 0.65 on live"),
         ("l1_eligibility_vix_max",    demo, "data/demo_config.json", lambda v: v < 30,  "WARNING", "l1_eligibility_vix_max < 30 — blocks recovery rallies"),
         ("l1_eligibility_vix_max",    live, "data/live_config.json", lambda v: v < 30,  "WARNING", "l1_eligibility_vix_max < 30 on live"),
@@ -216,7 +216,7 @@ def check21():
                  f"could not parse config: {e}")
             continue
         if val is None:
-            flag(21, "Overflow increment range", "CRITICAL", f"data/{path.name}:l2_risk_overflow_step",
+            flag(21, "Overflow increment range", "WARNING", f"data/{path.name}:l2_risk_overflow_step",
                  "l2_risk_overflow_step missing — overflow logic falls back to hardcoded 0.05")
         elif not (0.01 <= float(val) <= 0.25):
             flag(21, "Overflow increment range", "WARNING", f"data/{path.name}:l2_risk_overflow_step",
@@ -245,7 +245,7 @@ def check37():
     REQUIRED = {"starting_balance"}   # l0_portfolio_loss_cap_max left both configs 2026-11-21 (R111 a)
     path = REPO / "backend/live_config.py"
     if not path.exists():
-        flag(37, "Promote exclusion integrity", "CRITICAL",
+        flag(37, "Promote exclusion integrity", "WARNING",
              "backend/live_config.py", "live_config.py not found")
         return
 
@@ -253,7 +253,7 @@ def check37():
 
     excl_match = re.search(r'_PROMOTE_EXCLUDE\s*=\s*\{([^}]+)\}', text)
     if not excl_match:
-        flag(37, "Promote exclusion integrity", "CRITICAL",
+        flag(37, "Promote exclusion integrity", "WARNING",
              "backend/live_config.py",
              "_PROMOTE_EXCLUDE not defined — all config keys are promotable")
         return
@@ -261,7 +261,7 @@ def check37():
     excl_body = excl_match.group(1)
     for key in REQUIRED:
         if f'"{key}"' not in excl_body and f"'{key}'" not in excl_body:
-            flag(37, "Promote exclusion integrity", "CRITICAL",
+            flag(37, "Promote exclusion integrity", "WARNING",
                  "backend/live_config.py",
                  f'"{key}" missing from _PROMOTE_EXCLUDE — Promote will overwrite live value '
                  f'with demo-scale equivalent on next run')
@@ -270,11 +270,11 @@ def check37():
     # This catches the bypass case (filter code changed) without importing the module.
     fn_match = re.search(r'def demo_thresholds\(\)[^:]*:(.*?)(?=\ndef |\Z)', text, re.DOTALL)
     if not fn_match:
-        flag(37, "Promote exclusion integrity", "CRITICAL",
+        flag(37, "Promote exclusion integrity", "WARNING",
              "backend/live_config.py",
              "demo_thresholds() not found — Promote function is missing")
     elif "_PROMOTE_EXCLUDE" not in fn_match.group(1):
-        flag(37, "Promote exclusion integrity", "CRITICAL",
+        flag(37, "Promote exclusion integrity", "WARNING",
              "backend/live_config.py:demo_thresholds",
              "demo_thresholds() body does not reference _PROMOTE_EXCLUDE — "
              "exclusion filter bypassed; required keys will be promoted")
@@ -298,8 +298,8 @@ def check40():
        zero hits is the exact failure class that produced the trailing_stop_pct gap:
        key registered, default set, consuming code never read it.
 
-    B) The file gives every key: each _KEYS entry absent or null in data/<book>_config.json is CRITICAL, because the
-       book's entries halt on it at the next cycle (live R090 a/R150 b, demo R162 a). Until 2026-11-30 B parsed
+    B) The file gives every key: each _KEYS entry absent or null in data/<book>_config.json is a WARNING: the
+       book's entries halt on it at the next cycle (live R090 a/R150 b, demo R162 a), so nothing is bought by a guess. Until 2026-11-30 B parsed
        _defaults() for None values; live's _defaults() left on 2026-11-21 and demo's on 2026-11-30, so the files are
        the only source and B reads them (the sub-check had reported "_defaults() not found" for live since 11-21).
 
@@ -363,7 +363,7 @@ def check40():
         )
         hits = [fp for fp, text in repo_texts if pattern.search(text)]
         if not hits:
-            flag(40, "Config coverage audit", "CRITICAL",
+            flag(40, "Config coverage audit", "WARNING",
                  "backend/demo_config.py,backend/live_config.py",
                  f'"{key}" in _KEYS but no cfg["{key}"] or cfg.get("{key}"...) found in repo '
                  f'— recognized key with no consumer (valid-looking silence risk)')
@@ -373,12 +373,12 @@ def check40():
         try:
             stored = upgrade_keys(json.loads((REPO / rel).read_text()))
         except Exception as e:                        # noqa: BLE001 — reported, never silent
-            flag(40, "Config coverage audit", "CRITICAL", rel,
+            flag(40, "Config coverage audit", "WARNING", rel,
                  f"missing or unreadable ({str(e)[:80]}) — {label} entries halt at the next cycle until it is restored")
             continue
         for key in keys:
             if stored.get(key) is None:
-                flag(40, "Config coverage audit", "CRITICAL", f"{rel}:{key}",
+                flag(40, "Config coverage audit", "WARNING", f"{rel}:{key}",
                      f'"{key}" is in _KEYS but absent or null in {rel} — {label} entries halt at the next cycle '
                      f'(R150 b, R162 a); give it a value in the file')
 
@@ -527,7 +527,7 @@ def _c113_copy_faults(root: Path, spec: dict, roster: dict, excluded: set[str]) 
             out.append(f"{spec['symbol']}.{s}: ETF {held[s].get('etf')}, the roster has {roster[s]['etf']}")
         if spec.get("excluded_flag") and held[s].get("excluded") != (s in excluded):
             out.append(f"{spec['symbol']}.{s}: excluded {held[s].get('excluded')}, config has {s in excluded}")
-    return "CRITICAL", out
+    return "WARNING", out
 
 
 def _c113_rows(conn: sqlite3.Connection, cols: list[str], since: str, roster: dict,
@@ -583,7 +583,7 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
     såsom namn, sektorer, moduler etc … kanske behövs en kanonisk lista på det som ska vara gemensamt för de 3?").
     audit/shared_canon.json lists each shared item with its single source, and what is meant to differ with its reason.
 
-      CRITICAL  a book's module does not read a shared name from its source, or defines its own; a literal copy (sector
+      WARNING   a book's module does not read a shared name from its source, or defines its own; a literal copy (sector
                 names, ETFs, excluded flags) differs from the roster; the same signal carries another value of a `same`
                 column (sector, score, regime verdict, earnings flag …) in demo than in live over the last _C113_DAYS
                 days; a row's sector is not the roster's
@@ -623,7 +623,7 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
             if reader is None or not require_source(113, _C113_NAME, REPO / reader):
                 continue
             for what in src.faults(reader, item["via"], item["names"], item["source"]):
-                flag(113, _C113_NAME, "CRITICAL", reader,
+                flag(113, _C113_NAME, "WARNING", reader,
                      f"{item['id']}: the {book} book {what} (source {item['source']})")
         for spec in item.get("copies", []):
             sev, faults = _c113_copy_faults(REPO, spec, roster, excluded)
@@ -663,6 +663,8 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
             path = REPO / "data/index_names.json"
             wide = json.loads(path.read_text(encoding="utf-8"))["names"] if path.exists() else None
             n, faults = _c113_rows(conn, cols, since, roster, roster_at, wide)
+            newest = (today or date.today()) - timedelta(days=MAY_STAND["WARNING"] - 1)                      # a row that differed is an event (event_level)
+            lately = faults and _c113_rows(conn, cols, newest.isoformat(), roster, roster_at, wide)[1]
             quiet = None if n else _c113_quiet(conn, since)
         finally:
             conn.close()
@@ -670,7 +672,7 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
         flag(113, _C113_NAME, "WARNING", "data/apex.db", f"did not evaluate: {type(e).__name__}: {e}")
         return
     for what in faults:
-        flag(113, _C113_NAME, "CRITICAL", "data/apex.db:demo_gate_history,live_gate_history", what)
+        flag(113, _C113_NAME, "WARNING" if lately else "INFO", "data/apex.db:demo_gate_history,live_gate_history", what)
     if quiet:
         nothing_to_judge(113, _C113_NAME, "data/apex.db:gate_cycles", quiet)
         return

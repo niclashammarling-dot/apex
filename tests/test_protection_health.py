@@ -15,9 +15,9 @@ POS   = {"ticker": "AAA", "qty": 3.0, "side": "long", "current_price": 100.0}
 TRADE = {"ticker": "AAA", "alpaca_order_id": "p1"}
 
 
-def _order(stop=90.0, status="held"):
+def _order(stop=90.0, status="held", qty=3.0, filled=0.0):
     return {"legs": [{"order_type": "limit", "status": "new", "stop_price": None},
-                     {"order_type": "stop", "status": status, "stop_price": stop}]}
+                     {"order_type": "stop", "status": status, "stop_price": stop, "qty": qty, "filled_qty": filled}]}
 
 
 def test_protected_position_is_clean():
@@ -37,7 +37,7 @@ def test_no_resting_stop_raises():
 
 def test_no_resting_take_profit_warns():             # R024: a cancelled stop leg took the TP with it
     for tp in ({"order_type": "limit", "status": "canceled", "stop_price": None}, None):
-        legs = ([tp] if tp else []) + [{"order_type": "stop", "status": "held", "stop_price": 90.0}]
+        legs = ([tp] if tp else []) + [{"order_type": "stop", "status": "held", "stop_price": 90.0, "qty": 3.0}]
         found = evaluate([POS], [TRADE], lambda _id, l=legs: {"legs": l})
         assert [f["severity"] for f in found] == ["WARNING"] and "no resting take-profit" in found[0]["what"]
 
@@ -45,6 +45,24 @@ def test_no_resting_take_profit_warns():             # R024: a cancelled stop le
 def test_short_position_raises():                       # both bracket legs filled
     found = evaluate([{**POS, "qty": -3.0, "side": "short"}], [TRADE], lambda _id: _order())
     assert [f["severity"] for f in found] == ["CRITICAL"] and "short" in found[0]["what"]
+
+
+def test_a_stop_over_other_shares_than_are_held_raises():
+    """2026-12-30: that a stop rests was read, and not over how much. A split the broker does not carry to the order gives both shapes."""
+    for stop, says in ((2.0, "covers 2 of the 3 shares held: the rest stand without one"), (6.0, "covers 6 of the 3 shares held: when it fills the account is short")):
+        found = evaluate([POS], [TRADE], lambda _id, q=stop: _order(qty=q))
+        assert [f["severity"] for f in found] == ["CRITICAL"] and says in found[0]["what"]
+    assert evaluate([POS], [TRADE], lambda _id: _order(qty=5.0, filled=2.0, status="partially_filled")) == []     # two are sold, three are left
+    found = evaluate([POS], [TRADE], lambda _id: _order(qty=None))
+    assert [f["severity"] for f in found] == ["WARNING"] and found[0]["what"].startswith("did not evaluate")
+
+
+def test_a_stop_far_under_the_trades_own_raises_and_a_dividends_step_does_not():
+    trade = {**TRADE, "id": 7, "sl_price": 90.0}
+    assert evaluate([POS], [trade], lambda _id: _order(stop=89.2)) == []           # Alpaca lowers a resting order by an ordinary dividend
+    assert evaluate([POS], [trade], lambda _id: _order(stop=95.0), ratchet_levels={7: 95.0}) == []
+    found = evaluate([POS], [trade], lambda _id: _order(stop=45.0))
+    assert [f["severity"] for f in found] == ["CRITICAL"] and "50.0% under the trade's own 90.00" in found[0]["what"]
 
 
 def test_broker_failure_is_a_finding_not_silence():
@@ -78,7 +96,21 @@ def test_check92_flags_each_fault(tmp_path, monkeypatch):
 def test_check92_clean_and_broken_evaluator(tmp_path, monkeypatch):
     assert _run92(tmp_path, monkeypatch, ([POS], [TRADE], lambda _id: _order())) == []
     with patch("backend.protection_health.evaluate", side_effect=KeyError("qty")):
-        assert _run92(tmp_path, monkeypatch, ([POS], [TRADE], lambda _id: _order())) == [(92, "WARNING")]
+        assert _run92(tmp_path, monkeypatch, ([POS], [TRADE], lambda _id: _order())) == [(92, "CRITICAL")]
+
+
+def test_check92_a_stop_nobody_could_read_is_as_bad_as_one_that_is_gone(tmp_path, monkeypatch):
+    def silent(_id):
+        raise RuntimeError("503")
+    assert _run92(tmp_path, monkeypatch, ([POS], [TRADE], silent)) == [(92, "CRITICAL")]
+
+
+def test_check92_tells_of_a_position_the_book_has_no_row_for(tmp_path, monkeypatch):
+    """HON 2026-08-06's mirror: the exit cycle asks in the session, and no night had asked."""
+    from audit import _audit_core as core
+    held = [POS, {"ticker": "HON", "qty": 5.0, "side": "long", "current_price": 230.0}]
+    assert _run92(tmp_path, monkeypatch, (held, [TRADE], lambda _id: _order())) == [(92, "CRITICAL")]
+    assert core.findings[0][3] == "Alpaca:HON:no row" and "nothing here sells it" in core.findings[0][4]
 
 
 def test_check92_tells_of_a_stop_that_was_gone_in_the_middle_of_the_session(tmp_path, monkeypatch):
@@ -101,7 +133,7 @@ def test_check92_tells_of_a_stop_that_was_gone_in_the_middle_of_the_session(tmp_
     conn.close()
     core.findings.clear()
     cg.check92(fetch=held)
-    assert [(f[0], f[2]) for f in core.findings] == [(92, "WARNING")] and "did not evaluate" in core.findings[0][4]
+    assert [(f[0], f[2]) for f in core.findings] == [(92, "CRITICAL")] and "did not evaluate" in core.findings[0][4]
 
 
 class _Broker:
@@ -213,7 +245,7 @@ WELL_TRADE = {"ticker": "WELL", "alpaca_order_id": "8bfb58e5", "id": 105, "sl_pr
 
 def _well(stop="canceled", tp="new"):
     return {"legs": [{"order_type": "limit", "status": tp, "limit_price": 257.19, "stop_price": None},
-                     {"order_type": "stop", "status": stop, "limit_price": None, "stop_price": 252.34}]}
+                     {"order_type": "stop", "status": stop, "limit_price": None, "stop_price": 252.34, "qty": 4.0}]}
 
 
 def test_a_triggered_take_profit_is_fill_pending_not_unprotected():
@@ -251,7 +283,7 @@ def test_no_take_profit_warning_is_not_raised_beside_a_fill_pending_stop():
     pos = {"ticker": "MRNA", "qty": 4.0, "side": "long", "current_price": 224.69}
     trade = {"ticker": "MRNA", "alpaca_order_id": "f3c556f0", "id": 109, "sl_price": 224.89}
     legs = {"legs": [{"order_type": "limit", "status": "canceled", "stop_price": None},
-                     {"order_type": "stop", "status": "new", "stop_price": 224.89}]}
+                     {"order_type": "stop", "status": "new", "stop_price": 224.89, "qty": 4.0}]}
     found = evaluate([pos], [trade], lambda _id: legs)
     assert [(f["severity"], f.get("kind")) for f in found] == [("WARNING", "fill_pending")]
     # a mis-levelled stop did not trigger the cancel: both findings stand

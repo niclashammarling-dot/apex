@@ -155,7 +155,7 @@ def check27():
 
     tickers_path = REPO / "data/tickers.json"
     if not tickers_path.exists():
-        flag(27, "GICS sector classification parity", "CRITICAL",
+        flag(27, "GICS sector classification parity", "WARNING",
              "data/tickers.json", "tickers.json not found")
         return
 
@@ -169,7 +169,7 @@ def check27():
                      "data/tickers.json",
                      f"{ticker} has no GICS entry in the audit map — add it when onboarding new tickers")
             elif expected != apex_sector:
-                flag(27, "GICS sector classification parity", "CRITICAL",
+                flag(27, "GICS sector classification parity", "WARNING",
                      "data/tickers.json",
                      f"{ticker} is in APEX sector '{apex_sector}' but GICS assigns it to '{expected}'; "
                      f"L5 POSITIONING ETF benchmark and sector score will be wrong")
@@ -421,12 +421,12 @@ def _sector_integrity(num: int, expected: dict[str, str]) -> None:
     from backend.config import EXCLUDED_SECTORS
     for sector, etf in expected.items():
         if sector not in roster:
-            flag(num, name, "CRITICAL", "data/tickers.json", f'"{sector}" missing from the roster — sector removed or renamed')
+            flag(num, name, "WARNING", "data/tickers.json", f'"{sector}" missing from the roster — sector removed or renamed')
         elif roster[sector].get("etf") != etf:
-            flag(num, name, "CRITICAL", "data/tickers.json",
+            flag(num, name, "WARNING", "data/tickers.json",
                  f'{sector} ETF is {roster[sector].get("etf")!r}, not {etf} — regime signal will track wrong benchmark')
         if sector in EXCLUDED_SECTORS:
-            flag(num, name, "CRITICAL", "backend/config.py",
+            flag(num, name, "WARNING", "backend/config.py",
                  f'"{sector}" found in EXCLUDED_SECTORS — sweep-validated sector blocked at L1')
 
 
@@ -513,7 +513,7 @@ def check43():
 
     for sector in sorted(sector_names):
         if sector not in classified:
-            flag(43, "Sector addition completeness", "CRITICAL",
+            flag(43, "Sector addition completeness", "WARNING",
                  "backend/sector_regime.py",
                  f'sector "{sector}" not in CYCLICAL or DEFENSIVE — regime_alignment=0.1 '
                  f'in all non-neutral regimes; excluded from cyclical/defensive avg')
@@ -553,7 +553,7 @@ def check57():
 
     unknown = sic_sectors - sector_keys
     if unknown:
-        flag(57, "SIC_TO_SECTOR/SECTORS parity", "CRITICAL",
+        flag(57, "SIC_TO_SECTOR/SECTORS parity", "WARNING",
              "backend/regime/ipo_sentiment.py",
              f"SIC_TO_SECTOR references sector(s) not in SECTORS: {sorted(unknown)} — "
              f"_confirm_listings silently drops these IPOs (roster keys={sorted(sector_keys)})")
@@ -576,17 +576,16 @@ def check57():
 # composite decline across most sectors (found 2026-09-01 by querying
 # sector_snapshots directly; 8 of 11 sectors with data sat below 75% of their
 # own 60-day peak on 2026-09-11, Defense at 25%). A dilution diagnosis in that
-# regime is a confound, and nightly CRITICAL emails that are true-but-
-# misattributed train the reader to ignore the channel.
+# regime is a confound, and nightly emails (CRITICAL until 2026-12-30) that are
+# true-but-misattributed train the reader to ignore the channel.
 #
 # Discharge condition is mechanical, not remembered: while at least half of
 # the sectors with data are "depressed" (current avg_score < DEPRESSED_RATIO ×
 # their own trailing PEAK_WINDOW_DAYS peak), dilution findings are recorded at
 # severity SUPPRESSED — still a triggered row (the floor IS breached, the
-# registry's last_triggered still advances), but not a CRITICAL/WARNING, so
-# no alert email and no fixer pass. When the market recovers and fewer than
-# half the sectors are depressed, the same findings return to CRITICAL/WARNING
-# with no one having to lift anything.
+# registry's last_triggered still advances), but not a WARNING. When the
+# market recovers and fewer than half the sectors are depressed, the same
+# findings return to WARNING with no one having to lift anything.
 
 DEPRESSED_RATIO   = 0.75
 PEAK_WINDOW_DAYS  = 60
@@ -632,7 +631,7 @@ def _market_wide_decline() -> tuple[bool, str]:
 
 def _dilution_flag(check_num: int, name: str, sev: str, file_line: str, finding: str) -> None:
     suppress, evidence = _market_wide_decline()
-    if suppress and sev in ("CRITICAL", "WARNING"):
+    if suppress and sev == "WARNING":
         flag(check_num, name, "SUPPRESSED", file_line,
              f"[{sev} suppressed — market-wide decline: {evidence}. This monitor measures "
              f"ticker-addition dilution; the floor breach is currently attributable to the "
@@ -654,7 +653,7 @@ def check63():
     Thresholds (applied to the most recent sector_snapshots reading):
       - avg_score < 0.60  → WARNING: meaningful dilution from 0.6736 baseline;
         investigate ISRG/TMO signal quality before the next gate cycle.
-      - avg_score < 0.55  → CRITICAL: at a neutral posterior (~0.55), adjusted_score ≈ 0.30,
+      - avg_score < 0.55  → WARNING too, with its action: at a neutral posterior (~0.55), adjusted_score ≈ 0.30,
         below ALLOCATION_ENTRY_THRESHOLD (0.37) — floor failures likely in live gate.
         Action: remove ISRG and TMO via ticker_config.remove_ticker() and diagnose
         signal history before re-adding.
@@ -747,7 +746,7 @@ def _dilution_monitor(check_num: int, sector: str, added: str, baseline: float,
     cf = f" Without {added}: {without:.4f}." if without is not None else f" Without {added}: not computable (no recent signals)."
 
     if avg_score < crit_floor:
-        _dilution_flag(check_num, f"{sector} composite dilution monitor", "CRITICAL",
+        _dilution_flag(check_num, f"{sector} composite dilution monitor", "WARNING",
              "data/apex.db:sector_snapshots",
              f"{sector} avg_score={avg_score:.4f} (at {ts}) is below critical floor {crit_floor}; "
              f"baseline was {baseline} on {baseline_date} (pre-{added}). "
@@ -768,7 +767,7 @@ def check67():
     Industrials composite dilution monitor — ETN/PWR/TT added 2026-08-08 (5→8 tickers).
 
     Baseline: 0.6009, pinned 2026-08-08 immediately before addition. WARNING < 0.53,
-    CRITICAL < 0.48 (baseline-relative gap matches CHECK 63's ~0.07/~0.12 spacing).
+    with its action < 0.48 (baseline-relative gap matches CHECK 63's ~0.07/~0.12 spacing).
     TT is the confirmation-flagged ticker in this sector (weak-20d/strong-90d shape
     vs XLI — pullback-in-trend read, not yet confirmed). Retires with CHECK 68/69
     under the shared 30-consecutive-trading-day-above-WARN_FLOOR+0.02 condition.
@@ -783,7 +782,7 @@ def check68():
     Defense composite dilution monitor — AXON/HWM added 2026-08-08 (5→7 tickers).
 
     Baseline: 0.7169, pinned 2026-08-08 immediately before addition. WARNING < 0.65,
-    CRITICAL < 0.60. Both AXON and HWM are confirmation-flagged (weak-20d/strong-90d
+    with its action < 0.60. Both AXON and HWM are confirmation-flagged (weak-20d/strong-90d
     shape vs ITA). Note AXON was corrected from Industrials to Defense at addition
     time — GICS industry is Aerospace & Defense per yfinance, same as HWM/LMT/RTX/NOC/GD/HII;
     the original candidate list had it misclassified.
@@ -798,7 +797,7 @@ def check69():
     Technology composite dilution monitor — ANET added 2026-08-08 (11→12 tickers).
 
     Baseline: 0.6257, pinned 2026-08-08 immediately before addition. WARNING < 0.56,
-    CRITICAL < 0.51. ANET is confirmation-flagged (weak-20d/strong-90d shape vs XLK).
+    with its action < 0.51. ANET is confirmation-flagged (weak-20d/strong-90d shape vs XLK).
     """
     _dilution_monitor(69, "Technology", "ANET", 0.6257, "2026-08-08",
                        warn_floor=0.56, crit_floor=0.51,
@@ -810,7 +809,7 @@ def check69():
 # This check's own thresholds, not the model's — surfaced here and in CHECKS.md so a
 # change is a visible decision. The model's clamp, decay and LR guard are imported from
 # regime_bayes at call time so the check self-invalidates if the model moves.
-CHECK65_PIN_STREAK_CRIT  = 2     # consecutive ceiling-pinned sessions before a touch is a ratchet
+CHECK65_PIN_STREAK       = 2     # consecutive ceiling-pinned sessions before a touch is a ratchet
 CHECK65_DIVERGENCE_PRE   = 0.90  # conviction level at which conviction/momentum divergence is named
 CHECK65_DIVERGENCE_AGG   = 0.55  # aggregate below which conviction is no longer tracking momentum
 CHECK65_FLOOR_CUTOFF     = 0.5   # below this a binding clamp is the floor, not saturation
@@ -1010,10 +1009,9 @@ def check65():
       - **Ceiling pin.** clamp_binding with pre_clamp above CHECK65_FLOOR_CUTOFF. The
         floor side (0.05 binding on a depressed sector) is the regime gate working, not
         saturation, and is skipped — the first real-data run on 2026-09-11 flagged six
-        floor-clamps as CRITICAL "exceeded ceiling" at posterior 0.04. Severity is
-        duration, not the touch: WARNING on a single session, CRITICAL from
-        CHECK65_PIN_STREAK_CRIT consecutive sessions, because a pin persists through the
-        stored posterior. Once pinned, the next session's prior is
+        floor-clamps as CRITICAL "exceeded ceiling" at posterior 0.04. The line says how
+        long: from CHECK65_PIN_STREAK consecutive sessions a pin is a ratchet, because it
+        persists through the stored posterior. Once pinned, the next session's prior is
         POSTERIOR_DECAY × ceiling + (1 − POSTERIOR_DECAY) × base, so a much smaller
         combined LR re-saturates — the detail line prints that re-saturation LR next to
         the combined LR actually applied. A sustained pin is therefore partly
@@ -1026,8 +1024,7 @@ def check65():
         momentum, a rotation candidate. Before 2026-09-25 this was the `elif` arm of the
         pin branch and so could never fire while the clamp was binding — which is exactly
         when it matters. Healthcare 2026-08-25 (aggregate 0.546) and 2026-09-01 (0.478)
-        were both reported as pins with LR-calibration advice instead. CRITICAL when it
-        coincides with a pin, WARNING alone.
+        were both reported as pins with LR-calibration advice instead.
 
     The detail line names the term that actually dominated today's product. It used to
     name lr_ipo_raw unconditionally — a fossil of the founding 2026-07-16 incident
@@ -1036,8 +1033,10 @@ def check65():
     where the dominant term was lr_ticker=4.0 and no LR had been near LR_WARN_CEIL in the
     whole trace. Stale remediation text is the CHECK 81 failure repeated.
 
-    CRITICAL is held to what the layer can do (2026-12-29, Energy of 12-28: 0.95 beside a score of 0.43, and none of its
-    five names over live's bar): where the level can move no purchase (_moves_a_purchase) the line is a WARNING and says why.
+    WARNING, and no more (CRITICAL until 2026-12-30: eight false ones since September, and the layer moves how much is bought
+    within the caps, never past them). Held to what the layer can do (2026-12-29, Energy of 12-28: 0.95 beside a score of 0.43,
+    and none of its five names over live's bar): where the level can move no purchase (_moves_a_purchase) the line is INFO and
+    says why.
 
     Host-only; SKIPPED in CI. Fires on the latest date present in the trace.
 
@@ -1094,17 +1093,16 @@ def check65():
 
     allocations = {k: r["allocation"] for k, r in today_rows.items() if isinstance(r.get("allocation"), (int, float))}
 
-    def held(sev: str, sector: str, uncapped: bool) -> tuple[str, str]:
+    def held(sector: str, uncapped: bool) -> tuple[str, str]:
         """
         A level that can move no purchase is INFO: nothing can be done about it, and a WARNING that stands holds every
         layer above (R189). It is read at each run, so it is told the day a name comes over a bar. A term past its
         ceiling is a formula at fault wherever the names stand, and stays a WARNING. The words go on the line either way.
         """
         moves, why = _moves_a_purchase(sector, latest_date, books, allocations)
-        if moves:
-            return sev, " " + why
-        to = "WARNING" if uncapped else "INFO"
-        return to, f" {why}" + (f" {to} for that reason, else {sev}." if to != sev else "")
+        if moves or uncapped:
+            return "WARNING", " " + why
+        return "INFO", f" {why} INFO for that reason, else WARNING."
 
     for _sector, r in sorted(today_rows.items()):
         sector    = r.get("sector", "?")
@@ -1133,7 +1131,6 @@ def check65():
         if pinned:
             st     = _ceiling_pin_streak(records, sector, latest_date, CHECK65_FLOOR_CUTOFF)
             streak = st["streak"]
-            sev    = "CRITICAL" if streak >= CHECK65_PIN_STREAK_CRIT else "WARNING"
             detail = (
                 f"{sector}: ceiling pin, session {streak} — pre_clamp={pre:.4f} > "
                 f"{POSTERIOR_CLAMP_CEIL} on {latest_date}, {where}. "
@@ -1146,13 +1143,13 @@ def check65():
             else:
                 detail += (f"No term reached LR_WARN_CEIL {LR_WARN_CEIL}: the lift is the product, "
                            f"not one formula. ")
-            if streak >= CHECK65_PIN_STREAK_CRIT:
+            if streak >= CHECK65_PIN_STREAK:
                 detail += (f"After a pinned session the prior decays only to {pinned_prior:.4f}, so "
                            f"combined LR {resat_lr:.2f} re-saturates — a pin this long is carrying "
                            f"yesterday's evidence forward, and the slow-moving terms (ticker recovery "
                            f"status, 30-day IPO share) are being counted again.")
             else:
-                detail += (f"Single session; {CHECK65_PIN_STREAK_CRIT} consecutive escalates, because "
+                detail += (f"Single session; {CHECK65_PIN_STREAK} consecutive are a ratchet, because "
                            f"from a pinned prior only combined LR {resat_lr:.2f} is needed again.")
             if st["unknown_before"]:
                 detail += (f" Streak is a floor, not the duration: the {st['unknown_before']} "
@@ -1164,12 +1161,12 @@ def check65():
                            f"(weekend/holiday catch-up) were counted but not used as links.")
             if not st["basis"].startswith("NYSE"):
                 detail += f" Session basis: {st['basis']}."
-            sev, why = held(sev, sector, uncapped)
+            sev, why = held(sector, uncapped)
             detail += why
             flag(65, "posterior saturation monitor", sev, "data/regime_signal_trace.jsonl", detail)
 
         if diverging:
-            sev, why = held("CRITICAL" if pinned else "WARNING", sector, uncapped)
+            sev, why = held(sector, uncapped)
             detail = (
                 f"{sector}: conviction/momentum divergence — pre_clamp={pre:.4f} > "
                 f"{CHECK65_DIVERGENCE_PRE} while {where} on {latest_date}"

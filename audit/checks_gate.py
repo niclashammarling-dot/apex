@@ -14,7 +14,7 @@ from itertools import pairwise
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from audit._audit_core import REPO, flag, nothing_to_judge, require_data_file, require_source, skipped
+from audit._audit_core import REPO, event_level, flag, nothing_to_judge, require_data_file, require_source, skipped
 
 
 # ── CHECK 24 — Chain-runner wiring integrity ──────────────────────────────────
@@ -26,6 +26,11 @@ def check24():
     2. gate_runner.py imports evaluate_chain from backend.gate.chain
     3. gate_runner_live.py imports evaluate_chain (directly or via gate_runner)
     4. chain.py calls all five lock evaluate functions
+    5. each runner asks L0 PORTFOLIO, the brakes on the whole account (the day's loss cap, the fall from the highest, the
+       realised drawdown, the expectancy), and leaves on its answer before it reads a candidate (2026-12-30: the five locks
+       were checked and the brakes above them were not)
+
+    CRITICAL for the chain and for live, WARNING for demo's runner, whose money is not real.
 
     Prevented by: 2026-04-18 incident: chain.py existed for a week with zero
     callers — the old lock modules were silently still live.
@@ -49,7 +54,7 @@ def check24():
              "backend/gate/chain.py", "evaluate_chain not defined in chain.py")
 
     if "evaluate_chain" not in runner_text:
-        flag(24, "Chain-runner wiring", "CRITICAL",
+        flag(24, "Chain-runner wiring", "WARNING",
              "backend/gate/gate_runner.py",
              "evaluate_chain not imported/called — runner is not wired to chain.py")
 
@@ -68,12 +73,32 @@ def check24():
     old_modules = ["lock1_quant", "lock_macro", "lock2_sentiment",
                    "lock_leading", "lock3_claude"]
     for mod in old_modules:
-        for label, text in [("gate_runner.py", runner_text),
-                             ("gate_runner_live.py", runner_l_text)]:
+        for label, text, sev in [("gate_runner.py", runner_text, "WARNING"),
+                                 ("gate_runner_live.py", runner_l_text, "CRITICAL")]:
             if f"import {mod}" in text or f"from backend.gate.{mod}" in text:
-                flag(24, "Chain-runner wiring", "CRITICAL",
+                flag(24, "Chain-runner wiring", sev,
                      f"backend/gate/{label}",
                      f"retired module '{mod}' still imported — runner bypasses chain.py")
+
+    for label, text, ask, sev in [("gate_runner.py", runner_text, "l0_portfolio.evaluate_demo(", "WARNING"),
+                                  ("gate_runner_live.py", runner_l_text, "l0_portfolio.evaluate_live(", "CRITICAL")]:
+        why = _c24_brakes(text, ask)
+        if why:
+            flag(24, "Chain-runner wiring", sev, f"backend/gate/{label}", why)
+
+
+def _c24_brakes(text: str, ask: str) -> str | None:
+    """Why a runner does not stop on L0 PORTFOLIO's answer before it reads its first candidate, or None."""
+    asked, candidates = text.find(ask), text.find("get_l3_score_candidates(")
+    if asked == -1:
+        return f"{ask}…) is not called: the brakes on the whole account are not asked"
+    if candidates != -1 and candidates < asked:
+        return f"{ask}…) is called after the candidates are read: the brakes on the whole account come too late"
+    between = text[asked:candidates if candidates != -1 else None]
+    halt = between.find('if l0["reason"]:')
+    if halt == -1 or not re.search(r"^        return ", between[halt:], re.M):
+        return "L0 PORTFOLIO is asked and its answer stops nothing: the brakes on the whole account do not brake"
+    return None
 
 
 # ── CHECK 25 — gate_decision string parity ───────────────────────────────────
@@ -131,7 +156,7 @@ def check25():
             if "lock_codes" in text:
                 continue
             if outcome not in text:
-                flag(25, "gate_decision string parity", "CRITICAL",
+                flag(25, "gate_decision string parity", "WARNING",
                      str(path.relative_to(REPO)),
                      f'"{outcome}" emitted by the chain (lock_codes) but not handled in {label} '
                      f'(getLockStates or badge label) — unrecognized decision shows all-green locks')
@@ -198,18 +223,18 @@ def check26():
             continue
         text = path.read_text()
         if "get_ticker_thresholds" not in text:
-            flag(26, "Pre-filter / L3 SCORE threshold-source parity", "CRITICAL",
+            flag(26, "Pre-filter / L3 SCORE threshold-source parity", "WARNING",
                  f"backend/gate/{label}",
                  f"{label} does not call get_ticker_thresholds() — L3 SCORE candidates will be "
                  f"filtered against the static config fallback, not calibrated per-sector values")
         if "sector_thresholds" not in text:
-            flag(26, "Pre-filter / L3 SCORE threshold-source parity", "CRITICAL",
+            flag(26, "Pre-filter / L3 SCORE threshold-source parity", "WARNING",
                  f"backend/gate/{label}",
                  f"{label} does not pass sector_thresholds to get_l3_score_candidates() — "
                  f"per-sector calibration is fetched but silently unused")
 
     if lock2.exists() and "get_ticker_thresholds" not in lock2.read_text():
-        flag(26, "Pre-filter / L3 SCORE threshold-source parity", "CRITICAL",
+        flag(26, "Pre-filter / L3 SCORE threshold-source parity", "WARNING",
              "backend/gate/l3_score.py:_sector_threshold",
              "_sector_threshold() does not call get_ticker_thresholds() — L3 SCORE threshold "
              "source has diverged from the pre-filter; likely reverted to static config value")
@@ -241,35 +266,35 @@ def check28():
 
     config_text = config_path.read_text()
     if "EXCLUDED_SECTORS" not in config_text:
-        flag(28, "EXCLUDED_SECTORS gate wiring", "CRITICAL",
+        flag(28, "EXCLUDED_SECTORS gate wiring", "WARNING",
              "backend/config.py", "EXCLUDED_SECTORS not defined in config.py")
         return
     for sector in REQUIRED_EXCLUDED:
         if f'"{sector}"' not in config_text:
-            flag(28, "EXCLUDED_SECTORS gate wiring", "CRITICAL",
+            flag(28, "EXCLUDED_SECTORS gate wiring", "WARNING",
                  "backend/config.py",
                  f'"{sector}" missing from EXCLUDED_SECTORS — sweep-validated exclusion dropped')
 
     l1_text = l1_path.read_text()
     if "EXCLUDED_SECTORS" not in l1_text:
-        flag(28, "EXCLUDED_SECTORS gate wiring", "CRITICAL",
+        flag(28, "EXCLUDED_SECTORS gate wiring", "WARNING",
              "backend/gate/l1_eligibility.py",
              "EXCLUDED_SECTORS not imported — excluded sectors bypass L1 entirely")
         return
     excl_pos   = l1_text.find("EXCLUDED_SECTORS")
     regime_pos = l1_text.find("_get_regime_result()")
     if excl_pos > regime_pos:
-        flag(28, "EXCLUDED_SECTORS gate wiring", "CRITICAL",
+        flag(28, "EXCLUDED_SECTORS gate wiring", "WARNING",
              "backend/gate/l1_eligibility.py",
              "EXCLUDED_SECTORS check appears after _get_regime_result() — must fire first")
 
     l2_text = l2_path.read_text()
     if "SECTOR_THRESHOLD_FLOORS" not in l2_text:
-        flag(28, "EXCLUDED_SECTORS gate wiring", "CRITICAL",
+        flag(28, "EXCLUDED_SECTORS gate wiring", "WARNING",
              "backend/gate/l3_score.py",
              "SECTOR_THRESHOLD_FLOORS not imported — sector floors not enforced")
     elif "max(base, floor)" not in l2_text:
-        flag(28, "EXCLUDED_SECTORS gate wiring", "CRITICAL",
+        flag(28, "EXCLUDED_SECTORS gate wiring", "WARNING",
              "backend/gate/l3_score.py",
              "SECTOR_THRESHOLD_FLOORS imported but floor not applied in _sector_threshold")
 
@@ -529,7 +554,7 @@ def check51():
 # L5_ANTHROPIC_CREDIT_USD had also not been updated since 2026-06-09. Not
 # re-scoped: a rate-based early warning for the *next* exhaustion is a different
 # check with a different premise and gets a new number if built. The event
-# itself is CHECK 81 (persisted reason, event-severity CRITICAL).
+# itself is CHECK 81 (persisted reason, told as an event).
 # Registry row moved to CHECKS.md → Retired Checks.
 
 
@@ -1073,7 +1098,7 @@ def check80() -> None:
 
 
 # ── CHECK 81 — L6 REVIEW fail-closed (API unavailable) is an event ───────────
-_C81_EVENT_DAYS = 2    # CRITICAL window: the audit reads after the close, so "today or yesterday"
+_C81_EVENT_DAYS = 2    # WARNING window: the audit reads after the close, so "today or yesterday"
 _C81_TALLY_DAYS = 30   # standing INFO tally
 
 
@@ -1144,11 +1169,12 @@ def check81(today: date | None = None) -> None:
     are not counted; two are known (live 2026-09-18, ANET/AMD).
 
     Findings:
-      CRITICAL  any prefixed row in the trailing _C81_EVENT_DAYS days, either
-                table — event severity so alert_criticals.py mails it the day
-                it happens and it stops once the API is back (levelling a
+      WARNING   any prefixed row in the trailing _C81_EVENT_DAYS days, either
+                table: an event, so it stops once the API is back (levelling a
                 standing count would make it wallpaper). Live rows named
-                first: that is where a real candidate was lost.
+                first: that is where a real candidate was lost. CRITICAL until
+                2026-12-30: what is lost is a purchase, never money, and the
+                app mails the first such answer of a day itself.
       INFO      trailing _C81_TALLY_DAYS-day tally by cause when non-zero and
                 outside the event window.
     SKIPPED without apex.db.
@@ -1223,7 +1249,7 @@ def check81(today: date | None = None) -> None:
             tail = " Claude answered each time and no reply could be used: read them in the backend log (\"reply not usable\", head and tail), then the prompt."
         else:
             tail = " No successful L6 REVIEW call since; restore the API (top up / key / network) before the next session."
-        flag(81, name, "CRITICAL", "backend/gate/l6_review.py:_fail_closed",
+        flag(81, name, "WARNING", "backend/gate/l6_review.py:_fail_closed",
              f"{n_event} L6 REVIEW fail-closed row(s) in the last {_C81_EVENT_DAYS} days — candidates "
              f"that cleared L5 POSITIONING were rejected because the Anthropic call failed or its reply could not be used, not by Claude's decision. "
              + "; ".join(parts) + "." + tail)
@@ -1315,22 +1341,23 @@ def check82() -> None:
     its window is still open, a start without an `exit` is the running
     instance, not a finding):
 
-      CRITICAL  `ended before window close` on any session (an interruption
+      WARNING   `ended before window close` on any session (an interruption
                 happened — the INFO relaunch line says whether recovery ran)
       INFO      the same line acknowledged in audit/window_restart_acks.tsv
                 (verified manual restart, 2026-12-17) and a start after it
-      CRITICAL  `starting uvicorn` with no `exit` on a *past* session — the
+      WARNING   `starting uvicorn` with no `exit` on a *past* session — the
                 wrapper was killed without a signal (host reboot / WSL
                 teardown) and did not get to write its own line
       WARNING   no market_window_<date>.log on a session day — the task never
                 fired (machine off all day, task unregistered)
-      CRITICAL  `window closed (ET now HHMM)` with HHMM < 1640 — the hold ended
+      WARNING   `window closed (ET now HHMM)` with HHMM < 1640 — the hold ended
                 early (2026-09-21: blind sleep on a fast monotonic clock)
       INFO      more than one `starting uvicorn` in a day — the relaunch path
                 ran; the count is the recovery working
       WARNING   a closed session (from 2026-10-05) with no cycle_watch_<date>.log
                 line — the off-process cycle watch did not run in market hours,
                 so a dead or hung backend that day had no same-day alert
+      Each WARNING is an event: INFO from its fourth day (event_level, 2026-12-30).
     SKIPPED without apex.db (the audit's local-environment marker; logs/ is
     not in CI's checkout and its absence there is not a finding).
     """
@@ -1349,7 +1376,7 @@ def check82() -> None:
             continue
         log = REPO / "logs" / f"market_window_{d}.log"
         if not log.exists():
-            flag(82, name, "WARNING", "scripts/windows/APEX-market-window.xml",
+            flag(82, name, event_level(d), "scripts/windows/APEX-market-window.xml",
                  f"{d}: no market_window log — the scheduled task never fired on a session day "
                  f"(machine off all day, or task unregistered); eod_window.sh was the only cover")
             continue
@@ -1364,7 +1391,7 @@ def check82() -> None:
         for ln in closed:
             m = re.search(r"window closed \(ET now (\d{4})\)", ln)
             if m and int(m.group(1)) < 1640:
-                flag(82, name, "CRITICAL", "scripts/market_window.sh",
+                flag(82, name, event_level(d), "scripts/market_window.sh",
                      f"{d}: window closed at ET {m.group(1)}, before 16:40 — the EOD jobs after that "
                      f"clock time (collect_pcr 16:30, publish_audit_state 16:33) did not run in this "
                      f"process; check the eod_window log for a takeover and the same-day catch-ups")
@@ -1376,12 +1403,12 @@ def check82() -> None:
                 flag(82, name, "INFO", _C82_ACKS,
                      f"{d}: {ln.split(' | ', 1)[1]} — acknowledged as a manual restart ({reason}); relaunched")
                 continue
-            flag(82, name, "CRITICAL", "scripts/market_window.sh",
+            flag(82, name, event_level(d), "scripts/market_window.sh",
                  f"{d}: {ln.split(' | ', 1)[1]} — the serving process was lost mid-window"
                  + (f"; relaunched ({len(starts)} starts)" if len(starts) > 1 else "; no relaunch logged")
                  + ("; acknowledged, but no relaunch followed, so the window was lost" if reason is not None else ""))
         if starts and not exits and not early and d != open_day:
-            flag(82, name, "CRITICAL", "scripts/market_window.sh",
+            flag(82, name, event_level(d), "scripts/market_window.sh",
                  f"{d}: `starting uvicorn` at {starts[-1].split(' | ')[0][11:]} with no `exit` line — "
                  f"the wrapper was killed without a signal (host reboot / WSL teardown); "
                  f"cycles that day are partial (CHECK 80 coverage line)")
@@ -1393,7 +1420,7 @@ def check82() -> None:
             continue
         watch = REPO / "logs" / f"cycle_watch_{d}.log"
         if not (watch.exists() and " | " in watch.read_text(errors="replace")):
-            flag(82, name, "WARNING", "scripts/windows/APEX-cycle-watch.xml",
+            flag(82, name, event_level(d), "scripts/windows/APEX-cycle-watch.xml",
                  f"{d}: no cycle_watch log line — the cycle watch did not run in market hours "
                  f"(task unregistered or failing, or the PC was off); a dead or hung backend "
                  f"that session had no same-day alert")
@@ -1518,8 +1545,8 @@ def check83() -> None:
     (off-phase by nature) does not read as one. Before it, gate rows, which
     only show cycles that wrote a row.
 
-      CRITICAL  any such pair in the trailing _C83_DAYS days (event severity;
-                names the table, day and the two minutes)
+      CRITICAL  any such pair in the trailing _C83_DAYS days, one finding for each table and day, with the two minutes
+      INFO      the same day once the ledger holds what was done about it (critical_ledger.acted_on, 2026-12-30)
     SKIPPED without apex.db.
     """
     from datetime import timedelta
@@ -1532,6 +1559,7 @@ def check83() -> None:
     # Row minutes were the key before: the 09-28 demo cycle that overlapped
     # weekly_research wrote its skips at 15:01 and its evaluations at 15:03 and read
     # as two schedulers. Rows written before the column fall back to their own minute.
+    from audit.critical_ledger import acted_on
     from audit.gate_cycles import GATE_CYCLES_FROM, cycle_starts, has_cycle_table
     try:
         conn = sqlite3.connect(db)
@@ -1567,12 +1595,15 @@ def check83() -> None:
                 n_stamped += a in stamped[t] and b in stamped[t]
             gap = (int(b[11:13]) * 60 + int(b[14:16])) - (int(a[11:13]) * 60 + int(a[14:16]))
             if 1 < gap < _C83_MIN_GAP:      # gap 1 = one cycle straddling a minute boundary
-                hits.append(f"{a[5:10]} {a[11:]}→{b[11:]} ({gap}m)")
-        if hits:
-            flag(83, name, "CRITICAL", "backend/main.py:_acquire_scheduler_lock",
-                 f"{t.split('_')[0]}: {len(hits)} off-phase cycle pair(s) in the last {_C83_DAYS} days — "
+                hits.append((a[:10], f"{a[11:]}→{b[11:]} ({gap}m)"))
+        for day in sorted({d for d, _ in hits}):
+            of = [text for d, text in hits if d == day]
+            where = f"backend/main.py:_acquire_scheduler_lock:{t.split('_')[0]}:{day}"
+            done = acted_on(83, where)
+            flag(83, name, "INFO" if done else "CRITICAL", where,
+                 f"{t.split('_')[0]}: {len(of)} off-phase cycle pair(s) on {day} — "
                  f"a second backend instance ran its own scheduler against the same DB: "
-                 + "; ".join(hits[:6]) + (" …" if len(hits) > 6 else ""))
+                 + "; ".join(of[:6]) + (" …" if len(of) > 6 else "") + (f". Acted on: {done}" if done else ""))
         examined.append(f"{t.split('_')[0]} {n_pairs} pair(s), {n_recorded} from gate_cycles, "
                         f"{n_stamped} between stamped row starts, {len(hits)} off-phase")
     flag(83, name, "INFO", "data/apex.db:live_gate_history",
@@ -1740,7 +1771,7 @@ def check86() -> None:
       WARNING  last finish before the previous NYSE session — a whole session
                launched without it (catch-up not wired, or raised)
       WARNING  a judge (backend/judges.py: Claude for L6 REVIEW, Grok for L4 SENTIMENT) not asked since before the previous
-               session, or silent when it was asked last (2026-12-27; the CRITICAL mail of the morning is the first reader)
+               session, or silent when it was asked last (2026-12-27)
     SKIPPED without apex.db. tests/test_schedule_window.py is the static half:
     no cron job may sit outside the window without a catch-up.
     """
@@ -1818,9 +1849,9 @@ def check87() -> None:
     reached by a new caller shows up as rows, not as silence.
 
     Event check on the latest session (today from 09:30 ET):
-      CRITICAL  rows whose signal was written before the session's open — the
+      WARNING   rows whose signal was written before the session's open — the
                 enforced bound was bypassed; names book, count, first tickers
-      CRITICAL  rows decided on a score the newest poll did not give, or on a poll
+      WARNING   rows decided on a score the newest poll did not give, or on a poll
                 over POLL_MAX_AGE_MIN old (enforced since 2026-12-28; a name at RSI 80
                 kept its last score all day before that, and was a candidate)
       WARNING   latest-session rows with no signal_ts while earlier rows carry
@@ -1900,13 +1931,13 @@ def check87() -> None:
                and stale_reason(r["signal_ts"], r["bar_date"], d, open_utc)]
         if bad:
             entered = sum(1 for r in bad if r["gate_decision"] == "TRADE_EXECUTED")
-            flag(87, name, "CRITICAL", f"data/apex.db:{book}_gate_history",
+            flag(87, name, "WARNING", f"data/apex.db:{book}_gate_history",
                  f"{d}: {len(bad)} {book} gate row(s) decided on a signal outside the session bound "
                  f"({entered} entered): {', '.join(sorted({r['ticker'] for r in bad})[:8])} — "
                  f"get_l3_score_candidates' bound was bypassed (backend/gate/freshness.py)")
         older = [r for r in rows if d >= _C87_POLL_SINCE and r["signal_ts"] is not None and r not in bad and _c87_older_poll(r, polls)]
         if older:
-            flag(87, name, "CRITICAL", f"data/apex.db:{book}_gate_history",
+            flag(87, name, "WARNING", f"data/apex.db:{book}_gate_history",
                  f"{d}: {len(older)} {book} gate row(s) decided on a score the newest poll did not give "
                  f"({sum(1 for r in older if r['gate_decision'] == 'TRADE_EXECUTED')} entered): {', '.join(sorted({r['ticker'] for r in older})[:8])} — "
                  f"backend/gate/freshness.py:poll_reason was bypassed")
@@ -2168,7 +2199,7 @@ def check90(today: date | None = None) -> None:
         flag(90, name, "WARNING", "data/apex.db:review_answers", f"whether Claude's answers are kept could not be read: {e}")
         return
     if gone:
-        flag(90, name, "WARNING", "data/apex.db:review_answers",
+        flag(90, name, event_level(max(g[-10:] for g in gone), today), "data/apex.db:review_answers",
              f"{len(gone)} of Claude's {judged} judgements in seven days are not kept ({', '.join(gone[:5])}): which purchases it settled cannot be read")
 
 
@@ -2186,7 +2217,7 @@ def check91(today: date | None = None) -> None:
     silently "clear" every day. The module's own expiry warning went to the log
     only and was found by chance in a test log on 2026-10-17, 53 days out. The same
     day the 2026 CPI row turned out wrong in 8 of 12 months against the BLS schedule.
-    WARNING (Friday bundle) under 60 days left, CRITICAL once exhausted. Reads the
+    WARNING (Friday bundle) under 60 days left and once exhausted. Reads the
     date literals from the file (no import: the module fetches VIX at use time).
     """
     today = today or date.today()
@@ -2198,7 +2229,7 @@ def check91(today: date | None = None) -> None:
             for y, m, d in re.findall(r"date\((\d{4}),\s*(\d{1,2}),\s*(\d{1,2})\)", path.read_text())]
     last = max(lits) if lits else None
     if last is None or last < today:
-        flag(91, name, "CRITICAL", "backend/macro_calendar.py:MACRO_DATES",
+        flag(91, name, "WARNING", "backend/macro_calendar.py:MACRO_DATES",
              f"macro calendar exhausted (last date {last}); L1 ELIGIBILITY reads every day as clear — add the "
              "official FOMC (federalreserve.gov) and BLS CPI / Employment Situation dates")
     elif (last - today).days < _C91_WARN_DAYS:
@@ -2225,8 +2256,12 @@ def check92(fetch=None) -> None:
     for splits, and both bracket legs can fill in a fast market (Niclas's TP/SL
     source summary, checked against the code 10-18). The evaluator is
     backend/protection_health.py, shared with the first live exit cycle of each
-    session. A broker failure is a WARNING "did not evaluate", never a clean row.
-    `fetch`: (positions, open_trades, fetch_order) for tests; None reads Alpaca and apex.db.
+    session. `fetch`: (positions, open_trades, fetch_order) for tests; None reads Alpaca and apex.db.
+
+    CRITICAL, also when it did not evaluate (WARNING until 2026-12-30): not to know whether the stops rest may stand no
+    longer than to know that they do not. 0 of 63 nights had failed to read when it was raised.
+    CRITICAL too since then for a position the broker holds and the book has no open row for, asked with the market closed:
+    in a session the exit cycle asks (live_trades_tracker._check_untracked_positions, which mails); no night had asked.
 
     Since 2026-12-30 also what happened between the two reads: a position whose stop was gone after a refused close
     (live_trades_tracker._tell_if_without_stop) is a CRITICAL on its own day, although it is closed by night. Twice it
@@ -2241,7 +2276,7 @@ def check92(fetch=None) -> None:
             flag(92, name, "CRITICAL", f"Alpaca:{ticker}:{at[:10]}",
                  f"{ticker} stood without its stop from {at}: a close was refused after its orders were cancelled")
     except sqlite3.Error as e:
-        flag(92, name, "WARNING", "data/apex.db", f"did not evaluate whether a position stood without its stop today: {type(e).__name__}: {e}")
+        flag(92, name, "CRITICAL", "data/apex.db", f"did not evaluate whether a position stood without its stop today: {type(e).__name__}: {e}")
     try:
         if fetch is None:
             from backend.brokers import alpaca as broker
@@ -2263,12 +2298,16 @@ def check92(fetch=None) -> None:
             levels, market_open = {}, False
         from backend.protection_health import evaluate
         found = evaluate(positions, trades, fetch_order, ratchet_levels=levels, market_open=market_open)
+        unknown = [] if market_open else sorted({p["ticker"] for p in positions if (p.get("qty") or 0) > 0} - {t["ticker"] for t in trades})
     except Exception as e:
-        flag(92, name, "WARNING", "backend/protection_health.py",
+        flag(92, name, "CRITICAL", "backend/protection_health.py",
              f"did not evaluate: {type(e).__name__}: {e}")
         return
     for f in found:
-        flag(92, name, f["severity"], f"Alpaca:{f['ticker']}", f["what"])
+        flag(92, name, "CRITICAL" if f["what"].startswith("did not evaluate") else f["severity"], f"Alpaca:{f['ticker']}", f["what"])
+    for ticker in unknown:
+        flag(92, name, "CRITICAL", f"Alpaca:{ticker}:no row",
+             f"{ticker} is held at the broker and the book has no open row for it: nothing here sells it, and no brake counts it")
 
 
 # ── CHECK 72 — the activities feed's raw contract ────────────────────────────
@@ -2283,7 +2322,7 @@ C72_CALLER_HIT = "activities corroboration unavailable"
 def check72(fetch=None, log_dir: Path | None = None) -> None:
     """
     CHECK 72 — activities contract.
-      CRITICAL  the guard raised on tonight's read (the exit corroboration path is down until it is fixed), or a
+      WARNING   the guard raised on tonight's read (the exit corroboration path is down until it is fixed), or a
                 production exit fell to activities_unavailable on the guard in the last 3 log days.
       WARNING   tonight's read failed for another reason (did not evaluate), or it returned no FILL rows
                 (nothing to judge: zero rows is not a held contract).
@@ -2307,7 +2346,7 @@ def check72(fetch=None, log_dir: Path | None = None) -> None:
     else:
         skipped.append((72, name, "logs/", "app log directory is host-only: production hits not counted"))
     if hits:
-        flag(72, name, "CRITICAL", "backend/live_trades_tracker.py:_find_exit_from_orders",
+        flag(72, name, "WARNING", "backend/live_trades_tracker.py:_find_exit_from_orders",
              f"{len(hits)} exit corroboration(s) fell to activities_unavailable on the contract guard in the last "
              f"3 log days; first: {hits[0][-300:]}")
     if fetch is None and not (REPO / "data/apex.db").exists():
@@ -2316,7 +2355,7 @@ def check72(fetch=None, log_dir: Path | None = None) -> None:
     try:
         rows = (fetch or (lambda: broker.get_activities("FILL")))()
     except broker.ActivitiesContractError as e:
-        flag(72, name, "CRITICAL", "backend/brokers/alpaca.py:get_activities",
+        flag(72, name, "WARNING", "backend/brokers/alpaca.py:get_activities",
              f"{e} — every exit corroboration reads activities_unavailable until the mapping follows the new keys "
              f"or alpaca-py is pinned back")
         return
@@ -2498,12 +2537,13 @@ def check94(today: date | None = None) -> None:
     stopping rule's key (or the same as gate_decision for the other two). Nothing else checked stored rows: CHECK
     25 compares the code the writers emit with the frontend, and an old code written after the migration, or a
     gate_decision and stop_code that disagree, would go unseen. Per table:
-      A. a gate_decision outside the register (a legacy code, a typo) — CRITICAL;
-      B. a stop_code that does not parse, or does not start with its gate_decision, or is NULL on a coded row —
-         CRITICAL (ruling B: "Either column alone gives the lock; disagreement is a defect the CHECK sees");
-      C. a history-only rule (`_inferred`) on a row written after the migration — CRITICAL;
-      D. FILTERED_UNKNOWN rows written since yesterday — CRITICAL, the backstop for the mail each cycle sends
+      A. a gate_decision outside the register (a legacy code, a typo);
+      B. a stop_code that does not parse, or does not start with its gate_decision, or is NULL on a coded row
+         (ruling B: "Either column alone gives the lock; disagreement is a defect the CHECK sees");
+      C. a history-only rule (`_inferred`) on a row written after the migration;
+      D. FILTERED_UNKNOWN rows written since yesterday, the backstop for the mail each cycle sends
          (Niclas 2026-10-28: an unknown is flagged and mailed at once). An event: known history never fires.
+    Each a WARNING: the code says what stopped a candidate, and stops or lets through none itself.
     Silent on a table without stop_code (before the migration has run). SKIPPED without apex.db.
     """
     from datetime import timedelta
@@ -2527,7 +2567,7 @@ def check94(today: date | None = None) -> None:
                                  "WHERE gate_decision IS NOT NULL GROUP BY gate_decision, stop_code").fetchall()
             bad_code = {g: n for g, _, n in pairs if g not in codes}
             if bad_code:
-                flag(94, name, "CRITICAL", f"data/apex.db:{t}",
+                flag(94, name, "WARNING", f"data/apex.db:{t}",
                      f"gate_decision outside the register: {', '.join(f'{g} ×{n}' for g, n in sorted(bad_code.items()))}")
             disagree = []
             for g, sc, n in pairs:
@@ -2544,20 +2584,20 @@ def check94(today: date | None = None) -> None:
                 if not ok:
                     disagree.append(f"{g}/{sc} ×{n}")
             if disagree:
-                flag(94, name, "CRITICAL", f"data/apex.db:{t}",
+                flag(94, name, "WARNING", f"data/apex.db:{t}",
                      f"stop_code disagrees with gate_decision: {', '.join(disagree)}")
             if cutover:
                 late = conn.execute(f"SELECT stop_code, COUNT(*) FROM {t} WHERE timestamp > ? AND stop_code IN "
                                     f"({lock_codes.sql_in(lock_codes.HISTORY_ONLY_STOPS)}) GROUP BY stop_code",
                                     (cutover,)).fetchall()
                 if late:
-                    flag(94, name, "CRITICAL", f"data/apex.db:{t}",
+                    flag(94, name, "WARNING", f"data/apex.db:{t}",
                          f"history-only rule on a row written after the migration ({cutover[:16]}): "
                          + ", ".join(f"{sc} ×{n}" for sc, n in late))
             unknown = conn.execute(f"SELECT ticker, timestamp FROM {t} WHERE gate_decision = ? AND timestamp >= ? "
                                    "ORDER BY timestamp", (lock_codes.UNKNOWN, since)).fetchall()
             if unknown:
-                flag(94, name, "CRITICAL", f"data/apex.db:{t}",
+                flag(94, name, "WARNING", f"data/apex.db:{t}",
                      f"{len(unknown)} FILTERED_UNKNOWN row(s) since {since}: "
                      + ", ".join(f"{tk} {ts[:16]}" for tk, ts in unknown[:8])
                      + " — find the rule that stopped each and register it (lock_codes.RULES)")
@@ -2566,7 +2606,7 @@ def check94(today: date | None = None) -> None:
         flag(94, name, "WARNING", "data/apex.db", f"could not query: {e}")
 
 
-_C100_EVENT_DAYS = 2      # CRITICAL window, as CHECK 81: the audit reads after the close, so "today or yesterday"
+_C100_EVENT_DAYS = 2      # WARNING window, as CHECK 81: the audit reads after the close, so "today or yesterday"
 _C100_TALLY_DAYS = 30     # trades read each night
 _C100_ORDERS = 500        # recent orders fetched with their legs (about 2 brackets a session, so 30 days fit)
 
@@ -2605,7 +2645,8 @@ def check100(fetch=None, today: date | None = None) -> None:
     (68 filled exit legs, all full). The VWAP booking build (vault OT-apex-033 spec) is revived if this fires twice.
 
     Reads the closed live trades of the last _C100_TALLY_DAYS days and their brackets with legs from Alpaca.
-      CRITICAL  a split exit on a trade closed in the trailing _C100_EVENT_DAYS days (event severity, mailed once).
+      WARNING   a split exit on a trade closed in the trailing _C100_EVENT_DAYS days: the shares are sold and the money is
+                right, the row's price is not.
       INFO      every night: trades read, brackets found, filled exit legs, splits outside the event window, and
                 trades whose bracket was not in the fetched orders (a missing input is stated, never skipped).
       WARNING   the broker or the database could not be read: did not evaluate.
@@ -2645,7 +2686,7 @@ def check100(fetch=None, today: date | None = None) -> None:
         return (f"{s['exited_at'][:10]} {s['ticker']} trade {s['trade_id']}: take-profit filled {s['tp_filled']:g} of "
                 f"{s['tp_qty']:g} at {s['tp_price']}, booked whole at {s['booked_exit']}")
     if recent:
-        flag(100, name, "CRITICAL", "backend/live_trades_tracker.py:external close",
+        flag(100, name, "WARNING", "backend/live_trades_tracker.py:external close",
              f"{len(recent)} split exit(s) in the last {_C100_EVENT_DAYS} days, each booked as one exit price: "
              + "; ".join(_desc(s) for s in recent)
              + ". Re-book the P&L from both fills by hand; a second firing revives the VWAP booking build (R026).")
@@ -2658,10 +2699,10 @@ def check100(fetch=None, today: date | None = None) -> None:
             if missing else ""))
 
 
-_C101_EVENT_DAYS = 2      # CRITICAL window (sessions today and yesterday)
+_C101_EVENT_DAYS = 2      # WARNING window (sessions today and yesterday)
 _C101_TALLY_DAYS = 30     # INFO: the worst session share in this window
 _C101_MIN_ROWS   = 5      # a session with fewer L5 rows is not judged
-_C101_CRIT_SHARE = 0.5    # a sub-check erroring on at least half of a session's rows
+_C101_BAD_SHARE  = 0.5    # a sub-check erroring on at least half of a session's rows
 _C101_SUBCHECKS  = ("relative_strength", "put_call_ratio", "unusual_calls", "volume_accumulation")
 
 
@@ -2699,9 +2740,8 @@ def check101(rows=None, today: date | None = None) -> None:
     Alpaca chain without it errored on 102 of 102 tickers in the 11-20 probe. A sub-check that errors on every row
     turns the options group into `unavailable` silently, one row at a time. Base 10-20..11-20: live 2 errors in 414
     L5 rows (worst session 5 %), demo 22 in 494 (worst 14 %).
-      CRITICAL  a sub-check errored on at least _C101_CRIT_SHARE of a session's L5 rows (at least _C101_MIN_ROWS
-                rows) in the trailing _C101_EVENT_DAYS days, per runner (event severity: keyed runner, sub-check,
-                session, so each such session is mailed once).
+      WARNING   a sub-check errored on at least _C101_BAD_SHARE of a session's L5 rows (at least _C101_MIN_ROWS
+                rows) in the trailing _C101_EVENT_DAYS days, per runner, sub-check and session.
       INFO      the worst session share per runner over _C101_TALLY_DAYS days.
     `rows`: (runner, timestamp, l5_positioning_checks) for tests; None reads both gate tables.
     """
@@ -2727,9 +2767,9 @@ def check101(rows=None, today: date | None = None) -> None:
             return
     shares = l5_error_shares(rows)
     bad = sorted((k, v) for k, v in shares.items()
-                 if k[1] >= since_event and v[1] >= _C101_MIN_ROWS and v[0] / v[1] >= _C101_CRIT_SHARE)
+                 if k[1] >= since_event and v[1] >= _C101_MIN_ROWS and v[0] / v[1] >= _C101_BAD_SHARE)
     for (runner, session, sub), (e, n) in bad:
-        flag(101, name, "CRITICAL", f"backend/gate/l5_positioning.py:{sub}",
+        flag(101, name, "WARNING", f"backend/gate/l5_positioning.py:{sub}",
              f"{runner} {session}: {sub} errored on {e} of {n} L5 rows ({e / n:.0%}); the options or price group "
              f"is deciding `unavailable` on a data error. Read the rows' reasons and the source fields "
              f"(source, alpaca_error) before the next session.")
@@ -2744,7 +2784,7 @@ def check101(rows=None, today: date | None = None) -> None:
                 or "no session with enough rows"))
 
 
-_C102_EVENT_DAYS = 2      # CRITICAL window (sessions today and yesterday)
+_C102_EVENT_DAYS = 2      # the window of an event (sessions today and yesterday)
 
 
 def entries_past_a_failed_rule(rows) -> list[tuple]:
@@ -2771,8 +2811,10 @@ def check102(rows=None, today: date | None = None) -> None:
     2026-11-17: L6 approved six times; only the sector cap stopped the entry. Execution places an order on the chain's
     outcome without reading rule_states, so nothing after the chain would have refused it. Base before the fix: 0 of
     111 live and 0 of 108 demo executed rows with rule_states carry a FAIL.
-      CRITICAL  an executed row (gate_decision TRADE_EXECUTED) in the trailing _C102_EVENT_DAYS days whose
-                rule_states hold a FAIL (event severity: keyed book, ticker and timestamp, so each entry is mailed once).
+      CRITICAL  an executed row of live's (gate_decision TRADE_EXECUTED) in the trailing _C102_EVENT_DAYS days whose
+                rule_states hold a FAIL, one finding for each entry, so each is mailed once; INFO once the ledger holds what was
+                done about it (critical_ledger.acted_on, 2026-12-30).
+      WARNING   the same in demo, whose money is not real.
       INFO      the count over all rows with rule_states.
     `rows`: (book, timestamp, ticker, rule_states) of executed rows, for tests; None reads both gate tables.
     """
@@ -2795,13 +2837,16 @@ def check102(rows=None, today: date | None = None) -> None:
         except Exception as e:
             flag(102, name, "WARNING", "data/apex.db:live_gate_history", f"could not query: {e}")
             return
+    from audit.critical_ledger import acted_on
     hits = entries_past_a_failed_rule(rows)
     for book, ts, ticker, failed in hits:
         if ts[:10] >= since_event:
-            flag(102, name, "CRITICAL", f"data/apex.db:{book}_gate_history",
+            where = f"data/apex.db:{book}_gate_history:{ticker}:{ts[:16]}"
+            done = acted_on(102, where) if book == "live" else None
+            flag(102, name, "INFO" if done else "CRITICAL" if book == "live" else "WARNING", where,
                  f"{book} {ticker} {ts[:16]}: executed with {', '.join(failed)} failed; an order was placed on a "
                  f"candidate a rule had stopped. Read the row's path (pre_rotation, the runner's pre-chain checks) "
-                 f"and the position before the next session.")
+                 f"and the position before the next session." + (f" Acted on: {done}" if done else ""))
     flag(102, name, "INFO", "data/apex.db:live_gate_history",
          f"{len(hits)} executed row(s) with a failed rule in {len(rows)} executed rows with rule_states (both books)")
 
@@ -2819,12 +2864,13 @@ def check105(db=None, now=None) -> None:
     APScheduler; nothing read the outcome (cycle_watch reads starts, CHECKs 80/85 count starts), so a live runner
     raising every cycle stopped trading with no mail. R176 a made one such path explicit: get_sectors() raises
     RosterUnavailable when the roster file and its last good copy both fail. Base at build: 1,694 rows, all `ok`.
-      CRITICAL  run_live_gate raised in the trailing _C105_EVENT_DAYS UTC days, keyed job and date (mailed once).
-      WARNING   run_gate (demo) raised in the window, same key; or a cycle started more than _C105_UNFINISHED_MIN
-                minutes ago in the window with no outcome (killed or hung mid-cycle); or the table cannot be read.
+      WARNING   a cycle raised in the trailing _C105_EVENT_DAYS UTC days, keyed job and date; or a cycle started more than
+                _C105_UNFINISHED_MIN minutes ago in the window with no outcome (killed or hung mid-cycle); or the table
+                cannot be read.
       INFO      cycles read in the window and the error count.
     The first scheduled raise of each book's UTC day also mails at the raise (gate/cycle._mail_first_raise, 2026-12-07);
-    this check is the ledger item and the day's count.
+    this check is the day's count. Live's was CRITICAL until 2026-12-30: a cycle that raises buys nothing, and an order it
+    may have placed first is CHECK 66's, a position with no row.
     `db`/`now` for tests; SKIPPED without apex.db.
     """
     from collections import defaultdict
@@ -2855,7 +2901,7 @@ def check105(db=None, now=None) -> None:
             unfinished.append((cid, job, started))
     for (job, day), hits in sorted(raised.items()):
         book = "live" if job == "run_live_gate" else "demo"
-        flag(105, name, "CRITICAL" if book == "live" else "WARNING", f"data/apex.db:gate_cycles:{job}:{day}",
+        flag(105, name, "WARNING", f"data/apex.db:gate_cycles:{job}:{day}",
              f"{book} {day}: {len(hits)} cycle(s) raised, {hits[0][0][11:16]}..{hits[-1][0][11:16]} UTC; first: "
              f"{hits[0][1][:200]}. A cycle may raise after placing an order: read logs/ and the broker before the next session.")
     for cid, job, started in unfinished:
@@ -2880,7 +2926,8 @@ def check111(today: date | None = None) -> None:
     final `end: rc=N` line. Same pattern as CHECK 82's cycle-watch log: a later run reads the earlier days, so a
     task that was unregistered, failed or did not start shows at the next run of either kind.
 
-      WARNING  a day from _C111_SINCE to yesterday (Stockholm) with no log, or with no `end: rc=0` line
+      WARNING  a day from _C111_SINCE to yesterday (Stockholm) with no log, or with no `end: rc=0` line; INFO from its
+               fourth day (event_level): a noon that is past cannot be run
 
     Today is not judged (before 12:00 the run is not due). The opener's reader of the same gap is vault
     layer_gate.py, which reads a newest published day older than yesterday as stale.
@@ -2899,11 +2946,11 @@ def check111(today: date | None = None) -> None:
         text = log.read_text(errors="replace") if log.exists() else ""
         ends = re.findall(r"end: rc=(\d+)", text)
         if not text:
-            flag(111, name, "WARNING", "scripts/windows/APEX-audit-publish.xml",
+            flag(111, name, event_level(d.isoformat(), today), "scripts/windows/APEX-audit-publish.xml",
                  f"{d}: no midday audit run (no logs/{log.name}) — task unregistered or failing, or the PC was off; "
                  f"a fix that day showed first at the evening run, or on Monday after a weekend")
         elif "0" not in ends:
-            flag(111, name, "WARNING", "scripts/audit_publish.sh",
+            flag(111, name, event_level(d.isoformat(), today), "scripts/audit_publish.sh",
                  f"{d}: the midday audit run did not succeed (rc {', '.join(ends) or 'never written: killed or hung'}); "
                  f"see logs/{log.name}")
     return  # clean: every due day has a run ending rc=0 (or a WARNING above names the day)

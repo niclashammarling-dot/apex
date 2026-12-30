@@ -73,11 +73,11 @@ def test_a_dated_block_ages_from_its_first_date(tmp_path, monkeypatch):
 
 
 def test_a_marker_past_its_month_gate_fires(tmp_path, monkeypatch):
-    # 3-6 months = 26 weeks; 186 days is 26.6 weeks, crossed within the last week: the event, CRITICAL.
+    # 3-6 months = 26 weeks; 186 days is 26.6 weeks, crossed within the last week.
     _repo(tmp_path, monkeypatch, {"backend/x.py": f"# dated {_ago(186)}: revisit after 3-6 months of live data\nT = 1\n",
                                   "backend/y.py": "# interim value, no gate stated\nU = 2\n"})
     [(sev, text)] = _run79()
-    assert sev == "CRITICAL" and "backend/x.py:1 gated on dated" in text and ">=26w, now 27w" in text
+    assert sev == "WARNING" and "backend/x.py:1 gated on dated" in text and ">=26w, now 27w" in text
     assert "backend/y.py:1" in text                                        # ungated markers listed when one fires
 
 

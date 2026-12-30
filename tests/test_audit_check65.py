@@ -7,7 +7,7 @@ import pytest
 from audit import _audit_core as core
 import audit.checks_sector as cs
 from audit.checks_sector import (
-    CHECK65_PIN_STREAK_CRIT, _ceiling_pin_streak, _lr_decomposition,
+    CHECK65_PIN_STREAK, _ceiling_pin_streak, _lr_decomposition,
 )
 
 CEIL_CUT = cs.CHECK65_FLOOR_CUTOFF
@@ -129,7 +129,7 @@ def test_pin_streak_ignores_floor_clamps():
     assert _ceiling_pin_streak(rows, "H", "2026-08-19", CEIL_CUT)["streak"] == 1
 
 
-# ── severity is duration ──────────────────────────────────────────────────────
+# ── the line says how long ────────────────────────────────────────────────────
 
 def test_single_session_pin_is_a_warning(run_check):
     out = run_check([_row("2026-09-22", "Semiconductors", 0.9814, 0.6349, lr_ticker=4.0)])
@@ -137,12 +137,12 @@ def test_single_session_pin_is_a_warning(run_check):
     assert "ceiling pin, session 1" in out[0][1]
 
 
-def test_sustained_pin_escalates_to_critical(run_check):
+def test_a_sustained_pin_is_told_as_a_ratchet(run_check):
     rows = [_row(f"2026-09-2{d}", "Semiconductors", 0.97, 0.6349, lr_ticker=4.0)
-            for d in range(2, 2 + CHECK65_PIN_STREAK_CRIT)]
+            for d in range(2, 2 + CHECK65_PIN_STREAK)]
     sev, detail = run_check(rows)[0]
-    assert sev == "CRITICAL"
-    assert f"ceiling pin, session {CHECK65_PIN_STREAK_CRIT}" in detail
+    assert sev == "WARNING"
+    assert f"ceiling pin, session {CHECK65_PIN_STREAK}" in detail
     assert "re-saturates" in detail
 
 
@@ -158,7 +158,7 @@ def test_divergence_fires_while_the_clamp_is_binding(run_check):
     # it matters — and this was reported as a pin with LR-calibration advice.
     out = run_check([_row("2026-09-01", "Healthcare", 0.9501, 0.4779, lr_ipo=2.4)])
     kinds = {("pin" if "ceiling pin" in d else "divergence"): sev for sev, d in out}
-    assert kinds == {"pin": "WARNING", "divergence": "CRITICAL"}
+    assert kinds == {"pin": "WARNING", "divergence": "WARNING"}
 
 
 def test_divergence_alone_is_a_warning(run_check):
@@ -221,7 +221,7 @@ def test_lr_ticker_at_the_cap_is_named_when_it_pins_a_sector(run_check):
     assert f"dominant lr_ticker={_clamp_lr(raw):g}" in out[0][1] and "escaped calibration" in out[0][1]
 
 
-# ── CRITICAL is held to what the layer can do (2026-12-29) ────────────────────
+# ── the level is held to what the layer can do (2026-12-29) ───────────────────
 
 @pytest.fixture
 def book(tmp_path, monkeypatch, run_check):
@@ -255,19 +255,19 @@ def test_a_level_that_moves_no_purchase_is_information_and_says_why(run_check, b
     book("2026-12-28", [("CVX", "Energy", 15, 0.4993), ("COP", "Energy", 15, 0.4709)], {"Energy": 0.6076}, ("CVX", "COP"))
     out = run_check(ENERGY)
     assert [s for s, _ in out] == ["INFO", "INFO"]
-    assert "INFO for that reason, else WARNING" in out[0][1] and "INFO for that reason, else CRITICAL" in out[1][1]
+    assert all("INFO for that reason, else WARNING" in d for _, d in out)
     divergence = next(d for _, d in out if "divergence" in d)
     assert "moves no purchase" in divergence and "nearest CVX, 0.4993 against 0.5165 in live" in divergence
 
 
-def test_a_name_over_the_locks_own_bar_keeps_it_critical(run_check, book):
+def test_a_name_over_the_locks_own_bar_keeps_it_a_warning(run_check, book):
     """The bar is the lock's, not the book's flat 0.65: 0.52 is over a watchlist name's 0.5165, and one poll of the day is enough."""
     book("2026-12-28", [("CVX", "Energy", 15, 0.5200), ("CVX", "Energy", 20, 0.4000)], {"Energy": 0.6076}, ("CVX",))
-    assert any(s == "CRITICAL" and "CVX is over live's bar" in d for s, d in run_check(ENERGY))
+    assert any(s == "WARNING" and "CVX is over live's bar" in d for s, d in run_check(ENERGY))
     book("2026-12-28", [("CVX", "Energy", 15, 0.5200)], {"Energy": 0.6076})                     # not watched: 0.6076 is asked
     assert {s for s, _ in run_check(ENERGY)} == {"INFO"}
     book("2026-12-28", [("CVX", "Energy", 15, 0.0100)], l3_score_threshold_on=False)             # a book without a bar buys any
-    assert "CRITICAL" in {s for s, _ in run_check(ENERGY)}
+    assert "WARNING" in {s for s, _ in run_check(ENERGY)}
 
 
 def test_the_watchlists_bar_counts_on_a_day_the_gate_asked_it_of_the_sector(run_check, book):
@@ -278,16 +278,16 @@ def test_the_watchlists_bar_counts_on_a_day_the_gate_asked_it_of_the_sector(run_
     out = run_check(ENERGY)
     assert {s for s, _ in out} == {"INFO"} and any("nearest CVX, 0.5976 against 0.6076 in live" in d for _, d in out)
     book(*day, gate=[("AMT", "RealEstate", 1), ("COP", "Energy", 1)])
-    assert any(s == "CRITICAL" and "0.5976 against 0.5165" in d for s, d in run_check(ENERGY)), "open for the sector that day"
+    assert any(s == "WARNING" and "0.5976 against 0.5165" in d for s, d in run_check(ENERGY)), "open for the sector that day"
     book(*day)
-    assert any(s == "CRITICAL" and "0.5976 against 0.5165" in d for s, d in run_check(ENERGY)), "no rows that day: not known"
+    assert any(s == "WARNING" and "0.5976 against 0.5165" in d for s, d in run_check(ENERGY)), "no rows that day: not known"
 
 
-def test_the_sector_with_the_highest_allocation_keeps_it_critical(run_check, book):
+def test_the_sector_with_the_highest_allocation_keeps_it_a_warning(run_check, book):
     """Every other sector's cap is a ratio to the highest, so its level moves purchases with no name of its own over a bar."""
     book("2026-12-28", [("CVX", "Energy", 15, 0.4993)], {"Energy": 0.6076})
     rows = [dict(ENERGY[0], allocation=0.30), ENERGY[1]]
-    assert any(s == "CRITICAL" and "holds the highest allocation" in d for s, d in run_check(rows))
+    assert any(s == "WARNING" and "holds the highest allocation" in d for s, d in run_check(rows))
 
 
 def test_a_sustained_pin_is_held_the_same_way(run_check, book):
@@ -295,7 +295,7 @@ def test_a_sustained_pin_is_held_the_same_way(run_check, book):
     book("2026-12-28", [("CVX", "Energy", 15, 0.4993)], {"Energy": 0.6076})
     assert [(s, "session 2" in d) for s, d in run_check(rows)] == [("INFO", True)]
     book("2026-12-28", [("CVX", "Energy", 15, 0.7000)], {"Energy": 0.6076})
-    assert [(s, "session 2" in d) for s, d in run_check(rows)] == [("CRITICAL", True)]
+    assert [(s, "session 2" in d) for s, d in run_check(rows)] == [("WARNING", True)]
 
 
 def test_a_formula_past_its_ceiling_stays_a_warning_where_no_name_is_near(run_check, book):
@@ -308,7 +308,7 @@ def test_a_formula_past_its_ceiling_stays_a_warning_where_no_name_is_near(run_ch
 
 def test_what_cannot_be_read_never_lowers_it(run_check, book, tmp_path):
     book("2026-12-23", [("CVX", "Energy", 15, 0.4993)], {"Energy": 0.6076})                      # scores older than the trace
-    assert any(s == "CRITICAL" and "could not be read" in d for s, d in run_check(ENERGY))
+    assert any(s == "WARNING" and "could not be read" in d for s, d in run_check(ENERGY))
     (tmp_path / "data/apex.db").unlink()
-    assert any(s == "CRITICAL" and "could not be read" in d for s, d in run_check(ENERGY))
+    assert any(s == "WARNING" and "could not be read" in d for s, d in run_check(ENERGY))
     assert not (tmp_path / "data/apex.db").exists()                                               # the read makes no file

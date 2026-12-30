@@ -29,11 +29,11 @@ def _trade(tid, oid, exited_at):
             "exited_at": exited_at}
 
 
-def test_split_recent_is_critical_and_names_both_fills(monkeypatch):
+def test_split_recent_is_told_and_names_both_fills(monkeypatch):
     """Positive control: TP filled 4 of 10, the stop sold the other 6, the trade booked whole at the stop."""
     out = _run100(monkeypatch, ([_trade(1, "o1", "2026-11-20T19:55:00+00:00")], [_bracket("o1", 4.0, sl_filled=6.0)]))
     sev = [s for s, _ in out]
-    assert sev == ["CRITICAL", "INFO"]
+    assert sev == ["WARNING", "INFO"]
     crit = out[0][1]
     assert "take-profit filled 4 of 10 at 210.5, booked whole at 198.0" in crit and "AMT trade 1" in crit
 
@@ -44,7 +44,7 @@ def test_full_exits_give_only_the_nightly_counts(monkeypatch):
     assert out == [("INFO", "last 30 days: 2 closed live trade(s), 2 bracket(s) found, 2 filled exit leg(s), 0 split(s)")]
 
 
-def test_an_older_split_is_in_the_info_line_not_critical(monkeypatch):
+def test_an_older_split_is_in_the_info_line_alone(monkeypatch):
     out = _run100(monkeypatch, ([_trade(1, "o1", "2026-11-10T15:00:00+00:00")], [_bracket("o1", 4.0, sl_filled=6.0)]))
     assert [s for s, _ in out] == ["INFO"] and "1 before the event window: 2026-11-10 AMT" in out[0][1]
 

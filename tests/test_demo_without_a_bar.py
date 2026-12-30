@@ -241,7 +241,7 @@ def test_check_50_takes_the_row_s_word_for_a_price_that_judged_nothing(tmp_path,
     monkeypatch.setattr(checks_code, "REPO", tmp_path)
     monkeypatch.setattr(checks_code, "flag", lambda n, name, sev, where, text: flags.append((sev, text.split(" @ ")[0])))
     checks_code.check50()
-    assert flags == [("CRITICAL", "live LIVE"), ("CRITICAL", "demo PASSED_BY")]
+    assert flags == [("WARNING", "live LIVE"), ("WARNING", "demo PASSED_BY")]
 
 
 def test_a_place_is_a_name_s_own_turn_only_while_one_is_free():

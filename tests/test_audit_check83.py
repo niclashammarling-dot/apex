@@ -42,6 +42,35 @@ def test_second_phase_is_critical_and_names_the_table(tmp_path, monkeypatch):
     assert out[0][1].startswith("demo:") and "3 off-phase" in out[0][1] and "14:34→14:37 (3m)" in out[0][1]
 
 
+def test_each_day_is_a_finding_of_its_own_and_rests_once_the_ledger_says_what_was_done(tmp_path, monkeypatch):
+    """2026-12-30: a critical may stand a day, and this one is read back over three. Acted on, its day is told as INFO; a later day is new."""
+    from datetime import timedelta
+
+    from audit import _audit_core as core
+    from audit import critical_ledger as cl
+    from audit import checks_gate as cg
+    monkeypatch.setattr(cl, "LEDGER", tmp_path / "ledger.json")
+    assert [s for s, _ in _run83(tmp_path, monkeypatch, TWO, ONE)] == ["CRITICAL"]
+    found = [f for f in core.findings if f[0] == 83 and f[2] == "CRITICAL"]
+    today = date.today().isoformat()
+    assert found[0][3] == f"backend/main.py:_acquire_scheduler_lock:live:{today}"
+    led = cl.update([list(f) for f in found], today)
+    next(iter(led["items"].values()))["disposition"] = {"action": "fixed", "ref": "abc1234 the second server is stopped"}
+    cl.save(led)
+
+    def read():
+        core.findings.clear()
+        cg.check83()
+        return [(f[2], f[3][-10:]) for f in core.findings if f[0] == 83 and "off-phase cycle pair(s) on" in f[4]]
+    assert read() == [("INFO", today)] and "Acted on: fixed abc1234" in core.findings[0][4]
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    conn = sqlite3.connect(tmp_path / "repo/data/apex.db")
+    conn.executemany("INSERT INTO live_gate_history VALUES (?, 'X')", [(f"{yesterday}T{m}:05+00:00",) for m in TWO])
+    conn.commit()
+    conn.close()
+    assert read() == [("CRITICAL", yesterday), ("INFO", today)]
+
+
 def test_both_tables_flag_separately(tmp_path, monkeypatch):
     out = _run83(tmp_path, monkeypatch, TWO, TWO)
     assert [m[:4] for _, m in out] == ["live", "demo"]

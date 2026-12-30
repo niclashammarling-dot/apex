@@ -88,8 +88,7 @@ def stamp_alert_channel() -> None:
 
 
 CLOCK_CHECK, CLOCK_NAME = 117, "The computer's clock against an outside one"
-CLOCK_WARNING  = 5.0                                 # seconds off
-CLOCK_CRITICAL = 60.0
+CLOCK_WARNING = 5.0                                  # seconds off
 TIME_SERVER = "time.google.com"
 
 
@@ -138,7 +137,7 @@ def stamp_clock() -> None:
     if ahead is None:
         level, text = "WARNING", f"no outside clock answered, so nobody knows whether this one is right ({who})"
     else:
-        level = "CRITICAL" if abs(ahead) > CLOCK_CRITICAL else "WARNING" if abs(ahead) > CLOCK_WARNING else None
+        level = "WARNING" if abs(ahead) > CLOCK_WARNING else None
         text = (f"the computer's clock is {abs(ahead):.0f} seconds {'ahead of' if ahead > 0 else 'behind'} {who}: the gate, the exits and every row's time "
                 f"follow it. `wsl --shutdown` in Windows, with no session under way, sets it right")
     if level:

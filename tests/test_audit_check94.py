@@ -47,12 +47,12 @@ def test_the_retired_copy_on_signals_is_not_read(tmp_path, monkeypatch):
     assert _run94(tmp_path, monkeypatch, CLEAN + [legacy]) != []             # the same row in a book's history is a finding
 
 
-def test_a_legacy_code_after_the_migration_is_critical(tmp_path, monkeypatch):
+def test_a_legacy_code_after_the_migration_is_told(tmp_path, monkeypatch):
     out = _run94(tmp_path, monkeypatch, CLEAN + [("EEE", "2026-11-02T15:00:00", "FILTERED_L3", None)])
-    assert any(s == "CRITICAL" and "outside the register: FILTERED_L3 ×1" in m for s, m in out)
+    assert any(s == "WARNING" and "outside the register: FILTERED_L3 ×1" in m for s, m in out)
 
 
-def test_a_stop_code_that_disagrees_is_critical(tmp_path, monkeypatch):
+def test_a_stop_code_that_disagrees_is_told(tmp_path, monkeypatch):
     out = _run94(tmp_path, monkeypatch, CLEAN + [
         ("FFF", "2026-11-02T15:00:00", "FILTERED_L2_RISK", "FILTERED_L1_ELIGIBILITY_COOLOFF"),
         ("GGG", "2026-11-02T15:00:00", "FILTERED_L5_POSITIONING", None),
@@ -62,13 +62,13 @@ def test_a_stop_code_that_disagrees_is_critical(tmp_path, monkeypatch):
     assert "TRADE_EXECUTED/FILTERED_L6_REVIEW_CLAUDE" in msg
 
 
-def test_a_history_only_rule_on_a_new_row_is_critical(tmp_path, monkeypatch):
+def test_a_history_only_rule_on_a_new_row_is_told(tmp_path, monkeypatch):
     out = _run94(tmp_path, monkeypatch, CLEAN + [
         ("III", "2026-11-02T15:00:00", "FILTERED_L6_REVIEW", "FILTERED_L6_REVIEW_UNAVAILABLE_INFERRED")])
     assert any("history-only rule" in m and "FILTERED_L6_REVIEW_UNAVAILABLE_INFERRED ×1" in m for _, m in out)
 
 
-def test_a_new_unknown_row_is_critical_as_the_mail_backstop(tmp_path, monkeypatch):
+def test_a_new_unknown_row_is_told_as_the_mail_backstop(tmp_path, monkeypatch):
     out = _run94(tmp_path, monkeypatch, CLEAN + [("JJJ", "2026-11-03T14:00:00", "FILTERED_UNKNOWN", "FILTERED_UNKNOWN")])
-    assert [s for s, m in out if "FILTERED_UNKNOWN row(s)" in m] == ["CRITICAL"]
+    assert [s for s, m in out if "FILTERED_UNKNOWN row(s)" in m] == ["WARNING"]
     assert any("JJJ 2026-11-03T14:00" in m for _, m in out)

@@ -39,32 +39,32 @@ SPG_L1 = [(f"2026-11-17T{h}:08:00+00:00", "SPG", PRE, "FILTERED_L1_ELIGIBILITY_E
 DLR_L6 = [("2026-11-17T15:08:37+00:00", "DLR", PRE, "FILTERED_L6_REVIEW_UNAVAILABLE", "FILTERED_L6_REVIEW", 1)]
 
 
-def test_rows_an_earlier_rule_stopped_are_info_not_critical(tmp_path, monkeypatch):
+def test_rows_an_earlier_rule_stopped_are_info_not_a_warning(tmp_path, monkeypatch):
     out = _run81(tmp_path, monkeypatch, SPG_L1)
     assert [s for s, _ in out] == ["INFO"]
     assert "no candidate lost" in out[0][1] and "SPG FILTERED_L1_ELIGIBILITY_EXIT_COOLOFF_WIN" in out[0][1]
 
 
-def test_an_l6_stop_is_critical_and_names_only_the_lost_candidate(tmp_path, monkeypatch):
+def test_an_l6_stop_is_told_and_names_only_the_lost_candidate(tmp_path, monkeypatch):
     out = _run81(tmp_path, monkeypatch, SPG_L1 + DLR_L6)
     sev = sorted(s for s, _ in out)
-    assert sev == ["CRITICAL", "INFO"]
-    crit = next(d for s, d in out if s == "CRITICAL")
+    assert sev == ["INFO", "WARNING"]
+    crit = next(d for s, d in out if s == "WARNING")
     assert crit.startswith("1 L6 REVIEW fail-closed row(s)") and "DLR" in crit and "SPG" not in crit
 
 
 def test_a_reply_that_could_not_be_used_does_not_send_the_reader_to_the_api(tmp_path, monkeypatch):
     unusable = [(*DLR_L6[0][:2], "anthropic_unavailable: reply_unusable JSONDecodeError", *DLR_L6[0][3:])]
-    text = next(d for s, d in _run81(tmp_path, monkeypatch, unusable) if s == "CRITICAL")
+    text = next(d for s, d in _run81(tmp_path, monkeypatch, unusable) if s == "WARNING")
     assert "DLR (reply_unusable JSONDecodeError)" in text and "read them in the backend log" in text and "restore the API" not in text
-    both = next(d for s, d in _run81(tmp_path, monkeypatch, unusable + DLR_L6) if s == "CRITICAL")
+    both = next(d for s, d in _run81(tmp_path, monkeypatch, unusable + DLR_L6) if s == "WARNING")
     assert "restore the API" in both
 
 
 def test_a_row_without_stop_code_counts_by_its_lock_code(tmp_path, monkeypatch):
     old = [("2026-11-17T15:00:00+00:00", "VTR", PRE, None, "FILTERED_L6_REVIEW", 1)]
     out = _run81(tmp_path, monkeypatch, old)
-    assert [s for s, _ in out] == ["CRITICAL"]
+    assert [s for s, _ in out] == ["WARNING"]
 
 
 def test_outside_the_event_window_only_lost_rows_reach_the_tally(tmp_path, monkeypatch):
@@ -82,7 +82,7 @@ def test_a_probe_that_cannot_read_names_its_failure_not_restore_the_api(tmp_path
     """6b (2026-12-07): only the probe reads l5_positioning_pass, so a demo table without it fails the probe alone.
     The parent swallowed the error and told the reader to restore the API."""
     out = _run81(tmp_path, monkeypatch, DLR_L6, demo_cols=COLS.replace(", l5_positioning_pass INTEGER", ""))
-    crit = next(d for s, d in out if s == "CRITICAL")
+    crit = next(d for s, d in out if s == "WARNING")
     assert "could not be read (OperationalError: no such column: l5_positioning_pass)" in crit
     assert "restore the API" not in crit
 

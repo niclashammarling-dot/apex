@@ -1,9 +1,11 @@
 """CHECK 82 — market window interrupted: the launcher's self-log read at event severity."""
+from datetime import date
+
 import pytest
 
 
 def _run82(tmp_path, monkeypatch, logs: dict[str, str], sessions: list[str], open_day: str | None = None,
-           extra_logs: dict[str, str] | None = None, acks: str | None = None):
+           extra_logs: dict[str, str] | None = None, acks: str | None = None, today: str | None = None):
     from audit import _audit_core as core
     from audit import checks_gate as cg
     repo = tmp_path / "repo"
@@ -25,6 +27,7 @@ def _run82(tmp_path, monkeypatch, logs: dict[str, str], sessions: list[str], ope
     monkeypatch.setattr(cg, "flag", core.flag)
     monkeypatch.setattr(cg, "_c82_session_dates", lambda n: sessions[-n:])
     monkeypatch.setattr(cg, "_c82_open_day", lambda: open_day)
+    monkeypatch.setattr(core, "ny_today", lambda: date.fromisoformat(today or sessions[-1]))
     cg.check82()
     return [(f[2], f[4]) for f in core.findings if f[0] == 82]
 
@@ -40,20 +43,27 @@ def test_clean_day_is_silent(tmp_path, monkeypatch):
     assert _run82(tmp_path, monkeypatch, {"2026-09-22": DRIFT + START + CLOSE}, ["2026-09-22"]) == []
 
 
-def test_early_end_is_critical_and_relaunch_is_named(tmp_path, monkeypatch):
+def test_an_interruption_is_a_warning_for_three_days_and_then_information(tmp_path, monkeypatch):
+    """Friday's, read over the weekend: the last four sessions still hold it on Wednesday, six days later, and it cannot be undone."""
+    for n, (today, level) in enumerate((("2026-09-25", "WARNING"), ("2026-09-27", "WARNING"), ("2026-09-28", "INFO"), ("2026-09-30", "INFO"))):
+        out = _run82(tmp_path / str(n), monkeypatch, {"2026-09-25": (START + EARLY).replace("09-22", "09-25")}, ["2026-09-25"], today=today)
+        assert [(s, t[:10]) for s, t in out] == [(level, "2026-09-25")], today
+
+
+def test_early_end_is_told_and_relaunch_is_named(tmp_path, monkeypatch):
     out = _run82(tmp_path, monkeypatch, {"2026-09-22": START + EARLY + START + CLOSE}, ["2026-09-22"])
-    assert [s for s, _ in out] == ["CRITICAL"]
+    assert [s for s, _ in out] == ["WARNING"]
     assert "rc=143" in out[0][1] and "relaunched (2 starts)" in out[0][1]
 
 
 def test_early_end_without_relaunch_says_so(tmp_path, monkeypatch):
     out = _run82(tmp_path, monkeypatch, {"2026-09-22": START + EARLY}, ["2026-09-22"])
-    assert [s for s, _ in out] == ["CRITICAL"] and "no relaunch logged" in out[0][1]
+    assert [s for s, _ in out] == ["WARNING"] and "no relaunch logged" in out[0][1]
 
 
-def test_start_without_exit_is_critical(tmp_path, monkeypatch):
+def test_start_without_exit_is_told(tmp_path, monkeypatch):
     out = _run82(tmp_path, monkeypatch, {"2026-09-22": START}, ["2026-09-22"])
-    assert [s for s, _ in out] == ["CRITICAL"] and "no `exit` line" in out[0][1]
+    assert [s for s, _ in out] == ["WARNING"] and "no `exit` line" in out[0][1]
 
 
 def test_missing_log_on_session_day_is_warning(tmp_path, monkeypatch):
@@ -83,9 +93,9 @@ def test_skipped_without_db(tmp_path, monkeypatch):
     assert core.findings == [] and any(s[0] == 82 for s in core.skipped)
 
 
-def test_window_closed_before_1640_is_critical(tmp_path, monkeypatch):
+def test_window_closed_before_1640_is_told(tmp_path, monkeypatch):
     out = _run82(tmp_path, monkeypatch, {"2026-09-22": START + EARLYCLOSE}, ["2026-09-22"])
-    assert [s for s, _ in out] == ["CRITICAL"] and "ET 1617" in out[0][1]
+    assert [s for s, _ in out] == ["WARNING"] and "ET 1617" in out[0][1]
 
 
 def test_legacy_close_line_without_clock_is_not_flagged(tmp_path, monkeypatch):
@@ -99,10 +109,10 @@ HUP_1002 = ("2026-10-02 14:20:04 CEST | starting uvicorn (no --reload), ET now 0
             "2026-10-02 18:09:16 CEST | ended before window close (signal HUP), ET now 1209 — SIGTERM 974548\n")
 
 
-def test_same_day_early_end_is_critical_while_window_open(tmp_path, monkeypatch):
+def test_same_day_early_end_is_told_while_window_open(tmp_path, monkeypatch):
     out = _run82(tmp_path, monkeypatch, {"2026-10-02": HUP_1002}, ["2026-10-01", "2026-10-02"],
                  open_day="2026-10-02")
-    assert [s for s, _ in out if "2026-10-02" in _] == ["CRITICAL"]
+    assert [s for s, _ in out if "2026-10-02" in _] == ["WARNING"]
     assert "signal HUP" in out[-1][1] and "no relaunch logged" in out[-1][1]
 
 
@@ -151,15 +161,15 @@ def test_acknowledged_restart_is_info(tmp_path, monkeypatch):
     assert [s for s, _ in out] == ["INFO"] and "acknowledged as a manual restart (deploy of the L1 build)" in out[0][1]
 
 
-def test_acknowledged_end_without_relaunch_stays_critical(tmp_path, monkeypatch):
+def test_acknowledged_end_without_relaunch_stays_a_warning(tmp_path, monkeypatch):
     out = _run82(tmp_path, monkeypatch, {"2026-09-22": START + EARLY}, ["2026-09-22"], acks=ACK)
-    assert [s for s, _ in out] == ["CRITICAL"] and "no relaunch followed" in out[0][1]
+    assert [s for s, _ in out] == ["WARNING"] and "no relaunch followed" in out[0][1]
 
 
 def test_an_ack_for_another_time_does_not_clear(tmp_path, monkeypatch):
     other = ACK.replace("19:53:10", "19:53:11")
     out = _run82(tmp_path, monkeypatch, {"2026-09-22": START + EARLY + RESTART + CLOSE}, ["2026-09-22"], acks=other)
-    assert [s for s, _ in out] == ["CRITICAL"]
+    assert [s for s, _ in out] == ["WARNING"]
 
 
 def _ack(tmp_path, log_text, *args):

@@ -107,7 +107,7 @@ def test_founding_an_excluded_sector_shown_as_active_and_a_sector_without_its_co
     _edit(repo, reg, '"Communication","RealEstate"', '"Communication","Materials","RealEstate"')
     _edit(repo, rot, '  Homebuilders:    "#0aac23",\n', "")
     got = _bad()
-    assert {f[0] for f in got} == {"CRITICAL"}
+    assert {f[0] for f in got} == {"WARNING"}
     assert [(f[1], f[2]) for f in got] == [
         (app, "sector_names: SECTOR_META.Materials: excluded False, config has True"),
         (rot, "sector_names: SECTOR_COLORS lacks Homebuilders"),
@@ -120,12 +120,12 @@ def test_python_copies_and_etfs_are_read(repo):
     _edit(repo, "backend/gate/l5_positioning.py", '"ITB"', '"XHB"')
     _edit(repo, "frontend/src/App.jsx", "const SECTOR_META", "const META")
     got = {(f[0], f[2]) for f in _bad()}
-    assert ("CRITICAL", "sector_names: CYCLICAL+DEFENSIVE lacks RealEstate") in got
-    assert ("CRITICAL", "sector_names: _build_sector_etf.Homebuilders: ETF XHB, the roster has ITB") in got
+    assert ("WARNING", "sector_names: CYCLICAL+DEFENSIVE lacks RealEstate") in got
+    assert ("WARNING", "sector_names: _build_sector_etf.Homebuilders: ETF XHB, the roster has ITB") in got
     assert any(s == "WARNING" and "SECTOR_META not found" in t for s, t in got)          # moved copy: not read as clean
 
 
-def test_a_book_with_its_own_definition_or_another_source_is_critical(repo):
+def test_a_book_with_its_own_definition_or_another_source_is_told(repo):
     live, demo = "backend/gate/gate_runner_live.py", "backend/gate/gate_runner.py"
     with (repo / live).open("a", encoding="utf-8") as f:
         f.write("\n\ndef compute_sector_regime(x):\n    return x\n")
@@ -133,14 +133,14 @@ def test_a_book_with_its_own_definition_or_another_source_is_critical(repo):
     with (repo / demo).open("a", encoding="utf-8") as f:
         f.write('\n_ROSTER = "data/tickers.json"\n')
     got = [(f[0], f[1], f[2]) for f in _bad()]
-    assert ("CRITICAL", live, "signal_definitions: the live book defines its own compute_sector_regime "
+    assert ("WARNING", live, "signal_definitions: the live book defines its own compute_sector_regime "
                               "(source backend/sector_regime.py)") in got
-    assert ("CRITICAL", demo, "dynamic_caps: the demo book does not read compute_dynamic_caps from backend.sector_caps "
+    assert ("WARNING", demo, "dynamic_caps: the demo book does not read compute_dynamic_caps from backend.sector_caps "
                               "(source backend/sector_caps.py)") in got
     assert any(p == demo and "opens tickers.json itself" in t for _, p, t in got) and len(got) == 3
 
 
-def test_rows_that_differ_between_the_books_are_critical_and_a_null_is_not(repo):
+def test_rows_that_differ_between_the_books_are_told_and_a_null_is_not(repo):
     ts = "2026-12-21T16:00:00+00:00"
     _row(repo, "demo", "MSFT", score=0.70, ts=ts)
     _row(repo, "live", "MSFT", score=0.66, ts=ts)
@@ -150,7 +150,7 @@ def test_rows_that_differ_between_the_books_are_critical_and_a_null_is_not(repo)
                                       "(MSFT 2026-12-21T16:00 demo 0.7 live 0.66)"]
 
 
-def test_founding_an_earnings_window_that_differs_between_the_books_is_critical(repo):
+def test_founding_an_earnings_window_that_differs_between_the_books_is_told(repo):
     """The parity defect of November 2026: demo's earnings window was 1 day, live's 2."""
     _row(repo, "demo", "MSFT", ts="2026-12-21T16:00:00+00:00", earnings=0)
     _row(repo, "live", "MSFT", ts="2026-12-21T16:00:00+00:00", earnings=1)

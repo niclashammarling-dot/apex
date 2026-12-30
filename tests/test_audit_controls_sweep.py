@@ -69,7 +69,7 @@ def test_check6_fires_on_a_test_opening_the_production_db(run):
     # Assembled, so CHECK 6 over the real tests/ does not read this control as a test opening production (12-18 bundle).
     prod = "data/" + "apex.db"
     out = run("checks_code", 6, write={"tests/test_bad.py": f'import sqlite3\nc = sqlite3.connect("{prod}")\n'})
-    assert out == [("CRITICAL", "tests/test_bad.py:2", "hardcoded reference to production DB path")], out
+    assert out == [("WARNING", "tests/test_bad.py:2", "hardcoded reference to production DB path")], out
 
 
 def test_check10_fires_on_a_short_signal_window(run):
@@ -95,7 +95,7 @@ def test_check30_fires_when_the_startup_exit_check_runs_before_the_regime(run):
     i, j = text.find("_check_missed_eod_regime()"), text.find("_check_missed_live_exits()")
     assert -1 < i < j
     out = run("checks_code", 30, write={sch: text.replace("_check_missed_live_exits()", "_check_missed_live_exits_x()")})
-    assert [s for s, _, _ in out] == ["CRITICAL"] and "never called" in out[0][2], out
+    assert [s for s, _, _ in out] == ["WARNING"] and "never called" in out[0][2], out
 
 
 def test_check31_fires_on_day_tif_brackets(run):
@@ -108,13 +108,13 @@ def test_check31_fires_on_day_tif_brackets(run):
 def test_check48_fires_on_a_lost_retry_loop(run):
     assert run("checks_code", 48, [L5]) == []
     out = run("checks_code", 48, [L5], {L5: [("for attempt in range(3):", "for attempt in range(1):")]})
-    assert [s for s, _, _ in out] == ["CRITICAL"] and "_fetch_options_chains" in out[0][2], out
+    assert [s for s, _, _ in out] == ["WARNING"] and "_fetch_options_chains" in out[0][2], out
 
 
 def test_check49_fires_on_a_flat_min_pass(run):
     assert run("checks_code", 49, [L5]) == []
     out = run("checks_code", 49, [L5], {L5: [("options_group_pass", "opt_ok")]})
-    assert [s for s, _, _ in out] == ["CRITICAL"] and "options_group_pass" in out[0][2], out
+    assert [s for s, _, _ in out] == ["WARNING"] and "options_group_pass" in out[0][2], out
 
 
 def _gate_db(path: Path, live=(), demo=()):
@@ -146,15 +146,15 @@ def test_check50_fires_on_a_one_group_entry_in_either_book(run, tmp_path):
     assert go(ok, ok) == []
     out = go([("NVDA", "2026-12-01T15:00:00", _l5(False, False, True, True))],
              [("FDX", "2026-12-02T15:00:00", _l5(True, True, False, False))])
-    assert sorted((s, m.split(":")[0]) for s, _, m in out) == [("CRITICAL", "demo FDX @ 2026-12-02"),
-                                                                ("CRITICAL", "live NVDA @ 2026-12-01")], out
+    assert sorted((s, m.split(":")[0]) for s, _, m in out) == [("WARNING", "demo FDX @ 2026-12-02"),
+                                                                ("WARNING", "live NVDA @ 2026-12-01")], out
 
 
 def test_check58_fires_on_a_call_site_missing_a_field(run):
     files = ["backend/gate/gate_runner.py", "backend/gate/gate_runner_live.py"]
     assert run("checks_code", 58, files) == []
     out = run("checks_code", 58, files, {"backend/gate/gate_runner.py": [('"days_to_earnings"', '"days_to_earn"')]})
-    assert out and all(s == "CRITICAL" and "days_to_earnings" in m for s, _, m in out), out
+    assert out and all(s == "WARNING" and "days_to_earnings" in m for s, _, m in out), out
 
 
 def test_check59_fires_on_a_function_level_alpaca_import(run):
@@ -162,13 +162,13 @@ def test_check59_fires_on_a_function_level_alpaca_import(run):
     out = run("checks_code", 59, [ALPACA], {ALPACA: [("def place_bracket_order(",
                                                       "def _x():\n    from alpaca.trading.enums import OrderSide\n\n\n"
                                                       "def place_bracket_order(")]})
-    assert [s for s, _, _ in out] == ["CRITICAL"], out
+    assert [s for s, _, _ in out] == ["WARNING"], out
 
 
 def test_check60_fires_on_a_result_without_timeout(run):
     assert run("checks_code", 60, [L5]) == []
     out = run("checks_code", 60, [L5], {L5: [("fut_rs.result(timeout=_YF_CALL_TIMEOUT_S)", "fut_rs.result()")]})
-    assert [s for s, _, _ in out] == ["CRITICAL"], out
+    assert [s for s, _, _ in out] == ["WARNING"], out
 
 
 def test_check61_fires_on_a_breakeven_loss_in_either_book(run):
@@ -197,7 +197,7 @@ def test_every_finding_has_a_severity_its_readers_count():
 def test_check62_fires_on_a_bare_result_index(run):
     assert run("checks_code", 62, [L5]) == []
     out = run("checks_code", 62, [L5], {L5: [("v and v.get(", "v.get(")]})
-    assert [s for s, _, _ in out] == ["CRITICAL"] and "v and v.get() guard absent" in out[0][2], out
+    assert [s for s, _, _ in out] == ["WARNING"] and "v and v.get() guard absent" in out[0][2], out
 
 
 def test_check76_fires_on_an_undocumented_run_parameter(run):
@@ -205,7 +205,7 @@ def test_check76_fires_on_an_undocumented_run_parameter(run):
     clean = [o for o in run("checks_code", 76, files) if o[0] != "WARNING" or "layer 3" not in o[2]]
     assert clean == [], clean
     out = run("checks_code", 76, files, {"backend/backtest/engine_fast.py": [(") -> BacktestResult:", "    planted_x=None,\n) -> BacktestResult:")]})
-    assert any(s == "CRITICAL" and "planted_x" in m for s, _, m in out), out
+    assert any(s == "WARNING" and "planted_x" in m for s, _, m in out), out
 
 
 # ── checks_config ────────────────────────────────────────────────────────────
@@ -218,7 +218,7 @@ def test_check9_fires_on_a_threshold_in_the_dead_zone(run):
     assert [o for o in run("checks_config", 9, CFGS) if o[0] != "INFO"] == []
     out = run("checks_config", 9, CFGS, {"data/demo_config.json": [('"l3_score_threshold_min": 0.6', '"l3_score_threshold_min": 0.55')],
                                          "data/live_config.json": [('"l3_score_threshold_min": 0.65', '"l3_score_threshold_min": 0.62')]})
-    assert sorted(s for s, _, _ in out) == ["CRITICAL", "WARNING"], out
+    assert sorted(s for s, _, _ in out) == ["WARNING", "WARNING"], out
 
 
 def test_check9_asks_each_changed_value_for_its_reason(tmp_path, monkeypatch):
@@ -294,14 +294,14 @@ def test_check21_fires_on_a_missing_or_wild_overflow_step(run):
     assert run("checks_config", 21, CFGS) == []
     out = run("checks_config", 21, CFGS, {"data/demo_config.json": [('"l2_risk_overflow_step": 0.05', '"l2_risk_overflow_stepx": 0.05')],
                                           "data/live_config.json": [('"l2_risk_overflow_step": 0.05', '"l2_risk_overflow_step": 0.5')]})
-    assert sorted(s for s, _, _ in out) == ["CRITICAL", "WARNING"], out
+    assert sorted(s for s, _, _ in out) == ["WARNING", "WARNING"], out
 
 
 def test_check37_fires_when_starting_balance_becomes_promotable(run):
     lc = "backend/live_config.py"
     assert run("checks_config", 37, [lc]) == []
     out = run("checks_config", 37, [lc], {lc: [('_PROMOTE_EXCLUDE = {"starting_balance", ', '_PROMOTE_EXCLUDE = {"x", ')]})
-    assert [s for s, _, _ in out] == ["CRITICAL"] and "starting_balance" in out[0][2], out
+    assert [s for s, _, _ in out] == ["WARNING"] and "starting_balance" in out[0][2], out
 
 
 # ── checks_data ──────────────────────────────────────────────────────────────
@@ -396,7 +396,7 @@ def test_check33_fires_on_all_unity_multipliers(run, monkeypatch):
                            "suspicious_cycles": sus})
     assert run("checks_data", 33, write={"data/bayesian_multiplier_stats.json": stats({"demo": 0, "live": 0})}) == []
     out = run("checks_data", 33, write={"data/bayesian_multiplier_stats.json": stats({"demo": 0, "live": 2})})
-    assert [s for s, _, _ in out] == ["CRITICAL"] and out[0][2].startswith("[live] 2/2"), out
+    assert [s for s, _, _ in out] == ["WARNING"] and out[0][2].startswith("[live] 2/2"), out
 
 
 def _cycles_db(path, rows):
@@ -504,7 +504,7 @@ def test_check56_fires_on_zero_hits_and_on_a_failed_request(run, monkeypatch):
 
         def json(self):
             return {"hits": {"total": {"value": self.n}}}
-    for n, want in ((212, []), (0, ["CRITICAL"]), (None, ["CRITICAL"])):
+    for n, want in ((212, []), (0, ["WARNING"]), (None, ["WARNING"])):
         monkeypatch.setattr(checks_data.requests, "get", lambda *a, _n=n, **k: Resp(_n))
         assert [s for s, _, _ in run("checks_data", 56)] == want, n
 
@@ -514,7 +514,7 @@ def test_check75_fires_on_prior_close_fallbacks(run):
     assert run("checks_data", 75, write={"logs/apex_2026-12-16.log": ok, "logs/apex_2026-12-17.log": ok}) == []
     out = run("checks_data", 75, write={"logs/apex_2026-12-16.log": "prior-close legs processed=2 fallbacks=1\n",
                                         "logs/apex_2026-12-17.log": "prior-close legs processed=3 fallbacks=2\n"})
-    assert [s for s, _, _ in out] == ["CRITICAL"] and "2026-12-16 1/2, 2026-12-17 2/3" in out[0][2], out
+    assert [s for s, _, _ in out] == ["WARNING"] and "2026-12-16 1/2, 2026-12-17 2/3" in out[0][2], out
 
 
 # ── checks_gate ──────────────────────────────────────────────────────────────
@@ -528,6 +528,19 @@ def test_check24_fires_when_a_lock_drops_from_the_chain(run):
     assert run("checks_gate", 24, files) == []
     out = run("checks_gate", 24, files, {CHAIN: [("l5_positioning_evaluate", "l5_x")]})
     assert [s for s, _, _ in out] == ["CRITICAL"] and "l5_positioning_evaluate" in out[0][2], out
+
+
+def test_check24_fires_when_a_runner_does_not_stop_on_the_whole_accounts_brakes(run):
+    """2026-12-30: the five locks were checked and L0 PORTFOLIO, which stands before them, was not."""
+    files, live = [CHAIN, *RUNNERS], RUNNERS[1]
+    ask = "l0_portfolio.evaluate_live("
+    for edit, says in (([(ask, "l0_portfolio.look_at(")], "is not called"),
+                       ([('if l0["reason"]:', 'if l0["reasons"]:')], "its answer stops nothing"),
+                       ([("get_l3_score_candidates(", "x("), ("def run(", "C = get_l3_score_candidates(1)\ndef run(")], "called after the candidates")):
+        out = run("checks_gate", 24, files, {live: edit})
+        assert [(s, w) for s, w, _ in out] == [("CRITICAL", live)] and says in out[0][2], (edit, out)
+    out = run("checks_gate", 24, files, {RUNNERS[0]: [("l0_portfolio.evaluate_demo(", "l0_portfolio.look_at(")]})
+    assert [(s, w) for s, w, _ in out] == [("WARNING", RUNNERS[0])], out                # demo's money is not real
 
 
 def test_check25_fires_on_a_ticker_signal_no_consumer_maps(run):
@@ -549,14 +562,14 @@ def test_check26_fires_when_a_runner_stops_reading_calibrated_thresholds(run):
     files = [*RUNNERS, "backend/gate/l3_score.py"]
     assert run("checks_gate", 26, files) == []
     out = run("checks_gate", 26, files, {"backend/gate/gate_runner_live.py": [("get_ticker_thresholds", "get_x")]})
-    assert [(s, w) for s, w, _ in out] == [("CRITICAL", "backend/gate/gate_runner_live.py")], out
+    assert [(s, w) for s, w, _ in out] == [("WARNING", "backend/gate/gate_runner_live.py")], out
 
 
 def test_check28_fires_when_an_excluded_sector_is_dropped(run):
     files = ["backend/config.py", "backend/gate/l1_eligibility.py", "backend/gate/l3_score.py"]
     assert run("checks_gate", 28, files) == []
     out = run("checks_gate", 28, files, {"backend/config.py": [('"Utilities"', '"Utilitie"')]})
-    assert [s for s, _, _ in out] == ["CRITICAL"] and '"Utilities" missing' in out[0][2], out
+    assert [s for s, _, _ in out] == ["WARNING"] and '"Utilities" missing' in out[0][2], out
 
 
 def test_check51_fires_on_a_bayesian_field_the_prompt_does_not_scope_out(run):
@@ -575,7 +588,7 @@ def test_check27_fires_on_a_ticker_in_the_wrong_gics_sector(run):
     moved["Technology"]["tickers"].remove("V")
     moved["Financials"]["tickers"].append("V")                 # the 05-06 V/MA shape
     out = run("checks_sector", 27, write={"data/tickers.json": json.dumps(moved)})
-    assert [(s, m.split(" is in")[0]) for s, _, m in out] == [("CRITICAL", "V")], out
+    assert [(s, m.split(" is in")[0]) for s, _, m in out] == [("WARNING", "V")], out
     moved["Technology"]["tickers"].append("ZZZZ")
     out = run("checks_sector", 27, write={"data/tickers.json": json.dumps(moved)})
     assert ("WARNING", "ZZZZ") in [(s, m.split(" ")[0]) for s, _, m in out], out
@@ -607,7 +620,7 @@ def test_dilution_monitor_fires_when_the_additions_cause_the_breach(run, monkeyp
         con.close()
         getattr(checks_sector, f"check{num}")()
     out = run("checks_sector", num, call=call)
-    assert [s for s, _, _ in out] == ["CRITICAL"] and "Action: remove" in out[0][2], out
+    assert [s for s, _, _ in out] == ["WARNING"] and "Action: remove" in out[0][2], out
 
 
 # ── mechanical_checks ────────────────────────────────────────────────────────
@@ -633,4 +646,4 @@ def test_check32_fires_on_an_unpushed_commit(run, tmp_path):
     out = call(1)
     assert [s for s, _, _ in out] == ["WARNING"] and "1 commit(s) ahead" in out[0][2], out
     out = call(4)
-    assert [s for s, _, _ in out] == ["CRITICAL"] and "4 commits ahead" in out[0][2], out
+    assert [s for s, _, _ in out] == ["WARNING"] and "4 commit(s) ahead" in out[0][2], out

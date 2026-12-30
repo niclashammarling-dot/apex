@@ -27,10 +27,10 @@ def _log(*commits) -> str:
     ([("2026-12-24 05:07", CHECK)], "2026-12-25 06:00", "WARNING", "the checks and the page's registers run 1 day(s) old"),
     ([("2026-12-24 11:00", GATE)], "2026-12-24 16:33", "INFO", "pushed after the session began"),                     # the evening run, before the window closes
     ([("2026-12-24 11:00", GATE)], "2026-12-25 06:00", "WARNING", "the next session starts without them"),            # the noon run after it
-    ([("2026-12-24 08:00", GATE)], "2026-12-24 16:33", "CRITICAL", "the session of 2026-12-24 was served without 1 commit(s)"),
-    ([("2026-12-24 11:00", GATE)], "2026-12-28 09:00", "CRITICAL", "the session of 2026-12-28 was served without 1 commit(s)"),       # the closed Friday and the weekend between
+    ([("2026-12-24 08:00", GATE)], "2026-12-24 16:33", "WARNING", "the session of 2026-12-24 was served without 1 commit(s)"),
+    ([("2026-12-24 11:00", GATE)], "2026-12-28 09:00", "WARNING", "the session of 2026-12-28 was served without 1 commit(s)"),       # the closed Friday and the weekend between
     ([("2026-12-26 10:00", GATE, STUDY), ("2026-12-26 11:00", STUDY)], "2026-12-27 06:00", "WARNING", "1 of 2 commit(s) behind change"),
-    ([("2026-12-24 08:00", "somewhere/new.py")], "2026-12-24 16:33", "CRITICAL", "served without"),                    # a place nobody has named counts as served
+    ([("2026-12-24 08:00", "somewhere/new.py")], "2026-12-24 16:33", "WARNING", "served without"),                    # a place nobody has named counts as served
 ])
 def test_what_it_means_to_be_behind(commits, now, severity, says):
     got = mc._c32_behind(_log(*commits), _at(now))
@@ -80,7 +80,7 @@ def test_a_real_clone_behind_its_origin(tmp_path, monkeypatch):
     git(serving, "fetch", "-q")
     found.clear()
     mc.check32(now=_at("2026-12-24 16:33"))
-    assert [s for s, _ in found] == ["CRITICAL"] and "2 behind in all" in found[0][1]
+    assert [s for s, _ in found] == ["WARNING"] and "2 behind in all" in found[0][1]
     found.clear()
     git(serving, "remote", "remove", "origin")
     mc.check32(now=_at("2026-12-24 16:33"))

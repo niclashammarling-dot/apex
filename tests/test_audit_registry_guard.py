@@ -68,7 +68,7 @@ def test_note_cell_is_never_overwritten(tmp_path, monkeypatch):
     text, findings = _run(tmp_path, monkeypatch, ROW_NOTE, triggered=set())
     assert NOTE in text, "the design amendment was destroyed by a clean run"
     assert "| 78 | PCR history gap count | 2026-09-16 |" in text
-    assert [f for f in findings if f[0] == 78 and f[2] == "CRITICAL"]
+    assert [f for f in findings if f[0] == 78 and f[2] == "WARNING"]
 
 
 def test_guard_keys_on_both_liveness_cells(tmp_path, monkeypatch):

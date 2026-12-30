@@ -21,9 +21,8 @@ Check the codebase for bugs, inconsistencies, and violations of patterns learned
 - Frontend: `frontend/src/`
 
 ### Severity definitions
-- **CRITICAL** — can cause incorrect trades, data loss, or silent wrong state right now without any user action required.
-- **WARNING** — will cause incorrect behavior under a plausible condition (API down, edge-case input, config drift). Needs fixing soon.
-- **INFO** — brittle pattern, missing logging, or style issue. No current risk but makes future bugs harder to catch.
+Since 2026-12-30 the two levels stand in `audit/CHECKS.md` ("The two levels"), and what may be CRITICAL in `audit/_audit_core.py`
+`MAY_BE_CRITICAL`. INFO is what somebody may want to read and nobody has to act on.
 
 ### CHECK 1 — Result-dict sync hazard
 Look for any place where a result dict is built early (e.g. `gate_decision` derived from `outcome` in `_gate_result()`) and then `outcome` is mutated later without updating the derived field before a DB write.

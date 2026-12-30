@@ -73,7 +73,7 @@ def test_check57_reads_the_roster_keys(repo, monkeypatch):
     import backend.regime.ipo_sentiment as ipo
     monkeypatch.setattr(ipo, "SIC_TO_SECTOR", [((1, 2), "Technology"), ((3, 4), "Health Care")])
     out = repo(57)
-    assert out[0][0] == "CRITICAL" and "Health Care" in out[0][2], out
+    assert out[0][0] == "WARNING" and "Health Care" in out[0][2], out
 
 
 def test_the_real_repo_is_clean_on_the_ported_checks():

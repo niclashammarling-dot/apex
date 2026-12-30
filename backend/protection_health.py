@@ -27,6 +27,11 @@ matching neither, or a crossed leg still resting with the market closed, stays C
 A position whose bracket has no resting take-profit leg is a WARNING (2026-11-09, R024): the stop still protects,
 but the exit the strategy expects is gone.
 
+A stop that rests is not yet a stop that protects (2026-12-30, Niclas: "Vilka larm får aldrig stå mer än ett dygn innan det
+är katastrof?"). Over fewer shares than are held it leaves the rest without one; over more it sells the account short when it
+fills; far under the trade's own level it lets the trade lose more than it was bought to. Until then the first resting stop
+was read and its shares were not. All 11 positions held that day had their stop over exactly their shares, at their own level.
+
 One class, three cases: a leg that triggers cancels its sibling before it has filled, and in the session's first
 minutes the fill can lag by minutes. Read in that gap, the bracket looks broken and is not.
   - OXY 2026-11-04 (live_trades 94): the stop crossed, its fill 287 s after the sibling was cancelled (above).
@@ -43,6 +48,8 @@ from typing import Callable
 
 
 _LEVEL_TOL = 0.005   # dollars: a leg at the expected stop to the cent (Alpaca prices to 0.01)
+_QTY_TOL   = 1e-6    # shares
+_UNDER_OWN = 0.02    # share of the trade's own stop: Alpaca lowers a resting order by an ordinary dividend, which is less than this
 
 
 def evaluate(positions: list[dict], open_trades: list[dict],
@@ -118,6 +125,18 @@ def evaluate(positions: list[dict], open_trades: list[dict],
                 out.append({"severity": "CRITICAL", "ticker": ticker,
                             "what": f"stop {stop:.2f} at or above the last trade {price:.2f}, and not the trade's "
                                     f"stop ({expected}): a split or corporate action, or a mis-levelled leg"})
+        left = [None if leg.get("qty") is None else leg["qty"] - (leg.get("filled_qty") or 0.0) for leg in stops]
+        if None in left:
+            out.append({"severity": "WARNING", "ticker": ticker, "what": "did not evaluate: the stop leg carries no number of shares"})
+        elif abs(sum(left) - p["qty"]) > _QTY_TOL:
+            out.append({"severity": "CRITICAL", "ticker": ticker,
+                        "what": f"the stop covers {sum(left):g} of the {p['qty']:g} shares held: "
+                                + ("the rest stand without one" if sum(left) < p["qty"] else "when it fills the account is short")})
+        own = t.get("sl_price")
+        if stop is not None and own and stop < own * (1 - _UNDER_OWN):
+            out.append({"severity": "CRITICAL", "ticker": ticker,
+                        "what": f"the stop rests at {stop:.2f}, {1 - stop / own:.1%} under the trade's own {own:.2f}: it can lose more "
+                                f"than it was bought to"})
         # The take-profit leg (2026-11-09, R024): Alpaca cancels the rest of a bracket group when one order is
         # cancelled, so a cancelled stop leg took the TP with it; the stop-move fallback that did so is removed.
         # Not beside a fill-pending stop, whose trigger is what cancelled the TP (R091 a, MRNA 11-13).

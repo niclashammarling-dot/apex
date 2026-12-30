@@ -2095,13 +2095,6 @@
       "source": "CHECK 65 (9ae5f46, 2026-09-25), read off the sectors' probabilities of that summer: under it a clamp that binds is the floor, not the ceiling. Report only.",
       "date": "2026-09-25"
     },
-    "audit/checks_sector.py::CHECK65_PIN_STREAK_CRIT": {
-      "value": 2,
-      "kind": "chosen",
-      "tier": "ops",
-      "source": "CHECK 65 (9ae5f46, 2026-09-25), read off the sectors' probabilities of that summer: so many sessions in a row at the ceiling before a touch is told as a ratchet. Report only; the layer it watches is live's alone since 2026-12-28 (R225 a).",
-      "date": "2026-09-25"
-    },
     "audit/checks_sector.py::_C36_SHORT_SHARE": {
       "value": 0.5,
       "kind": "chosen",
@@ -2157,13 +2150,6 @@
       "tier": "ops",
       "date": "2026-11-21",
       "source": "CHECK 101 (audit/CHECKS.md row 101; vault INDEX 'APEX options source', CHECK scope 2026-11-20). Report-only: no gate, size or exit reads it. Minimum 5 rows per session, from the scope: about 5 L5 rows per book per session (measured 11-16..11-20), so a normal session is judged and a thin one is not."
-    },
-    "audit/checks_gate.py::_C101_CRIT_SHARE": {
-      "value": 0.5,
-      "kind": "chosen",
-      "tier": "ops",
-      "date": "2026-11-21",
-      "source": "CHECK 101 (audit/CHECKS.md row 101; vault INDEX 'APEX options source', CHECK scope 2026-11-20). Report-only: no gate, size or exit reads it. At least half of a session's rows, from the scope: the live worst session 10-20..11-20 was 5 %, demo's 14 % (first run 2026-11-21 reproduced both), and the founding failure was 102 of 102."
     },
     "backend/data/options_alpaca.py::_HORIZON_DAYS": {
       "value": 60,
@@ -7479,13 +7465,6 @@
       "date": "2026-12-25",
       "source": "CHECK 117 (audit/CHECKS.md row 117; Niclas 2026-12-25). Twice the most the clock stood off by itself, 2.35 seconds in 54 hours of the system's journal 2026-12-23 to 12-25 (9,286 entries); it is set right about every thirty seconds."
     },
-    "audit/publish_state.py::CLOCK_CRITICAL": {
-      "value": 60.0,
-      "kind": "chosen",
-      "tier": "ops",
-      "date": "2026-12-25",
-      "source": "CHECK 117 (audit/CHECKS.md row 117; Niclas 2026-12-25). A minute: the exits are asked every five, a gate cycle every twenty, and the first after the open is meant to be."
-    },
     "backend/gate/news_judged.py::MOST": {
       "value": 30,
       "kind": "chosen",
@@ -8360,6 +8339,44 @@
       "kind": "structural",
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: days before the last session of all without a price after which a company is gone. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "audit/checks_sector.py::CHECK65_PIN_STREAK": {
+      "value": 2,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "CHECK 65 (9ae5f46, 2026-09-25), read off the sectors' probabilities of that summer: so many sessions in a row at the ceiling before a touch is told as a ratchet. Report only; the layer it watches is live's alone since 2026-12-28 (R225 a).",
+      "date": "2026-09-25"
+    },
+    "audit/_audit_core.py::MAY_STAND": {
+      "value": {
+        "CRITICAL": 1,
+        "WARNING": 3
+      },
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "R189 (2026-12-13: a WARNING may stand three days in a row) and R196 (2026-12-17: a CRITICAL one), both Niclas's, and what each level is by his definition of 2026-12-30 (audit/CHECKS.md, The two levels). The vault's Vault/scripts/layer_gate.py holds the same two for the morning's order. Report only: no gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "audit/checks_gate.py::_C101_BAD_SHARE": {
+      "value": 0.5,
+      "kind": "chosen",
+      "tier": "ops",
+      "date": "2026-11-21",
+      "source": "CHECK 101 (audit/CHECKS.md row 101; vault INDEX 'APEX options source', CHECK scope 2026-11-20). Report-only: no gate, size or exit reads it. At least half of a session's rows, from the scope: the live worst session 10-20..11-20 was 5 %, demo's 14 % (first run 2026-11-21 reproduced both), and the founding failure was 102 of 102."
+    },
+    "backend/protection_health.py::_QTY_TOL": {
+      "value": 1e-06,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Alpaca gives shares as decimals; two counts of the same shares differ by less than a millionth (CHECK 92's reading of what the stop covers, 2026-12-30: 0 of 11 held positions differed).",
+      "date": "2026-12-30"
+    },
+    "backend/protection_health.py::_UNDER_OWN": {
+      "value": 0.02,
+      "kind": "chosen",
+      "tier": "ops",
+      "source": "CHECK 92 (audit/CHECKS.md row 92, 2026-12-30): a stop this share under the trade's own is told. Alpaca lowers a resting order by an ordinary dividend, about one per cent of the price at most in a quarter; all 11 stops held that day stood at their own level to the cent. It tells and moves no order.",
       "date": "2026-12-30"
     }
   }

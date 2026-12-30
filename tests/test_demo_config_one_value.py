@@ -211,7 +211,7 @@ def test_check40_fires_on_a_key_the_file_does_not_give(tmp_path, monkeypatch):
     monkeypatch.setattr(cc, "flag", core.flag)
     cc.check40()
     b = [(f[2], f[3]) for f in core.findings if f[0] == 40 and f[3].startswith("data/")]
-    assert b == [("CRITICAL", "data/demo_config.json:stop_loss_pct")]
+    assert b == [("WARNING", "data/demo_config.json:stop_loss_pct")]
     (tmp_path / "data/live_config.json").unlink()
     monkeypatch.setattr(core, "findings", [])
     cc.check40()

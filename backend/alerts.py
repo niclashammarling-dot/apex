@@ -505,7 +505,7 @@ ALERT_CLASSES = {
     "backend/alerts.py:alert_startup_catchup_failed":  "ledger",
     "backend/alerts.py:alert_cycles_stale":            "ledger",
     "backend/alerts.py:alert_cycle_watch_unreadable":  "ledger",   # gate freshness unknown (6b, 2026-12-07)
-    "backend/alerts.py:alert_gate_cycle_raised":       "event",    # first raise per book and day; CHECK 105 is the ledger item
+    "backend/alerts.py:alert_gate_cycle_raised":       "event",    # first raise per book and day; CHECK 105 counts them at night
     "backend/alerts.py:alert_gate_blocked":            "ledger",
     "backend/alerts.py:alert_sentiment_model":         "event",    # once per new name; the lock goes on
     "backend/alerts.py:alert_halt_lifted":             "event",    # the rule did what it was asked to (Niclas 2026-12-24)

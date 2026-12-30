@@ -95,6 +95,24 @@ def test_forced_date_is_judged_whatever_was_judged_before():
     assert hw.evaluate(saturday, _hb("2026-09-25"), _open, date(2026, 11, 26))[0] == "skip-holiday"
 
 
+@pytest.mark.parametrize("day, made, says", [
+    ("2026-12-30", "2026-12-29T21:35:05+00:00", None),                                    # the evening before
+    ("2026-12-28", "2026-12-24T21:35:05+00:00", None),                                    # over a holiday and a weekend with the computer off
+    ("2026-12-28", "2026-12-24T11:02:00+00:00", "2026-12-24 06:02 ET: none has run since the session of 2026-12-24 closed"),
+    ("2026-12-30", "2026-12-28T21:35:05+00:00", "none has run since the session of 2026-12-29 closed"),
+])
+def test_an_audit_that_has_not_run_since_the_session_before_closed_is_told(day, made, says):
+    """2026-12-30: every alarm is read by the audit, and nobody outside the computer asked whether it had run."""
+    gap = hw.audit_gap(date.fromisoformat(day), {"generated_at": made}, _open)
+    assert gap is None if says is None else says in gap
+
+
+def test_an_audit_nobody_finds_or_can_date_is_told():
+    assert "no published audit" in hw.audit_gap(date(2026, 12, 30), None, _open)
+    assert "does not say when" in hw.audit_gap(date(2026, 12, 30), {}, _open)
+    assert hw.audit_gap(date(2026, 12, 30), None, lambda d: False) is None               # no session to have run after
+
+
 def _branch(repo, branch, name, text):
     """`branch` in `repo` holds one file, as the launcher and the workflow write theirs."""
     blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=repo, input=text, capture_output=True, text=True, check=True).stdout.strip()
@@ -109,6 +127,7 @@ def test_a_scheduled_run_reads_both_branches_and_says_which_day_it_judged(tmp_pa
     bare, clone, out = tmp_path / "o.git", tmp_path / "c", tmp_path / "out"
     subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
     _branch(bare, "heartbeat", "heartbeat.json", json.dumps(_hb("2026-12-24")))
+    _branch(bare, "audit-state", "latest.json", json.dumps({"generated_at": "2026-12-23T21:35:02+00:00"}))
     subprocess.run(["git", "clone", "-q", str(bare), str(clone)], check=True, capture_output=True)
     monkeypatch.chdir(clone)
     monkeypatch.setattr(hw, "session_status", _open)
@@ -134,7 +153,14 @@ def test_a_scheduled_run_reads_both_branches_and_says_which_day_it_judged(tmp_pa
     assert said()["action"] == "ok"                                                      # judged again, never skipped
     _branch(bare, "heartbeat", "heartbeat.json", json.dumps(_hb("2026-12-23")))
     s = said()
-    assert s["action"] == "alert" and s["subject"].startswith("[APEX] No session heartbeat — 2026-12-24")
+    assert s["action"] == "alert" and s["subject"].startswith("[APEX] No session heartbeat — 2026-12-24") and "audit" not in s["subject"]
+    _branch(bare, "audit-state", "latest.json", json.dumps({"generated_at": "2026-12-23T11:02:00+00:00"}))
+    s = said()
+    assert s["action"] == "alert" and s["subject"].endswith("not confirmed started, and the audit has stopped")
+    _branch(bare, "heartbeat", "heartbeat.json", json.dumps(_hb("2026-12-24")))
+    s = said()
+    assert (s["action"], s["day"], s["subject"]) == ("alert", "2026-12-24", "[APEX] CRITICAL — the nightly audit has stopped")
+    assert "none has run since the session of 2026-12-23 closed" in Path(s["body_file"]).read_text()
 
 
 # ── host counter-watch ───────────────────────────────────────────────────────

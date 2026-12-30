@@ -54,7 +54,7 @@ def test_old_overwrite_shape_goes_red(repo):
     conn.commit()
     conn.close()
     out = _live_state_findings()
-    assert [s for s, _ in out] == ["CRITICAL"]
+    assert [s for s, _ in out] == ["WARNING"]
     assert "Technology: live 0.9300 vs history 0.8600" in out[0][1]
 
 
@@ -62,7 +62,7 @@ def test_cache_dated_off_history_goes_red(repo):
     tmp, _ = repo
     (tmp / "data" / "regime_result_cache.json").write_text(json.dumps({"date": "2026-09-25"}))
     out = _live_state_findings()
-    assert [s for s, _ in out] == ["CRITICAL"]
+    assert [s for s, _ in out] == ["WARNING"]
     assert "result cache dated 2026-09-25" in out[0][1]
 
 

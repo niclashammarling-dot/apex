@@ -76,7 +76,7 @@ def _c32_behind(log: str, now: datetime) -> tuple[str, str] | None:
     n, up = len(commits), "bring it up between sessions: git merge --ff-only origin/master"
     missed = [t for t in served if t <= start]
     if missed:
-        return "CRITICAL", (f"the session of {start:%Y-%m-%d} was served without {len(missed)} commit(s) of what the books run on that stood on "
+        return "WARNING", (f"the session of {start:%Y-%m-%d} was served without {len(missed)} commit(s) of what the books run on that stood on "
                             f"origin/master before it began; {n} behind in all; {up} (what waits for its day stands on a branch, not on master)")
     if served and now >= end:
         return "WARNING", f"{len(served)} of {n} commit(s) behind change what the books run on, and the next session starts without them; {up}"
@@ -91,9 +91,9 @@ def check32(now: datetime | None = None):
     """
     CHECK 32 — the serving tree against origin/master, both ways, and nothing uncommitted.
 
-      1. Behind: by what the missing commits change and when they were pushed (_c32_behind): CRITICAL when a whole session was
-         served without a change to what the books run on, WARNING when the next one would be, INFO for the rest.
-      2. Ahead: dev commits sitting unpushed are invisible to anyone reading origin. CRITICAL if >3 ahead, WARNING if 1–3.
+      1. Behind: by what the missing commits change and when they were pushed (_c32_behind): WARNING when a whole session was
+         served without a change to what the books run on, or the next one would be; INFO for the rest.
+      2. Ahead: dev commits sitting unpushed are invisible to anyone reading origin. WARNING.
       3. Uncommitted files in the working tree: they silently persist across sessions and are invisible to the history. WARNING.
 
     Prevented by: 2026-05-09. 26 nightly commits accumulated on origin over 25 days
@@ -131,13 +131,10 @@ def check32(now: datetime | None = None):
     if ahead is None:
         flag(32, "Git sync divergence", "WARNING", ".git/",
              "Could not determine commits ahead of origin/master — fetch may have failed")
-    elif ahead > 3:
-        flag(32, "Git sync divergence", "CRITICAL", ".git/",
-             f"Local master is {ahead} commits ahead of origin/master — unpushed dev work; "
-             f"push before it accumulates further (only detectable when this check runs locally, not in CI)")
     elif ahead > 0:
         flag(32, "Git sync divergence", "WARNING", ".git/",
-             f"Local master is {ahead} commit(s) ahead of origin/master — push dev commits after session close")
+             f"Local master is {ahead} commit(s) ahead of origin/master: unpushed dev work; push before it accumulates "
+             f"further (only detectable when this check runs locally, not in CI)")
 
     try:
         dirty = subprocess.run(
@@ -186,7 +183,7 @@ def update_registry():
     try:
         registry_sections("\n".join(lines))      # a missing heading: never write blind
     except RegistryUnreadable as e:
-        flag(18, "Audit pipeline completeness", "CRITICAL", "audit/CHECKS.md",
+        flag(18, "Audit pipeline completeness", "WARNING", "audit/CHECKS.md",
              f"registry liveness not written: {e}")
         return
     in_active = True
@@ -208,7 +205,7 @@ def update_registry():
             # since 2026-06-27). A clean run would have overwritten each with a bare
             # date and deleted the rationale silently. A destructive writer must not
             # assume its field's content type: refuse the row, keep it verbatim, and
-            # say so at CRITICAL rather than discarding text nobody can recover.
+            # say so rather than discarding text nobody can recover.
             if not (_is_liveness_value(parts[6]) and _is_liveness_value(parts[7])):
                 guarded.append(num)
                 new_lines.append(line)
@@ -232,7 +229,7 @@ def update_registry():
     # Flagged after the loop, never inside it: flag() mutates `triggered`, which
     # the loop reads to decide every later row's last_triggered/last_clean.
     for num in guarded:
-        flag(num, _registry_names().get(num, f"check {num}"), "CRITICAL", "audit/CHECKS.md",
+        flag(num, _registry_names().get(num, f"check {num}"), "WARNING", "audit/CHECKS.md",
              f"registry row {num}: last_triggered/last_clean is not a date or — , so the "
              f"liveness columns were NOT updated for this check. A design note is being kept "
              f"in a machine-owned cell; move it to a notes column or the check's docstring. "

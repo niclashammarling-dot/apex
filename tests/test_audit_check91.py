@@ -21,12 +21,12 @@ def _run91(tmp_path, monkeypatch, text, today):
 SRC = "_CPI = {date(2026, 11, 10), date(2026, 12, 10)}\nd = date(year, month, 1)\n"
 
 
-def test_warns_near_the_end_and_is_critical_after(tmp_path, monkeypatch):
+def test_warns_near_the_end_and_after_it(tmp_path, monkeypatch):
     assert _run91(tmp_path, monkeypatch, SRC, date(2026, 9, 1)) == []                 # 100 d left
     out = _run91(tmp_path, monkeypatch, SRC, date(2026, 10, 17))
     assert len(out) == 1 and out[0][0] == "WARNING" and "2026-12-10 (54 d)" in out[0][1]
     out = _run91(tmp_path, monkeypatch, SRC, date(2026, 12, 11))
-    assert len(out) == 1 and out[0][0] == "CRITICAL"
+    assert len(out) == 1 and out[0][0] == "WARNING"
 
 
 def test_real_calendar_is_clear_today():

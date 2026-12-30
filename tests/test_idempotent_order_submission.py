@@ -91,7 +91,7 @@ def _clean_gate_rows():
         conn.close()
 
 
-def test_check89_warns_on_this_weeks_broker_unknown(tmp_path, monkeypatch, _clean_gate_rows):
+def test_check89_an_order_nobody_could_read_back_is_critical(tmp_path, monkeypatch, _clean_gate_rows):
     import shutil
     from datetime import datetime, timezone
     import audit.checks_data as cd
@@ -103,10 +103,10 @@ def test_check89_warns_on_this_weeks_broker_unknown(tmp_path, monkeypatch, _clea
     found = []
     monkeypatch.setattr(cd, "flag", lambda num, name, sev, where, msg: found.append((sev, msg)))
     cd._check89_broker_unknown(tmp_path / "data" / "apex.db", "2026-07-07", datetime(2026, 11, 20, 21, 0, tzinfo=timezone.utc))
-    warn = [m for s, m in found if s == "WARNING"]
-    assert len(warn) == 1 and "BU1" in warn[0] and "BU2" not in warn[0]
+    told = [m for s, m in found if s == "CRITICAL"]
+    assert len(told) == 1 and "BU1" in told[0] and "BU2" not in told[0]
     # Since the E1 remainder (2026-11-28) the INFO counts resolved rows; BU1 has not been re-read, so it is open (the
-    # WARNING above) and none is resolved (tests/test_e1_remainder.py covers the resolved count).
+    # line above) and none is resolved (tests/test_e1_remainder.py covers the resolved count).
     assert not any(s == "INFO" and "resolved" in m for s, m in found)
 
 

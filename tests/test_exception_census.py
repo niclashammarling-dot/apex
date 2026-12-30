@@ -87,7 +87,7 @@ def _row(site, qual, typ, n, day="2026-12-17"):
     return {"day": day, "site": site, "qualname": qual, "exc_type": typ, "n": n}
 
 
-def test_an_unregistered_site_that_fired_warns_a_fault_is_critical_expected_is_info(monkeypatch, tmp_path):
+def test_an_unregistered_site_and_a_fault_that_fired_warn_expected_is_info(monkeypatch, tmp_path):
     rows = [_row("backend/db.py", "_add_column_if_missing", "OperationalError", 40),
             _row("backend/sector_caps.py", "compute_dynamic_caps", "Exception", 2),
             _row("backend/wallet.py", "_batch_prices", "RuntimeError", 1)]
@@ -95,7 +95,7 @@ def test_an_unregistered_site_that_fired_warns_a_fault_is_critical_expected_is_i
              "backend/sector_caps.py:compute_dynamic_caps:Exception": {"treatment": "fault", "why": "planted"}}
     out = _run108(monkeypatch, rows, sites, tmp_path=tmp_path)
     sev = {(s, w) for s, w, _ in out}
-    assert ("CRITICAL", "backend/sector_caps.py") in sev
+    assert ("WARNING", "backend/sector_caps.py") in sev
     assert ("WARNING", "backend/wallet.py") in sev
     assert any(s == "INFO" and "40 expected" in m for s, _, m in out)
     assert not any(s != "INFO" and w == "backend/db.py" for s, w, _ in out)

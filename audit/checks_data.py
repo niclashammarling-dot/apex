@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from audit._audit_core import (REPO, _most_recent_trading_day, flag, last_due_session, nothing_to_judge,
+from audit._audit_core import (REPO, _most_recent_trading_day, event_level, flag, last_due_session, nothing_to_judge,
                                require_data_file, skipped)
 
 
@@ -43,7 +43,7 @@ def check14(now_et: datetime | None = None):
         return
 
     if not row or not row[0]:
-        flag(14, "EOD regime freshness", "CRITICAL", "data/apex.db:sector_posteriors",
+        flag(14, "EOD regime freshness", "WARNING", "data/apex.db:sector_posteriors",
              "sector_posteriors empty — EOD regime has never run")
         return
 
@@ -144,7 +144,7 @@ def check17(now: datetime | None = None):
     for text in faults(rows[-20:]):
         flag(17, name, "WARNING", where, f"of the last {len(rows[-20:])} questions to Grok: {text}")
     if lost := sorted(acted - kept):
-        flag(17, name, "WARNING", where, f"{len(lost)} answers the gate acted on are not kept ({', '.join(f'{t} {d}' for t, d in lost[:5])}): the read of the "
+        flag(17, name, event_level(max(d for _, d in lost), now and now.date()), where, f"{len(lost)} answers the gate acted on are not kept ({', '.join(f'{t} {d}' for t, d in lost[:5])}): the read of the "
              "sentiment lock lacks them")
     if len(rows) >= FEWEST:                       # what is judged beside the lock (2026-12-28): it stops nothing, so nobody would miss it
         for text in beside_faults(len(rows), beside):
@@ -248,9 +248,8 @@ def check33():
     by the other's healthy cycles. Live freshness is only required when
     LIVE_ENABLED — when live trading is off, no live cycles are expected.
 
-    CRITICAL: any suspicious cycle detected for either runner in the most
-    recent stats file.
-    WARNING: stats file missing or predates the most recent trading day for
+    WARNING: any suspicious cycle detected for either runner in the most
+    recent stats file; stats file missing or predates the most recent trading day for
     a runner that should have run. Not for a book L0 halted that whole day (_c33_halted).
     """
     from backend.config import LIVE_ENABLED
@@ -306,7 +305,7 @@ def check33():
     for runner, count in suspicious.items():
         if count > 0:
             total = sum(1 for c in cycles if c.get("runner", "demo") == runner)
-            flag(33, "Bayesian multiplier health", "CRITICAL",
+            flag(33, "Bayesian multiplier health", "WARNING",
                  "data/bayesian_multiplier_stats.json",
                  f"[{runner}] {count}/{total} gate cycle(s): regime_result present, ≥3 tickers "
                  f"queued, but all multipliers=1.0 — ticker_allocations() likely returned zeros "
@@ -486,7 +485,7 @@ def check44():
             conn.close()
     except sqlite3.Error as e:
         if _missing_table(e):
-            flag(44, name44, "CRITICAL", "data/apex.db:sector_posterior_history",
+            flag(44, name44, "WARNING", "data/apex.db:sector_posterior_history",
                  "sector_posterior_history table missing — insert_sector_posterior_history "
                  "never ran; regime-conditioned weights have no validation data accumulating")
         else:
@@ -497,7 +496,7 @@ def check44():
 
     # Sub-check A — persistence accumulation
     if distinct_dates < 7:
-        flag(44, name44, "CRITICAL",
+        flag(44, name44, "WARNING",
              "data/apex.db:sector_posterior_history",
              f"only {distinct_dates} distinct date(s) in last 14 calendar days — "
              "persistence not accumulating; validation window cannot be built; "
@@ -565,13 +564,13 @@ def check46():
     have had a cycle run yet and should not trip the check before that window.
 
     The flag is one-way: once set it is never cleared within a trade's lifetime.
-    A CRITICAL here means _maybe_ratchet_bracket_sl() either was not called,
+    A finding here means _maybe_ratchet_bracket_sl() either was not called,
     raised and suppressed its own error, or replace_stop_leg failed every cycle
     since trigger was crossed. Cross-reference gate 4/6 log warnings for the
     trade_id and parent_order_id to determine which path failed.
 
-    Severity: CRITICAL — a position in profit-lock territory without the
-    bracket SL ratcheted is exposed to a wide-stop exit on a fast move.
+    WARNING (CRITICAL until 2026-12-30): a position in profit-lock territory without the bracket SL ratcheted can
+    give its gain back, and no more: the stop loss it was bought with rests at the broker all the while.
 
     Peak gain is measured from the exit anchor, as the ratchet measures it
     (live_trades_tracker._exit_anchor: signal_price, else entry_price). Since the
@@ -612,7 +611,7 @@ def check46():
 
     for r in rows:
         peak_gain = (r["peak_price"] - r["anchor"]) / r["anchor"]
-        flag(46, "Profit-lock ratchet wiring", "CRITICAL",
+        flag(46, "Profit-lock ratchet wiring", "WARNING",
              "data/apex.db:live_trades",
              f"{r['ticker']} trade_id={r['id']} parent={r['alpaca_order_id']}: "
              f"peak_gain={peak_gain:.1%} >= trigger={trigger_pct:.1%} "
@@ -676,7 +675,7 @@ def check47():
 
         # Sub-check B: closed SL exits where ratchet was set but exit below entry
         closed_rows = conn.execute("""
-            SELECT id, ticker, entry_price, exit_price, peak_price
+            SELECT id, ticker, entry_price, exit_price, peak_price, exited_at
             FROM live_trades
             WHERE outcome != 'OPEN'
               AND exit_reason = 'SL'
@@ -688,7 +687,7 @@ def check47():
 
         for r in closed_rows:
             peak_gain = f"{(r['peak_price'] - r['entry_price']) / r['entry_price']:.1%}" if r["peak_price"] else "unknown"
-            flag(47, "Profit-lock SL trail vs peak", "CRITICAL",
+            flag(47, "Profit-lock SL trail vs peak", event_level(r["exited_at"]),
                  "data/apex.db:live_trades",
                  f"{r['ticker']} trade_id={r['id']}: SL exit at ${r['exit_price']:.2f} "
                  f"< entry ${r['entry_price']:.2f} despite profit_lock_activated=True "
@@ -782,13 +781,13 @@ def check56():
         resp.raise_for_status()
         total = resp.json().get("hits", {}).get("total", {}).get("value", 0)
     except Exception as e:
-        flag(56, "EDGAR S-1 search API smoke test", "CRITICAL",
+        flag(56, "EDGAR S-1 search API smoke test", "WARNING",
              "backend/regime/ipo_sentiment.py",
              f"EDGAR search-index request failed: {e}")
         return
 
     if total == 0:
-        flag(56, "EDGAR S-1 search API smoke test", "CRITICAL",
+        flag(56, "EDGAR S-1 search API smoke test", "WARNING",
              "backend/regime/ipo_sentiment.py",
              f"EDGAR returned 0 S-1 filings for {start} to {end} — "
              f"S-1 filings are continuous; 0 indicates EDGAR API "
@@ -818,7 +817,7 @@ def check75():
     numerator over a zero denominator is this check's own instance of the
     failure class it was built for. So: no denominator line in the window →
     SKIPPED ("path not exercised"), never ✓. Window is the three most recent
-    log days. WARNING if any fallback in a day with legs; CRITICAL if two or
+    log days. WARNING if any fallback in a day with legs, and the text says when it was two or
     more such days. Host-only (reads logs/), SKIPPED in CI and merged from
     the host's state report. Pre-revision logs (before this line existed)
     carry only the WARNING; those are counted as fallbacks with an unknown
@@ -848,8 +847,7 @@ def check75():
         detail = ", ".join(
             f"{d} {n}/{legs[d]}" if d in legs else f"{d} {n}/?" for d, n in sorted(bad.items())
         )
-        sev = "CRITICAL" if len(bad) >= 2 else "WARNING"
-        flag(75, "Prior-close fallback rate", sev,
+        flag(75, "Prior-close fallback rate", "WARNING",
              "backend/brokers/alpaca.py:get_prior_close",
              f"prior-close fallback fired on {len(bad)} of the last 3 log day(s) "
              f"(fallbacks/legs: {detail}) — every hit replaces a daily-P&L leg with "
@@ -939,7 +937,7 @@ def _check77_live_state(name: str, db, rows) -> None:
     if diffs or cache_note:
         parts = ([f"{len(diffs)} sector(s) differ from history {latest} — " + "; ".join(diffs[:6])
                   + (" …" if len(diffs) > 6 else "")] if diffs else []) + ([cache_note] if cache_note else [])
-        flag(77, name, "CRITICAL", "backend/regime/regime_bayes.py:_save_session_posteriors",
+        flag(77, name, "WARNING", "backend/regime/regime_bayes.py:_save_session_posteriors",
              f"{CHECK77_LIVE_STATE}: {' | '.join(parts)}. The next session decays from the live "
              f"state; once it runs, the divergence is written into history and this check goes "
              f"quiet. Recompute from {latest}'s predecessor with scripts/replay_eod_regime.py "
@@ -962,12 +960,12 @@ def check77():
     close data; 2026-09-08 written 10:45 ET mid-session, "catching up" Labor
     Day). A row-count check passes both. So: any row whose written_at (NY
     date) differs from its date, or whose written_at time-of-day is before
-    16:15 ET, is CRITICAL. Rows with written_at NULL predate the column and
+    16:15 ET, is a WARNING. Rows with written_at NULL predate the column and
     are reported as a count, not judged. (2) Gap count: CHECK 44 sub-check A
     asks for 7 of the last 10 sessions — a rolling tolerance that never sums.
     14 of 81 sessions were missing on 2026-09-16 and it had never said so.
-    WARNING when any session in the trailing 60 is absent, listing them;
-    CRITICAL when the cumulative missing share exceeds 10%. Sessions come
+    WARNING when a session in the trailing 3 is absent; the cumulative share is
+    INFO, a history nobody can mend. Sessions come
     from the NYSE calendar, not from the data.
     """
     from datetime import datetime, timezone
@@ -1010,7 +1008,7 @@ def check77():
         if w < cutoff:
             bad.append(f"{d}/{sector}: written {w.astimezone(NY):%Y-%m-%d %H:%M} ET, before that date's 16:15 close")
     if bad:
-        flag(77, name, "CRITICAL", "backend/scheduler.py:_check_missed_eod_regime",
+        flag(77, name, "WARNING", "backend/scheduler.py:_check_missed_eod_regime",
              f"{len(bad)} row(s) written before their own date's close — "
              f"{'; '.join(bad[:6])}{' …' if len(bad) > 6 else ''}. Such a row also "
              f"blocks the genuine write (INSERT OR IGNORE) and feeds the next day's prior; "
@@ -1036,16 +1034,15 @@ def check77():
     sessions = _nyse_sessions(first, last_due)
     missing  = [s.isoformat() for s in sessions if s.isoformat() not in have]
     # Event vs level (2026-09-16, second pass): a gap in the trailing 3 sessions
-    # is an event — the EOD window failed this week and a run can act on it —
-    # and is CRITICAL. The cumulative share is a level: 13 July–August holes
-    # are unrepairable (no written_at, logs rotated) and would be CRITICAL on
-    # every run until the series outgrows them, which is wallpaper, not an
-    # alert. Level → WARNING with the count; the 10% line is named in the text.
+    # is an event — the EOD window failed this week and a run can act on it.
+    # The cumulative share is a level: 13 July–August holes are unrepairable
+    # (no written_at, logs rotated) and would be told on every run until the
+    # series outgrows them, which is wallpaper, not an alert.
     if sessions:
         share = len(missing) / len(sessions)
         new_gaps = [m for m in missing if m >= sessions[-3].isoformat()] if len(sessions) >= 3 else missing
         if new_gaps:
-            flag(77, name, "CRITICAL", "backend/scheduler.py:eod_regime",
+            flag(77, name, "WARNING", "backend/scheduler.py:eod_regime",
                  f"posterior row missing for {', '.join(new_gaps)} — a session in the trailing 3 "
                  f"with no EOD write; the sequential prior decays on stale state from here. "
                  f"Replay with scripts/replay_eod_regime.py (inputs retained). "
@@ -1054,7 +1051,7 @@ def check77():
             level = "above" if share > 0.10 else "within"
             # INFO since 2026-10-10: a standing level re-lists the same unrepairable
             # history every night, and every non-INFO finding is a weekend-bundle item
-            # to decide. The event (trailing 3) stays CRITICAL; the level stays visible.
+            # to decide. The event (trailing 3) is told as one; the level stays visible.
             flag(77, name, "INFO", "data/apex.db:sector_posterior_history",
                  f"{len(missing)} of {len(sessions)} NYSE sessions since {first} have no posterior row "
                  f"({share:.0%}, {level} the 10% line); none in the trailing 3. Most recent gaps: "
@@ -1130,12 +1127,11 @@ def _c78_gaps(name: str, table: str, whose: str, have: set[str], last_due: date)
     missing = [s.isoformat() for s in sessions if s.isoformat() not in have]
     share   = len(missing) / len(sessions)
     # Event vs level, same split as CHECK 77: a gap in the trailing 3 sessions is
-    # the window having failed this week (CRITICAL, one thing to act on); the
-    # cumulative share is irrecoverable history and reads as WARNING with the
-    # count, or every scheduled run would mail the same 52% until 2027.
+    # the window having failed this week (one thing to act on); the cumulative
+    # share is irrecoverable history.
     new_gaps = [m for m in missing if m >= sessions[-3].isoformat()] if len(sessions) >= 3 else missing
     if new_gaps:
-        flag(78, name, "CRITICAL", "backend/scheduler.py:collect_pcr",
+        flag(78, name, "WARNING", "backend/scheduler.py:collect_pcr",
              f"no {whose} PCR rows for {', '.join(new_gaps)} — a session in the trailing 3 with no 16:30 ET "
              f"collection; open interest is a snapshot, this cannot be backfilled. "
              f"Cumulative {len(missing)}/{len(sessions)} since {first}.")
@@ -1168,7 +1164,7 @@ def check78():
     is the quantity that matters (schedule-earning test clause b': the gap
     detector counts rows against the trading calendar). CHECK 35 is kept for
     the next-morning "yesterday didn't land" alert; this check is the
-    cumulative reading. First run is CRITICAL by construction.
+    cumulative reading.
     """
     name = "PCR history gap count"
     db = REPO / "data/apex.db"
@@ -1269,7 +1265,7 @@ def check89(now: datetime | None = None) -> None:
         week = now - timedelta(days=C89_SLIP_WINDOW_DAYS)
         wide = [(x, r) for x, r in slips if abs(x) > C89_SLIP_WARN and datetime.fromisoformat(r["timestamp"]) >= week]
         if wide:
-            flag(89, name, "WARNING", "data/apex.db:live_trades",
+            flag(89, name, event_level(max(r["timestamp"] for _, r in wide), now.date()), "data/apex.db:live_trades",
                  f"{len(wide)} entr{'y' if len(wide) == 1 else 'ies'} this week filled over "
                  f"{C89_SLIP_WARN:.0%} from the quote the TP/SL legs are anchored on: "
                  + ", ".join(f"{r['ticker']} id={r['id']} {x:+.2%}" for x, r in wide[:8])
@@ -1300,10 +1296,10 @@ def check89(now: datetime | None = None) -> None:
 def _check89_broker_unknown(db, since: str, now: datetime) -> None:
     """Entries whose submit raised and whose readback by client order id failed too (2026-11-14, order item 7c): the
     position may stand at Alpaca with no live_trades row. Since the E1 remainder (2026-11-28, R152 b) the exit pass
-    re-reads each and stores the outcome on live_gate_history.broker_reread: WARNING for every row still open (not yet
-    re-read, every re-read failed, or found standing and not yet resolved, which halts the gate), at any age, since an
-    open one cannot age out of being open; INFO the resolved total when not 0. Before the column exists (the backend
-    not restarted since the build) the old reading applies: WARNING for this week's rows, and an INFO naming the gap."""
+    re-reads each and stores the outcome on live_gate_history.broker_reread: CRITICAL (WARNING until 2026-12-30) for every
+    row still open (not yet re-read, every re-read failed, or found standing and not yet resolved, which halts the gate), at
+    any age, since an open one cannot age out of being open; INFO the resolved total when not 0. Before the column exists
+    (the backend not restarted since the build) the old reading applies: this week's rows, and an INFO naming the gap."""
     name = "live entry recorded at the fill"
     try:
         conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
@@ -1325,7 +1321,7 @@ def _check89_broker_unknown(db, since: str, now: datetime) -> None:
     else:
         open_rows = [r for r in rows if r[3] is None or r[3].startswith(("failed", "found"))]
     if open_rows:
-        flag(89, name, "WARNING", "data/apex.db:live_gate_history",
+        flag(89, name, "CRITICAL", "data/apex.db:live_gate_history:broker_unknown",
              f"{len(open_rows)} broker_unknown entr{'y' if len(open_rows) == 1 else 'ies'} still open (the order may "
              f"stand with no row; a found one halts the gate until resolve_broker_unknown): "
              + "; ".join(f"{r[0]} {r[1][:16]} {(r[3] or 'not re-read')[:80]}" for r in open_rows[:5]))
@@ -1363,13 +1359,13 @@ def _check89_entry_status(db, since: str, now: datetime) -> None:
     bad = [r for r in rows if r[2] is not None and (r[2].startswith("unread") or r[2] in C89_ENTRY_NOT_RECEIVED)]
     recent = [r for r in bad if r[1] >= week]
     if recent:
-        flag(89, name, "WARNING", "data/apex.db:live_trades",
+        flag(89, name, event_level(max(r[1] for r in recent), now.date()), "data/apex.db:live_trades",
              f"{len(recent)} entr{'y' if len(recent) == 1 else 'ies'} this week whose order was not confirmed received "
              f"at the readback after the submit: " + "; ".join(f"{r[0]} {r[1][:16]} {r[2][:100]}" for r in recent[:5])
              + " — reconcile each against Alpaca")
     recent_missing = [r for r in missing if r[1] >= week]
     if recent_missing:
-        flag(89, name, "WARNING", "data/apex.db:live_trades",
+        flag(89, name, event_level(max(r[1] for r in recent_missing), now.date()), "data/apex.db:live_trades",
              f"{len(recent_missing)} live entr{'y' if len(recent_missing) == 1 else 'ies'} this week with no "
              f"entry_order_status, so the readback after the submit never ran (a serving process older than "
              f"{C89_STATUS_SINCE}, or an insert path that bypasses _submit_entry): "
@@ -1401,7 +1397,7 @@ def _check89_broker_reads(db, since: str, now: datetime) -> None:
     failed = [r for r in rows if r[2].startswith("broker_read_failed")]
     recent = [r for r in holds if r[1] >= week]
     if recent:
-        flag(89, name, "WARNING", "data/apex.db:live_gate_history",
+        flag(89, name, event_level(max(r[1] for r in recent), now.date()), "data/apex.db:live_gate_history",
              f"{len(recent)} entr{'y' if len(recent) == 1 else 'ies'} refused this week with broker_holds (Alpaca held "
              f"an open order the DB does not track): " + "; ".join(f"{r[0]} {r[1][:16]} {r[2][:120]}" for r in recent[:5])
              + " — reconcile each order against live_trades")
@@ -1417,7 +1413,7 @@ def _check89_broker_reads(db, since: str, now: datetime) -> None:
 
 C89_RECONCILE_MAX_AGE_DAYS = 4     # written each publish (Mon–Fri); a weekend plus one missed night
 C89_SLIP_WARN = 0.01               # TP/SL re-anchor ruling (a) 2026-10-31: an entry this far from the quote reopens it
-C89_SLIP_WINDOW_DAYS = 7           # an event, not a level: the warning names entries of the last week only
+C89_SLIP_WINDOW_DAYS = 7           # an event, not a level: the line names entries of the last week only, a WARNING for its first three days
 
 
 def check95(now: datetime | None = None) -> None:

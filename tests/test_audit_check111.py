@@ -31,6 +31,12 @@ def test_a_missing_day_fires(tmp_path, monkeypatch):
     assert out == [("WARNING", out[0][1])] and out[0][1].startswith("2026-12-22: no midday audit run")
 
 
+def test_a_day_that_is_past_is_information_from_its_fourth(tmp_path, monkeypatch):
+    logs = {d: OK for d in ("2026-12-21", "2026-12-23", "2026-12-24", "2026-12-25")}
+    assert [s for s, _ in _run(tmp_path, monkeypatch, logs, today=date(2026, 12, 24))] == ["WARNING"]
+    assert [s for s, _ in _run(tmp_path, monkeypatch, logs, today=date(2026, 12, 25))] == ["INFO"]
+
+
 def test_a_failed_or_unfinished_run_fires(tmp_path, monkeypatch):
     out = _run(tmp_path, monkeypatch, {"2026-12-21": OK, "2026-12-22": "start\nend: rc=1\n",
                                        "2026-12-23": "start: publish_state --midday\n"})

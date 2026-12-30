@@ -167,7 +167,7 @@ def test_a_pre_open_submit_is_measured_from_the_open_and_no_session_waits():
                                               now=datetime(2031, 3, 8, 16, 0, tzinfo=timezone.utc))  # Saturday
 
 
-def test_check89_warns_on_open_rows_at_any_age_and_counts_the_resolved(tmp_path, monkeypatch):
+def test_check89_an_open_row_is_critical_at_any_age_and_the_resolved_are_counted(tmp_path, monkeypatch):
     import audit.checks_data as cd
     for t, r in (("EQK", None), ("EQL", "failed 2: reset"), ("EQM", "found o3 new"), ("EQN", "not placed"),
                  ("EQO", "resolved CLOSED_AT_BROKER: o4 closed")):
@@ -177,8 +177,8 @@ def test_check89_warns_on_open_rows_at_any_age_and_counts_the_resolved(tmp_path,
     found = []
     monkeypatch.setattr(cd, "flag", lambda num, name, sev, where, msg: found.append((sev, msg)))
     cd._check89_broker_unknown(tmp_path / "data" / "apex.db", "2026-07-07", datetime(2026, 11, 28, 21, 0, tzinfo=timezone.utc))
-    warn = [m for s, m in found if s == "WARNING"]
-    assert len(warn) == 1 and all(t in warn[0] for t in ("EQK", "EQL", "EQM")) and "EQN" not in warn[0]
+    told = [m for s, m in found if s == "CRITICAL"]
+    assert len(told) == 1 and all(t in told[0] for t in ("EQK", "EQL", "EQM")) and "EQN" not in told[0]
     assert any(s == "INFO" and m.startswith("2 broker_unknown entries resolved") for s, m in found)
 
 

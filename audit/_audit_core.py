@@ -65,9 +65,46 @@ def registry_sections(text: str) -> dict[str, list[list[str]]]:
     return {"active": rows(lines[:p]), "pending": rows(lines[p:r]), "retired": rows(lines[r:])}
 
 
+# What may stand no longer than a day (Niclas 2026-12-30: "Vilka larm får aldrig stå mer än ett dygn innan det är katastrof? Dessa är
+# criticals"). CRITICAL is a fault where one more trading day can lose money that no brake stops, leaves something at the broker the book does
+# not know, lets a purchase through that no rule let through, or leaves us without the alarm that would have said so. Everything else is a
+# WARNING, which may stand three days (vault Vault/scripts/layer_gate.py). Until then 61 checks could say CRITICAL; from 2026-09-12 to 12-30
+# 18 of them did, and one of those was a danger (CHECK 83, a second server that placed three live orders). A check outside this list that
+# says CRITICAL, or one in it that no longer can, is refused by tests/test_critical_register.py.
+MAY_BE_CRITICAL = {
+    24:  "a purchase goes through though nobody asked the locks, or the brakes on the whole account",
+    29:  "the cap per sector is not reckoned, so one sector can take the whole account",
+    31:  "the stop losses lapse at the close, and the positions stand without them the next day",
+    66:  "the broker holds something the book does not know, or the other way round: nothing sells it, and no brake counts it",
+    73:  "nobody has read the audit from outside for a day and a half (only in the retired CI run)",
+    83:  "two servers trade on the same account: every order can be placed twice",
+    89:  "an order was sent and nobody knows whether it stands at the broker",
+    92:  "a position without a stop loss that works, or sold short: the loss has no end",
+    102: "live bought what a rule had refused",
+    104: "a critical that nobody has acted on",
+    116: "no mail can be sent, so none of the others is told",
+}
+
+
 def flag(check_num: int, check_name: str, sev: str, file_line: str, finding: str) -> None:
     findings.append((check_num, check_name, sev, file_line, finding))
     triggered.add(check_num)
+
+
+MAY_STAND = {"CRITICAL": 1, "WARNING": 3}        # days in a row a finding may stand (R196, R189); read by audit/light.py
+
+
+def ny_today() -> date:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("America/New_York")).date()
+
+
+def event_level(day: str, today: date | None = None) -> str:
+    """The level of something that has happened and cannot be undone, by its `day` (YYYY-MM-DD…, New York): WARNING that day and the two after,
+    then INFO for as long as the check's window shows it. A WARNING may stand three days (R189), and one read back over a week stood a week
+    whatever was done about it (2026-12-30). What carries it on is the line each finding gets in the day's order (vault finding_lines.py)."""
+    return "WARNING" if ((today or ny_today()) - date.fromisoformat(day[:10])).days < MAY_STAND["WARNING"] else "INFO"
 
 
 def require_source(check_num: int, check_name: str, path: Path) -> bool:
