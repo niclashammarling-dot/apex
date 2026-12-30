@@ -12,8 +12,7 @@ const LAYERS = [
   ["Q-EXE", "EXECUTION & RISK"],
   ["Q-PAR", "ENGINE ↔ LIVE"],
   ["Q-SIG", "SIGNALS & LOCKS"],
-  ["Q-DAT", "DATA & INPUTS"],
-  ["Q-OPS", "OPERATIONS"],
+  ["Q-OPS", "OPERATIONS: INPUTS, ORDERS, STOPS, RECORDS, SCHEDULE"],
 ];
 const GROUPS = ["G1", "G2", "G3", "G4", "G5", "G6", "G7"];
 
@@ -54,7 +53,8 @@ export function limit(q) {
 }
 
 // The lowest question is a yes or a no, and "answered" says neither (Niclas 2026-12-29: "Är svaret ja eller nej?"). Yes: tonight's checks
-// found nothing in the layer and the last finished session was whole (every cycle of both books, the launcher closed by itself). The count
+// found nothing in the layer (since 2026-12-30 all that runs: the inputs, the orders, the stops and the records too) and the last finished
+// session ran every cycle of both books, the launcher closing by itself. The days are counted by their cycles alone, and say so. The count
 // starts at the first session the launcher ran; today's is left out until it has closed. Null when either source could not be read.
 export function machinery(layers, window) {
   const tab = layers?.tabs?.find((t) => t.id === "Q-OPS");
@@ -68,7 +68,7 @@ export function machinery(layers, window) {
   const row = past.length - 1 - past.findLastIndex((s) => !whole(s));
   return {
     yes: tab.findings.length === 0 && row > 0,
-    why: [tab.findings.length ? `${tab.findings.length} findings in tonight's checks` : "tonight's checks found nothing", `${row} whole sessions in a row`,
+    why: [tab.findings.length ? `${tab.findings.length} findings in tonight's checks` : "tonight's checks found nothing", `every cycle run ${row} sessions in a row`,
       `${past.length - broken.length} of ${past.length} since ${past[0].date}${broken.length ? `, not ${broken.join(", ")}` : ""}`].join(" · "),
   };
 }

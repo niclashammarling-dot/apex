@@ -269,7 +269,7 @@ def test_real_registers_vol_accum_is_open_and_gap29_is_kept():
     """Founding rows (R183): VOL_ACCUM_THRESHOLD 1.2 was read off the universe, not the L5 rows, and counted answered;
     GAP-29's 11-23 bound was ruled and counted open."""
     out = qm.build(date(2026, 12, 9))
-    rows = {r["ref"]: r for q in ("Q-DAT", "Q-SIG") for r in out["questions"][q]["rows"]}
+    rows = {r["ref"]: r for q in ("Q-PAR", "Q-SIG") for r in out["questions"][q]["rows"]}
     assert rows["PARAM:backend/gate/l5_positioning.py::VOL_ACCUM_THRESHOLD"]["state"] == "unmeasured"
     assert rows["GAP-29"]["state"] in ("kept", "kept-unconfirmed") and out["kept_unconfirmed"] == []
     assert rows["GAP-29"]["answered"] is (rows["GAP-29"]["state"] == "kept")
@@ -278,7 +278,7 @@ def test_real_registers_vol_accum_is_open_and_gap29_is_kept():
 # ── 2026-12-25 (Niclas 2026-12-24: "Är vi klara med nedersta lagret q-ops? Vi såg flera checks som var gröna trots att de ej var
 #    testade, samma med params. Ligger de alla i rätt lager?") ───────────────────────────────────────────────────────────────
 
-LAYERS = ("Q-OPS", "Q-DAT", "Q-SIG", "Q-PAR", "Q-EXE", "Q-VER")
+LAYERS = ("Q-OPS", "Q-SIG", "Q-PAR", "Q-EXE", "Q-VER")
 
 
 @pytest.mark.parametrize("name, layer", [
@@ -287,7 +287,8 @@ LAYERS = ("Q-OPS", "Q-DAT", "Q-SIG", "Q-PAR", "Q-EXE", "Q-VER")
     ("data/live_config.json:l2_risk_sector_cap_max", "Q-EXE"), ("data/live_config.json:l2_risk_etf_penalty", "Q-SIG"),
     ("data/demo_config.json:l6_review_claude_min", "Q-SIG"), ("backend/regime/regime_bayes.py::POSTERIOR_DECAY", "Q-SIG"),
     ("backend/gate/l5_positioning.py::_YF_CALL_TIMEOUT_S", "Q-OPS"), ("backend/gate/l5_positioning.py::PCR_THRESHOLD", "Q-SIG"),
-    ("backend/regime/ipo_sentiment.py::MAX_FILINGS", "Q-DAT"), ("backend/regime/ipo_sentiment.py::IPO_LAPLACE_ALPHA", "Q-SIG"),
+    ("backend/regime/ipo_sentiment.py::MAX_FILINGS", "Q-OPS"), ("backend/wallet.py::MIN_ORDER", "Q-OPS"),
+    ("backend/protection_health.py::_LEVEL_TOL", "Q-OPS"), ("backend/data/yahoo_bars.py::BOUND_S", "Q-OPS"), ("backend/sector_caps.py::MAX_MULT", "Q-EXE"), ("backend/regime/ipo_sentiment.py::IPO_LAPLACE_ALPHA", "Q-SIG"),
     ("backend/backtest/exit_rules.py::STOP_SLIP_GAP_PCT", "Q-PAR"), ("backend/backtest/optimizer.py::W_SHARPE", "Q-VER"),
     ("backend/config.py::GATE_INTERVAL", "Q-OPS"), ("backend/scheduler.py::EOD_RETRY_MINUTES", "Q-OPS")])
 def test_a_number_stands_in_the_layer_its_value_bears_on(name, layer):

@@ -1,25 +1,18 @@
 # The layer each function acts in (Niclas 2026-12-16: "Alla funktioner, inklusive checks, behöver placeras i det lager där det agerar";
 # built 2026-12-25, vault raw/notes/2026-12/2026-12-22-apex-functions-placed-in-layers-scope.md). First match wins. A pattern is a file, or
-# `file::function` where a file mixes layers. The layer is the one whose question gets a wrong answer if the function is wrong; asked in
-# this order, the first yes decides:
-#   places, sizes, stops, closes or accounts for a position, or says how soon a name may be bought again    Q-EXE
+# `file::function` where a file mixes layers. Asked in this order, the first yes decides:
+#   decides how much, how many at once, how soon again, when a trade is sold, or when the book buys no more  Q-EXE
 #   computes a signal, a score or a verdict on a candidate                                                   Q-SIG
-#   fetches or keeps an input from outside, says how old it may be, or is the calendar it is read by         Q-DAT
 #   is a research engine or a battery                                                                        Q-PAR
-#   anything else is machinery                                                                               Q-OPS
+#   anything else carries it: fetches, asks, sends, reads back, writes down, schedules, watches              Q-OPS
+# Until 2026-12-30 what fetches stood in a layer of its own (Q-DAT) and what sends and books in Q-EXE. Niclas that day: "maskineriet är lika
+# med driften ... det är chassit som är behållaren som möjliggör ett innehåll".
 # No fallback: a function no line places fails tests/test_function_layers.py, and so does a line that places none. A check stands where its
 # question stands (audit/QUESTIONS.md § Layers), whatever file it reads; a number where its value bears (audit/parameters.py ACTS_IN).
 
 Q-PAR backend/backtest/*
 
-Q-DAT backend/data/*
-Q-DAT backend/ticker_config.py
-Q-DAT backend/macro_calendar.py
-Q-DAT backend/market_calendar.py
-Q-DAT backend/regime/ipo_sentiment.py        # EDGAR's filings
-Q-DAT backend/gate/pcr_baseline.py
-Q-DAT backend/gate/freshness.py              # how old a score may be
-Q-DAT backend/gate/sentiment_answers.py      # what the question to Grok was given
+Q-OPS backend/regime/ipo_sentiment.py        # EDGAR's filings
 
 Q-SIG backend/signals/*
 Q-SIG backend/regime/*
@@ -39,10 +32,17 @@ Q-SIG backend/gate/review_answers.py          # which purchases its answer settl
 Q-EXE backend/gate/l0_portfolio.py
 Q-EXE backend/gate/l2_risk.py
 Q-EXE backend/sector_caps.py
+# demo's book: the prices, the bars and the snapshot are fetched, the rest decides
+Q-OPS backend/wallet.py::_batch_prices
+Q-OPS backend/wallet.py::_bars_since
+Q-OPS backend/wallet.py::get_portfolio
 Q-EXE backend/wallet.py
-Q-EXE backend/live_trades_tracker.py
-Q-EXE backend/protection_health.py
-Q-EXE backend/brokers/*
+# live's exits: the rules that sell; the rest of the file reads the broker back, books and cancels
+Q-EXE backend/live_trades_tracker.py::check_live_*
+Q-EXE backend/live_trades_tracker.py::_exit_anchor
+Q-EXE backend/live_trades_tracker.py::_maybe_ratchet_bracket_sl
+Q-EXE backend/live_trades_tracker.py::_trading_days_since
+Q-EXE backend/live_trades_tracker.py::_ticker_consecutive_down_days
 
 # The two runners and the chain: who is asked and judged, what is bought and for how much, and the rest that carries it.
 Q-SIG backend/gate/chain.py::evaluate_chain
@@ -58,28 +58,18 @@ Q-EXE backend/gate/gate_runner.py::_execute
 Q-EXE backend/gate/gate_runner.py::_size_in_a_weak_market
 Q-EXE backend/gate/gate_runner.py::_overflow_state
 Q-EXE backend/gate/gate_runner.py::_compute_bayesian_multipliers
-Q-EXE backend/gate/gate_runner_live.py::_submit_*
 Q-EXE backend/gate/gate_runner_live.py::_order_*
-Q-EXE backend/gate/gate_runner_live.py::_entry_order_status
 Q-EXE backend/gate/gate_runner_live.py::_sector_cap_check
-Q-EXE backend/gate/gate_runner_live.py::_record_live_trade
 Q-EXE backend/gate/gate_runner_live.py::_realized_day_contribution
 Q-EXE backend/gate/gate_runner_live.py::_compute_apex_day_pnl
 Q-OPS backend/gate/*
 
 # backend/db.py and the files it gives on, by function: whose rows it writes or reads.
-Q-DAT backend/db_gate.py::*sentiment_answer*
-Q-DAT backend/db_gate.py::*news_answer*
 Q-SIG backend/db_gate.py::*review_answer*
 Q-SIG backend/db_gate.py::prune_signals
 Q-SIG backend/db_gate.py::get_l3_score_candidates*
-Q-EXE backend/db_gate.py::*ticker_gate_fails
-Q-EXE backend/db_gate.py::*broker_unknown*
-Q-EXE backend/db_gate.py::set_broker_reread
 Q-EXE backend/db_gate.py::*recently_failed_*      # the cooloff after a stop: how soon a name may be bought again
-Q-OPS backend/db_gate.py                     # the gate's and the cycles' rows
-Q-DAT backend/db_market.py::*price_poll*
-Q-DAT backend/db_market.py::*pcr*
+Q-OPS backend/db_gate.py                     # the gate's, the cycles', the broker's and the answers' rows
 Q-SIG backend/db_market.py::insert_signals
 Q-SIG backend/db_market.py::latest_signals
 Q-SIG backend/db_market.py::prev_signals_by_ticker
@@ -95,28 +85,11 @@ Q-SIG backend/db_market.py::persist_session_posteriors
 Q-SIG backend/db_market.py::*ticker_history*
 Q-SIG backend/db_market.py::get_yesterday_*
 Q-SIG backend/db_market.py::get_prev_ticker_prices
-Q-OPS backend/db_market.py                   # its way to the connection
+Q-OPS backend/db_market.py                   # the polls, the options' days, its way to the connection
 Q-OPS backend/db_schema.py
-Q-DAT backend/db.py::*session_flag*
-Q-DAT backend/db.py::flag_session
-Q-EXE backend/db.py::*trade*
-Q-EXE backend/db.py::*live_sample*
-Q-EXE backend/db.py::*equity_curve
-Q-EXE backend/db.py::*open_tickers
-Q-EXE backend/db.py::get_open_live_tickers
-Q-EXE backend/db.py::get_added_to
 Q-EXE backend/db.py::*recently_*             # the cooloffs: how soon a name may be bought again
-Q-EXE backend/db.py::*stop_ratchet*
-Q-EXE backend/db.py::*exit_fill
-Q-EXE backend/db.py::record_entry_fill
-Q-EXE backend/db.py::*unreconciled*
-Q-EXE backend/db.py::*m4_*
-Q-EXE backend/db.py::latest_guard_lift
-Q-EXE backend/db.py::get_portfolio_summary
-Q-EXE backend/db.py::get_wallet_context
 Q-EXE backend/db.py::get_rolling_win_rate    # an input of the stored size, which no purchase reads
-Q-EXE backend/db.py::not_annotated           # which trades count
-Q-OPS backend/db.py                          # job stamps, latches, config changes
+Q-OPS backend/db.py                          # the book of trades, job stamps, latches, config changes
 
 Q-OPS backend/*
 Q-OPS audit/*

@@ -17,8 +17,8 @@ MAP = REPO / "audit" / "QUESTIONS.md"
 STATE = REPO / "audit" / "state" / "latest.json"
 
 # Sub-tabs, bottom up (QUESTIONS.md § Layers; the gate's ORDER). Q-SIG/Q-PAR and Q-EXE/Q-VER share a tab as they share
-# a layer.
-TABS = [("Q-OPS", ("Q-OPS",), "OPERATIONS"), ("Q-DAT", ("Q-DAT",), "DATA"),
+# a layer. The data's tab went into the lowest on 2026-12-30 with its checks (R256: the machinery is all that runs, not the schedule alone).
+TABS = [("Q-OPS", ("Q-OPS",), "OPERATIONS"),
         ("Q-SIG", ("Q-SIG", "Q-PAR"), "SIGNAL & PARAMETERS"), ("Q-EXE", ("Q-EXE", "Q-VER"), "EXECUTION & VERIFICATION")]
 ORDER = {q: i for i, (_, qs, _) in enumerate(TABS) for q in qs}
 RANK = {"OK": 0, "INFO": 0, "WARNING": 1, "CRITICAL": 2}

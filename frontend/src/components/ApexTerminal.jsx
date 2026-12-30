@@ -666,16 +666,16 @@ const TEST_CARDS = [
   { layer: "Q-OPS", title: "DEMO CONFIG", meta: "THE ONLY SOURCE OF DEMO LEVELS · A BAD FILE HALTS ENTRIES, EXITS RUN ON THE LAST GOOD (R162)", checks: [], body: () => <DemoConfigPanel /> },
   { layer: "Q-OPS", title: "HANDLED EXCEPTIONS", meta: "CAUGHT IN BACKEND/ · 7 DAYS · REGISTER · CHECK 108", checks: [108], body: () => <ExceptionCensusPanel /> },
   { layer: "Q-OPS", title: "CONFIG CHANGES", meta: "RUNTIME WRITES · ONE ROW PER KEY · SETTINGS / PROMOTE / RESET", checks: [], body: () => <ConfigChangesPanel /> },
-  { layer: "Q-DAT", title: "SIGNAL FRESHNESS", meta: "SESSION BOUND · CHECK 87", checks: [87], body: () => <SignalFreshnessPanel /> },
-  { layer: "Q-DAT", title: "SENTIMENT'S QUESTION", meta: "WHAT GROK WAS GIVEN AND ANSWERED · CHECK 17", checks: [17], body: () => <SentimentPanel /> },
-  { layer: "Q-DAT", title: "ROSTER", meta: "DATA/TICKERS.JSON IS THE ONLY SOURCE · UNREADABLE RUNS ON THE LAST GOOD COPY, NEITHER RAISES (R176)", checks: [], body: () => <RosterPanel /> },
+  { layer: "Q-OPS", title: "SIGNAL FRESHNESS", meta: "SESSION BOUND · CHECK 87", checks: [87], body: () => <SignalFreshnessPanel /> },
+  { layer: "Q-OPS", title: "SENTIMENT'S QUESTION", meta: "WHAT GROK WAS GIVEN AND ANSWERED · CHECK 17", checks: [17], body: () => <SentimentPanel /> },
+  { layer: "Q-OPS", title: "ROSTER", meta: "DATA/TICKERS.JSON IS THE ONLY SOURCE · UNREADABLE RUNS ON THE LAST GOOD COPY, NEITHER RAISES (R176)", checks: [], body: () => <RosterPanel /> },
   { layer: "Q-SIG", title: "CLAUDE'S ANSWERS", meta: "WHICH PURCHASES CLAUDE SETTLED, BOUGHT OR NOT · CHECK 90", checks: [90], body: () => <ReviewPanel /> },
   { layer: "Q-SIG", title: "IN SHADOW", meta: "RUNS BESIDE THE TRADING AND DECIDES NOTHING · WHAT IT HAS SAID AND WHEN IT IS READ", checks: [], body: () => <ShadowsPanel /> },
   { layer: "Q-SIG", title: "SCORE SHADOW", meta: "SCORE THRESHOLDS FROM 07-07 · R088 A", checks: [], body: () => <L3ShadowPanel /> },
   { layer: "Q-SIG", title: "ROTATION FORECAST", meta: "NOT MEASURED YET · MOST TICKERS SHARE ONE SCORE", checks: [], body: () => <RotationForecast /> },
   { layer: "Q-SIG", title: "BACKTEST ENGINE", meta: "SECTOR-FILTERED · KELLY SIZING", checks: [], backtest: true },
   { layer: "Q-EXE", title: "REFUSALS", meta: "LIVE AND DEMO · REASONS · LIVE SECTOR CAP TESTS", checks: [], body: () => <LiveRejectionsPanel /> },
-  { layer: "Q-EXE", title: "ENTRY FILLS", meta: "FILL VS QUOTE · CHECK 89", checks: [89], body: () => <EntryFillsPanel /> },
+  { layer: "Q-OPS", title: "ENTRY FILLS", meta: "FILL VS QUOTE · CHECK 89", checks: [89], body: () => <EntryFillsPanel /> },
   { layer: "Q-EXE", title: "GATE CAPACITY", meta: "HELD VS CAP · SERIAL ORDER · STORED BY THE GATE", checks: [], body: () => <GateCapacityPanel /> },
   { layer: "Q-EXE", title: "M4 RESETS", meta: "RULE 1 PER BOOK · APPEND-ONLY RECORDS · RESET IN SETTINGS (R174)", checks: [], body: () => <M4ResetPanel /> },
 ];
@@ -698,7 +698,7 @@ function TestView({ D }) {
       .catch(e => setLayers({ error: `endpoint unreachable: ${e}`, tabs: [], checks: {} }));
   }, []);
   const tabs = (layers && layers.tabs && layers.tabs.length) ? layers.tabs
-    : [["Q-OPS", "OPERATIONS"], ["Q-DAT", "DATA"], ["Q-SIG", "SIGNAL & PARAMETERS"], ["Q-EXE", "EXECUTION & VERIFICATION"]]
+    : [["Q-OPS", "OPERATIONS"], ["Q-SIG", "SIGNAL & PARAMETERS"], ["Q-EXE", "EXECUTION & VERIFICATION"]]
         .map(([id, label]) => ({ id, label, worst: "UNKNOWN", findings: [] }));
   const unknown = !layers || layers.error;
   const firstBad = tabs.find(t => t.worst === "CRITICAL" || t.worst === "WARNING");

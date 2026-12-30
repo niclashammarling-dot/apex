@@ -61,7 +61,7 @@ describe("the pyramid", () => {
     const clean = { tabs: [{ id: "Q-OPS", findings: [] }] };
     const days = [day("2026-10-06", { launcher: "not_started" }), day("2026-10-07"), day("2026-10-08", { live_cycles: 19 }), day("2026-10-09"), day("2026-10-12"), day("2026-10-13", { launcher: "running", cycles: 3 })];
     it("is yes when tonight found nothing and the last finished session was whole, and names the days that were not", () => {
-      expect(machinery(clean, { sessions: days })).toEqual({ yes: true, why: "tonight's checks found nothing · 2 whole sessions in a row · 3 of 4 since 2026-10-07, not 2026-10-08" });
+      expect(machinery(clean, { sessions: days })).toEqual({ yes: true, why: "tonight's checks found nothing · every cycle run 2 sessions in a row · 3 of 4 since 2026-10-07, not 2026-10-08" });
     });
     it("is no after a finding, a missed cycle, a launcher that ended early or one that never started", () => {
       expect(machinery({ tabs: [{ id: "Q-OPS", findings: [{}] }] }, { sessions: days })).toMatchObject({ yes: false });
@@ -77,7 +77,7 @@ describe("the pyramid", () => {
       vi.stubGlobal("fetch", vi.fn(async (u) => ({ ok: true, json: async () => answers[u] ?? data })));
       render(<OverviewPyramid />);
       expect(await screen.findByText("YES")).toBeTruthy();
-      expect(screen.getByText(/2 whole sessions in a row/)).toBeTruthy();
+      expect(screen.getByText(/every cycle run 2 sessions in a row/)).toBeTruthy();
     });
   });
   it("lists the missing rows by their state, a sentence each, with what a waiting one waits for", () => {

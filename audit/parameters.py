@@ -62,6 +62,9 @@ CONFIGS = ("data/live_config.json", "data/demo_config.json")
 # them, stood in no layer. So a parameter stands in the question its value bears on (QUESTIONS.md, `PARAM-*`), with or without a
 # source, and a finished test's constants stand in none: they say how a test was made and are read in its note.
 #
+# Since 2026-12-30 what comes in, goes out and is written down stands with the machinery (QUESTIONS.md § Layers, the rule of that day): what is
+# fetched and how old it may be, the least order, the broker's calls and the check of its stops. How much, how many and when stay above.
+#
 # First match wins, so a name stands before its file and a file before its folder. The same rule reads a config key
 # (`data/live_config.json:stop_loss_pct`) and a constant of the same name in the code.
 ACTS_IN = [(re.compile(p, re.I), q) for p, q in (
@@ -80,12 +83,13 @@ ACTS_IN = [(re.compile(p, re.I), q) for p, q in (
     # the engine as a picture of the book, and the instruments that give a verdict
     (r"^backend/backtest/(?:optimizer|weekend_sweep|objective_walkforward|profit_metrics)\.py", "Q-VER"),
     (r"^backend/backtest/", "Q-PAR"),
-    # what is fetched, and how old it may be
-    (r"^backend/(?:data|sentiment)/|ipo_sentiment\.py::(?!IPO_)|_sanity_|::SECTOR_SCORE_MAX|^backend/(?:entry_order|name_list|ticker_config)\.py", "Q-DAT"),
+    # what is fetched, how old it may be, what is sent to the broker and how its answer is read
+    (r"^backend/(?:data|sentiment|brokers)/|ipo_sentiment\.py::(?!IPO_)|_sanity_|::SECTOR_SCORE_MAX|^backend/(?:entry_order|name_list|ticker_config|protection_health)\.py|"
+     r"::(?:LIVE_)?MIN_ORDER$", "Q-OPS"),
     # what the sectors, the scores and the locks say of a direction
     (r"^backend/(?:regime|signals|sector_regime|sector_transitions)|^backend/gate/(?:l[13456]_|pcr_baseline|history_classify)|::VOL_|::PCR_", "Q-SIG"),
-    # sizes, caps, orders and stops
-    (r"^backend/(?:sector_caps|protection_health|wallet)\.py|::(?:LIVE_)?MIN_ORDER$|^backend/brokers/", "Q-EXE"),
+    # sizes, caps and when a trade is sold
+    (r"^backend/(?:sector_caps|wallet)\.py", "Q-EXE"),
     (r"^backend/", "Q-OPS"),
 )]
 # A module named for its month is a finished test; so is an older sweep or analysis that nothing which runs imports.

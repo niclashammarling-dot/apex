@@ -18,7 +18,7 @@ from pathlib import Path
 from tests.coverage import ratchet as r
 
 LIST = Path(__file__).parent / "layers.txt"
-ORDER = ("Q-OPS", "Q-DAT", "Q-SIG", "Q-PAR", "Q-EXE")
+ORDER = ("Q-OPS", "Q-SIG", "Q-PAR", "Q-EXE")
 Key = tuple[str, str]
 
 
