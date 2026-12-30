@@ -354,8 +354,8 @@ def lay_down(outdir: Path, lists: list[dict], daily: dict[str, pd.DataFrame], mo
         csv.writer(f).writerows([("date", "tickers"), *((d, ",".join(t)) for d, t in rows)])
     with (outdir / "current.csv").open("w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows([("Symbol", "GICS Sector", "GICS Sub-Industry"), *((t, s, "") for t, s in sorted(sector.items()))])
-    (outdir / "unread.json").write_text(json.dumps({**archive.producer(WHY), "names": len(sector), "a quarter": {d: len(t) for d, t in rows}, "taken for funds by their days": funds,
-                                                    "how closely a name follows its fund, the middle": float(np.median(list(closeness.values())))}))
+    archive.write(outdir / "unread.json", {"names": len(sector), "a quarter": {d: len(t) for d, t in rows}, "taken for funds by their days": funds,
+                                           "how closely a name follows its fund, the middle": float(np.median(list(closeness.values())))}, why=WHY)
     log(f"{len(sector)} companies, {np.mean([len(t) for _, t in rows]):.0f} a quarter; {len(funds)} taken for funds by their days: {funds}")
 
 

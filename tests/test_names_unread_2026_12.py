@@ -102,7 +102,7 @@ def test_quarters_that_agree_on_their_common_days_are_one_company_and_a_symbol_t
 @pytest.fixture
 def laid(tmp_path, monkeypatch):
     """Two quarters: ONE follows the fund AAA, TWO the fund BBB and changes hands, ETFX is the market itself, YOUNG lacks a year."""
-    monkeypatch.setattr(nu.archive, "producer", lambda why: {"commit": "c"})
+    monkeypatch.setattr(nu.archive, "producer", lambda why, *a: {"commit": "c"})
     monkeypatch.setattr(nu.dr, "YEAR", 200)
     rng, days = np.random.default_rng(1), pd.bdate_range("2019-01-01", periods=420).strftime("%Y-%m-%d").tolist()
     m, a, b = (rng.normal(0, 0.01, len(days)) for _ in range(3))
