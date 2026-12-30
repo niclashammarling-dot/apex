@@ -252,6 +252,46 @@ def test_ci_local_refuses_without_a_mode_or_a_base():
     assert p.returncode == 2 and "not a commit" in p.stderr
 
 
+PYTHON = """#!/bin/bash
+echo "$*" >> "$CALLS"
+case "$*" in
+  *audit.book_pairs*) echo "FAIL book-pair: exits"; exit "${PAIRS:-0}" ;;
+  *coverage.selection\\ --nearest*) git rev-parse HEAD~1 ;;
+  *coverage.selection*) echo "tests/test_a.py" ;;
+  *coverage.parts*) echo "1 passed"; exit "${TESTS:-0}" ;;
+  *against_published*) echo "AUDIT: 0 new" ;;
+esac
+exit 0
+"""
+
+
+@pytest.mark.parametrize("mode", ["--changed", "--full"])
+def test_what_needs_no_test_is_asked_first_and_a_failed_run_does_not_ask_the_audit(tmp_path, mode):
+    """2026-12-30: a trailer in the wrong form was told after eight minutes, at the end of a run whose first ten seconds could have said it."""
+    git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "venv/bin").mkdir(parents=True)
+    (tmp_path / "scripts/ci_local.sh").write_text(CI_LOCAL.read_text())
+    (tmp_path / "venv/bin/python").write_text(PYTHON)
+    (tmp_path / "venv/bin/python").chmod(0o755)
+    git("init", "-q")
+    for n in ("one", "two"):
+        git("add", "-A")
+        git("commit", "-q", "--allow-empty", "-m", n)
+
+    def run(**env):
+        (tmp_path / "calls").unlink(missing_ok=True)
+        p = subprocess.run(["bash", "scripts/ci_local.sh", mode, "HEAD~1"], cwd=tmp_path, capture_output=True, text=True, timeout=30,
+                           env={**os.environ, "CALLS": str(tmp_path / "calls"), **env})
+        return p, (tmp_path / "calls").read_text().splitlines()
+    p, calls = run()
+    assert p.returncode == 0 and "reader_writer" in calls[0] and "book_pairs" in calls[1] and "against_published" in calls[-1], (p.stderr, calls)
+    p, calls = run(PAIRS="1")
+    assert p.returncode == 1 and len(calls) == 2 and "FAIL book-pair" in p.stderr and "ratchet rc=1" in p.stdout
+    p, calls = run(TESTS="1")
+    assert p.returncode == 1 and not any("against_published" in c for c in calls) and "not asked" in p.stderr
+
+
 def test_an_edit_to_a_hashed_file_selects_the_hash_readers(repo):
     """2026-12-17 (vault 12-17 order Inkommet 7): engine_fast.py's bytes enter _signal_code_hash and so NOISE_FLOOR's
     validity; a change there selects the tests that read the hash, though no call reaches them. Control: an edit to a

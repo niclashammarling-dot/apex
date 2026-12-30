@@ -27,6 +27,10 @@
 # Last, the audit itself (2026-12-27, audit/against_published.py, about 105 s): a finding its last published run did not have, on a file
 # changed since BASE, fails the run; any other new one is told.
 #
+# What can be known at once is asked first (2026-12-30): the reader-writer and book-pair gates need no test and take about ten seconds, and a
+# trailer in the wrong form was told after eight minutes. A refusal there ends the run before a test is started, and a run that has already
+# failed does not ask the audit, whose two to five minutes answer nothing until the rest is mended.
+#
 # Reuse (2026-12-12, same first run: the SSH connection to GitHub closed during a 15-min hook, so a whole run cannot sit
 # inside pre-push): a green run on a clean tree writes logs/ci_local_last (HEAD, mode, base); the hook reuses it for the
 # same HEAD. --changed BASE --no-full exits 3 instead of running the whole suite (the hook's form): run
@@ -71,13 +75,19 @@ finish() {  # $1 rc, $2 selection text, $3 ratchet rc
 # A test that stops for 5 minutes writes every thread's stack into the log (2026-12-16: two 40-minute hangs at 96 %
 # were blind until a rerun with this set named yf.download). Kept if the caller set PYTEST_ADDOPTS.
 export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:--o faulthandler_timeout=300}"
-rw_gate() {  # $1 base: the reader-writer gate (a), 2026-12-21, as CI runs it after the ratchet; a failure counts as the ratchet's
+rw_gate() {  # $1 base: the gates that need no test, first in both modes: the reader-writer gate (a), 2026-12-21; a failure counts as the ratchet's
+    rrc=0
     "$py" -m audit.reader_writer --base "$1" > "$logdir/ci_local_reader_writer.out" 2>&1 || { rrc=1; grep -E '^FAIL' "$logdir/ci_local_reader_writer.out" >&2; }
     # The book-pair check (2026-12-22), as CI runs it after the reader-writer gate; a failure counts as the ratchet's.
     "$py" -m audit.book_pairs --base "$1" > "$logdir/ci_local_book_pairs.out" 2>&1 || { rrc=1; grep -E '^(FAIL|BOOK-PAIRS)' "$logdir/ci_local_book_pairs.out" >&2; }
+    [ "$rrc" -eq 0 ] && return 0
+    echo "no tests ran (a gate that needs none has refused)" > "$out"
+    finish 0 "nothing selected" "$rrc"
+    exit 1
 }
 audit_gate() {  # $1 base: the audit's new findings against its last published run (2026-12-27); one on a changed file fails the run
     local arc
+    if [ "$prc" -ne 0 ] || [ "$rrc" -ne 0 ] || [ "${orc:-0}" -ne 0 ]; then echo "AUDIT: not asked, the run has failed already" >&2; return 0; fi
     "$py" -m audit.against_published "$1" > "$logdir/ci_local_audit.out" 2>&1 && arc=0 || arc=$?
     grep -E '^AUDIT' "$logdir/ci_local_audit.out" >&2 || { echo "AUDIT: no answer, see $logdir/ci_local_audit.out" >&2; arc=1; }
     [ "$arc" -eq 1 ] && rrc=1
@@ -89,19 +99,20 @@ run_full() {  # $1 change-gate base
     rrc=0
     "$py" -m tests.coverage.ratchet check --seen "$logdir/ci_local_seen.json" --base "$1" > "$logdir/ci_local_ratchet.out" 2>&1 || rrc=$?
     grep -E '^(FAIL|RATCHET)' "$logdir/ci_local_ratchet.out" >&2
-    rw_gate "$1"
     audit_gate "$1"
     [ -s "$logdir/callmap.json.tmp" ] && mv "$logdir/callmap.json.tmp" "$logdir/callmap.json"
 }
 case "$mode" in
     --full)
         [ -n "$base" ] || base=$(git rev-parse HEAD~1)
+        rw_gate "$base"
         export APEX_CALLMON_OUT="$logdir/ci_local_seen.json" APEX_CALLMAP_OUT="$logdir/callmap.json.tmp"
         run_full "$base"
         finish "$prc" "full suite, map written" "$rrc"; exit $? ;;
     --changed)
         [ -n "$base" ] || { echo "ci_local: --changed needs BASE" >&2; exit 2; }
         git cat-file -e "$base^{commit}" 2>/dev/null || { echo "ci_local: base $base is not a commit here" >&2; exit 2; }
+        rw_gate "$base"
         near=$("$py" -m tests.coverage.selection --nearest "$base") || near=$base
         [ "$near" = "$base" ] || echo "ci_local: selected against ${near:0:7}, green here and nearer than ${base:0:7}" >&2
         sel=$("$py" -m tests.coverage.selection "$near" "$logdir/callmap.json" 2>"$logdir/ci_local_selection.err") \
@@ -139,7 +150,6 @@ case "$mode" in
         "$py" -m tests.coverage.ratchet check --changed --seen "$seen" --base "$near" > "$logdir/ci_local_ratchet.out" 2>&1 || rrc=$?
         grep -E '^(FAIL|RATCHET)' "$logdir/ci_local_ratchet.out" >&2
         "$py" -m tests.coverage.layers "$base" >&2 || true          # which layers the change acts in; informs, never fails the run
-        rw_gate "$base"
         audit_gate "$base"
         finish "$prc" "selected $n" "$rrc"; exit $? ;;
     *)
