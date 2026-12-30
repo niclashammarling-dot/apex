@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from backend.backtest import engine_fast as ef
 from backend.backtest import hold_for_all_2026_12 as ha
 
 DAYS = [d.date().isoformat() for d in pd.bdate_range("2017-01-03", periods=301)]
@@ -142,7 +143,7 @@ def test_books_that_are_not_the_stored_ones_stop_the_run(world):
     with pytest.raises(RuntimeError, match="not the stored books: .*as on Saturday"):
         _run(out)
     with pytest.raises(RuntimeError, match="none made again"):
-        ha.the_stored(out, "new_IS", [])
+        ha.the_stored(out / "again_new_IS.json", (ha.TODAY,), [])
 
 
 @pytest.mark.parametrize("new, index, both, deeper, said", [
@@ -184,3 +185,85 @@ def test_what_a_step_needs_is_asked_for_and_the_results_go_through_the_writer(tm
     every = [x for n in ("new", "high", "s30", "index", "forms") for x in (f"--{n}", str(tmp_path))]
     assert ha.main([str(tmp_path), "--numbers", *every]) == 0 and ha.main([str(tmp_path), "--read", *every]) == 0
     assert wrote == [("numbers.json", True), ("hold_for_all.json", True)]
+
+
+# ── part 2 ────────────────────────────────────────────────────────────────────
+
+def test_a_reports_day_is_moved_to_the_middle_of_the_quarter_and_one_past_the_last_session_goes_out():
+    got = ha.moved({"A": [DAYS[0], DAYS[63], DAYS[290], "1999-01-04"]}, DAYS)
+    assert got == {"A": [DAYS[31], DAYS[94]]}
+
+
+def _held(arm, prices, reports, entry=0):
+    """The session and the reason a trade bought at 100 on `entry` is sold under `arm`, on closes alone, with demo's exits."""
+    t = {"ticker": "A", "sector": "S", "entry_date": DAYS[entry], "entry_price": 100.0, "peak_price": 100.0, "shares": 1.0, "amount": 100.0, "signal_score": 0.5, "tp": 0.06, "sl": 0.08}
+    cache, told = {("A", d): p for d, p in zip(DAYS, prices)}, {"A": [DAYS[k] for k in reports]}
+    with ha.as_the_form(arm, {ha.RULED: told, ha.MOVED: ha.moved(told, DAYS)}, DAYS):
+        for k in range(entry + 1, len(prices)):
+            got = ef._check_exits_fast([t], cache, date.fromisoformat(DAYS[k]), DAYS[k], 0.06, 0.08, 25, None, 0.04, 0.01)
+            if got:
+                return k, got[0]["record"]["exit_reason"]
+    return None
+
+
+def test_every_trade_is_held_twenty_sessions_and_the_stop_loss_still_sells():
+    up = [100, 107] + [104] * 40
+    assert _held(ha.TODAY, up, []) == (1, "TP") and _held(ha.EVERY, up, []) == (20, "TP") and _held(ha.EVERY, [0, 0, 100, 107] + [104] * 40, [], entry=2) == (22, "TP")
+    assert _held(ha.EVERY, [100, 107, 104, 91] + [104] * 40, []) == (3, "SL")
+    assert _held(ha.RULED, up, [1]) == (21, "TP")                                               # sold on the 20th session after the answer
+    assert _held(ha.MOVED, up, [1]) == (1, "TP") and _held(ha.MOVED, [100] * 31 + [100, 107] + [104] * 40, [1], entry=30) == (52, "TP")
+
+
+def test_a_stop_on_purchases_goes_by_the_reports_with_the_hold_in_force(monkeypatch):
+    seen = []
+
+    @contextmanager
+    def not_bought(shut):
+        seen.append(sorted(shut))
+        yield
+    monkeypatch.setattr(ha.br, "not_bought", not_bought)
+    for arm in ha.br.LAST:
+        assert _held(arm, [100, 107] + [104] * 40, [10]) == (1, "TP")
+        with ha.as_the_form(arm, {ha.RULED: {"A": [DAYS[10]]}}, DAYS):
+            pass
+    assert [len(s) for s in seen] == [1, 1, 2, 2, 5, 5] and seen[0] == [("A", DAYS[9])]
+
+
+def test_part_two_runs_its_five_forms_beside_part_ones_books(world, monkeypatch):
+    out, *_ = world
+    _run(out)
+    forms = []
+
+    @contextmanager
+    def as_the_form(arm, events, days):
+        forms.append(arm)
+        yield
+    monkeypatch.setattr(ha, "as_the_form", as_the_form)
+    monkeypatch.setattr(ha.sa, "book", lambda draw, keys=None: _book({ha.MOVED: -0.001, ha.EVERY: 0.002}.get(forms[-1], 0.0), draw))
+    ha.run_why(out, *[out] * 4, 1, lambda m: None)
+    assert {f: forms.count(f) for f in set(forms)} == {**{a: 80 for a in ha.PART_2}, ha.TODAY: 8, ha.RULED: 8}
+    got = ha.read_why(out)
+    assert got["why it pays"].startswith("it is the report") and got["every trade held as long"].startswith("put to Niclas") and got["purchases before a report"].startswith("bought to the last day")
+    assert set(got[f"{ha.EVERY}, less {ha.RULED}"]) == {*ha.LISTS, "the two lists together"}
+    wrote = {}
+    monkeypatch.setattr(ha.archive, "write", lambda path, r, why: wrote.update({path.name: r["why it pays"]}))
+    assert ha.main([str(out), "--read-why"]) == 0 and wrote == {"why_it_pays.json": got["why it pays"]}
+
+
+@pytest.mark.parametrize("ruled, moved, said", [(80, 99, "it is the report"), (79, 80, "what pays is to hold on"), (79, 79, "not told apart")])
+def test_why_it_pays_follows_table_a(ruled, moved, said):
+    assert said in ha.why_it_pays(ruled, moved)
+
+
+def _pair(both, alone=60, deeper=0.0):
+    return {k: {"the same at an equal swing": alone, "deeper by": deeper} for k in ha.LISTS}, {"the same at an equal swing": both}
+
+
+@pytest.mark.parametrize("both, alone, deeper, looks, good", [(95, 50, 0.02, 2, True), (94, 50, 0.0, 2, False), (99, 49, 0.0, 2, False), (99, 60, 0.021, 2, False), (96, 60, 0.0, 3, False), (97, 60, 0.0, 3, True)])
+def test_what_is_put_to_him_counts_the_looks(both, alone, deeper, looks, good):
+    assert ha.better(*_pair(both, alone, deeper), looks) == good
+
+
+@pytest.mark.parametrize("odds, said", [((97, 10, 10), "put to Niclas: a"), ((50, 40, 10), "struck as planned"), ((51, 40, 10), "asked once more")])
+def test_purchases_before_a_report_follow_table_b(odds, said):
+    assert said in ha.bought_when(dict(zip("abc", (_pair(o) for o in odds))))

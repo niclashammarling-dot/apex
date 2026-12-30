@@ -5,12 +5,16 @@
     venv/bin/python -u -m $C OUTDIR --fetch                                                                          # filings/, by number
     venv/bin/python -u -m $C OUTDIR --books --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR --stored NOSTOPDIR [--workers 4]
     venv/bin/python -m $C OUTDIR --read --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR                   # hold_for_all.json
+    venv/bin/python -u -m $C OUTDIR --why --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR [--workers 4]    # part 2's books
+    venv/bin/python -m $C OUTDIR --read-why                                                                          # why_it_pays.json
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-
 companies-no-test-had-read-preregistration.md. S45 asked the index of the 397 companies outside our own list that are its members today, and
 sold the others in its books, those that have left and our own names, as they always are. FORMS holds the insiders' forms (insiders_2026_12), by which a company that is gone has its number at the SEC; the
 lists and prices are order_alone_2026_12's, and NOSTOPDIR holds no_stop_2026_12's part 2, whose books of today's form and of ten sessions
-without a stop loss stand here too, after two draws of each have been made again and come out the same.
+without a stop loss stand here too, after two draws of each have been made again and come out the same. Part 2 asks whether it is the report
+that makes the hold pay (the same hold with every report's day moved to the middle of the quarter, and every trade kept as long, report or
+not), and once more whether purchases right before a report should be left alone; the first part's books stand for the forms they share.
 """
 from __future__ import annotations
 
@@ -18,8 +22,9 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 
@@ -27,6 +32,7 @@ import pandas as pd
 
 from backend.backtest import archive
 from backend.backtest import around_reports_2026_12 as ar
+from backend.backtest import before_reports_2026_12 as br
 from backend.backtest import halt_2026_12 as ht
 from backend.backtest import index_as_it_was_2026_12 as ia
 from backend.backtest import insiders_2026_12 as ins
@@ -42,11 +48,14 @@ from backend.backtest import wide_2026_12 as wd
 WHY = "raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md"
 TODAY, HIS = sa.TODAY, "no stop loss, 10 sessions"
 RULED, STAYED = "the hold as ruled", "the hold on those who stayed"
+MOVED, EVERY = "the hold with every report's day moved", "every trade held 20 sessions"
+PART_2 = (MOVED, EVERY, *br.LAST)
 HOLD = 20                                    # sessions after the one that answers a report (R241 a)
 LISTS = (oa.NEW, sa.INDEX)
 MADE_AGAIN = (1, 2)                          # draws of the two stored forms that are made once more and must come out the same
 RIGHT = 0.95                                 # of today's members, whose numbers are known, the share the forms have to find
 EVEN = 50                                    # odds of 100: under it on either list the rule goes back to Niclas
+HALF_WAY = 31                                # sessions a report's day is moved: the middle between two
 
 _SHARED: dict = {}
 
@@ -103,33 +112,66 @@ def events(outdir: Path, days: list[str]) -> dict[str, dict[str, list[str]]]:
 
 # ── the books ─────────────────────────────────────────────────────────────────
 
+def moved(events: dict[str, list[str]], days: list[str]) -> dict[str, list[str]]:
+    """Every report's day HALF_WAY sessions later, where nothing was reported."""
+    at = {d: k for k, d in enumerate(days)}
+    return {t: [days[at[d] + HALF_WAY] for d in es if d in at and at[d] + HALF_WAY < len(days)] for t, es in events.items()}
+
+
+@contextmanager
+def as_the_form(arm: str, events: dict[str, dict[str, list[str]]], days: list[str]) -> Iterator[None]:
+    """The book's sales and purchases as `arm` has them, for this block. `events`: whose reports the hold goes by."""
+    at = {d: k for k, d in enumerate(days)}
+    if arm in (RULED, STAYED, MOVED):
+        with sa.held_back(events[arm], HOLD, days):
+            yield
+    elif arm in br.LAST:
+        with sa.held_back(events[RULED], HOLD, days), br.not_bought(br.barred(events[RULED], days, br.LAST[arm])):
+            yield
+    elif arm == EVERY:
+        with sa.held_until(lambda t, k: end if k <= (end := at[t["entry_date"]] + HOLD) else None, days):
+            yield
+    else:
+        yield
+
+
 def _job(job: tuple[str, int]) -> dict:
     arm, draw = job
-    days = [d.isoformat() for d in sa._SHARED["pre"]["trading_days"]]
-    with sa.held_back(_SHARED[arm], HOLD, days) if arm in _SHARED else nullcontext():
+    with as_the_form(arm, _SHARED, [d.isoformat() for d in sa._SHARED["pre"]["trading_days"]]):
         return ns.as_kept(arm, draw, sa.book(draw, keys=ns.EVERY.get(arm)))
 
 
-def the_stored(folder: Path, window: str, again: list[dict]) -> list[dict]:
-    """The books of today's form and of his that are stored; those made `again` have to be among them, to the last day."""
-    there = {(b["arm"], b["draw"]): b for b in json.loads((folder / f"again_{window}.json").read_text())["books"] if b["arm"] in (TODAY, HIS)}
+def the_stored(path: Path, arms: tuple[str, ...], again: list[dict]) -> list[dict]:
+    """The books of `arms` that are stored; those made `again` have to be among them, to the last day."""
+    there = {(b["arm"], b["draw"]): b for b in json.loads(path.read_text())["books"] if b["arm"] in arms}
     apart = [(b["arm"], b["draw"]) for b in again if b["returns"] != there[b["arm"], b["draw"]]["returns"]]
     if apart or not again:
-        raise RuntimeError(f"{window}: not the stored books: {apart or 'none made again'}")
+        raise RuntimeError(f"{path.name}: not the stored books: {apart or 'none made again'}")
     return list(there.values())
 
 
 def run_books(outdir: Path, new: Path, high: Path, s30: Path, index: Path, stored: Path, workers: int, log) -> None:
+    """Part 1: the hold for everybody, on the index for those who stayed too, beside today's form and his."""
+    _run(outdir, "hold", lambda k: (RULED, STAYED) if k == sa.INDEX else (RULED,), (TODAY, HIS), lambda w: stored / f"again_{w}.json", (new, high, s30, index), workers, log)
+
+
+def run_why(outdir: Path, new: Path, high: Path, s30: Path, index: Path, workers: int, log) -> None:
+    """Part 2, beside part 1's own books."""
+    _run(outdir, "why", lambda k: PART_2, (TODAY, RULED), lambda w: outdir / f"hold_{w}.json", (new, high, s30, index), workers, log)
+
+
+def _run(outdir: Path, name: str, arms: Callable[[str], tuple[str, ...]], known: tuple[str, ...], stored: Callable[[str], Path], folders: tuple, workers: int, log) -> None:
     global _SHARED
     from backend.backtest.excluded_sectors_2026_12 import _map
-    started, told = archive.producer(WHY), events(outdir, ar.sessions())
-    for w, e in oa.each_list(outdir, new, high, s30, index, lambda w: w in sa.WINDOWS[sa.OURS] or (outdir / f"hold_{w}.json").exists()):
+    started, every = archive.producer(WHY), ar.sessions()
+    told = events(outdir, every)
+    for w, e in oa.each_list(outdir, *folders, lambda w: w in sa.WINDOWS[sa.OURS] or (outdir / f"{name}_{w}.json").exists()):
         days, k = sa._SHARED["days"], sa.INDEX if w.startswith(ht.INDEX) else oa.NEW
         sa._SHARED["order"] = oa.as_the_book_reads(e[e["date"].between(days[0], days[-1])], True)
-        _SHARED = {RULED: told[k], **({STAYED: told[STAYED]} if k == sa.INDEX else {})}
-        rows = list(_map(_job, [(a, n) for a in _SHARED for n in range(1, oa.DRAWS[oa.ORDER] + 1)] + [(a, n) for a in (TODAY, HIS) for n in MADE_AGAIN], workers))
-        before = the_stored(stored, w, [r for r in rows if r["arm"] in (TODAY, HIS)])
-        (outdir / f"hold_{w}.json").write_text(json.dumps({"producer": started, "books": [r for r in rows if r["arm"] in _SHARED] + before}))
+        _SHARED = {RULED: told[k], STAYED: told[STAYED], MOVED: moved(told[k], every)}
+        rows = list(_map(_job, [(a, n) for a in arms(k) for n in range(1, oa.DRAWS[oa.ORDER] + 1)] + [(a, n) for a in known for n in MADE_AGAIN], workers))
+        before = the_stored(stored(w), known, [r for r in rows if r["arm"] in known])
+        (outdir / f"{name}_{w}.json").write_text(json.dumps({"producer": started, "books": [r for r in rows if r["arm"] not in known] + before}))
         log(f"{w}: {len(rows)} books, {len(before)} stored ones beside them")
 
 
@@ -180,10 +222,53 @@ def read(outdir: Path, new: Path, high: Path, s30: Path, index: Path) -> dict:
             "trade by trade": singles(outdir, {oa.NEW: (new, s30), sa.INDEX: (index, high / "s30")})}
 
 
+# ── part 2 ────────────────────────────────────────────────────────────────────
+
+def why_it_pays(ruled_less_moved: float, moved_less_today: float) -> str:
+    """The note's table A, on the two lists together (odds of 100)."""
+    if ruled_less_moved >= ns.PROBABLE:
+        return "it is the report: the rule and its reason stand"
+    if moved_less_today >= ns.PROBABLE:
+        return "what pays is to hold on, and not the report"
+    return "not told apart: the rule goes in by its own odds, and its reason is not known"
+
+
+def better(each: dict[str, dict], both: dict, looks: int) -> bool:
+    """Whether a form is put to Niclas: at SURE on the two together after the looks, no list under even, no fall much deeper."""
+    alone = [r["the same at an equal swing"] for r in each.values()]
+    return 100 - looks * (100 - both["the same at an equal swing"]) >= ns.SURE and min(alone) >= EVEN and max(r["deeper by"] for r in each.values()) <= ns.DEEPER
+
+
+def bought_when(stops: dict[str, tuple[dict, dict]]) -> str:
+    """Table B. `stops`: {stop: (list -> it less the hold as ruled, the two together)}."""
+    if good := [a for a, (each, both) in stops.items() if better(each, both, len(stops))]:
+        return f"put to Niclas: {', '.join(good)}"
+    if all(both["the same at an equal swing"] <= EVEN for _, both in stops.values()):
+        return "bought to the last day: the shadow's rule is struck as planned"
+    return "bought to the last day, and asked once more of the unread quarter"
+
+
+def read_why(outdir: Path) -> dict:
+    books = {k: sa.stored_books(outdir, "why", oa.WINDOWS[k]) for k in LISTS}
+    if len({c for _, c in books.values()}) != 1:
+        raise ValueError("the two lists were run on different commits")
+    runs = {k: r for k, (r, _) in books.items()}
+    joint = oa.half_in_each(runs[sa.INDEX], runs[oa.NEW])
+
+    def told(arm: str, base: str) -> tuple[dict, dict]:
+        return {k: ns.of_arm(runs[k], arm, base, 1) for k in LISTS}, oa.with_interval(joint, arm, base)
+    pairs = {f"{a}, less {b}": told(a, b) for a, b in ((RULED, MOVED), (MOVED, TODAY), (EVERY, RULED), (EVERY, TODAY), *((a, RULED) for a in br.LAST))}
+    odds = {k: both["the same at an equal swing"] for k, (_, both) in pairs.items()}
+    return {"run at commit": next(iter(books.values()))[1], "why it pays": why_it_pays(odds[f"{RULED}, less {MOVED}"], odds[f"{MOVED}, less {TODAY}"]),
+            "every trade held as long": "put to Niclas as the wider rule" if better(*pairs[f"{EVERY}, less {RULED}"], 2) else "the hold stays a report's",
+            "purchases before a report": bought_when({a: pairs[f"{a}, less {RULED}"] for a in br.LAST}), **{k: {**each, "the two lists together": both} for k, (each, both) in pairs.items()}}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("outdir", type=Path)
-    needs = {"numbers": ("new", "high", "s30", "index", "forms"), "fetch": (), "books": ("new", "high", "s30", "index", "stored"), "read": ("new", "high", "s30", "index")}
+    needs = {"numbers": ("new", "high", "s30", "index", "forms"), "fetch": (), "books": ("new", "high", "s30", "index", "stored"), "read": ("new", "high", "s30", "index"),
+             "why": ("new", "high", "s30", "index"), "read-why": ()}
     for name in dict.fromkeys(n for ns_ in needs.values() for n in ns_):
         ap.add_argument(f"--{name}", type=Path)
     ap.add_argument("--workers", type=int, default=4)
@@ -206,6 +291,11 @@ def main(argv: list[str] | None = None) -> int:
         log(f"{fetch(a.outdir, json.loads((a.outdir / 'numbers.json').read_text()), log)} companies fetched")
     elif a.what == "books":
         run_books(a.outdir, a.new, a.high, a.s30, a.index, a.stored, a.workers, log)
+    elif a.what == "why":
+        run_why(a.outdir, a.new, a.high, a.s30, a.index, a.workers, log)
+    elif a.what == "read-why":
+        archive.write(a.outdir / "why_it_pays.json", read_why(a.outdir), why=WHY)
+        log("why_it_pays.json written")
     else:
         archive.write(a.outdir / "hold_for_all.json", read(a.outdir, a.new, a.high, a.s30, a.index), why=WHY)
         log("hold_for_all.json written")

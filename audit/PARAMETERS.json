@@ -8319,6 +8319,13 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: odds of 100 under which the rule goes back to Niclas. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-30"
+    },
+    "backend/backtest/hold_for_all_2026_12.py::HALF_WAY": {
+      "value": 31,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: sessions a report's day is moved in part 2, the middle between two reports. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
     }
   }
 }

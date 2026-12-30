@@ -73,20 +73,26 @@ def sold_out(days: set[str]):
         ef._check_exits_fast = plain
 
 
-@contextmanager
 def held_back(events: dict[str, list[str]], h: int, days: list[str], stop: bool = True):
-    """engine_fast's exits with a trade that stood open at a report kept until `h` sessions after the market's answer, for this block: what
-    would have sold it in between sells it at that session's close, and the stop loss alone is in force until then. Demo's own from
-    2027-01-12 (R241 a, wallet.check_exits). `stop` False: nobody sells it before (S45 part 4); one the stop loss would have sold goes at the
-    last session's close as the others do."""
-    from backend.backtest import engine_fast as ef
-    plain, at = ef._check_exits_fast, {d: k for k, d in enumerate(days)}
+    """engine_fast's exits with a trade that stood open at a report kept until `h` sessions after the market's answer. Demo's own from
+    2027-01-12 (R241 a, wallet.check_exits). `stop` False: nobody sells it before (S45 part 4)."""
+    at = {d: k for k, d in enumerate(days)}
     answers = {t: [at[d] for d in es if d in at] for t, es in events.items()}
 
     def until(t: dict, k: int) -> int | None:
         e = answers.get(t["ticker"], ())
         n = bisect_right(e, k) - 1
         return e[n] + h if n >= 0 and e[n] > at[t["entry_date"]] and k <= e[n] + h else None
+    return held_until(until, days, stop)
+
+
+@contextmanager
+def held_until(until: Callable[[dict, int], int | None], days: list[str], stop: bool = True):
+    """engine_fast's exits with a trade kept to the session `until` gives for it and today (places in `days`; None: nothing keeps it), for
+    this block: what would have sold it in between sells it at that session's close, and the stop loss alone is in force until then. `stop`
+    False: one the stop loss would have sold goes at the last session's close as the others do."""
+    from backend.backtest import engine_fast as ef
+    plain, at = ef._check_exits_fast, {d: k for k, d in enumerate(days)}
 
     def checked(open_trades, price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw):
         k, free, out = at[today_str], [], []
