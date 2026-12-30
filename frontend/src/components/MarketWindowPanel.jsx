@@ -129,7 +129,7 @@ export default function MarketWindowPanel() {
                 </td>
                 <td title={"heartbeat pushed by the launcher · regime (due 08:30 ET next session) · pcr rows · audit published · off-host heartbeat watcher recorded the session"
                            + (s.eod.watcher_detail ? " — " + s.eod.watcher_detail : "")} style={{ whiteSpace: "nowrap" }}>
-                  {[["H", s.heartbeat_pushed ?? null], ["R", s.eod.regime], ["P", s.eod.pcr_rows > 0], ["A", s.eod.audit]].map(([k, ok]) => (
+                  {[["H", s.heartbeat_pushed ?? null], ["R", s.eod.regime], ["P", s.eod.pcr === undefined ? s.eod.pcr_rows > 0 : s.eod.pcr], ["A", s.eod.audit]].map(([k, ok]) => (
                     <span key={k} style={{ marginRight: 6, color: ok === null ? "var(--t-text-3)" : ok ? "var(--t-accent)" : "var(--t-red)" }}>
                       {k}{ok === null ? "·" : ok ? "✓" : "✗"}
                     </span>

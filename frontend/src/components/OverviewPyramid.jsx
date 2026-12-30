@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { stockholm } from "../stockholm.js";
 
 // APEX pyramid, derived (Niclas 2026-10-21: "underhållas automatiskt utifrån det arbete vi gör …
 // en visuell representation av maskineriet i apex … siffrorna ska komma ur vårt arbete med att
@@ -236,7 +237,7 @@ export default function OverviewPyramid() {
         <div className="t-card">
           <div className="t-card-head">
             <div className="t-card-title">APEX PYRAMID</div>
-            <div className="t-meta">DERIVED FROM audit/QUESTIONS.md · CHECKS RUN {data.as_of.checks_run || "—"}</div>
+            <div className="t-meta">DERIVED FROM audit/QUESTIONS.md · CHECKS RUN {stockholm(data.as_of.checks_run)}</div>
           </div>
           <div className="t-card-body">
             <Band i={0} n={n} open={open === "O3"} onToggle={() => toggle("O3")} title="GO LIVE · O3" q={Q.O3}>

@@ -218,9 +218,26 @@ def test_the_weekly_bundle_is_shown_or_said_to_be_missing(tmp_path, monkeypatch)
     monkeypatch.setattr(sr, "_AUDIT_DIR", tmp_path)
     assert sr.get_weekend_bundle()["present"] is False
     (tmp_path / "state").mkdir()
-    (tmp_path / "state/bundle.json").write_text(json.dumps({"generated_at": "2026-12-24T21:38:00+00:00", "items": [1], "counts": {"act": 0}}))
+    item = {"key": "finding:33:WARNING:data/x", "section": "findings", "severity": "WARNING", "scope": None}
+    (tmp_path / "state/bundle.json").write_text(json.dumps({"generated_at": "2026-12-24T21:38:00+00:00", "items": [item], "counts": {"act": 0}}))
     b = sr.get_weekend_bundle()
-    assert b["present"] is True and (b["items"], b["excepted"], b["generated_at"][:10]) == ([1], [], "2026-12-24")
+    assert b["present"] is True and (b["items"], b["excepted"], b["generated_at"][:10]) == ([item], [], "2026-12-24")
+
+
+def test_what_has_been_acted_on_since_the_bundle_was_built_is_not_told_as_waiting(tmp_path, monkeypatch):
+    """The bundle of 2026-12-24 had one open CRITICAL. It was mended the day after, and on 12-30 the page still said that it had waited seven days."""
+    monkeypatch.setattr(sr, "_AUDIT_DIR", tmp_path)
+    (tmp_path / "state").mkdir()
+    act = [{"key": f"act:{k}", "section": "act", "severity": "CRITICAL", "scope": s} for k, s in (("32|.git/|2026-12-23", None), ("65|x|2026-12-24", None), ("89|y|2026-12-24", "read it"))]
+    (tmp_path / "state/bundle.json").write_text(json.dumps({"generated_at": "2026-12-24T21:38:00+00:00", "items": act, "counts": {"act": 3, "no_scope": 2}}))
+    before = sr.get_weekend_bundle()                                                   # no ledger to ask: nothing is taken for done
+    assert before["counts"] == {"act": 3, "no_scope": 2} and not any("done" in i for i in before["items"])
+    (tmp_path / "state/critical_ledger.json").write_text(json.dumps({"items": {
+        "32|.git/|2026-12-23": {"disposition": {"action": "fixed", "ref": "d0b9466"}}, "65|x|2026-12-24": {"disposition": None},
+        "89|y|2026-12-24": {"disposition": {"action": "dated", "ref": "2027-01-04"}}}}))
+    b = sr.get_weekend_bundle()
+    assert [i.get("done") for i in b["items"]] == ["fixed d0b9466", None, "dated 2027-01-04"]
+    assert b["counts"] == {"act": 1, "no_scope": 1}
 
 
 def test_the_funnel_counts_every_row_since_the_beginning(monkeypatch):

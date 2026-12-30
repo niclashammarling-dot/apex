@@ -39,6 +39,7 @@ import SectorRotation from "./SectorRotation.jsx";
 import RotationForecast from "./RotationForecast.jsx";
 import { ChallengerCard, LevelBar, RiskCard, StatusLine, TodayCard, WALK_ENDED, useCockpit } from "./Cockpit.jsx";
 import { withLevels } from "../risk.js";
+import { stockholm } from "../stockholm.js";
 import Watchlist     from "./Watchlist.jsx";
 import DemoTradeLog  from "./DemoTradeLog.jsx";
 import LiveTradeLog  from "./LiveTradeLog.jsx";
@@ -728,7 +729,7 @@ function TestView({ D }) {
         <div className="t-card" style={{ borderColor: LEVEL_COLOR[current.worst] }}>
           <div className="t-card-head">
             <div className="t-card-title">NOT OK IN {current.label}</div>
-            <div className="t-meta">NEWEST NIGHT · {layers && layers.generated_at}</div>
+            <div className="t-meta">NEWEST AUDIT · {stockholm(layers?.generated_at)}</div>
           </div>
           <div className="t-card-body">
             {current.findings.map((f, k) => (

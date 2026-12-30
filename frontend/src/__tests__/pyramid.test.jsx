@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const layer = (id, rows, counts) => ({ id, question: `${id}?`, answers: ["G5"], state: "partial", children: [], counts, rows, cards: [], scored: true, threshold: "set" });
 const rows = [{ ref: "CHECK-2", state: "clean, fired only in its test", answered: true }, { ref: "PARAM:data/live_config.json:stop_loss_pct", state: "no source", answered: false }];
 const data = { questions: { O3: layer("O3", [], {}), "Q-OPS": layer("Q-OPS", rows, { "CHECK:clean, fired only in its test": 1, "PARAM:no source": 1 }) },
-  breaks: [], as_of: { checks_run: "2026-12-25T11:00" }, finished_tests: 578, unknown_words: { S7: "struck" }, fired_unread: true };
+  breaks: [], as_of: { checks_run: "2026-12-25T11:00:00+00:00" }, finished_tests: 578, unknown_words: { S7: "struck" }, fired_unread: true };
 
 describe("the pyramid", () => {
   it("says what its counts leave out, and nothing when nothing is left out", () => {

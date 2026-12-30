@@ -778,20 +778,30 @@ _WINDOW_LINE = re.compile(
     r"|outside ET window|port \d+ already bound|clock drift vs Windows: (-?\d+)s)"
 )
 
+def _evening_over(d: str, now) -> bool:
+    """Whether what runs after session d's close is due: the put/call rows are read at 16:30 ET and the audit published at 16:33."""
+    from datetime import datetime as _dt
+    from datetime import time as _time
+    from backend.scheduler import NY
+    return now >= _dt.combine(_dt.fromisoformat(d).date(), _time(16, 40), tzinfo=NY)
+
+
+def _pcr_state(d: str, rows: int, now) -> bool | None:
+    """True = session d has its put/call rows; False = it was due and has none; None = not due yet. Until 2026-12-30 today stood with a red cross
+    from the open on, as the regime's and the audit's columns had before it."""
+    return True if rows else (False if _evening_over(d, now) else None)
+
+
 def _audit_state(d: str, audit_date: str | None, now) -> bool | None:
     """True = the nightly audit published for session d; False = it was due and did
     not; None = not due yet (before 16:40 ET on d — publish runs 16:33 ET), or older
     than the one state the audit keeps. Before 2026-09-30 today read False all day,
     the same "a day that isn't over reads as a failed day" the regime column fixed."""
-    from datetime import datetime as _dt
-    from datetime import time as _time
-    from backend.scheduler import NY
     if audit_date is not None and d < audit_date:
         return None
     if d == audit_date:
         return True
-    due = _dt.combine(_dt.fromisoformat(d).date(), _time(16, 40), tzinfo=NY)
-    return False if now >= due else None
+    return False if _evening_over(d, now) else None
 
 
 def _window_now():
@@ -956,7 +966,7 @@ def get_market_window(days: int = 10):
             # regime is due at 08:30 ET on the next session (moved pre-open 2026-09-22):
             # None until then, so today's row does not read as a missed run all day.
             "eod": {"regime": True if d in regime else (False if _regime_due(bounds[1]) else None),
-                    "pcr_rows": pcr.get(d, 0),
+                    "pcr_rows": pcr.get(d, 0), "pcr": _pcr_state(d, pcr.get(d, 0), now),
                     "audit": _audit_state(d, audit_date, now),
                     "watcher": watcher.get(d, {}).get("ok"),
                     "watcher_detail": watcher.get(d, {}).get("detail", "")},
@@ -1315,16 +1325,28 @@ def get_weekend_bundle():
     with its first-seen date. The
     Saturday reading surface; decisions are made from it, nothing is removed
     automatically. present=False until the first bundle is built.
+    An open CRITICAL that the ledger has been given an action for since the bundle was built carries it as `done` and is not counted:
+    on 2026-12-30 one mended on 12-25 still stood in red as waiting its seventh day.
     """
     import json
     from datetime import datetime, timezone
     f = _AUDIT_DIR / "state" / "bundle.json"
     if not f.exists():
         return {"present": False, "as_of": datetime.now(timezone.utc).isoformat()}
+    from audit import critical_ledger
     b = json.loads(f.read_text())
+    ledger = critical_ledger.load(_AUDIT_DIR / "state" / "critical_ledger.json").get("items", {})
+    items, counts = [], dict(b.get("counts", {}))
+    for i in b.get("items", []):
+        acted = i["section"] == "act" and (ledger.get(i["key"].removeprefix("act:")) or {}).get("disposition")
+        if acted:
+            i = {**i, "done": f"{acted['action']} {acted['ref']}"}
+            counts["act"] -= 1
+            counts["no_scope"] = counts.get("no_scope", 0) - (not i.get("scope"))
+        items.append(i)
     return {"present": True, "as_of": datetime.now(timezone.utc).isoformat(),
             "generated_at": b["generated_at"], "host_commit": b.get("host_commit"),
-            "counts": b.get("counts", {}), "items": b.get("items", []),
+            "counts": counts, "items": items,
             "excepted": b.get("excepted", [])}
 
 

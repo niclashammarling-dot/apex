@@ -58,12 +58,12 @@ export default function WeekendBundlePanel() {
           <tbody>
             {rows.map(i => (
               <tr key={i.key}>
-                <td>{ageDays(i.first_seen)}d</td>
-                <td><span className={"t-pill " + (SEV[i.severity] || "t-pill-paper")}>{i.severity}</span></td>
+                <td>{i.done ? "" : `${ageDays(i.first_seen)}d`}</td>
+                <td><span className={"t-pill " + (i.done ? "t-pill-paper" : SEV[i.severity] || "t-pill-paper")}>{i.done ? "ACTED ON" : i.severity}</span></td>
                 <td>{i.where}</td>
                 <td>{i.text}
-                  <div className="t-meta" style={{ marginTop: 4, color: i.scope ? undefined : "var(--t-red)" }}>
-                    {i.scope ? `Scope: ${i.scope}` : "NO PROPOSED SCOPE — write one before the bundle day"}
+                  <div className="t-meta" style={{ marginTop: 4, color: i.scope || i.done ? undefined : "var(--t-red)" }}>
+                    {i.done ? `Since then: ${i.done}` : i.scope ? `Scope: ${i.scope}` : "NO PROPOSED SCOPE — write one before the bundle day"}
                   </div>
                 </td>
               </tr>
