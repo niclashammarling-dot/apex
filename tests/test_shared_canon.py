@@ -39,6 +39,7 @@ def repo(tmp_path, monkeypatch):
                      "days_to_earnings INTEGER, l1_eligibility_reason TEXT, signal_ts TEXT, bar_date TEXT, "
                      "cycle_started_at TEXT)")
     conn.execute("CREATE TABLE gate_cycles (job TEXT, started_at TEXT, reason TEXT)")
+    conn.execute("CREATE TABLE sector_snapshots (sector TEXT, timestamp TEXT)")
     conn.commit()
     conn.close()
     monkeypatch.setattr(cc, "REPO", tmp_path)
@@ -221,6 +222,25 @@ def test_a_book_with_nobody_to_ask_about_leaves_nothing_to_compare(repo, ended, 
     out = _out()
     assert ([f[2] for f in out], [i[3] for i in core.idle]) == (
         ([], said) if said else (["did not evaluate: no signal held by both books since 2026-12-15"], []))
+
+
+@pytest.mark.parametrize("read_at, quiet", [
+    ("2026-12-21T15:42:00+00:00", True),        # demo's one cycle, then a reading of the scores, then live's first: 2026-12-28 as it was
+    ("2026-12-21T15:30:00+00:00", False),       # one reading for both, and still no signal in common: the join has failed
+])
+def test_two_books_that_asked_on_different_readings_leave_nothing_to_compare(repo, read_at, quiet):
+    """Found in the rehearsal of 2027-01-04: demo had filled its places in one cycle a week before and asked nobody since, and every evening from
+    New Year's Day would have said "did not evaluate"."""
+    conn = sqlite3.connect(repo / "data/apex.db")
+    for book, at in (("demo", "2026-12-21T15:36:00+00:00"), ("live", "2026-12-21T15:48:00+00:00")):
+        conn.execute(f"UPDATE {book}_gate_history SET signal_ts = ?, cycle_started_at = ?, timestamp = ?", (at, at, at))
+    conn.execute("INSERT INTO sector_snapshots VALUES ('Technology', ?)", (read_at,))
+    conn.commit()
+    conn.close()
+    out = [f[2] for f in _out()]
+    assert ([i[3] for i in core.idle], out) == (
+        (["the books have not asked about one name on one reading of the scores since 2026-12-15"], []) if quiet
+        else ([], ["did not evaluate: no signal held by both books since 2026-12-15"]))
 
 
 def test_the_nightly_run_reaches_the_check(repo, monkeypatch):

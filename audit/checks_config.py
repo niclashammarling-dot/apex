@@ -9,6 +9,7 @@ import ast
 import json
 import re
 import sqlite3
+from bisect import bisect_right
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -557,17 +558,28 @@ def _c113_rows(conn: sqlite3.Connection, cols: list[str], since: str, roster: di
 def _c113_quiet(conn: sqlite3.Connection, since: str) -> str | None:
     """In words, the book that wrote no row since `since` because none of its cycles had anybody to ask about: demo with every
     place taken for a week, live with nobody over the bar, either one halted by L0. Such a cycle writes no row, and that is no join
-    that failed (2026-12-27). None where a book's silence has another cause or none: then nothing compared stays a warning."""
+    that failed (2026-12-27). None where a book's silence has another cause or none: then nothing compared stays a warning.
+    Or, when both asked, that they never asked about one name on one reading of the scores: demo filled its places at 15:35 on 2026-12-28, live
+    began at 15:48, and the scores were read between. The readings' own times say so, not the rows' signal_ts, which is what the join is made of
+    (rows of December: same signal where no reading lay between 3,537, another 2; with one between 7 and 86,492)."""
     from backend.gate.l0_portfolio import REASONS
-    nobody = {"book_full", "no_candidates", *REASONS}
+    nobody, silent = {"book_full", "no_candidates", *REASONS}, False
     for book, job in (("demo", "run_gate"), ("live", "run_live_gate")):
         if conn.execute(f"SELECT 1 FROM {book}_gate_history WHERE timestamp >= ? LIMIT 1", (since,)).fetchone():
             continue
+        silent = True
         ended = {r[0]: r[1] for r in conn.execute("SELECT reason, COUNT(*) FROM gate_cycles WHERE job = ? AND started_at >= ? "
                                                   "GROUP BY reason ORDER BY 2 DESC", (job, since))}
         if ended and set(ended) <= nobody:
             return f"{book} has asked about nobody since {since}; its cycles ended " + ", ".join(f"{why} {n}" for why, n in ended.items())
-    return None
+    if silent:
+        return None
+    read: dict[str, list[str]] = {}
+    for sector, at in conn.execute("SELECT sector, timestamp FROM sector_snapshots WHERE timestamp >= ? ORDER BY timestamp", (since,)):
+        read.setdefault(sector, []).append(at)
+    asked = {book: {(r[0], bisect_right(read[r[1]], r[2]) if r[1] in read else None) for r in conn.execute(        # a sector with no reading kept tells nothing apart
+        f"SELECT ticker, sector, COALESCE(cycle_started_at, timestamp) FROM {book}_gate_history WHERE timestamp >= ?", (since,))} for book in ("demo", "live")}
+    return None if asked["demo"] & asked["live"] else f"the books have not asked about one name on one reading of the scores since {since}"
 
 
 def check113(db_path: Path | None = None, today: date | None = None) -> None:
@@ -583,7 +595,8 @@ def check113(db_path: Path | None = None, today: date | None = None) -> None:
       WARNING   the canon, a source, a listed copy or the database could not be read (did not evaluate); no signal held
                 by both books in the window; a config difference the difference list does not hold as it is; a real
                 module beyond the read-only two while a shared item names no real reader
-      idle      a book has asked about nobody in the window (_c113_quiet): there is nothing to compare, and nothing is wrong
+      idle      a book has asked about nobody in the window, or never about the same name on the same reading of the scores
+                (_c113_quiet): there is nothing to compare, and nothing is wrong
       INFO      one line: the items held, the signals compared, and the listed differences
 
     `gate_columns.same_while` (2026-12-23, R225 a): a column that must agree only while the two books' files agree on the keys
