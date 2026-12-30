@@ -8066,6 +8066,76 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: demo's own halt on closed trades, counted beside. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-30"
+    },
+    "backend/backtest/names_unread_2026_12.py::LIST": {
+      "value": 500,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: companies a quarter. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/names_unread_2026_12.py::PRICE": {
+      "value": 5.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: the least a share may cost when it comes in. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/names_unread_2026_12.py::MONTHS": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: months the turnover is counted over. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/names_unread_2026_12.py::ON_THE_EVE": {
+      "value": 2500,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: the most traded of the last session, asked for their three months. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/names_unread_2026_12.py::SPARE": {
+      "value": 150,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: names beside the list until their year of prices is seen. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/names_unread_2026_12.py::A_CALL": {
+      "value": 1000,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: symbols in one question to Alpaca. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/names_unread_2026_12.py::BEFORE": {
+      "value": 400,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: calendar days of prices before a quarter, a year of looks. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/names_unread_2026_12.py::AFTER": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: calendar days of prices after it, the longest trade. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/names_unread_2026_12.py::SEC_PAUSE": {
+      "value": 0.2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: seconds between two questions to the SEC, which allows ten a second. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/names_unread_2026_12.py::FUND_ALIKE": {
+      "value": 0.95,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: a name whose days follow a fund's this closely is a fund. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
     }
   }
 }
