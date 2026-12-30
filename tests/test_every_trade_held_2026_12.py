@@ -10,7 +10,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backend.backtest import engine_fast as ef
 from backend.backtest import every_trade_held_2026_12 as et
 from backend.backtest import lock_path_2026_12 as lp
 from backend.backtest import target_path_2026_12 as tp
@@ -113,7 +112,7 @@ def _book(seed=1, gain=0.0):
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    """Both lists' windows with a book each that closes one trade by the engine's exits; every trade held earns more where `gain` says so."""
+    """Both lists' windows with a book each of one trade; every trade held earns more where `gain` says so."""
     gain, on, ran = {}, [], []
     monkeypatch.setattr(et.ns.od.wh, "DRAWS", 200)
     monkeypatch.setattr(et.archive, "producer", lambda why: {"commit": "c"})
@@ -132,14 +131,11 @@ def world(tmp_path, monkeypatch):
         yield
         on.pop()
     monkeypatch.setattr(et.ha, "as_the_form", as_the_form)
-    monkeypatch.setattr(ef, "_check_exits_fast", lambda *a, **k: [{"record": ef.TradeRecord(ticker="GONE" if on[-1] == et.EVERY else "HERE", sector="S", entry_date="2017-01-03", exit_date="2017-02-01", entry_price=1, exit_price=2, shares=1,
-                                                                                         amount=1, pnl=1, pnl_pct=1.0, outcome="WIN", exit_reason="TP", signal_score=0.5, days_held=20)}])
-
     def book(draw):
-        ef._check_exits_fast([], {}, None, "")
         w = et.sa._SHARED["name"]
         ran.append((w, on[-1], draw))
-        return _book(draw, gain.get(("new" if w.startswith("new") else "ours", on[-1]), 0.0))
+        told = {"names": [("GONE" if on[-1] == et.EVERY else "HERE", 1.0, 1.0)], "exits": [("2017-01-03", "2017-02-01", "TP")], "log": [("2017-01-03", "S", 1.0, 20)]}
+        return {**_book(draw, gain.get(("new" if w.startswith("new") else "ours", on[-1]), 0.0)), **told}
     monkeypatch.setattr(et.sa, "book", book)
     for k, name in ((et.oa.NEW, "why"), (et.sa.OURS, "no_stop")):
         for w in et.WINDOWS[k]:

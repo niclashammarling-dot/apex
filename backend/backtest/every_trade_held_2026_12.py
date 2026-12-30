@@ -21,8 +21,6 @@ import argparse
 import json
 import sys
 import time
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 
@@ -114,28 +112,17 @@ def picks_of(model: pd.DataFrame, folder: Path, name: str) -> list[int]:
 
 # ── the books, with their trades ──────────────────────────────────────────────
 
-@contextmanager
-def trades_into(out: list) -> Iterator[None]:
-    """Every trade the engine closes in this block, by name."""
-    from backend.backtest import engine_fast as ef
-    plain = ef._check_exits_fast
-
-    def seen(*a, **k):
-        got = plain(*a, **k)
-        out.extend([x["record"][k] for k in ("ticker", "entry_date", "exit_date", "pnl_pct", "exit_reason")] for x in got)
-        return got
-    ef._check_exits_fast = seen
-    try:
-        yield
-    finally:
-        ef._check_exits_fast = plain
+def trades_of(got: dict) -> list[list]:
+    """Every trade of a finished book: name, bought, sold, what it made, what sold it. Read from the book, not from a layer over the engine's
+    exits: one that lay between the hold and the lock let the lock sell held trades (2026-12-30)."""
+    return [[name, *went, made, why] for (name, *_), (*went, why), (_, _, made, _) in zip(got["names"], got["exits"], got["log"], strict=True)]
 
 
 def _job(job: tuple[str, int]) -> dict:
     arm, n = job
-    each: list = []
-    with ha.as_the_form(arm, {}, _SHARED["days"]), trades_into(each):
-        return {**ns.as_kept(arm, n, sa.book(n)), "each": each}
+    with ha.as_the_form(arm, {}, _SHARED["days"]):
+        got = sa.book(n)
+    return {**ns.as_kept(arm, n, got), "each": trades_of(got)}
 
 
 def the_same(rows: list[dict], path: Path) -> int:
