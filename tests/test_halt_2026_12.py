@@ -160,9 +160,16 @@ def test_spys_closes_are_one_series_over_the_windows(monkeypatch, tmp_path):
         k = list(h.wh.RUNS).index(w)
         index = pd.DatetimeIndex(pd.bdate_range("2020-01-01", periods=3) + pd.Timedelta(days=7 * k))
         return {"raw_data": pd.DataFrame({("SPY", "Close"): [1.0 + k, None, 3.0 + k]}, index=index)}
+    from backend.backtest import engine_fast as ef
     monkeypatch.setattr(h.rb, "_prepare", window)
+    monkeypatch.setattr(ef, "_SIGNAL_CACHE_DIR", tmp_path / "cache")
     s = h.spy_closes(tmp_path)
     assert len(s) == 2 * len(h.wh.RUNS) and s.iloc[0] == 1.0 and s.index[0] == "2020-01-01" and list(s.index) == sorted(s.index)
+    monkeypatch.setattr(h.rb, "_prepare", lambda w, outdir: pytest.fail("prepared again"))
+    pd.testing.assert_series_equal(h.spy_closes(tmp_path), s, check_names=False)                       # the second time it is read, to the last figure
+    monkeypatch.setattr(h.wh, "RUNS", {"IS": ("2020-01-01", "2020-01-03")})
+    monkeypatch.setattr(h.rb, "_prepare", window)
+    assert len(h.spy_closes(tmp_path)) == 2                                                             # other windows are another store
 
 
 def test_books_of_two_commits_are_not_read_as_one(out):

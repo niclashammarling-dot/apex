@@ -14,6 +14,7 @@ the days it is run with are the days it decides (`settled`), so the engine is as
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -274,14 +275,22 @@ def read(outdir: Path) -> dict:
 # Asked after the read, registered nowhere: every halt seemed to come at the end of a fall.
 
 def spy_closes(outdir: Path) -> pd.Series:
-    """SPY's closes over every window the engine has, by day."""
+    """SPY's closes over every window the engine has, by day. Kept beside the engine's own caches from the first time: every window is
+    prepared to take one column of it, which is minutes, and the windows' days do not move."""
+    from backend.backtest import engine_fast as ef
+    kept = ef._SIGNAL_CACHE_DIR / f"spy_closes_{hashlib.md5(repr(wh.RUNS).encode()).hexdigest()[:12]}.json"
+    if kept.exists():
+        return pd.Series(json.loads(kept.read_text()))
     parts = []
     for w in wh.RUNS:
         s = rb._prepare(w, outdir)["raw_data"]["SPY"]["Close"].dropna()
         s.index = pd.DatetimeIndex(s.index).strftime("%Y-%m-%d")
         parts.append(s)
     out = pd.concat(parts)
-    return out[~out.index.duplicated()].sort_index()
+    out = out[~out.index.duplicated()].sort_index()
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text(json.dumps(out.to_dict()))
+    return out
 
 
 def beside_the_low(runs: dict[str, list[dict]], spy: pd.Series) -> list[dict]:
