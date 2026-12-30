@@ -110,7 +110,7 @@ def test_only_demo_may_have_more_names_and_no_more_than_there_are(tmp_path, monk
 
 @pytest.fixture
 def polled(tmp_path, monkeypatch):
-    """Two databases with the same sixty sessions polled through the poll's own writers; the second poll holds the new names too, with
+    """Two databases with the same sixty-three days polled through the poll's own writers; the second poll holds the new names too, with
     scores far from the roster's."""
     def build(name: str, wide: int):
         path = tmp_path / name
@@ -123,7 +123,7 @@ def polled(tmp_path, monkeypatch):
         monkeypatch.setattr(scheduler, "insert_ticker_history", history.extend)
         ours = {t for c in ticker_config.get_sectors().values() for t in c["tickers"]}
         book = ticker_config.open_sectors(demo_cfg(**{KEY: wide}))
-        for back in range(60):
+        for back in range(63):                                       # three calendar months, whatever day it is
             at = (now - timedelta(days=back)).isoformat()
             signals = [{"ticker": t, "sector": s, "signal_score": 0.35 + 0.02 * k + 0.05 * ((back // 7 + k) % 3) + 0.01 * (j % 4) if t in ours else 0.95}
                        for k, s in enumerate(sorted(book)) for j, t in enumerate(book[s]["tickers"])]

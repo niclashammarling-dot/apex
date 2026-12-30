@@ -261,7 +261,7 @@ def test_promote_leaves_demos_experiments_in_demo():
 
 @pytest.fixture
 def scored(tmp_path, monkeypatch):
-    """Two databases with the same sixty sessions of scores for live's sectors; in the second the poll has scored the two demo
+    """Two databases with the same sixty-three days of scores for live's sectors; in the second the poll has scored the two demo
     opens as well, through the poll's own writers."""
     def build(name: str, sectors: list[str]):
         path = tmp_path / name
@@ -274,7 +274,7 @@ def scored(tmp_path, monkeypatch):
         for k, s in enumerate(sorted(every)):                                # a sector's own scores, whoever stands beside it
             if s not in sectors:
                 continue
-            for back in range(60):
+            for back in range(63):                                       # three calendar months, whatever day it is
                 at = (now - timedelta(days=back)).isoformat()
                 score = 0.35 + 0.02 * k + 0.05 * ((back // 7 + k) % 3)
                 polled.setdefault(at, []).extend({"ticker": t, "sector": s, "signal_score": score} for t in every[s]["tickers"])
