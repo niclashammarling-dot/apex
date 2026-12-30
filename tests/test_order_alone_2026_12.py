@@ -168,3 +168,28 @@ def test_the_index_is_read_on_its_mended_prices_and_held_to_no_earlier_books(tmp
     monkeypatch.setattr(oa, "_run", lambda outdir, name, e, started, workers, log, plateau=None: ran.append((name, e, plateau)))
     oa.run_books(tmp_path, tmp_path / "new", tmp_path / "high", tmp_path, tmp_path / "mended", tmp_path / "m2", 1, print)
     assert ran == [("IS", ("our own list's", ["2006-2008", "2023-2026"]), tmp_path / "m2"), ("index_IS", ("everybody by mended", ["2023-2026"]), None)]
+
+
+def test_the_new_names_come_first_and_only_the_windows_asked_for_are_made(tmp_path, monkeypatch):
+    days = [pd.Timestamp(d).date() for d in ("2017-01-03", "2017-01-04", "2017-01-05")]
+    (tmp_path / "direction.json").write_text(json.dumps({"B, the score chosen beforehand": {"weights": {"2006-2008": {}, "2023-2026": {}}}}))
+    pd.DataFrame({"ticker": ["A", "Z"], "date": "2017-01-03", "Close": 1.0}).to_parquet(tmp_path / "bars.parquet")
+    e = pd.DataFrame({"date": ["2017-01-04", "2017-01-05"], "ticker": "A", "sector": ["S", "shut"], "score": 0.5, "place": 1.0})
+    monkeypatch.setattr(oa.ia, "table", lambda folder, s30: (e, []))
+    monkeypatch.setattr(oa.ia, "sectors", lambda path: {"A": "S"})
+    monkeypatch.setattr(oa, "placed", lambda d, weights: d.assign(sector=e["sector"]) if isinstance(d, pd.DataFrame) else (d, sorted(weights)))
+    monkeypatch.setattr(oa, "_closed", lambda: {"shut"})
+    monkeypatch.setattr(oa.rb, "_prepare", lambda w, outdir: {"trading_days": days})
+    monkeypatch.setattr(oa.rb, "files", lambda: ({"demo": 1}, {}))
+    monkeypatch.setattr(oa.co, "closed_market_days", lambda pre: [])
+    others = []
+    monkeypatch.setattr(oa.wd, "with_the_others", lambda pre, bars, of: others.append(sorted(bars["ticker"])) or pre)
+    monkeypatch.setattr(oa.dr, "table", lambda folder, unfinished: ("ours", []))
+    monkeypatch.setattr(oa.wd, "everybody", lambda s30, index: ("everybody", {}))
+    monkeypatch.setattr(oa.sa, "each_window", lambda outdir, high, s30, index, stored: (w for w in ("OLD1", "IS", "index_IS") if not stored(w)))
+    made = []
+    for w, x in oa.each_list(tmp_path, tmp_path, tmp_path, tmp_path, tmp_path, lambda w: w == "new_OOS"):
+        made.append(w)
+        if w == "new_IS":
+            assert x["date"].tolist() == ["2017-01-04"] and (oa.sa._SHARED["window"], oa.sa._SHARED["start"], oa.sa._SHARED["days"]) == ("index_IS", "2017-01-04", ["2017-01-04", "2017-01-05"])
+    assert made == ["new_IS", "IS", "index_IS"] and others == [["A"]]                      # OLD1 has no order, a closed sector's names are not laid in

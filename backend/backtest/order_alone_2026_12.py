@@ -19,6 +19,7 @@ import json
 import sys
 import time
 from bisect import bisect_right
+from collections.abc import Callable, Iterator
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -112,13 +113,12 @@ def _run(outdir: Path, name: str, e: pd.DataFrame, started: dict, workers: int, 
     log(f"{name}: {len(rows)} books, M2's in {same} draws")
 
 
-def run_books(outdir: Path, new: Path, high: Path, s30: Path, index: Path, plateau: Path, workers: int, log) -> None:
-    started, weights = archive.producer(WHY), weights_of(s30)
+def each_list(outdir: Path, new: Path, high: Path, s30: Path, index: Path, stored: Callable[[str], bool]) -> Iterator[tuple[str, pd.DataFrame]]:
+    """Every window that is not `stored` on the three lists, the new names first, prepared for saturday_2026_12's book: what it is called, and
+    every name's place by the order each day."""
+    weights = weights_of(s30)
     late = {w: b for w, b in weights.items() if w >= "2015"}
-
-    def stored(w: str) -> bool:
-        return w in NO_ORDER or (outdir / f"books_{w}.json").exists()
-    if not all(stored(f"new_{w}") for w in wd.WINDOWS):                         # the question's own books first
+    if not all(stored(f"new_{w}") for w in wd.WINDOWS):
         d = ia.table(new, s30)[0]
         of, bars = ia.sectors(new / "current.csv"), pd.read_parquet(new / "bars.parquet")
         e = placed(d.assign(sector=d["ticker"].map(of)), late)
@@ -133,11 +133,16 @@ def run_books(outdir: Path, new: Path, high: Path, s30: Path, index: Path, plate
                 sa._SHARED.clear()
                 sa._SHARED.update(pre=pre, closed=co.closed_market_days(pre), window=f"{sa.ht.INDEX}_{w}", demo=rb.files()[0], start=start,
                                   days=[x.isoformat() for x in pre["trading_days"] if x.isoformat() >= start])
-                _run(outdir, f"new_{w}", e, started, workers, log)
+                yield f"new_{w}", e
     ours, theirs = (placed(d, w) for d, w in ((dr.table(high / "s30", unfinished=True)[0], weights), (wd.everybody(high / "s30", index)[0], late)))
-    for w in sa.each_window(outdir, high, s30, index, stored):
-        wide = w.startswith(sa.ht.INDEX)                                        # M2's books on the index stood on the prices as fetched: no control there
-        _run(outdir, w, theirs if wide else ours, started, workers, log, None if wide else plateau)
+    for w in sa.each_window(outdir, high, s30, index, lambda w: w in NO_ORDER or stored(w)):
+        yield w, theirs if w.startswith(sa.ht.INDEX) else ours
+
+
+def run_books(outdir: Path, new: Path, high: Path, s30: Path, index: Path, plateau: Path, workers: int, log) -> None:
+    started = archive.producer(WHY)
+    for w, e in each_list(outdir, new, high, s30, index, lambda w: (outdir / f"books_{w}.json").exists()):
+        _run(outdir, w, e, started, workers, log, plateau if w in WINDOWS[sa.OURS] else None)          # M2's books on the index stood on the prices as fetched
 
 
 def _closed() -> set[str]:

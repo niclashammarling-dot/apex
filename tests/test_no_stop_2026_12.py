@@ -164,3 +164,68 @@ def test_what_a_run_needs_is_asked_for_and_the_results_go_through_the_writer(tmp
     assert got == {"no_stop_real.json": ns.WHY, "no_stop.json": ns.WHY}
     folders = [x for n in ("high", "s30", "index", "plateau", "reports", "filings", "before") for x in (f"--{n}", str(tmp_path / n))]
     assert ns.main([str(tmp_path), "--books", *folders, "--workers", "2"]) == 0 and [p.name for p in ran[0][1:8]] == ["high", "s30", "index", "plateau", "reports", "filings", "before"] and ran[0][8] == 2
+
+
+# ── part 2 ────────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def again(tmp_path, monkeypatch):
+    """The four windows of part 2 with a book each; `gain`: (list, arm) -> what it earns more a day. The order test's books lie in `order`."""
+    gain, asked = {}, []
+    monkeypatch.setattr(ns.od.wh, "DRAWS", 200)
+    monkeypatch.setattr(ns.archive, "producer", lambda why: {"commit": "c"})
+    placed = pd.DataFrame({"date": ["2016-12-30", "2017-01-03", "2017-01-04"], "ticker": "A", "sector": "S", "score": 0.5, "place": [0.1, 0.2, 0.3]})
+
+    def each_list(outdir, new, high, s30, index, stored):
+        for w in (*ns.oa.WINDOWS[ns.oa.NEW], *ns.sa.WINDOWS[ns.sa.OURS], *ns.sa.WINDOWS[ns.sa.INDEX]):
+            if not stored(w):
+                monkeypatch.setattr(ns.sa, "_SHARED", {"name": w, "window": "index_x", "days": ["2017-01-03", "2017-01-04"], "pre": {"trading_days": []}})
+                yield w, placed
+    monkeypatch.setattr(ns.oa, "each_list", each_list)
+
+    def book(draw, keys=None):
+        w, arm = ns.sa._SHARED["name"], next((a for a, v in ns.EVERY.items() if v == keys), ns.sa.TODAY)
+        asked.append((w, arm, sorted(ns.sa._SHARED["order"])))
+        return _book(gain.get((w[:3], arm), 0.0), draw)
+    monkeypatch.setattr(ns.sa, "book", book)
+    order = tmp_path / "order"
+    order.mkdir()
+    for w in (*ns.oa.WINDOWS[ns.oa.NEW], *ns.sa.WINDOWS[ns.sa.INDEX]):
+        rows = [{"arm": ns.oa.ORDER, "draw": n, "returns": _book(0.0, n)["returns"]} for n in range(1, ns.sa.ht.INDEX_DRAWS + 1)]
+        (order / f"books_{w}.json").write_text(json.dumps({"books": [*rows, {"arm": ns.oa.LOT, "draw": 1, "returns": []}]}))
+    return tmp_path, order, gain, asked
+
+
+def _again(out):
+    ns.run_again(out, *[out] * 4, 1, lambda m: None)
+
+
+def test_part_two_runs_two_forms_and_todays_on_the_new_names_and_the_index_alone(again):
+    out, order, gain, asked = again
+    gain["new", ns.AGAIN[0]] = gain["ind", ns.AGAIN[0]] = 0.002
+    _again(out)
+    assert {w for w, *_ in asked} == {"new_OOS", "new_IS", "index_OOS", "index_IS"} and {a for _, a, _ in asked} == {ns.sa.TODAY, *ns.AGAIN}
+    assert all(days == ["2017-01-03", "2017-01-04"] for *_, days in asked)                 # the window's own days
+    got = ns.read_again(out, order)
+    assert got["the answer"] == f"the rule holds outside our own list, put to him: {ns.AGAIN[0]}" and set(got["draws that are the order test's own"].values()) == {ns.sa.ht.INDEX_DRAWS}
+    assert got["less today's form"][ns.oa.NEW][ns.AGAIN[0]]["after the looks"] == 100 and got["the index and the new names together"][ns.AGAIN[0]]["windows"] == 2
+
+
+def test_todays_form_that_is_not_the_order_tests_book_stops_the_read(again):
+    out, order, gain, _ = again
+    gain["new", ns.sa.TODAY] = 0.0001
+    _again(out)
+    with pytest.raises(RuntimeError, match="not the order test's book in draws"):
+        ns.read_again(out, order)
+    with pytest.raises(RuntimeError, match="at all|draws"):
+        ns.as_the_orders([], order, "new_IS")
+
+
+@pytest.mark.parametrize("new, index, both, holds", [
+    ({"after the looks": 90}, {}, 90, True), ({"after the looks": 89}, {}, 99, False), ({"after the looks": 99}, {}, 89, False),
+    ({"after the looks": 99, "deeper by": 0.021}, {}, 99, False), ({"after the looks": 99}, {"deeper by": 0.021}, 99, False)])
+def test_part_twos_table(new, index, both, holds):
+    dull = {"after the looks": 50, "deeper by": 0.0}
+    each = {ns.oa.NEW: {ns.AGAIN[0]: dull, ns.AGAIN[1]: {**dull, **new}}, ns.sa.INDEX: {ns.AGAIN[0]: dull, ns.AGAIN[1]: {**dull, **index}}}
+    said = ns.answer_again(each, {ns.AGAIN[0]: {"the same at an equal swing": 50}, ns.AGAIN[1]: {"the same at an equal swing": both}})
+    assert (ns.AGAIN[1] in said and "holds" in said) if holds else "the list's own" in said

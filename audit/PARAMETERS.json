@@ -8281,6 +8281,13 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: times beyond the day's own open and close, the close before and the open after that a low or a high is wrong. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-30"
+    },
+    "backend/backtest/no_stop_2026_12.py::LOOKS_AGAIN": {
+      "value": 2,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: how many forms part 2 asks, which its odds are corrected for. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
     }
   }
 }

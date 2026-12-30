@@ -4,10 +4,14 @@ Tex 10, 15 eller 20 dagar?").
     venv/bin/python -u -m backend.backtest.no_stop_2026_12 OUTDIR --books --high HIGHDIR --s30 S30DIR --index INDEXDIR --plateau PLATEAUDIR --reports REPORTS.json --filings FILINGS --before S45DIR [--workers 4]
     venv/bin/python -u -m backend.backtest.no_stop_2026_12 OUTDIR --real --paths PATHDIR --part4 PART4.json          # no_stop_real.json
     venv/bin/python -m backend.backtest.no_stop_2026_12 OUTDIR --read                                              # no_stop.json, both together
+    venv/bin/python -u -m backend.backtest.no_stop_2026_12 OUTDIR --again --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR [--workers 4]
+    venv/bin/python -m backend.backtest.no_stop_2026_12 OUTDIR --read-again --order ORDERDIR                       # no_stop_again.json
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md.
 The books are saturday_2026_12's and the hold after a report first_and_held_2026_12's; S45DIR holds that one's part 4, whose two arms must come
-out the same here. PATHDIR is target_path_2026_12's (5,912 trades and their five-minute bars), PART4 exit_grid_2026_12's result.
+out the same here. PATHDIR is target_path_2026_12's (5,912 trades and their five-minute bars), PART4 exit_grid_2026_12's result. --again is the
+note's part 2, the same question on companies no test had read and on the index, on the lists and prices of order_alone_2026_12: today's form
+must come out as that one's books of the order, in ORDERDIR.
 """
 from __future__ import annotations
 
@@ -28,6 +32,7 @@ from backend.backtest import around_reports_2026_12 as ar
 from backend.backtest import exit_grid_2026_12 as eg
 from backend.backtest import first_and_held_2026_12 as fh
 from backend.backtest import odds_2026_12 as od
+from backend.backtest import order_alone_2026_12 as oa
 from backend.backtest import profit_metrics as pm
 from backend.backtest import saturday_2026_12 as sa
 from backend.backtest import wide_2026_12 as wd
@@ -48,6 +53,7 @@ LOOKS = 3                                    # of each question: yesterday's 20 
 SURE, PROBABLE, SEEN = 90, 80, 60            # odds of 100: on the index after the looks, on it alone, and on our own list
 DEEPER = 0.02                                # points the worst window's fall may grow
 HALT = 0.16                                  # demo's own, on closed trades
+AGAIN, LOOKS_AGAIN = ASKED["every trade"][:2], 2                                 # part 2 asks two forms once
 
 _SHARED: dict = {}
 
@@ -127,7 +133,7 @@ def on_real_prices(paths: Path, part4: dict, log) -> dict:
 
 # ── the read ──────────────────────────────────────────────────────────────────
 
-def of_arm(runs: dict[str, list[dict]], arm: str, base: str) -> dict:
+def of_arm(runs: dict[str, list[dict]], arm: str, base: str, looks: int = LOOKS) -> dict:
     """The arm's book less the base's, with what it risks beside it."""
     def mean(a: str, k: str) -> float:
         return float(np.mean([r[k] for rows in runs.values() for r in rows if r["arm"] == a]))
@@ -140,7 +146,7 @@ def of_arm(runs: dict[str, list[dict]], arm: str, base: str) -> dict:
     o = od.of_books(runs, arm, base)
     alone = o["the same at an equal swing"]
     keep = ("odds of 100 a year is better", "the same at an equal swing", "gain a year", "gain a year at an equal swing", "lower end a year", "windows ahead", "windows", "worst month against it")
-    return {"a year": wd.growth(runs, arm), "a year, the base": wd.growth(runs, base), **{k: o[k] for k in keep}, "after the looks": max(0, 100 - LOOKS * (100 - alone)),
+    return {"a year": wd.growth(runs, arm), "a year, the base": wd.growth(runs, base), **{k: o[k] for k in keep}, "after the looks": max(0, 100 - looks * (100 - alone)),
             "worst window's fall": worst(arm), "deeper by": worst(arm) - worst(base), **{k: [mean(a, k) for a in (arm, base)] for k in ("trades", "sessions held", "a trade", "worst twentieth", "invested")},
             "worst trade": [min(r["worst trade"] for r in all_of(a)) for a in (arm, base)], "worst day": [min(min(r["returns"]) for r in all_of(a)) for a in (arm, base)],
             "books that met the halt, of all": [[sum(r["closed_fall"] >= HALT for r in all_of(a)), len(all_of(a))] for a in (arm, base)]}
@@ -174,11 +180,53 @@ def read(outdir: Path) -> dict:
             "on real five-minute prices": {k: v for k, v in real.items() if k != "producer"}}
 
 
+# ── part 2: the companies no test had read ────────────────────────────────────
+
+def run_again(outdir: Path, new: Path, high: Path, s30: Path, index: Path, workers: int, log) -> None:
+    from backend.backtest.excluded_sectors_2026_12 import _map
+    started = archive.producer(WHY)
+    for w, e in oa.each_list(outdir, new, high, s30, index, lambda w: w in sa.WINDOWS[sa.OURS] or (outdir / f"again_{w}.json").exists()):
+        days = sa._SHARED["days"]
+        sa._SHARED["order"] = oa.as_the_book_reads(e[e["date"].between(days[0], days[-1])], True)
+        rows = list(_map(_job, [(a, n) for a in (sa.TODAY, *AGAIN) for n in range(1, sa.ht.INDEX_DRAWS + 1)], workers))
+        (outdir / f"again_{w}.json").write_text(json.dumps({"producer": started, "books": rows}))
+        log(f"{w}: {len(rows)} books")
+
+
+def as_the_orders(rows: list[dict], order: Path, window: str) -> int:
+    """The control: today's form is the order test's own book of the order, in every draw."""
+    there = {b["draw"]: b["returns"] for b in json.loads((order / f"books_{window}.json").read_text())["books"] if b["arm"] == oa.ORDER}
+    mine = {b["draw"]: b["returns"] for b in rows if b["arm"] == sa.TODAY}
+    if not mine or mine != there:
+        raise RuntimeError(f"{window}: today's form is not the order test's book in draws {sorted(k for k in {*mine, *there} if mine.get(k) != there.get(k)) or 'at all'}")
+    return len(mine)
+
+
+def answer_again(each: dict[str, dict[str, dict]], both: dict[str, dict]) -> str:
+    """Part 2's table. `each`: list -> arm -> of_arm; `both`: arm -> the two lists as one book."""
+    good = [a for a in AGAIN if each[oa.NEW][a]["after the looks"] >= SURE and both[a]["the same at an equal swing"] >= SURE and max(k[a]["deeper by"] for k in each.values()) <= DEEPER]
+    if good:
+        return f"the rule holds outside our own list, put to him: {', '.join(good)}"
+    return "our own list's answer is the list's own: the stop loss stays on every list, not asked again before 2027-03-29"
+
+
+def read_again(outdir: Path, order: Path) -> dict:
+    books = {k: sa.stored_books(outdir, "again", oa.WINDOWS[k]) for k in (oa.NEW, sa.INDEX)}
+    if len({c for _, c in books.values()}) != 1:
+        raise ValueError("the two lists were run on different commits")
+    same = {w: as_the_orders(rows, order, w) for runs, _ in books.values() for w, rows in runs.items()}
+    each = {k: {a: of_arm(runs, a, sa.TODAY, LOOKS_AGAIN) for a in AGAIN} for k, (runs, _) in books.items()}
+    joint = oa.half_in_each(books[sa.INDEX][0], books[oa.NEW][0])
+    both = {a: oa.with_interval(joint, a, sa.TODAY) for a in AGAIN}
+    return {"run at commit": next(iter(books.values()))[1], "the answer": answer_again(each, both), "less today's form": each, "the index and the new names together": both,
+            "draws that are the order test's own": same}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("outdir", type=Path)
-    needs = {"books": ("high", "s30", "index", "plateau", "reports", "filings", "before"), "real": ("paths", "part4"), "read": ()}
-    for name in (n for ns in needs.values() for n in ns):
+    needs = {"books": ("high", "s30", "index", "plateau", "reports", "filings", "before"), "real": ("paths", "part4"), "read": (), "again": ("new", "high", "s30", "index"), "read-again": ("order",)}
+    for name in dict.fromkeys(n for ns in needs.values() for n in ns):
         ap.add_argument(f"--{name}", type=Path)
     ap.add_argument("--workers", type=int, default=4)
     what = ap.add_mutually_exclusive_group(required=True)
@@ -195,11 +243,14 @@ def main(argv: list[str] | None = None) -> int:
     if a.what == "books":
         run_all(a.outdir, a.high, a.s30, a.index, a.plateau, a.reports, a.filings, a.before, a.workers, log)
         return 0
+    if a.what == "again":
+        run_again(a.outdir, a.new, a.high, a.s30, a.index, a.workers, log)
+        return 0
     if a.what == "real":
         archive.producer(WHY)                                                  # a changed tree is refused before the trades are followed, not after
         name, got = "no_stop_real.json", on_real_prices(a.paths, json.loads(a.part4.read_text()), log)
     else:
-        name, got = "no_stop.json", read(a.outdir)
+        name, got = ("no_stop.json", read(a.outdir)) if a.what == "read" else ("no_stop_again.json", read_again(a.outdir, a.order))
     archive.write(a.outdir / name, got, why=WHY)
     log(f"{name} written")
     return 0
