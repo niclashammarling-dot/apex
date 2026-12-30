@@ -60,6 +60,15 @@ def test_a_company_is_told_from_a_fund_a_note_and_a_receipt(then, now, company):
     assert nu.is_company("X", then, now, set()) is company
 
 
+@pytest.mark.parametrize("then", ["CREDIT SUISSE AG NASSAU BRH VE", "INVESTMENT MANAGERS SER TR II", "INVEST MANAGERS SER TR II TRAD", "SSGA ACTIVE TRUST", "VOLATILITY SHS TR",
+                                  "DEUTSCHE X-TRACKERS MSCI EAFE", "AMPLIFY COMMODITY TRUST BREAKW", "BANK MONTREAL QUE MICROSECT U", "BANK MONTREAL QUE S&P 500 INDE",
+                                  "COLLABORATIVE INVT SER TR TUTT", "PERSHING SQUARE TONTINE HOLDIN", "SOCIAL CAPITAL HEDOSOPHIA HOLD"])
+def test_what_the_first_list_let_through_goes_out_when_it_is_read_again(then):
+    q = {"first": "2017-01-03", "names": ["GONE", "ARKB", "BMO", "HR"],
+         "said": {"GONE": ["1", then], "ARKB": ["", ""], "BMO": ["2", "BANK OF MONTREAL"], "HR": ["3", "HEALTHCARE REALTY TRUST INCORP"]}}
+    assert nu.still_companies([q])[0]["names"] == ["BMO", "HR"]
+
+
 def test_a_symbol_listed_among_the_funds_counts_only_when_it_is_the_same_paper():
     assert not nu.is_company("XLF", "FINANCIAL SECTOR SPDR", "Financial Select Sector", {"XLF"}) and nu.is_company("SIX", "SIX FLAGS ENTMT CORP", "Magnificent Thing", {"SIX"})
 

@@ -61,8 +61,9 @@ NO_COMPANY = re.compile(
     r"\b(?:ETF|ETFS|ETN|ETNS|FUND|FUNDS|FD|FDS|ISHARES|SPDR|PROSHARES|PROSHS|PROSHARE|DIREXION|VANECK|WISDOMTREE|POWERSHARES|INVESCO (?:QQQ|EXCH|EXCHANGE|ACTIV|ACTVELY|DB|CURRENCY)|IPATH|"
     r"VELOCITYSHARES|ETRACS|GLOBAL X|VANGUARD|SCHWAB STRATEGIC|FIRST TR(?:UST)? (?:EXCH|EXCHANGE|NASDAQ|DOW|LARGE|VALUE)|ARK ETF|EXCH(?:ANGE)?[- ]TRADED|GRAYSCALE|INDEX|IDX|NOTES?|NTS|NT|DEBENTURES?|"
     r"BONDS?|TREASURY|PREFERRED|PFD|PFDS|PREF|WARRANTS?|WTS?|WRT|UNITS?|UTS?|RIGHTS?|RTS?|ADR|ADRS|ADS|ADSS|SPONSORED|SPONS|SPON|SPONSOR|DEPOSITARY|DEPOSITORY|DEP(?:OSIT)? (?:SHS?|RCPTS?|RECEIPTS?)|"
-    r"CREDIT SUISSE AG NASS|CITIGROUP GLB\w* MKTS?|UBS AG (?:LONDON|LDN|EXCH)|BARCLAYS BK|BARCLAYS BANK|DEUTSCHE BK AG (?:LONDON|LDN)|MICROSECTORS|JP ?MORGAN EXCH|DB (?:GOLD|CRUDE|AGRI)|"
+    r"CREDIT SUISSE AG NASS\w*|SER(?:IES)? TR|ACTIVE TRUST|COMMODITY TRUST|X-?TRACKERS|VOLATILITY SHS|BANK MONTREAL QUE|TONTINE|HEDOSOPHIA|CITIGROUP GLB\w* MKTS?|UBS AG (?:LONDON|LDN|EXCH)|BARCLAYS BK|BARCLAYS BANK|DEUTSCHE BK AG (?:LONDON|LDN)|MICROSECTORS|JP ?MORGAN EXCH|DB (?:GOLD|CRUDE|AGRI)|"
     r"ACQUISITIONS?|ACQUISITN|ACQSTN|ACQ|ACQU|MERGER|BLANK CHECK|SPAC|BITCOIN|ETHEREUM|OIL FD|GOLD TR|SILVER TR|GOLD TRUST|SILVER TRUST|2X|3X|ULTRAPRO|ULTRASHORT)\b", re.IGNORECASE)
+NOBODY_SAYS = frozenset({"ARKB"})            # a fund that neither the SEC's files nor Alpaca describe, seen by eye
 
 
 # ── the quarters and who was traded ───────────────────────────────────────────
@@ -184,7 +185,7 @@ def is_company(symbol: str, then: str, name: str, funds: set[str]) -> bool:
     def words(x: str) -> set[str]:
         return set(re.findall(r"[A-Z]{5,}", x.upper()))
     same = not then or bool(words(then) & words(name))
-    return not (NO_COMPANY.search(then) or same and (symbol in funds or NO_COMPANY.search(name)))
+    return not (symbol in NOBODY_SAYS or NO_COMPANY.search(then) or same and (symbol in funds or NO_COMPANY.search(name)))
 
 
 def chosen(t: pd.DataFrame, inside: set[str], said: dict[str, tuple[str, str]], names: dict[str, str], funds: set[str]) -> list[str]:
@@ -287,9 +288,14 @@ def sector_of(name: pd.Series, funds: pd.DataFrame, market: pd.Series) -> tuple[
     return (str(r.idxmax()), float(r.max())) if len(r) else (None, 0.0)
 
 
+def still_companies(lists: list[dict]) -> list[dict]:
+    """The stored lists with their descriptions read again: what NO_COMPANY learnt after they were made goes out, and a spare name comes in."""
+    return [{**q, "names": [s for s in q["names"] if is_company(s, q["said"][s][1], "", set())]} for q in lists]
+
+
 def fetch_bars(outdir: Path, s30: Path, log, threads: int = 6) -> None:
     """bars.parquet, members.csv, current.csv and unread.json: the quarters' names under one ticker a company."""
-    lists = json.loads((outdir / "quarters.json").read_text())["quarters"]
+    lists = still_companies(json.loads((outdir / "quarters.json").read_text())["quarters"])
     etf = json.loads((s30 / "runs_IS.json").read_text())["sector_etf"]
     headers, pace, parts = lp._keys(), lp.Pace(lp.CALLS_A_MINUTE), outdir / "daily"
     parts.mkdir(exist_ok=True)
