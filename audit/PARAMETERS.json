@@ -6149,7 +6149,7 @@
       "value": 0.05,
       "kind": "chosen",
       "tier": "money",
-      "source": "Never measured. Hand-set in 72ef685: each place over the count raises the score a name must have by 5 % of itself. A card was scoped 2026-10-26 (hard cap, 0.05, all four checks, a slot by its ATR) and never run (INDEX \"APEX overflow card: how the overflow slot is computed\"). It acts through the score's bar, which leaves demo on 2026-12-26 (R230 a).",
+      "source": "Never measured. Hand-set in 72ef685: each place over the count raises the score a name must have by 5 % of itself. A card was scoped 2026-10-26 (hard cap, 0.05, all four checks, a slot by its ATR) and never run (vault raw/notes/2026-11/2026-11-14-apex-overflow-card.md). It acts through the score's bar, which live keeps until it takes demo's form (INDEX \"APEX the promotion of demo's new form to live\").",
       "review": "INDEX \"APEX money parameter reviews (R132)\""
     },
     "data/live_config.json:l2_risk_sector_cap_max": {
@@ -6386,7 +6386,7 @@
       "value": 0.05,
       "kind": "chosen",
       "tier": "money",
-      "source": "Never measured. Hand-set in 72ef685: each place over the count raises the score a name must have by 5 % of itself. A card was scoped 2026-10-26 (hard cap, 0.05, all four checks, a slot by its ATR) and never run (INDEX \"APEX overflow card: how the overflow slot is computed\"). It acts through the score's bar, which leaves demo on 2026-12-26 (R230 a).",
+      "source": "Never measured. Hand-set in 72ef685: each place over the count raises the score a name must have by 5 % of itself. A card was scoped 2026-10-26 (hard cap, 0.05, all four checks, a slot by its ATR) and never run (vault raw/notes/2026-11/2026-11-14-apex-overflow-card.md). It acts through the score's bar, which demo has had off since 2026-12-26 (R230 a): a full book gives no place beyond the last, whatever the step says.",
       "review": "INDEX \"APEX money parameter reviews (R132)\""
     },
     "data/demo_config.json:l2_risk_sector_cap_max": {

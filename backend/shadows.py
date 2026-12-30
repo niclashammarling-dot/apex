@@ -160,7 +160,7 @@ SHADOWS = (                                       # in the order they are read
            "backend/backtest/rejected_candidates_2026_10.py", ("t7_reads",), _refused,
            "Read once a month; a lock whose refused names do as well as the bought ones is put to Niclas",
            "each month from the 20th", "data/t7_reads"),
-    Shadow("Price checks in demo", "Stops a name that neither beats its sector's fund nor is bought more than sold; in live it still does", "2026-12-28",  # vault INDEX "APEX both books' first session in their new form"
+    Shadow("Price checks in demo", "Stops a name that neither beats its sector's fund nor is bought more than sold; in live it still does", "2026-12-28",  # vault raw/notes/2026-12/2026-12-28-apex-the-first-session-of-both-books-new-form-read-on-the-day.md
            "backend/gate/l5_positioning.py", ("recorded_only", "l5_positioning_leading_price"), _price_checks,
            "The reading of demo's new form",
            "2027-03-29", 'INDEX "APEX the promotion of demo"'),
