@@ -109,6 +109,20 @@ describe("one account shown as each of the three books", () => {
     got["REALISED P&L"] = { real: got["REALISED P&L"].real };                          // live's month, day by day, against one sentence
     expect(got).toEqual(allowed("live and real"));
   });
+  it("demo and live hold the same cards in the same places, gate activity between the sectors and the watchlist", async () => {
+    const [demo, live] = [Object.keys(await page("demo")), Object.keys(await page("live"))];
+    expect(demo).toEqual(live.filter(card => card !== "ORDER HISTORY"));
+    expect(demo.slice(demo.indexOf("SECTORS"), demo.indexOf("SECTORS") + 3)).toEqual(["SECTORS", "GATE ACTIVITY", "WATCHLIST"]);
+  });
+  it("the allocation by sector stands only where the regime layer is on, and the floor is said only where there is one", async () => {
+    answers["/api/sectors/regime-bayes"] = { available: true, date: "2026-12-16", stale: false, leaderboard: [{ sector: "Technology", rank: 1, posterior: 0.6, adjusted_score: 0.4, allocation: 0.5, delta: 0.01, signal_trace: {} }] };
+    try {
+      const given = { ...facts, settings: { live: { ...settings, l1_eligibility_regime_on: true, l3_score_threshold_on: true }, demo: { ...settings, l1_eligibility_regime_on: false, l3_score_threshold_on: false } } };
+      const [demo, live, unknown] = [await page("demo", given), await page("live", given), await page("demo")];
+      expect([demo, live, unknown].map(p => p.SECTORS.includes("ALLOCATION"))).toEqual([false, true, true]);          // a setting not read yet hides nothing
+      expect([demo, live].map(p => p.SECTORS.some(t => t.includes("stops nobody here")))).toEqual([true, false]);
+    } finally { delete answers["/api/sectors/regime-bayes"]; }
+  });
   it("control: a field one book loses is named with its card", async () => {
     const lacks = { ...facts, livePositions: [{ ...held[0], days_held: null }], demoStats: null };
     const got = differences("demo", "live", await page("demo", lacks), await page("live", lacks));

@@ -849,7 +849,8 @@ function Header({ mode, setMode, onSettings, onPromote, marketOpen, realOffline 
 
 // The demo and live tabs in the order of the questions (R221 a, Niclas 2026-12-22: "Vi vill ha en informativ dashboard först
 // och främst"): does it work; how is it going and what can be lost; what is held; does the challenger win; what happened
-// today and why; what is the market doing; the record.
+// today and why; what is the market doing; the record. The two tabs hold the same cards in the same places (Niclas 2026-12-30: "det behöver se
+// samma ut"); the allocation by sector is drawn only for a book whose regime layer is on ("Det som eventuellt ska bort från demo är regimen").
 export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromote, marketOpen }) {
   // ?tab=test|pyramid|live opens that view (deep link; also how the pyramid sketch was screenshotted 2026-10-19).
   const urlTab = new URLSearchParams(window.location.search).get("tab");
@@ -879,7 +880,7 @@ export default function ApexTerminal({ tweaks = {}, data: D, onSettings, onPromo
               {mode === "real" ? <SectorGrid D={D} />
                 : <Names book={mode} meta={D.sectorMeta} fallback={<SectorGrid D={D} />}
                          tiles={(s, names) => <div className="t-sec-tiles">{names.map(n => <Tile key={n.t} t={D.tickerOf(n)} />)}</div>} />}
-              <SectorRotation />
+              <SectorRotation allocation={D.settings?.[mode]?.l1_eligibility_regime_on !== false} floor={D.settings?.[mode]?.l3_score_threshold_on !== false} />
               <GateFeed D={D} mode={mode} cockpit={cockpit} />
               <Watchlist />
               {(() => {

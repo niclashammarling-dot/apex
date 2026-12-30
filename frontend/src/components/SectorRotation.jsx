@@ -74,7 +74,8 @@ function ChartTooltip({ active, payload, label, intraday }) {
   );
 }
 
-export default function SectorRotation() {
+// `allocation`: whether the book has its regime layer on, which is all the list under the curve decides. `floor`: whether it asks for a score.
+export default function SectorRotation({ allocation = true, floor = true }) {
   const [days,          setDays]       = useState(30);
   const [rawData,       setRawData]    = useState([]);
   const [loading,       setLoading]    = useState(true);
@@ -313,10 +314,10 @@ export default function SectorRotation() {
         <div className="t-meta" style={{ marginTop: 8 }}>
           {normalized
             ? "Normalized: score ÷ the sector's calibrated score threshold (the sector-regime default where a sector has none). 1.0× = at threshold."
-            : `Raw scores. Dashed line = ${fallback ?? "—"}, the sector-regime default for a sector without a calibrated threshold; the score lock tests each sector's calibrated one. Newest score beside each name; point at a name to lift its line, click to hide it.`}
+            : `Raw scores. Dashed line = ${fallback ?? "—"}, the sector-regime default for a sector without a calibrated threshold; ${floor ? "the score lock tests each sector's calibrated one" : "this book buys without a floor on the score, so the line stops nobody here"}. Newest score beside each name; point at a name to lift its line, click to hide it.`}
         </div>
       </div>
-      <RegimeBayes />
+      {allocation && <RegimeBayes />}
     </div>
   );
 }
