@@ -322,6 +322,34 @@ _protection_checked_on: str | None = None
 _fill_pending: dict[str, str] = {}   # ticker → session day of its last "fill pending" sighting
 
 
+def _position_not_found(e: Exception) -> bool:
+    return "position not found" in str(e).lower() or "40410000" in str(e)
+
+
+def _tell_if_without_stop(ticker: str, refused: Exception, broker) -> None:
+    """After a close that raised: does a stop still rest at the broker? close_position cancels the legs before it sells, so a refusal can leave
+    the position with nothing that sells it until the next cycle (VTR 2026-12-11, TMO 2026-12-15). Asked of the broker and not inferred: a
+    leg on its way out is no stop, and a read that fails is told as such. Told once per ticker and session, logged every time. Never raises."""
+    if _position_not_found(refused):
+        return                      # nothing is held, so nothing needs a stop
+    from zoneinfo import ZoneInfo
+    try:
+        orders = broker.get_open_orders(ticker)
+        if any(o["side"] == "sell" and "stop" in (o["type"] or "") and o["status"] not in _TERMINAL_ORDER_STATUSES | {OrderStatus.PENDING_CANCEL.value}
+               for o in orders):
+            return
+        told = "no stop order rests at the broker"
+    except Exception as e:
+        told = f"whether a stop order rests at the broker could not be read ({type(e).__name__}: {e})"
+    logger.error(f"Live position without its stop [{ticker}]: {told}; the close was refused: {refused}")
+    try:
+        if set_alert_latch(f"without_stop:{ticker}:{datetime.now(ZoneInfo('America/New_York')).date().isoformat()}"):
+            from backend.alerts import alert_position_without_stop
+            alert_position_without_stop(ticker, told, str(refused))
+    except Exception as e:
+        logger.error(f"Live position without its stop [{ticker}]: alert not sent — {type(e).__name__}: {e}")
+
+
 def _protection_first_cycle(positions: list[dict], open_trades: list[dict], broker) -> None:
     """CHECK 92's evaluator in the first exit cycle of each session (2026-10-18), so a
     split effective at the open is caught then rather than at the nightly audit.
@@ -595,7 +623,7 @@ def check_live_exits() -> list[dict]:
                 result = broker.close_position(ticker)
                 exit_price, exited_at, exit_confidence = _book_close(broker, ticker, result, current or entry_price)
             except Exception as e:
-                if "position not found" in str(e).lower() or "40410000" in str(e):
+                if _position_not_found(e):
                     # alpaca_positions is a snapshot taken at the top of this
                     # cycle, before this trade's close_position() call. Two
                     # broker reads disagreeing about one symbol is named
@@ -736,6 +764,7 @@ def check_live_exits() -> list[dict]:
                     closed.append({"ticker": ticker, "outcome": outcome, "exit_reason": exit_reason, "pnl": pnl})
                     continue
                 logger.warning(f"Live time-stop [{ticker}]: close_position failed — {e}")
+                _tell_if_without_stop(ticker, e, broker)
                 continue
             exit_reason = "TIME"
             pnl         = round((exit_price - entry_price) * trade["qty"], 2)
@@ -948,6 +977,7 @@ def check_live_regime_exits() -> list[dict]:
                 broker, ticker, result_close, price_now or trade["entry_price"])
         except Exception as e:
             logger.warning(f"Live regime exit [{ticker}]: close_position failed — {e}")
+            _tell_if_without_stop(ticker, e, broker)
             continue
 
         pnl     = round((exit_price - trade["entry_price"]) * trade["qty"], 2)

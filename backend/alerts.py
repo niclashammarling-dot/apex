@@ -217,6 +217,22 @@ def alert_position_unreconciled(ticker: str, entry_price: float, qty: float,
     _dispatch(title, body)
 
 
+def alert_position_without_stop(ticker: str, told: str, refused: str) -> None:
+    """
+    A close was refused after the position's own orders had been cancelled, so nothing at the broker sells it until the next exit cycle
+    (VTR 2026-12-11 and TMO 2026-12-15, five minutes each). No check saw either: the stops are read once in the session's first cycle, before
+    the close, and once at night. Once per ticker and session (DB latch without_stop:<ticker>:<day>), which CHECK 92 reads the same night.
+    """
+    mode  = _mode_label()
+    title = f"[APEX {mode}] Position without its stop — {ticker}"
+    body  = (
+        f"{ticker} is held and {told}.\n"
+        f"The close was refused: {refused}\n\n"
+        "The next exit cycle, within five minutes, tries to close it again. Until then only a sale by hand at the broker protects it."
+    )
+    _dispatch(title, body)
+
+
 def alert_position_untracked(ticker: str) -> None:
     """
     A ticker is held at the broker but has no matching OPEN row in our own
@@ -480,6 +496,7 @@ ALERT_CLASSES = {
     "backend/alerts.py:alert_ticker_data_gap":         "cycle",    # CHECK 17's family reads coverage nightly
     "backend/alerts.py:alert_position_unreconciled":   "ledger",
     "backend/alerts.py:alert_position_untracked":      "ledger",
+    "backend/alerts.py:alert_position_without_stop":   "event",    # once per ticker and session; CHECK 92 is the ledger item
     "backend/alerts.py:alert_broker_holds":            "cycle",    # the entry is refused; the next cycle re-reads
     "backend/alerts.py:alert_broker_unknown_reread":   "ledger",   # the gate halts until resolved (R152 b)
     "backend/alerts.py:alert_entry_unfilled":          "cycle",    # E1's bound; CHECK 89 counts it

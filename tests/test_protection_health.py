@@ -1,7 +1,10 @@
 """CHECK 92 — live position protection health (2026-10-18). Each fault is held closed
 by a synthetic fixture on which the check must raise; a broker failure must surface as
 "did not evaluate", never as a clean row."""
+import sqlite3
+from datetime import datetime, timedelta
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -55,7 +58,10 @@ def _run92(tmp_path, monkeypatch, fetch):
     from audit import _audit_core as core
     from audit import checks_gate as cg
     (tmp_path / "data").mkdir(exist_ok=True)
-    (tmp_path / "data/apex.db").write_text("")
+    conn = sqlite3.connect(tmp_path / "data/apex.db")
+    conn.execute("CREATE TABLE IF NOT EXISTS alert_latches (key TEXT PRIMARY KEY, set_at TEXT)")
+    conn.commit()
+    conn.close()
     monkeypatch.setattr(cg, "REPO", tmp_path)
     monkeypatch.setattr(core, "REPO", tmp_path)
     core.findings.clear()
@@ -73,6 +79,29 @@ def test_check92_clean_and_broken_evaluator(tmp_path, monkeypatch):
     assert _run92(tmp_path, monkeypatch, ([POS], [TRADE], lambda _id: _order())) == []
     with patch("backend.protection_health.evaluate", side_effect=KeyError("qty")):
         assert _run92(tmp_path, monkeypatch, ([POS], [TRADE], lambda _id: _order())) == [(92, "WARNING")]
+
+
+def test_check92_tells_of_a_stop_that_was_gone_in_the_middle_of_the_session(tmp_path, monkeypatch):
+    """VTR 2026-12-11 and TMO 2026-12-15: whole at the first cycle and closed by night, five minutes without a stop between, nothing found."""
+    from audit import checks_gate as cg
+    held = ([POS], [TRADE], lambda _id: _order())
+    assert _run92(tmp_path, monkeypatch, held) == []
+    today = datetime.now(ZoneInfo("America/New_York")).date()
+    conn = sqlite3.connect(tmp_path / "data/apex.db")
+    conn.executemany("INSERT INTO alert_latches VALUES (?, ?)", [
+        (f"without_stop:VTR:{today}", f"{today}T14:31:03+00:00"),
+        (f"without_stop:TMO:{today - timedelta(days=1)}", f"{today - timedelta(days=1)}T14:31:09+00:00"),      # told the day before
+        ("untracked:HON", f"{today}T14:31:03+00:00")])
+    conn.commit()
+    assert _run92(tmp_path, monkeypatch, held) == [(92, "CRITICAL")]
+    from audit import _audit_core as core
+    assert core.findings[0][3] == f"Alpaca:VTR:{today}" and "14:31:03" in core.findings[0][4]
+    conn.execute("DROP TABLE alert_latches")
+    conn.commit()
+    conn.close()
+    core.findings.clear()
+    cg.check92(fetch=held)
+    assert [(f[0], f[2]) for f in core.findings] == [(92, "WARNING")] and "did not evaluate" in core.findings[0][4]
 
 
 class _Broker:

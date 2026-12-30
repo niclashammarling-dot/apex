@@ -9,9 +9,10 @@ position/DB reconciliation integrity.
 import contextlib
 import re
 import sqlite3
-from datetime import date
+from datetime import date, datetime
 from itertools import pairwise
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from audit._audit_core import REPO, flag, nothing_to_judge, require_data_file, require_source, skipped
 
@@ -2202,6 +2203,16 @@ def check91(today: date | None = None) -> None:
              f"macro calendar ends {last} ({(last - today).days} d) — add next year's FOMC and BLS dates")
 
 
+def _without_stop(db: Path, day: str) -> list[tuple[str, str]]:
+    """(ticker, since when) of each live position that the exit cycle found without its stop on `day` (New York)."""
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        rows = conn.execute("SELECT key, set_at FROM alert_latches WHERE key LIKE 'without_stop:%'").fetchall()
+    finally:
+        conn.close()
+    return [(k.split(":")[1], at) for k, at in rows if k.endswith(f":{day}")]
+
+
 def check92(fetch=None) -> None:
     """
     CHECK 92 — live position protection health (2026-10-18).
@@ -2213,11 +2224,21 @@ def check92(fetch=None) -> None:
     backend/protection_health.py, shared with the first live exit cycle of each
     session. A broker failure is a WARNING "did not evaluate", never a clean row.
     `fetch`: (positions, open_trades, fetch_order) for tests; None reads Alpaca and apex.db.
+
+    Since 2026-12-30 also what happened between the two reads: a position whose stop was gone after a refused close
+    (live_trades_tracker._tell_if_without_stop) is a CRITICAL on its own day, although it is closed by night. Twice it
+    had stood so, about five minutes each, with nothing found on either night (VTR 12-11, TMO 12-15).
     """
     name = "Live position protection"
     db = REPO / "data/apex.db"
     if not require_data_file(92, name, db):
         return
+    try:
+        for ticker, at in _without_stop(db, datetime.now(ZoneInfo("America/New_York")).date().isoformat()):
+            flag(92, name, "CRITICAL", f"Alpaca:{ticker}:{at[:10]}",
+                 f"{ticker} stood without its stop from {at}: a close was refused after its orders were cancelled")
+    except sqlite3.Error as e:
+        flag(92, name, "WARNING", "data/apex.db", f"did not evaluate whether a position stood without its stop today: {type(e).__name__}: {e}")
     try:
         if fetch is None:
             from backend.brokers import alpaca as broker
