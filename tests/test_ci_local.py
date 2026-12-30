@@ -259,7 +259,7 @@ case "$*" in
   *coverage.selection\\ --nearest*) git rev-parse HEAD~1 ;;
   *coverage.selection*) echo "tests/test_a.py" ;;
   *coverage.parts*) echo "1 passed"; exit "${TESTS:-0}" ;;
-  *against_published*) echo "AUDIT: 0 new" ;;
+  *against_published*) sleep 0.3; echo "AUDIT: NEW BY THIS CHANGE"; exit "${AUDIT:-0}" ;;
 esac
 exit 0
 """
@@ -285,7 +285,10 @@ def test_what_needs_no_test_is_asked_first_and_a_failed_run_does_not_ask_the_aud
                            env={**os.environ, "CALLS": str(tmp_path / "calls"), **env})
         return p, (tmp_path / "calls").read_text().splitlines()
     p, calls = run()
-    assert p.returncode == 0 and "reader_writer" in calls[0] and "book_pairs" in calls[1] and "against_published" in calls[-1], (p.stderr, calls)
+    at = {k: next(i for i, c in enumerate(calls) if k in c) for k in ("reader_writer", "book_pairs", "coverage.parts", "against_published")}
+    assert p.returncode == 0 and list(at.values())[:2] == [0, 1] and at["coverage.parts"] < at["against_published"], (p.stderr, calls)
+    p, calls = run(AUDIT="1")                       # asked beside the last steps, and its answer waited for
+    assert p.returncode == 1 and "NEW BY THIS CHANGE" in p.stderr and "ratchet rc=1" in p.stdout
     p, calls = run(PAIRS="1")
     assert p.returncode == 1 and len(calls) == 2 and "FAIL book-pair" in p.stderr and "ratchet rc=1" in p.stdout
     p, calls = run(TESTS="1")

@@ -62,7 +62,7 @@ def test_no_published_state_is_said_and_never_read_as_clean(monkeypatch, capsys)
 
 def test_the_local_run_ends_with_it():
     sh = (ap.REPO / "scripts/ci_local.sh").read_text()
-    assert sh.count("audit_gate \"$1\"") == 1 and sh.count("audit_gate \"$base\"") == 1 and "audit.against_published" in sh
+    assert sh.count("audit_start \"$1\"") == 1 and sh.count("audit_start \"$base\"") == 2 and sh.count("\n    audit_gate\n") == 1 and sh.count("\n        audit_gate\n") == 1
 
 
 def test_it_reads_the_repository_it_stands_in():
