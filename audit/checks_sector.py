@@ -938,13 +938,25 @@ def _regime_books() -> list[str]:
     return out
 
 
+def _lower_bar_was_open(conn: sqlite3.Connection, book: str, sector: str, day: str) -> bool:
+    """
+    Whether `book` asked the watchlist's lower bar of names of `sector` that day. The gate takes them in at it only while the
+    rotation forecast names the sector, and each name it takes in so stands in the book's history with pre_rotation = 1.
+    A day the gate has no rows for is not known, and counts as open.
+    """
+    rows, lower = conn.execute(
+        f"SELECT COUNT(*), COALESCE(SUM(pre_rotation = 1 AND sector = ?), 0) FROM {book}_gate_history "
+        "WHERE date(timestamp) = ?", (sector, day)).fetchone()
+    return lower > 0 or rows == 0
+
+
 def _moves_a_purchase(sector: str, upto: str, books: list[str], allocations: dict[str, float]) -> tuple[bool, str]:
     """
     Whether a too-high level for `sector` can change what one of `books` buys, and the words for it.
 
     Two ways it can: a name of the sector has a score over the lowest bar the book asks (l3_score.bar, the lock's own:
-    the sector's calibrated threshold, 15 % lower for a watchlist name, which the pre-rotation path gives it), or the
-    sector holds the highest allocation, which every other sector's cap is a ratio to (sector_caps._bayesian_weight).
+    the sector's calibrated threshold, 15 % lower for a watchlist name on a day the pre-rotation path was open for the
+    sector, _lower_bar_was_open), or the sector holds the highest allocation, which every other sector's cap is a ratio to (sector_caps._bayesian_weight).
     Each name's highest score of the newest day with scores is taken, so a name that was over at any poll counts.
     What cannot be read counts as a way it can: the severity is lowered on evidence only.
     """
@@ -960,6 +972,7 @@ def _moves_a_purchase(sector: str, upto: str, books: list[str], allocations: dic
                 "(SELECT MAX(date(timestamp)) FROM signals WHERE sector = ?) GROUP BY ticker", (sector, sector)).fetchall()
             thresholds = dict(conn.execute("SELECT sector, threshold FROM ticker_thresholds").fetchall())
             watched    = {r[0] for r in conn.execute("SELECT ticker FROM watchlist")}
+            lower      = {b: _lower_bar_was_open(conn, b, sector, rows[0][2]) for b in books} if rows else {}
         finally:
             conn.close()
         due = _nyse_sessions((date.fromisoformat(upto) - timedelta(days=7)).isoformat(), upto)[0][-1]
@@ -969,7 +982,7 @@ def _moves_a_purchase(sector: str, upto: str, books: list[str], allocations: dic
         for book in books:
             cfg = json.loads((REPO / f"data/{book}_config.json").read_text())
             for ticker, score, _ in rows:
-                need = (bar(sector, thresholds, cfg["l3_score_threshold_min"], ticker in watched)
+                need = (bar(sector, thresholds, cfg["l3_score_threshold_min"], lower[book] and ticker in watched)
                         if cfg["l3_score_threshold_on"] else 0.0)
                 if nearest is None or score - need > nearest[0]:
                     nearest = (score - need, ticker, score, need, book)

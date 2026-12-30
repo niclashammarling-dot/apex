@@ -225,18 +225,21 @@ def test_lr_ticker_at_the_cap_is_named_when_it_pins_a_sector(run_check):
 
 @pytest.fixture
 def book(tmp_path, monkeypatch, run_check):
-    """Live buys by the layer with a bar of 0.65; the scores of one day, the sectors' own thresholds, the watchlist."""
-    def _seed(day, scores, thresholds=None, watched=(), **cfg):
+    """Live buys by the layer with a bar of 0.65; the scores of one day, the sectors' own thresholds, the watchlist, and the
+    gate's rows of that day as (ticker, sector, pre_rotation)."""
+    def _seed(day, scores, thresholds=None, watched=(), gate=(), **cfg):
         live = {"l1_eligibility_regime_on": True, "l3_score_threshold_on": True, "l3_score_threshold_min": 0.65, **cfg}
         (tmp_path / "data/live_config.json").write_text(json.dumps(live))
         (tmp_path / "data/demo_config.json").write_text(json.dumps({"l1_eligibility_regime_on": False}))
         conn = sqlite3.connect(tmp_path / "data/apex.db")
         conn.executescript("DROP TABLE IF EXISTS signals; DROP TABLE IF EXISTS ticker_thresholds; DROP TABLE IF EXISTS watchlist;"
+                           "DROP TABLE IF EXISTS live_gate_history; CREATE TABLE live_gate_history (ticker, sector, pre_rotation, timestamp);"
                            "CREATE TABLE signals (ticker, sector, signal_score, timestamp);"
                            "CREATE TABLE ticker_thresholds (sector, threshold); CREATE TABLE watchlist (ticker)")
         conn.executemany("INSERT INTO signals VALUES (?,?,?,?)", [(t, s, v, f"{day}T{h}:00:00+00:00") for t, s, h, v in scores])
         conn.executemany("INSERT INTO ticker_thresholds VALUES (?,?)", list((thresholds or {}).items()))
         conn.executemany("INSERT INTO watchlist VALUES (?)", [(t,) for t in watched])
+        conn.executemany("INSERT INTO live_gate_history VALUES (?,?,?,?)", [(*g, f"{day}T15:00:00+00:00") for g in gate])
         conn.commit()
         conn.close()
     return _seed
@@ -263,6 +266,19 @@ def test_a_name_over_the_locks_own_bar_keeps_it_critical(run_check, book):
     assert {s for s, _ in run_check(ENERGY)} == {"WARNING"}
     book("2026-12-28", [("CVX", "Energy", 15, 0.0100)], l3_score_threshold_on=False)             # a book without a bar buys any
     assert "CRITICAL" in {s for s, _ in run_check(ENERGY)}
+
+
+def test_the_watchlists_bar_counts_on_a_day_the_gate_asked_it_of_the_sector(run_check, book):
+    """Founding case, Energy 2026-12-29: CVX 0.5976 was held against 0.5165, which live asks of a watched name only while the
+    forecast names its sector. The gate took no Energy name in that day, and the bar that stood was 0.6076."""
+    day = ("2026-12-28", [("CVX", "Energy", 15, 0.5976)], {"Energy": 0.6076}, ("CVX",))
+    book(*day, gate=[("AMT", "RealEstate", 1), ("GE", "Industrials", 0)])
+    out = run_check(ENERGY)
+    assert {s for s, _ in out} == {"WARNING"} and any("nearest CVX, 0.5976 against 0.6076 in live" in d for _, d in out)
+    book(*day, gate=[("AMT", "RealEstate", 1), ("COP", "Energy", 1)])
+    assert any(s == "CRITICAL" and "0.5976 against 0.5165" in d for s, d in run_check(ENERGY)), "open for the sector that day"
+    book(*day)
+    assert any(s == "CRITICAL" and "0.5976 against 0.5165" in d for s, d in run_check(ENERGY)), "no rows that day: not known"
 
 
 def test_the_sector_with_the_highest_allocation_keeps_it_critical(run_check, book):
