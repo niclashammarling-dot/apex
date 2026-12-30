@@ -8136,6 +8136,74 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: a name whose days follow a fund's this closely is a fund. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-30"
+    },
+    "backend/backtest/order_alone_2026_12.py::DRAWS": {
+      "value": {
+        "the order": 20,
+        "a lot": 20,
+        "today's score": 10,
+        "the order turned round": 10
+      },
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: how many times each arm is drawn. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/order_alone_2026_12.py::CERTAIN": {
+      "value": 95,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: odds of 100 on the new names by months and by lot in the table's first row. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/order_alone_2026_12.py::BOTH_LISTS": {
+      "value": 97.5,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: odds of 100 on the index and the new names together in that row. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/order_alone_2026_12.py::NEARLY": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: the odds the new names must have alone when the two together carry the row. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/order_alone_2026_12.py::BOOKS": {
+      "value": 80,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: odds of 100 in whole books in that row. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/order_alone_2026_12.py::PROBABLE": {
+      "value": 80,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: odds of 100 on the new names in the second row. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/order_alone_2026_12.py::PROBABLE_BOOKS": {
+      "value": 65,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: odds of 100 in whole books in the second row. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/order_alone_2026_12.py::WORSE": {
+      "value": 10,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: odds of 100 at or under which the order is worse than a lot. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/order_alone_2026_12.py::GONE": {
+      "value": 14,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-preregistration.md: days before its last bar was due that a name counts as having left the market. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
     }
   }
 }
