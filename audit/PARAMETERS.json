@@ -7946,7 +7946,7 @@
       "commit": "4e8989b",
       "sample": "whole books on the index as it was 2017-2026 and our own list 2015-2026; 844 trades open at a report on real five-minute prices",
       "engine": "engine_fast through first_and_held_2026_12; past_reports_2026_12",
-      "source": "R241 a (Niclas 2026-12-24): sessions a trade that stood open at its company's report is held after the session that answers it. 0, its own exits, until the day in data/config_book_differences.json, then 20 in demo: +0.75 % a year at an equal swing on the index (99 of 100), +0.60 on our own list (90). Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md § Result of part 2."
+      "source": "R241 a (Niclas 2026-12-24): sessions a trade that stood open at its company's report is held after the session that answers it. 0, its own exits, until the day in data/config_book_differences.json, then 20 in demo: asked of everybody the books hold 2026-12-30, +0.50 % a year at an equal swing on the index (94 of 100) and +0.95 on 1,880 companies no test had read (100), together +0.74 (100). Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md § Result."
     },
     "data/live_config.json:report_hold_days": {
       "value": 0,
@@ -7956,7 +7956,7 @@
       "commit": "4e8989b",
       "sample": "whole books on the index as it was 2017-2026 and our own list 2015-2026; 844 trades open at a report on real five-minute prices",
       "engine": "engine_fast through first_and_held_2026_12; past_reports_2026_12",
-      "source": "R241 a (Niclas 2026-12-24): sessions a trade that stood open at its company's report is held after the session that answers it. 0, its own exits, until the day in data/config_book_differences.json, then 20 in demo: +0.75 % a year at an equal swing on the index (99 of 100), +0.60 on our own list (90). Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md § Result of part 2. Live refuses any (set_live_config)."
+      "source": "R241 a (Niclas 2026-12-24): sessions a trade that stood open at its company's report is held after the session that answers it. 0, its own exits, until the day in data/config_book_differences.json, then 20 in demo: asked of everybody the books hold 2026-12-30, +0.50 % a year at an equal swing on the index (94 of 100) and +0.95 on 1,880 companies no test had read (100), together +0.74 (100). Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md § Result. Live refuses any (set_live_config)."
     },
     "backend/data/company_reports.py::APART": {
       "value": 7,
