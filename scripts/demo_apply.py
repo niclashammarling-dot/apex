@@ -9,7 +9,7 @@ One list says what demo is and what it is about to be: data/config_book_differen
 
 A row in `next` is refused, and then nothing is written, when
   - a field is missing: no odds, no risk, nothing to count, no way out;
-  - its answer is not sure, probable or his word;
+  - its answer is not sure, probable or his word (a finding that fell waits as "...: waits for Niclas (R257)");
   - its test's note is not in the vault, or (sure, probable) the commit that produced it is not on origin/master;
   - demo's file has no such key, or the value is of another kind, or demo already holds it;
   - it makes demo's list of names longer still, and under 99 of 100 of the added names' prices came the week before (R233 a, 2026-12-23).

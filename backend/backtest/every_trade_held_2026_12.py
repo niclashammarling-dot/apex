@@ -5,12 +5,14 @@ asked here where it can fall.
     venv/bin/python -m $C OUTDIR --draw --new NEWDIR --s30 S30DIR                                              # real/picks.parquet and model.parquet
     withkeys venv/bin/python -u -m $C OUTDIR --fetch [--threads 4]                                             # real/bars_*.parquet, Alpaca
     venv/bin/python -u -m $C OUTDIR --real --paths PATHDIR                                                     # real_prices.json
+    venv/bin/python -u -m $C OUTDIR --his                                                                      # his_form_real.json
     venv/bin/python -u -m $C OUTDIR --books --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR --why WHYDIR --stored NOSTOPDIR [--workers 4]
     venv/bin/python -m $C OUTDIR --read --new NEWDIR                                                           # every_trade_held.json
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-
 companies-no-test-had-read-preregistration.md § Part 4. PATHDIR holds target_path_2026_12's 5,912 trades and their five-minute bars; the new
-companies' are drawn, fetched and followed the same way, each symbol read as the company it was on the day of the purchase. The books are
+companies' are drawn, fetched and followed the same way, each symbol read as the company it was on the day of the purchase. --his asks Niclas's
+form (no stop loss, at most 10 sessions) of the same new companies: vault 2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-… § Part 3. The books are
 saturday_2026_12's: WHYDIR's on the new companies and NOSTOPDIR's on our own list have to come out the same here.
 """
 from __future__ import annotations
@@ -88,6 +90,19 @@ def on_real_prices(folders: list[Path], log) -> dict:
                           "beside: a trade without the best of a hundred": [without_the_best(p[:, it].astype(float)), without_the_best(p[:, mine].astype(float))],
                           "beside: the daily model's trades of today's form, all drawn": float(by_model[picks_of(model, folder, k)].mean()), "best trade": float(p[:, it].max())}
     return out
+
+
+def his_on_real_prices(folder: Path, log) -> dict:
+    """No stop loss and at most 10 sessions less Saturday's form on the new companies' trades, as no_stop_2026_12 read it on the two other lists."""
+    target, _, lock, _ = eg.SATURDAY
+    with ns.the_forms():
+        every = eg.forms()
+        picks, pnl, held = eg.follow(folder, log)
+    mine, it = every.index(eg.SATURDAY), every.index((target, ns.NEVER, lock, ns.SESSIONS[0]))
+    got = eg.lead(pnl[:, it], held[:, it], pnl[:, mine], held[:, mine], picks["date"].str[:7].to_numpy())
+    odds = got["odds of 100"]
+    said = "real prices agree on the third list too" if odds >= ns.PROBABLE else "probable by the books, and not by the prices" if odds >= EVEN else "the books' gain there was the daily model's"
+    return {"the answer": said, oa.NEW: {**got, "worst trade": float(pnl[:, it].min()), "worst trade, demo's form": float(pnl[:, mine].min())}}
 
 
 def picks_of(model: pd.DataFrame, folder: Path, name: str) -> list[int]:
@@ -197,7 +212,7 @@ def read(outdir: Path, new: Path) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("outdir", type=Path)
-    needs = {"draw": ("new", "s30"), "fetch": (), "real": ("paths",), "books": ("new", "high", "s30", "index", "why", "stored"), "read": ("new",)}
+    needs = {"draw": ("new", "s30"), "fetch": (), "real": ("paths",), "his": (), "books": ("new", "high", "s30", "index", "why", "stored"), "read": ("new",)}
     for name in sorted({x for of in needs.values() for x in of}):
         ap.add_argument(f"--{name}", type=Path)
     ap.add_argument("--workers", type=int, default=4)
@@ -224,6 +239,9 @@ def main(argv: list[str] | None = None) -> int:
     elif a.what == "real":
         archive.write(a.outdir / "real_prices.json", on_real_prices([a.paths, folder], log), why=WHY)
         log("real_prices.json written")
+    elif a.what == "his":
+        archive.write(a.outdir / "his_form_real.json", his_on_real_prices(folder, log), why=ns.WHY)
+        log("his_form_real.json written")
     elif a.what == "books":
         run_books(a.outdir, a.new, a.high, a.s30, a.index, a.why, a.stored, a.workers, log)
     else:

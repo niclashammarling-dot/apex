@@ -52,6 +52,16 @@ def test_on_real_prices_nothing_but_the_stop_sells_for_twenty_sessions(paths):
     assert r["a trade, Saturday's"] < r["a trade"] and r["beside: the daily model's trades of today's form, all drawn"] == pytest.approx(-0.005)
 
 
+def test_his_form_keeps_the_falling_one_and_lets_go_after_ten_sessions(paths, monkeypatch):
+    got = et.his_on_real_prices(paths[et.oa.NEW], lambda m: None)
+    r = got[et.oa.NEW]
+    assert r["trades"] == 4 and r["worst trade"] == pytest.approx(0.985 ** 10 - 1, abs=0.004) and -0.10 < r["worst trade, demo's form"] < -0.079
+    assert 4 * r["a trade"] == pytest.approx(0.06 + 0.985 ** 10 - 1, abs=0.012) and r["a trade, Saturday's"] > r["a trade"] and r["sessions held"] < 10.1
+    for odds, said in ((80, "real prices agree"), (79, "probable by the books"), (49, "was the daily model's")):
+        monkeypatch.setattr(et.eg, "lead", lambda *a, odds=odds: {"odds of 100": odds})
+        assert said in et.his_on_real_prices(paths[et.oa.NEW], lambda m: None)["the answer"]
+
+
 def test_a_trade_nobody_would_have_sold_goes_on_as_today():
     pnl, held = np.array([[0.30, 0.06], [0.01, -0.02]]), np.array([[20, 4], [20, 25]])
     x, h = et.as_in_the_books(pnl, held, 0, 1)
@@ -183,12 +193,14 @@ def test_each_step_asks_for_what_it_needs_and_writes_through_the_writer(tmp_path
     wrote, ran = {}, []
     monkeypatch.setattr(et.archive, "write", lambda path, r, why: wrote.update({path.name: why}))
     monkeypatch.setattr(et, "on_real_prices", lambda folders, log: ran.append(folders) or {})
+    monkeypatch.setattr(et, "his_on_real_prices", lambda folder, log: ran.append(folder.name) or {})
     monkeypatch.setattr(et, "read", lambda out, new: {})
     monkeypatch.setattr(et, "run_books", lambda *a: ran.append("books"))
     monkeypatch.setattr(et.tp, "run_fetch", lambda folder, threads, log, as_it_was: ran.append((folder.name, as_it_was)))
     monkeypatch.setattr(et, "draw", lambda new, s30: (pd.DataFrame({"ticker": ["A"]}), pd.DataFrame({"trade": [0]})))
     f = [str(tmp_path)]
-    assert all(et.main([*f, *a]) == 0 for a in (["--draw", "--new", "n", "--s30", "s"], ["--fetch"], ["--real", "--paths", "p"], ["--read", "--new", "n"],
+    assert all(et.main([*f, *a]) == 0 for a in (["--draw", "--new", "n", "--s30", "s"], ["--fetch"], ["--real", "--paths", "p"], ["--his"], ["--read", "--new", "n"],
                                                 ["--books", *(x for k in ("new", "high", "s30", "index", "why", "stored") for x in (f"--{k}", "f"))]))
-    assert wrote == {"real_prices.json": et.WHY, "every_trade_held.json": et.WHY} and ran == [("real", True), [et.Path("p"), tmp_path / "real"], "books"]
+    assert wrote == {"real_prices.json": et.WHY, "his_form_real.json": et.ns.WHY, "every_trade_held.json": et.WHY}
+    assert ran == [("real", True), [et.Path("p"), tmp_path / "real"], "real", "books"]
     assert (tmp_path / "real" / "picks.parquet").exists() and (tmp_path / "real" / "model.parquet").exists()

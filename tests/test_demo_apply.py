@@ -2,6 +2,7 @@
 (R210 c, R218; Niclas 2026-12-23: "visa ärliga odds och risk, sedan fatta beslut")."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -112,6 +113,7 @@ def test_a_day_s_rows_go_in_together_and_the_list_follows(files, capsys):
 
 
 def test_what_waits_in_the_list_today_can_go_in(monkeypatch, tmp_path):
+    """All but what waits for Niclas: its answer names the question and refuses it, and nothing else may (2026-12-30, the hold after a report)."""
     from backend import demo_config
     listed = json.loads((ROOT / "data/config_book_differences.json").read_text(encoding="utf-8"))
     demo = json.loads((ROOT / "data/demo_config.json").read_text(encoding="utf-8"))
@@ -120,7 +122,9 @@ def test_what_waits_in_the_list_today_can_go_in(monkeypatch, tmp_path):
         note.parent.mkdir(parents=True, exist_ok=True)
         note.write_text("x")
     monkeypatch.setattr(da, "VAULT", tmp_path)
-    assert {r["key"]: da.refusals(r, demo, demo_config._KEYS, lambda c: True) for r in listed["next"]} == {r["key"]: [] for r in listed["next"]}
+    for r in listed["next"]:
+        asked = re.search(r"waits for Niclas \(R\d+\)", r["answer"])
+        assert da.refusals(r, demo, demo_config._KEYS, lambda c: True) == ([f"the answer is {r['answer']!r}, not one of sure, probable, his word"] if asked else []), r["key"]
 
 
 def test_each_number_that_goes_in_takes_its_test_with_it(files):
