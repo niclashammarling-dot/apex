@@ -249,11 +249,13 @@ ENERGY = [dict(_row("2026-12-28", "Energy", 0.9535, 0.4331), allocation=0.078),
           dict(_row("2026-12-28", "Defense", 0.8209, 0.7058), allocation=0.2391)]
 
 
-def test_a_level_that_moves_no_purchase_is_a_warning_and_says_why(run_check, book):
-    """Founding case, Energy 2026-12-28: five names, the nearest 0.4993 against a watchlist bar of 0.5165."""
+def test_a_level_that_moves_no_purchase_is_information_and_says_why(run_check, book):
+    """Founding case, Energy 2026-12-28: five names, the nearest 0.4993 against a watchlist bar of 0.5165. A WARNING until
+    2026-12-30: nothing could be done about it, and one that stands more than three days holds every layer above (R189)."""
     book("2026-12-28", [("CVX", "Energy", 15, 0.4993), ("COP", "Energy", 15, 0.4709)], {"Energy": 0.6076}, ("CVX", "COP"))
     out = run_check(ENERGY)
-    assert [s for s, _ in out] == ["WARNING", "WARNING"]
+    assert [s for s, _ in out] == ["INFO", "INFO"]
+    assert "INFO for that reason, else WARNING" in out[0][1] and "INFO for that reason, else CRITICAL" in out[1][1]
     divergence = next(d for _, d in out if "divergence" in d)
     assert "moves no purchase" in divergence and "nearest CVX, 0.4993 against 0.5165 in live" in divergence
 
@@ -263,7 +265,7 @@ def test_a_name_over_the_locks_own_bar_keeps_it_critical(run_check, book):
     book("2026-12-28", [("CVX", "Energy", 15, 0.5200), ("CVX", "Energy", 20, 0.4000)], {"Energy": 0.6076}, ("CVX",))
     assert any(s == "CRITICAL" and "CVX is over live's bar" in d for s, d in run_check(ENERGY))
     book("2026-12-28", [("CVX", "Energy", 15, 0.5200)], {"Energy": 0.6076})                     # not watched: 0.6076 is asked
-    assert {s for s, _ in run_check(ENERGY)} == {"WARNING"}
+    assert {s for s, _ in run_check(ENERGY)} == {"INFO"}
     book("2026-12-28", [("CVX", "Energy", 15, 0.0100)], l3_score_threshold_on=False)             # a book without a bar buys any
     assert "CRITICAL" in {s for s, _ in run_check(ENERGY)}
 
@@ -274,7 +276,7 @@ def test_the_watchlists_bar_counts_on_a_day_the_gate_asked_it_of_the_sector(run_
     day = ("2026-12-28", [("CVX", "Energy", 15, 0.5976)], {"Energy": 0.6076}, ("CVX",))
     book(*day, gate=[("AMT", "RealEstate", 1), ("GE", "Industrials", 0)])
     out = run_check(ENERGY)
-    assert {s for s, _ in out} == {"WARNING"} and any("nearest CVX, 0.5976 against 0.6076 in live" in d for _, d in out)
+    assert {s for s, _ in out} == {"INFO"} and any("nearest CVX, 0.5976 against 0.6076 in live" in d for _, d in out)
     book(*day, gate=[("AMT", "RealEstate", 1), ("COP", "Energy", 1)])
     assert any(s == "CRITICAL" and "0.5976 against 0.5165" in d for s, d in run_check(ENERGY)), "open for the sector that day"
     book(*day)
@@ -291,9 +293,17 @@ def test_the_sector_with_the_highest_allocation_keeps_it_critical(run_check, boo
 def test_a_sustained_pin_is_held_the_same_way(run_check, book):
     rows = [dict(_row(d, "Energy", 0.96, 0.60), allocation=0.05) for d in ("2026-12-24", "2026-12-28")] + [ENERGY[1]]
     book("2026-12-28", [("CVX", "Energy", 15, 0.4993)], {"Energy": 0.6076})
-    assert [(s, "session 2" in d) for s, d in run_check(rows)] == [("WARNING", True)]
+    assert [(s, "session 2" in d) for s, d in run_check(rows)] == [("INFO", True)]
     book("2026-12-28", [("CVX", "Energy", 15, 0.7000)], {"Energy": 0.6076})
     assert [(s, "session 2" in d) for s, d in run_check(rows)] == [("CRITICAL", True)]
+
+
+def test_a_formula_past_its_ceiling_stays_a_warning_where_no_name_is_near(run_check, book):
+    """Founding incident 2026-07-16: one term had no bound. That is a fault in the code, whatever the names stand at."""
+    book("2026-12-28", [("CVX", "Energy", 15, 0.4993)], {"Energy": 0.6076})
+    rows = [dict(_row("2026-12-28", "Energy", 0.97, 0.62, lr_ticker=10.0), allocation=0.05), ENERGY[1]]
+    out = run_check(rows)
+    assert [s for s, _ in out] == ["WARNING"] and "escaped calibration" in out[0][1] and "moves no purchase" in out[0][1]
 
 
 def test_what_cannot_be_read_never_lowers_it(run_check, book, tmp_path):

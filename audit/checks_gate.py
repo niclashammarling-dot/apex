@@ -2040,7 +2040,10 @@ _C90_CHANGES = (
      "kept by Niclas 2026-12-07; next read by the sealed criterion, vault 2026-12-07-apex-lock5-read-criterion-sealed"),
     # R177 a: the count left the prompt and the context. 4 of live's 5 rejections since 10-19 rested on it, so the approval
     # share rises by about that much by construction; a rise beyond it, or larger sizes, is the model and not the rule.
-    ("2026-12-23", "2027-01-06", "the position count out of the prompt and the context (R177 a); the share rises by the "
+    # Read 2026-12-29, a week before its date, which was 2027-01-06: 23 of 24 ticker-days in both books against 24 of 35, which
+    # those rejections account for, and live's sizes stand still ($791, $720). Its next read is the vault's INDEX row "APEX
+    # Claude's share of no", which wakes on counts and not on a date.
+    ("2026-12-23", "2026-12-29", "the position count out of the prompt and the context (R177 a); the share rises by the "
      "rejections that rested on it, 4 of 5 since 10-19. In demo also, from its first session without the regime layer, the "
      "sentences on the allocation, which does not act there (R225 a). From 12-28 also how far the account has fallen, which is L0's last "
      "stop (R242 c), and Claude first answers whether the price can rise as far as the book sells at (R245 a): neither book had asked Claude "

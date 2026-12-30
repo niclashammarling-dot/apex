@@ -992,7 +992,7 @@ def _moves_a_purchase(sector: str, upto: str, books: list[str], allocations: dic
     if gap >= 0:
         return True, f"{ticker} is over {book}'s bar ({score:.4f} against {need:.4f}), so the level can let a purchase through."
     return False, (f"It moves no purchase: no name of {sector} reaches a bar (nearest {ticker}, {score:.4f} against {need:.4f} "
-                   f"in {book}), and another sector holds the highest allocation. WARNING for that reason, else CRITICAL.")
+                   f"in {book}), and another sector holds the highest allocation.")
 
 
 def check65():
@@ -1094,12 +1094,17 @@ def check65():
 
     allocations = {k: r["allocation"] for k, r in today_rows.items() if isinstance(r.get("allocation"), (int, float))}
 
-    def held(sev: str, sector: str) -> tuple[str, str]:
-        """A CRITICAL that can move no purchase is a WARNING; the words go on the line either way."""
-        if sev != "CRITICAL":
-            return sev, ""
+    def held(sev: str, sector: str, uncapped: bool) -> tuple[str, str]:
+        """
+        A level that can move no purchase is INFO: nothing can be done about it, and a WARNING that stands holds every
+        layer above (R189). It is read at each run, so it is told the day a name comes over a bar. A term past its
+        ceiling is a formula at fault wherever the names stand, and stays a WARNING. The words go on the line either way.
+        """
         moves, why = _moves_a_purchase(sector, latest_date, books, allocations)
-        return ("CRITICAL" if moves else "WARNING"), " " + why
+        if moves:
+            return sev, " " + why
+        to = "WARNING" if uncapped else "INFO"
+        return to, f" {why}" + (f" {to} for that reason, else {sev}." if to != sev else "")
 
     for _sector, r in sorted(today_rows.items()):
         sector    = r.get("sector", "?")
@@ -1159,12 +1164,12 @@ def check65():
                            f"(weekend/holiday catch-up) were counted but not used as links.")
             if not st["basis"].startswith("NYSE"):
                 detail += f" Session basis: {st['basis']}."
-            sev, why = held(sev, sector)
+            sev, why = held(sev, sector, uncapped)
             detail += why
             flag(65, "posterior saturation monitor", sev, "data/regime_signal_trace.jsonl", detail)
 
         if diverging:
-            sev, why = held("CRITICAL" if pinned else "WARNING", sector)
+            sev, why = held("CRITICAL" if pinned else "WARNING", sector, uncapped)
             detail = (
                 f"{sector}: conviction/momentum divergence — pre_clamp={pre:.4f} > "
                 f"{CHECK65_DIVERGENCE_PRE} while {where} on {latest_date}"
