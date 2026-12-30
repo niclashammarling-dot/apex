@@ -62,6 +62,18 @@ def test_the_odds_are_a_lots(right, chances, got):
     assert hr.odds(right, chances) == pytest.approx(got)
 
 
+def test_only_a_finished_session_has_a_close(monkeypatch):
+    days = pd.DatetimeIndex(["2031-03-04", "2031-03-05"]).tz_localize("America/New_York")
+    asked = []
+    monkeypatch.setattr("backend.data.daily_bars.bars", lambda names, start: asked.append((names, start)) or {n: pd.DataFrame({"Close": [10.0, 11.0]}, index=days) for n in names})
+
+    def at(hour):
+        monkeypatch.setattr(hr, "datetime", type("Now", (datetime,), {"now": classmethod(lambda cls, tz=None: datetime(2031, 3, 5, hour, 30, tzinfo=hr.NY).astimezone(tz))}))
+        return hr.closes(["XLE", "SPY", "XLE"], date(2031, 3, 4))
+    assert list(at(11).index) == [date(2031, 3, 4)] and at(17).loc[date(2031, 3, 5)].to_dict() == {"SPY": 11.0, "XLE": 11.0}
+    assert asked[0] == (["SPY", "XLE"], date(2031, 3, 4))
+
+
 def test_a_read_is_added_to_the_file_and_nothing_else_in_it_moves(tmp_path, monkeypatch, capsys):
     path = tmp_path / "hand_reads.json"
     path.write_text(json.dumps({"_doc": "x", "reads": [{"id": "H1"}]}))
