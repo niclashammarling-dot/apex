@@ -7999,6 +7999,73 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-24-apex-s45-after-the-report-how-long-to-hold-and-what-to-buy-preregistration.md: a target nobody reaches. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-24"
+    },
+    "backend/backtest/no_stop_2026_12.py::NEVER": {
+      "value": 1.0,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: a stop loss nobody meets. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/no_stop_2026_12.py::SESSIONS": {
+      "value": [
+        10,
+        15,
+        20
+      ],
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: the holds Niclas asked for, in sessions. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/no_stop_2026_12.py::NOW": {
+      "value": 25,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: demo's time stop when it was asked. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/no_stop_2026_12.py::LOOKS": {
+      "value": 3,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: looks of each question. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/no_stop_2026_12.py::SURE": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: odds of 100 on the index after the looks. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/no_stop_2026_12.py::PROBABLE": {
+      "value": 80,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: odds of 100 on the index alone that are told as probable. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/no_stop_2026_12.py::SEEN": {
+      "value": 60,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: odds of 100 on our own list. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/no_stop_2026_12.py::DEEPER": {
+      "value": 0.02,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: points the worst window's fall may grow. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/no_stop_2026_12.py::HALT": {
+      "value": 0.16,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-no-stop-loss-and-a-shorter-time-stop-preregistration.md: demo's own halt on closed trades, counted beside. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
     }
   }
 }
