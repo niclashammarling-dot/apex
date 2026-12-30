@@ -74,21 +74,22 @@ def draw(high: Path, s30: Path) -> pd.DataFrame:
 
 # ── the prices within the day ─────────────────────────────────────────────────
 
-def bars_of(row: dict, days: list[str], headers: dict, pace: lp.Pace, page=lp._page) -> list[tuple]:
-    """The regular sessions' five-minute bars from the day of the purchase to the longest hold's end."""
+def bars_of(row: dict, days: list[str], headers: dict, pace: lp.Pace, page=lp._page, as_it_was: bool = False) -> list[tuple]:
+    """The regular sessions' five-minute bars from the day of the purchase to the longest hold's end. `as_it_was`: of the company the symbol
+    was that day, the second under a symbol being written X~2."""
     from datetime import datetime
     k = days.index(row["date"])
     start, end = (datetime.fromisoformat(f"{d}T{t}:00").replace(tzinfo=lp.NY).isoformat() for d, t in ((row["date"], "09:30"), (days[k + LONGEST], "16:00")))
     token, raw = None, []
     while True:
-        d = page(row["ticker"].replace("-", "."), start, end, token, headers, pace)
+        d = page(row["ticker"].split("~")[0].replace("-", "."), start, end, token, headers, pace, **({"asof": row["date"]} if as_it_was else {}))
         raw += lp.regular(d.get("bars") or [])
         token = d.get("next_page_token")
         if not token:
             return raw
 
 
-def run_fetch(outdir: Path, threads: int, log) -> None:
+def run_fetch(outdir: Path, threads: int, log, as_it_was: bool = False) -> None:
     picks, headers, pace, days = pd.read_parquet(outdir / "picks.parquet"), lp._keys(), lp.Pace(lp.CALLS_A_MINUTE), sessions()
     parts = range(0, len(picks), PART)
     log(f"{len(picks)} trades in {len(parts)} parts")
@@ -98,7 +99,7 @@ def run_fetch(outdir: Path, threads: int, log) -> None:
             continue
         rows = picks.iloc[k:k + PART]
         with ThreadPoolExecutor(threads) as pool:
-            got = list(pool.map(lambda r: bars_of(r, days, headers, pace), rows.to_dict("records")))
+            got = list(pool.map(lambda r: bars_of(r, days, headers, pace, lp._page, as_it_was), rows.to_dict("records")))
         pd.DataFrame([(n, *b) for n, bars in zip(rows.index, got) for b in bars], columns=["trade", "at", "open", "high", "low", "close"]).to_parquet(path, index=False)
         log(f"{path.name}: {sum(map(len, got))} bars, {sum(not g for g in got)} trades without any")
 

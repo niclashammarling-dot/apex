@@ -8326,6 +8326,41 @@
       "tier": "ops",
       "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: sessions a report's day is moved in part 2, the middle between two reports. Research script, no live gate, size or exit reads it.",
       "date": "2026-12-30"
+    },
+    "backend/backtest/every_trade_held_2026_12.py::TRADES": {
+      "value": 2000,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: trades drawn from the new companies for the read on real five-minute prices. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/every_trade_held_2026_12.py::SURE": {
+      "value": 90,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: odds of 100 the real prices on the new companies have to reach. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/every_trade_held_2026_12.py::EVEN": {
+      "value": 50,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: odds of 100 under which the index's real prices or our own list's books keep the find out of demo. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/every_trade_held_2026_12.py::BEST": {
+      "value": 0.01,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: share of the trades taken away, the best, to see what the rest gives. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
+    },
+    "backend/backtest/every_trade_held_2026_12.py::GONE": {
+      "value": 30,
+      "kind": "structural",
+      "tier": "ops",
+      "source": "Vault raw/notes/2026-12/2026-12-30-apex-the-hold-after-a-report-asked-of-those-who-left-and-of-companies-no-test-had-read-preregistration.md: days before the last session of all without a price after which a company is gone. Research script, no live gate, size or exit reads it.",
+      "date": "2026-12-30"
     }
   }
 }

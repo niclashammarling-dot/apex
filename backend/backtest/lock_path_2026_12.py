@@ -224,12 +224,15 @@ def _keys() -> dict:
     return {"APCA-API-KEY-ID": ALPACA_API_KEY, "APCA-API-SECRET-KEY": ALPACA_SECRET_KEY}
 
 
-def _page(symbol: str, start: str, end: str, token: str | None, headers: dict, pace: Pace) -> dict:
-    """One page of five-minute bars; a full minute's rest and a new try on a refusal for pace or a broken line."""
+def _page(symbol: str, start: str, end: str, token: str | None, headers: dict, pace: Pace, asof: str | None = None) -> dict:
+    """One page of five-minute bars; a full minute's rest and a new try on a refusal for pace or a broken line. `asof`: the company the
+    symbol was that day."""
     unread.refuse(end, f"{symbol}'s five-minute bars")
     q = {"timeframe": "5Min", "start": start, "end": end, "limit": 10000, "adjustment": "all", "feed": "sip"}
     if token:
         q["page_token"] = token
+    if asof:
+        q["asof"] = asof
     url = f"https://data.alpaca.markets/v2/stocks/{urllib.parse.quote(symbol)}/bars?{urllib.parse.urlencode(q)}"
     for attempt in range(5):
         pace.wait()
