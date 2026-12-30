@@ -116,6 +116,25 @@ def test_the_whole_read_says_the_answer_with_its_figures(stored):
     assert json.dumps(got)
 
 
+def test_a_trade_that_runs_longer_is_not_a_better_session(monkeypatch):
+    """The highest fifth earns twice as much a trade on list A only because it is held twice as long; on list B a session gives twice as much too."""
+    monkeypatch.setattr(oa.wh, "DRAWS", 300)
+    rng, days = np.random.default_rng(3), pd.bdate_range("2019-01-01", periods=250).strftime("%Y-%m-%d").tolist()
+
+    def trades(a_session):
+        rows = [(d, f"N{n}", n / 40, 10 if n >= 32 else 5) for d in days for n in range(40)]
+        d = pd.DataFrame(rows, columns=["date", "ticker", oa.bl.ORDER, "hold"])
+        high = d[oa.bl.ORDER] >= 0.8
+        return d.assign(pnl=d["hold"] * np.where(high, a_session, 0.001) + rng.normal(0, 0.01, len(d)))
+    got = oa.a_day_held({"A": trades(0.001), "B": trades(0.002)})
+    a, b, both = got["A"], got["B"], got["together"]
+    assert a["highest"]["a trade"] > 1.7 * a["between"]["a trade"] and a["highest"]["sessions held"] == 10 and a["lowest"]["sessions held"] == 5
+    assert abs(a["highest less between"]["a session"]) < 0.0002 and b["highest less between"]["a session"] == pytest.approx(0.001, abs=0.0002)
+    assert b["highest less lowest"]["odds of 100"] == 100 and b["highest less lowest"]["ci95"][0] > 0
+    assert both["highest less between"]["a session"] == pytest.approx((a["highest less between"]["a session"] + b["highest less between"]["a session"]) / 2)
+    assert json.dumps(got)
+
+
 def test_figures_other_than_the_index_gave_before_stop_the_read(stored):
     folder, new = stored
     lots = json.loads((folder / "lots.json").read_text())

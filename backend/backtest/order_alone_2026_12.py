@@ -5,6 +5,7 @@ säkerställer vi detta nu").
         --plateau M2DIR [--workers 3]                                                                                # books_<window>.json
     venv/bin/python -m backend.backtest.order_alone_2026_12 OUTDIR --read --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR
         --lots BY_LOT.json                                                                                           # order_alone.json
+    venv/bin/python -m backend.backtest.order_alone_2026_12 OUTDIR --a-day --new NEWDIR --high HIGHDIR --s30 S30DIR --index INDEXDIR   # order_a_day.json
 
 Pre-registered before this file was written: vault raw/notes/2026-12/2026-12-30-apex-the-orders-own-edge-on-names-no-test-has-read-
 preregistration.md. NEWDIR is names_unread_2026_12's and INDEXDIR index_as_it_was_2026_12's, both with false_jumps_2026_12's nights taken out
@@ -229,6 +230,34 @@ def of_trades(d: pd.DataFrame, weights: dict) -> tuple[pd.DataFrame, pd.Series]:
     return d, dr.fifths(d, bl.ORDER)
 
 
+def a_day_held(lists: dict[str, pd.DataFrame]) -> dict:
+    """What a session of tied-up money gave in the day's highest and lowest fifth and the three between, and the highest less each of them by
+    whole months drawn; the lists together are the mean of their differences in the same months. Asked after the answer was read, and decides
+    nothing: a trade that the order puts high runs longer, and a book sees the session and not the trade."""
+    of = {}
+    for name, d in lists.items():
+        place = d.groupby("date")[bl.ORDER].rank(pct=True)
+        part = np.select([place <= dr.FIFTH, place > 1 - dr.FIFTH], ["lowest", "highest"], "between")
+        of[name] = d.assign(part=part, month=d["date"].str[:7])
+    sums = {name: d.groupby(["month", "part"])[["pnl", "hold"]].sum().unstack("part") for name, d in of.items()}
+    months = sorted(set.intersection(*(set(m.index) for m in sums.values())))
+    drawn = np.random.default_rng(wh.SEED).integers(0, len(months), (wh.DRAWS, len(months)))
+
+    def a_session(m: pd.DataFrame, part: str, at: np.ndarray) -> np.ndarray:
+        won, held = (m.loc[months, (k, part)].to_numpy(float)[at].sum(axis=-1) for k in ("pnl", "hold"))
+        return won / held
+    out, less = {}, {}
+    for name, m in sums.items():
+        plain = of[name].groupby("part")[["pnl", "hold"]].mean()
+        out[name] = {part: {"a trade": float(r["pnl"]), "sessions held": float(r["hold"]), "a session": float(r["pnl"] / r["hold"])} for part, r in plain.iterrows()}
+        less[name] = {part: a_session(m, "highest", drawn) - a_session(m, part, drawn) for part in ("lowest", "between")}
+    less["together"] = {part: np.mean([x[part] for x in less.values()], axis=0) for part in ("lowest", "between")}
+    for name, x in less.items():
+        out.setdefault(name, {}).update({f"highest less {part}": {"a session": float(v.mean()), "ci95": [float(y) for y in np.percentile(v, [2.5, 97.5])],
+                                                                  "odds of 100": 100 * float((v > 0).mean())} for part, v in x.items()})
+    return out
+
+
 def read(outdir: Path, new: Path, high: Path, s30: Path, index: Path, lots: Path) -> dict:
     weights = weights_of(s30)
     late = {w: b for w, b in weights.items() if w >= "2015"}
@@ -264,6 +293,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.add_argument(f"--{name}", type=Path)
     ap.add_argument("--books", action="store_true", help="run the whole books")
     ap.add_argument("--read", action="store_true", help="read what is stored")
+    ap.add_argument("--a-day", action="store_true", help="what a session held gave by the order's fifths, on the new names and the index")
     ap.add_argument("--workers", type=int, default=3)
     a = ap.parse_args(argv)
     a.outdir.mkdir(parents=True, exist_ok=True)
@@ -277,6 +307,11 @@ def main(argv: list[str] | None = None) -> int:
     if a.read:
         archive.write(a.outdir / "order_alone.json", read(a.outdir, a.new, a.high, a.s30, a.index, a.lots), why=WHY)
         log("order_alone.json written")
+    if a.a_day:
+        weights = weights_of(a.s30)
+        got = a_day_held({k: of_trades(ia.table(folder, a.s30)[0], weights)[0] for k, folder in ((NEW, a.new), (sa.INDEX, a.index))})
+        archive.write(a.outdir / "order_a_day.json", got, why=WHY)
+        log("order_a_day.json written")
     return 0
 
 
