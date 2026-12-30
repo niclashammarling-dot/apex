@@ -843,9 +843,10 @@ def go_items() -> list[dict]:
     /api/ops/pyramid serves), and the R029 TODO in the first bundle where G1-G6 are all answered with their thresholds
     set (R030, built 2026-12-03, the 12-05 order's core 4). An unreadable pyramid is a WARNING, never an empty
     section."""
-    from audit import question_map
+    from audit import light, question_map
     try:
-        qs = question_map.build()["questions"]
+        built = question_map.build()
+        qs = built["questions"]
     except question_map.RegisterUnread as e:
         return [_item("go:pyramid-unread", "go", "WARNING", "audit/QUESTIONS.md",
                       f"the pyramid cannot be read, so the go-criterion's progress is unknown: {e}",
@@ -862,7 +863,7 @@ def go_items() -> list[dict]:
         items.append(_item(f"go:{g}", "go", "INFO", "audit/QUESTIONS.md",
                            f"{g}: {q['share'] * 100:.1f} % of rows answered ({q['rows_answered']} of "
                            f"{q['rows_total']}), {q['state']}, threshold {'set' if q['scored'] else 'not set'} "
-                           f"({rule})", scope=GO_INFO_SCOPE))
+                           f"({rule})" + (f". {light.said(built.get('light'))}" if g == "G5" else ""), scope=GO_INFO_SCOPE))
     if all(qs[g]["state"] == "answered" and qs[g]["scored"] for g in GO_REQUIRED):
         items.append(_item("go:r029", "go", "TODO", "audit/QUESTIONS.md",
                            "G1-G6 are all answered with their thresholds set: R030's go condition is met",
@@ -900,21 +901,29 @@ def _registry_rows() -> list[dict]:
     return out
 
 
+def state_runs() -> list[tuple[str, dict]]:
+    """(commit time, state) of every published run, newest first (origin/audit-state, one commit per publish since 2026-09-12), read by one git
+    process. Raises when the branch cannot be read."""
+    rows = [r.split(" ", 1) for r in subprocess.run(["git", "log", "--format=%H %cI", STATE_BRANCH, "--", "latest.json"], cwd=REPO,
+                                                    capture_output=True, text=True, check=True).stdout.splitlines()]
+    raw = subprocess.run(["git", "cat-file", "--batch"], cwd=REPO, input="".join(f"{sha}:latest.json\n" for sha, _ in rows).encode(),
+                         capture_output=True, check=True).stdout
+    out, at = [], 0
+    for _, when in rows:                                 # "<sha> blob <size>\n<bytes>\n" for each
+        end = raw.index(b"\n", at)
+        size = int(raw[at:end].split()[2])
+        out.append((when, json.loads(raw[end + 1:end + 1 + size])))
+        at = end + 1 + size + 1
+    return out
+
+
 def _state_history_last() -> dict[int, str]:
-    """Most recent date each check had a non-INFO finding in the nightly state history (origin/audit-state,
-    one commit per publish since 2026-09-12). Raises when the branch cannot be read."""
-    shas = subprocess.run(["git", "log", "--format=%H %cI", STATE_BRANCH, "--", "latest.json"], cwd=REPO,
-                          capture_output=True, text=True, check=True).stdout.split("\n")
+    """Most recent date each check had a non-INFO finding in the nightly state history. Raises when the branch cannot be read."""
     last: dict[int, str] = {}
-    for line in filter(None, shas):
-        sha, when = line.split(" ", 1)
-        raw = subprocess.run(["git", "show", f"{sha}:latest.json"], cwd=REPO, capture_output=True, text=True,
-                             check=True).stdout
-        day = when[:10]
-        for f in json.loads(raw).get("findings", []):
+    for when, state in state_runs():
+        for f in state.get("findings", []):
             if len(f) > 2 and f[2] != "INFO":
-                n = int(f[0])
-                last[n] = max(last.get(n, ""), day)
+                last[int(f[0])] = max(last.get(int(f[0]), ""), when[:10])
     return last
 
 

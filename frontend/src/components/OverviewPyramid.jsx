@@ -52,13 +52,15 @@ export function limit(q) {
   return (q.threshold || "").startsWith("partly set") ? "limit partly set" : `limit not set yet${missing ? `: ${missing[1]}` : ""}`;
 }
 
-// The lowest question is a yes or a no, and "answered" says neither (Niclas 2026-12-29: "Är svaret ja eller nej?"). Yes: tonight's checks
-// found nothing in the layer (since 2026-12-30 all that runs: the inputs, the orders, the stops and the records too) and the last finished
-// session ran every cycle of both books, the launcher closing by itself. The days are counted by their cycles alone, and say so. The count
-// starts at the first session the launcher ran; today's is left out until it has closed. Null when either source could not be read.
-export function machinery(layers, window) {
-  const tab = layers?.tabs?.find((t) => t.id === "Q-OPS");
-  if (!tab || layers.error || !window?.sessions) return null;
+// The findings that have stood longer than they may (a critical one day, a warning three).
+const late = (light) => light.layer.standing.filter((s) => s.days > s.may).map((s) => `CHECK ${s.check}, day ${s.days} of ${s.may}`);
+
+// The lowest question is a yes or a no, and "answered" says neither (Niclas 2026-12-29: "Är svaret ja eller nej?"). Yes: no finding in the
+// layer has stood longer than it may (R256 d, 2026-12-30; before that one warning tonight was a no, and small faults will always be there).
+// How the sessions have run is told beside it, counted by their cycles: a missed one is itself a finding. The count starts at the first
+// session the launcher ran; today's is left out until it has closed. Null when either source could not be read.
+export function machinery(light, window) {
+  if (!light?.layer || !window?.sessions) return null;
   const days = [...window.sessions].sort((a, b) => a.date.localeCompare(b.date));
   const first = days.findIndex((s) => s.launcher !== "not_started");
   const past = first < 0 ? [] : days.slice(first).filter((s) => s.launcher !== "running");
@@ -66,11 +68,21 @@ export function machinery(layers, window) {
   const whole = (s) => s.launcher === "closed" && s.cycles >= s.expected && s.live_cycles >= s.live_expected;
   const broken = past.filter((s) => !whole(s)).map((s) => s.date);
   const row = past.length - 1 - past.findLastIndex((s) => !whole(s));
+  const n = light.layer.standing.length;
   return {
-    yes: tab.findings.length === 0 && row > 0,
-    why: [tab.findings.length ? `${tab.findings.length} findings in tonight's checks` : "tonight's checks found nothing", `every cycle run ${row} sessions in a row`,
+    yes: light.layer.green,
+    why: [late(light).length ? `past its time: ${late(light).join("; ")}` : n ? `${n} finding${n > 1 ? "s" : ""} in tonight's checks, none past its time` : "tonight's checks found nothing",
+      `every cycle run ${row} sessions in a row`,
       `${past.length - broken.length} of ${past.length} since ${past[0].date}${broken.length ? `, not ${broken.join(", ")}` : ""}`].join(" · "),
   };
+}
+
+// G5 in words (R256 d): what the lowest layer's light says, and from which day it can be green.
+export function lightLine(light) {
+  if (!light?.layer) return "not read: the next audit run writes it";
+  const s = light.stops;
+  return [late(light).length ? `past its time: ${late(light).join("; ")}` : "nothing stands longer than it may",
+    s.green ? `every position has had its stop loss for ${s.of} sessions` : `every position with its stop loss ${s.read} of ${s.of} sessions, last without ${s.last} (${s.what}): green from ${s.from} at the earliest`].join(" · ");
 }
 
 const BREAKS = [["open", "OPEN"], ["waits", "WAITS"], ["set aside", "SET ASIDE"]];
@@ -199,13 +211,12 @@ export default function OverviewPyramid() {
   const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).get("layer"));
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
-  const [runs, setRuns] = useState(null);
+  const [sessions, setSessions] = useState(null);
   useEffect(() => {
     fetch("/api/ops/pyramid")
       .then(async (r) => (r.ok ? r.json() : Promise.reject((await r.json().catch(() => ({}))).detail || `HTTP ${r.status}`)))
       .then(setData).catch((e) => setErr(String(e)));
-    Promise.all(["/api/ops/layers", "/api/ops/window?days=90"].map((u) => fetch(u).then((r) => (r.ok ? r.json() : null))))
-      .then(([layers, window]) => setRuns(machinery(layers, window))).catch(() => setRuns(null));
+    fetch("/api/ops/window?days=90").then((r) => (r.ok ? r.json() : null)).then(setSessions).catch(() => setSessions(null));
   }, []);
   const toggle = (k) => setOpen(open === k ? null : k);
 
@@ -217,6 +228,7 @@ export default function OverviewPyramid() {
   }
   const Q = data.questions;
   const n = LAYERS.length + 1;
+  const runs = machinery(data.light, sessions);
   const openQs = LAYERS.map(([id, name]) => [name, Q[id]]).filter(([, q]) => q && q.state !== "answered");
   return (
     <div className="t-grid" style={{ gridTemplateColumns: "1fr 300px" }}>
@@ -228,12 +240,12 @@ export default function OverviewPyramid() {
           </div>
           <div className="t-card-body">
             <Band i={0} n={n} open={open === "O3"} onToggle={() => toggle("O3")} title="GO LIVE · O3" q={Q.O3}>
-              <div className="t-meta" style={{ color: "var(--t-text-3)", padding: "4px 0" }}>A group shows what the rows under it say. The limits on risk wait for a shown edge; the one on operations does not.</div>
+              <div className="t-meta" style={{ color: "var(--t-text-3)", padding: "4px 0" }}>A group shows what the rows under it say. The limits on risk wait for a shown edge; operations' is the light of the lowest layer.</div>
               {GROUPS.filter((g) => Q[g]).map((g) => (
                 <Row key={g} label={g}>
-                  <Chip text={Q[g].state} state={Q[g].state} />
+                  <Chip text={g !== "G5" ? Q[g].state : Q[g].state === "answered" ? "green" : "not green"} state={Q[g].state} />
                   <span style={{ marginLeft: 6 }}>{Q[g].question}</span>
-                  <div style={{ color: "var(--t-text-3)" }}>{[g === "G5" && runs && `runs as intended: ${runs.yes ? "yes" : "no"}`, come(Q[g]), limit(Q[g])].filter(Boolean).join(" · ")}</div>
+                  <div style={{ color: "var(--t-text-3)" }}>{[g === "G5" ? lightLine(data.light) : come(Q[g]), limit(Q[g])].filter(Boolean).join(" · ")}</div>
                 </Row>
               ))}
             </Band>
@@ -241,7 +253,7 @@ export default function OverviewPyramid() {
               <Band key={id} i={k + 1} n={n} open={open === id} onToggle={() => toggle(id)} title={name} q={Q[id]} answer={id === "Q-OPS" ? runs : null}>
                 <Row label="ANSWERS UP">{Q[id].answers.join(", ")}</Row>
                 {Q[id].children.length > 0 && <Row label="VIA">{Q[id].children.join(", ")}</Row>}
-                {id === "Q-OPS" && <Row label="RUNS">{runs ? `${runs.yes ? "yes" : "no"}: ${runs.why}` : "not read: the sessions' record or tonight's checks could not be fetched"}</Row>}
+                {id === "Q-OPS" && <Row label="RUNS">{runs ? `${runs.yes ? "yes" : "no"}: ${runs.why}` : "not read: the sessions' record or the light could not be fetched"}</Row>}
                 <Rows q={Q[id]} />
                 <Cards q={Q[id]} />
               </Band>

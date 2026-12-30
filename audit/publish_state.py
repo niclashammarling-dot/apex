@@ -380,6 +380,16 @@ def write_fired() -> None:
     question_map.FIRED.write_text(json.dumps({str(n): last[n] for n in sorted(last)}, indent=1) + "\n", encoding="utf-8")
 
 
+def write_light() -> None:
+    """G5's light (audit/light.py, R256 d). One that cannot be reckoned takes the old one away: the pyramid then says "not read"."""
+    from audit import light
+    try:
+        print(f"G5's light: {light.said(light.write())}")
+    except Exception as e:
+        light.LIGHT.unlink(missing_ok=True)
+        print(f"(G5's light was not written: {e!r})", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="python -m audit.publish_state")
@@ -399,6 +409,7 @@ def main(argv: list[str] | None = None) -> int:
         write_fired()
     except Exception as e:  # the pyramid says that it is unread; the publish has already gone out
         print(f"(which checks have fired was not written: {e!r})", file=sys.stderr)
+    write_light()
     if args.midday:
         print("Midday run: weekend bundle and watcher counter-check are evening-only, skipped")
         return 0

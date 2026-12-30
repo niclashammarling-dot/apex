@@ -28,6 +28,8 @@ the questions themselves, and each go group's threshold status, which changes on
   severity. `CHECK-*` means every CHECK not named on another row. A clean check that no run has seen fire since the
   runs were stored (2026-09-12) reads `clean, fired only in its test` (2026-12-25): answered, since every check has
   a test that makes it fire, but told apart from one that has caught something.
+- `LIGHT-layer`, `LIGHT-stops`: the two halves of the lowest layer's light (`audit/light.py`), as the newest publish wrote
+  them: `green` is answered.
 - `Q-<name>`, `G<n>`: another question in this map.
 - `PARAM-*`: every number something that runs steers by, whose value bears on this layer's question
   (`audit/parameters.py` ACTS_IN; the audit's own numbers stand where their CHECK stands), with or without an entry
@@ -80,7 +82,12 @@ the questions themselves, and each go group's threshold status, which changes on
   otherwise. An `M` reference keeps it at most partial.
 - A go group is scored only when its threshold is `set`. The page shows its state all the same, and beside it that the limit is not set (2026-12-29: G5 read
   "unscored" while every row under it was answered). The limits on risk are set from the strategy that has shown an
-  edge (Niclas 2026-11-21, of the drawdown limit). Operations needs no edge and does not wait for one (Niclas 2026-12-29); its limit is R256.
+  edge (Niclas 2026-11-21, of the drawdown limit). Operations needs no edge and does not wait for one (Niclas 2026-12-29).
+- G5 is the lowest layer's green light to the one above (R256 d, Niclas 2026-12-30: "d testar vi med review 16 mars"; the day's
+  first message: "varje lager ger grönt ljus åt lagret ovanför", and small faults will always be there). It is green when no finding
+  has stood longer than it may (a CRITICAL one day, a WARNING three) and no live position has stood without its stop loss in the
+  last sixty sessions: `audit/light.py`, written at each publish. It does not ask for a night without a finding, as `Q-OPS`'s rows
+  do. The go-live checklist, with its recovery paths induced, is read the day real money is decided (vault `apex-moc`) and is no part of it.
 - The pyramid shows per question the count of rows per state; a break is an open question.
 - A test asserts that every reference resolves, every go group reaches at least one row, and every
   S-row and GAP row appears in this map.
@@ -97,7 +104,7 @@ the questions themselves, and each go group's threshold status, which changes on
 | G2 | Risk: drawdown, worst day, losing streak and largest loss inside what the ported backtest predicts | O3 | not set | Q-PAR, Q-EXE |
 | G3 | Robustness: positive without the best trades and the best sector; the 2022 fold; the parameters on a plateau | O3 | not set (plateau) | Q-PAR, S7, S57, M9 |
 | G4 | Live matches the model: live inside the ported backtest's distribution, slippage charged | O3 | scored after the port | Q-PAR, CHECK-89, CHECK-93 |
-| G5 | Operations: clean sessions, no unresolved CRITICAL, go-live checklist closed, recovery paths induced | O3 | not set (clean sessions) | Q-OPS |
+| G5 | Operations: nothing in the lowest layer stands longer than it may, and no live position has stood without its stop loss in sixty sessions | O3 | set (R256 d, Niclas 2026-12-30, tried; read again 2027-03-16, vault INDEX "APEX G5: the light of the lowest layer (R256 d)") | LIGHT-layer, LIGHT-stops |
 | G6 | Discipline: parameters frozen during the evaluation window | O3 | not set (window start) | CHECK-9, CHECK-13, PARAM-money, M3 |
 | G7 | Staging: real money starts small; a stop rule is written before the first real order | O3 | partly set (stop rule ruled 2026-10-24: drawdown 6 % on realised equity; live's paper account has 16 % since R238 c, 2026-12-24, and real money's own level is set with the go criterion's thresholds, from the strategy's own distributions, not by that; expectancy below the paper estimate's lower CI after 40 in-session trades; review 2026-11-21. Starting size not set) | Q-EXE, GAP-33, M4 |
 

@@ -22,6 +22,8 @@ Row states (QUESTIONS.md § Derivation):
            review records a measurement or a ruling keeps it ("kept", answered; PARAMETERS.json `kept: "R-nnn (why)"`). One nobody
            has written a source for is "no source", open; one that no code reads is "read by nothing", open. A finished test's
            constants stand in no layer (finished_tests says how many).
+  LIGHT    G5's two halves (R256 d, 2026-12-30), read from the light the newest publish wrote (audit/light.py): "green" answered. G5 is not read
+           from Q-OPS's rows, where one warning tonight leaves the question partly answered: a warning may stand three days
   kept     where the vault's ruling-positions.tsv is reachable, each kept row is confirmed against it: the ruling is
            ruled and its row names the parameter or GAP row, else "kept-unconfirmed", open (R183: "kept ett svar och
            inte en stämpel"); unreachable, the map says so in kept_unread
@@ -35,6 +37,7 @@ import re
 from datetime import date
 from pathlib import Path
 
+from audit import light as lowest
 from audit.parameters import KEPT, acts_in, applied, of_finished_tests, read_by_nothing
 
 REPO = Path(__file__).resolve().parent.parent
@@ -61,7 +64,7 @@ GAP_WORDS = GAP_ANSWERED | {"no", "partial", "off-both", "optional", "different"
 M_WORDS = {"open", "waits", "set aside"}      # a missing row's state; one that is answered leaves the table
 PARAM_OPEN = {"unmeasured", "kept-unconfirmed", "no source", "read by nothing"}
 UNFIRED = "clean, fired only in its test"
-REF = re.compile(r"^(S\d+|GAP-\d+b?|CHECK-\d+|CHECK-\*|PARAM-(?:\*|money|ops)|Q-[A-Z]+|G\d|O3|M\d+)$")
+REF = re.compile(r"^(S\d+|GAP-\d+b?|CHECK-\d+|CHECK-\*|PARAM-(?:\*|money|ops)|LIGHT-(?:layer|stops)|Q-[A-Z]+|G\d|O3|M\d+)$")
 
 
 class RegisterUnread(Exception):
@@ -150,6 +153,14 @@ def fired_checks(path: Path | None = None) -> dict[int, str] | None:
         return {int(k): v for k, v in json.loads((path or FIRED).read_text(encoding="utf-8")).items()}
     except (OSError, ValueError):
         return None
+
+
+def light_states(light: dict | None) -> dict[str, str]:
+    if not light:
+        return {"LIGHT-layer": "not read", "LIGHT-stops": "not read"}
+    late, stops = [s for s in light["layer"]["standing"] if s["days"] > s["may"]], light["stops"]
+    return {"LIGHT-layer": "green" if light["layer"]["green"] else f"{len(late)} past their time",
+            "LIGHT-stops": "green" if stops["green"] else f"{stops['read']} of {stops['of']} sessions"}
 
 
 def check_states(state: dict, ids: list[int], fired: dict[int, str] | None = None) -> dict[str, str]:
@@ -261,6 +272,8 @@ def answered(ref: str, state: str) -> bool:
         return state in GAP_ANSWERED or state == "kept"
     if ref.startswith("CHECK-"):
         return state in ("clean", UNFIRED)
+    if ref.startswith("LIGHT-"):
+        return state == "green"
     if ref.startswith("PARAM:"):
         return state not in PARAM_OPEN    # by its kind, but a money-tier chosen value is open until measured or kept
     return False
@@ -407,9 +420,11 @@ def build(today: date | None = None) -> dict:
     signals, fired = signal_states(SIGNALS.read_text(encoding="utf-8")), fired_checks()
     out_of_words = {k: v for k, v in signals.items() if v not in S_WORDS} | {k: v for k, v in gaps.items() if v not in GAP_WORDS}
     kept_bad, kept_unread = confirm_kept(gap_text, registry, gaps, params)
-    rows = {**signals, **gaps, **check_states(state, ids, fired)}
+    light = lowest.read()
+    rows = {**signals, **gaps, **check_states(state, ids, fired), **light_states(light)}
     out = derive(m, rows, [f"CHECK-{n}" for n in ids], params)
     out["kept_unconfirmed"], out["kept_unread"] = kept_bad, kept_unread
+    out["light"] = light
     out["finished_tests"], out["unknown_words"], out["fired_unread"] = len(finished), out_of_words, fired is None
     try:
         ci = card_index()
