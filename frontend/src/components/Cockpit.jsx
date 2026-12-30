@@ -88,7 +88,7 @@ export function RiskCard({ cockpit, mode, positions, balance }) {
         {hit.unknown.length > 0 && <span style={{ color: "var(--t-amber)" }}> · no stop known for {hit.unknown.join(", ")}</span>}
       </div>
       <div className="t-row" style={{ justifyContent: "space-between", marginTop: 14 }}>
-        <span className="t-meta">FROM PEAK</span>
+        <span className="t-meta">CLOSED TRADES, FROM PEAK</span>
         <span style={mono}>{(h.drawdown * 100).toFixed(1)}% <span className="t-meta">of {(h.max * 100).toFixed(0)}% allowed</span></span>
       </div>
       <div role="img" aria-label={`${(used * 100).toFixed(0)} percent of the allowed fall is used`}

@@ -79,6 +79,7 @@ describe("the risk card", () => {
     expect(t).toContain("−$30.00");
     expect(t).toContain("−3.0% of the account");
     expect(t).toContain("$30.00 more in realised losses halts the book.");
+    expect(t).toContain("CLOSED TRADES, FROM PEAK3.0% of 6% allowed");        // the curve's own fall, with the open ones in it, is another number (2026-12-30: 1.39 % and 1.1 % under one name)
     expect(t).not.toContain("would do it");
   });
   it("warns when the open stops alone would halt the book", () => {
