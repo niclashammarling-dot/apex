@@ -77,6 +77,17 @@ def test_a_name_that_disappears_is_closed_at_its_last_price_and_a_stopped_one_is
     assert lost.loc[early, "pnl"] == gone.loc[early, "pnl"] > -1.0                                 # closed before the end: as any other
 
 
+def test_a_name_is_asked_about_on_its_own_days_alone_and_answers_the_same():
+    days = list(pd.bdate_range("2030-01-02", periods=160))
+    walk = {n: 50 * np.exp(np.cumsum(np.random.default_rng(k).normal(0.0004, 0.02, len(days)))) for k, n in enumerate(("AAA", "BBB"))}
+    raw = pd.concat({n: pd.DataFrame({"Open": c, "High": c * 1.01, "Low": c * 0.99, "Close": c, "Volume": 1e6 + 1e4 * np.arange(len(days))}, index=days) for n, c in walk.items()}, axis=1)
+    asked = [d.date() for d in days[80:]]
+    on = {d.isoformat(): {"AAA"} if k < 30 else {"AAA", "BBB"} if k < 50 else {"BBB"} for k, d in enumerate(asked)}
+    of = {"AAA": "Semiconductors", "BBB": "Energy"}
+    every, own = ix.signals(raw, of, {}, {}, {}, asked, None), ix.signals(raw, of, {}, {}, {}, asked, on)
+    assert len(every) > 100 and own == {(n, d): r for (n, d), r in every.items() if n in on[d]} and len(own) < len(every)
+
+
 def test_the_rules_read_a_planted_answer():
     rng = np.random.default_rng(4)
     days = list(pd.bdate_range("2017-01-03", "2026-09-30").strftime("%Y-%m-%d"))[::12]

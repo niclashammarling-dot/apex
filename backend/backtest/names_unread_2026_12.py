@@ -397,7 +397,8 @@ def trades(outdir: Path, s30: Path, workers: int, log) -> None:
         days = [d for d in pre["trading_days"] if d.isoformat() >= ia.FROM]
         now = set().union(*(t for d, t in rows if d <= days[-1].isoformat() and d >= (days[0] - timedelta(days=100)).isoformat()))
         names = sorted(now & set(bars["ticker"]))
-        ia._SHARED = {"bars": bars[bars["ticker"].isin(names)], "market": market, "sectors": of, "etf": raw["sector_etf"], "days": days, "vix": {}, "vix_max": np.inf, "exits": exits, "waits": exits}
+        ia._SHARED = {"bars": bars[bars["ticker"].isin(names)], "market": market, "sectors": of, "etf": raw["sector_etf"], "days": days, "vix": {}, "vix_max": np.inf, "exits": exits, "waits": exits,
+                      "on": {d.isoformat(): ia.on(rows, d.isoformat()) for d in days}}
         got = [r for part in _map(ia._chunk_job, [names[k:k + ia.CHUNK] for k in range(0, len(names), ia.CHUNK)], workers) for r in part]
         d = pd.DataFrame(got, columns=ia.COLUMNS)
         d["member"] = [t in m for t, m in zip(d["ticker"], d["date"].map({x: ia.on(rows, x) for x in d["date"].unique()}))]

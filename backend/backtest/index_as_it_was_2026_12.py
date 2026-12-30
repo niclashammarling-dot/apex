@@ -26,14 +26,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from backend.backtest import archive
+from backend.backtest import archive, unread
 from backend.backtest import direction_2026_12 as dr
 from backend.backtest import entries_2026_12 as en
 from backend.backtest import lock_path_2026_12 as lp
 from backend.backtest import odds_2026_12 as od
 from backend.backtest import package_2026_12 as pk
 from backend.backtest import real_book_2026_12 as rb
-from backend.backtest import unread
 from backend.backtest import wider_history_2026_12 as wh
 
 WHY = "raw/notes/2026-12/2026-12-23-apex-s29-the-rules-read-once-on-the-index-as-it-was-preregistration.md"
@@ -136,6 +135,18 @@ def frame(bars: pd.DataFrame, names: list[str], market: pd.DataFrame) -> pd.Data
     return out[~out.index.duplicated()]
 
 
+def signals(raw: pd.DataFrame, of: dict[str, str], etfs: dict[str, str], spy: dict, etf: dict, days: list, on: dict[str, set[str]] | None) -> dict:
+    """The names' signal rows. With `on` (day -> its members) each name is asked about on the days it is one alone: a day's row reads nothing
+    of another's, and on a list that changes every quarter two days in three are never read."""
+    from backend.backtest import engine_fast as ef
+    if on is None:
+        return ef._build_signal_cache(raw, of, etfs, spy, etf, days)
+    out: dict = {}
+    for n, sector in of.items():
+        out |= ef._build_signal_cache(raw, {n: sector}, etfs, spy, etf, [d for d in days if n in on[d.isoformat()]])
+    return out
+
+
 def _chunk_job(names: list[str]) -> list[tuple]:
     """(name, day, score, its four parts, demo's trade, the package's exits' trade, first and last bar) for every session in the period
     with a bar, a signal and VIX under demo's limit."""
@@ -152,7 +163,7 @@ def _chunk_job(names: list[str]) -> list[tuple]:
     with only_open(all_open=True):
         spy, etf = ef._build_spy_cache(raw, days), ef._build_etf_cache(raw, funds, days)
         pre = {"raw_data": raw, "ticker_sector": of, "sector_etf": s["etf"], "trading_days": days, "price_cache": ef._build_price_cache(raw, held, days),
-               "ohlc_cache": build_ohlc_cache(raw, held), "signal_cache": ef._build_signal_cache(raw, of, s["etf"], spy, etf, days)}
+               "ohlc_cache": build_ohlc_cache(raw, held), "signal_cache": signals(raw, of, s["etf"], spy, etf, days, s.get("on"))}
         P = ld.panels(pre)
     at = [d.isoformat() for d in days]
     for j, n in enumerate(P["tickers"]):
