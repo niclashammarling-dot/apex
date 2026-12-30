@@ -39,6 +39,7 @@ USUAL = 20                                   # sessions the usual volume is take
 REST = 10                                    # calendar days without a price after which the symbol may be another company's
 FAR = 2                                      # times beyond the day's own open and close, the close before and the open after that a low or a high is wrong
 ANOTHERS = {"XON": "from 2017-01-09 its bars are another's, a hundred shares a day at 2 to 610 dollars"}      # seen by eye, and left out
+WRONG_DAYS = {("JWN", "2018-03-26"): "its low is adjusted and its open, high and close are not: 51 dollars between two days at 37 and 38"}        # the same
 PRICES = ["Open", "High", "Low", "Close"]
 BESIDE = ("members.csv", "current.csv", "unread.json", "source_commit.txt")   # what goes along with the prices
 
@@ -114,7 +115,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.outdir.resolve() == a.of.resolve():
         raise ValueError("the mended prices would stand on the fetched")
     bars = pd.read_parquet(a.of / "bars.parquet")
-    bars, ends = wrong_ends(bars[~bars["ticker"].isin(ANOTHERS)])
+    wrong = pd.Series(list(zip(bars["ticker"], bars["date"])), index=bars.index).isin(list(WRONG_DAYS))
+    bars, ends = wrong_ends(bars[~bars["ticker"].isin(ANOTHERS) & ~wrong])
     j = jumps(bars)
     j["raw"] = unadjusted(j, lp._keys(), lp.Pace(lp.CALLS_A_MINUTE))
     j["why"] = false_ones(j)
@@ -124,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
         if (a.of / name).exists():
             shutil.copy(a.of / name, a.outdir / name)
     archive.write(a.outdir / "false_jumps.json", {"names": int(bars["ticker"].nunique()), "nights looked at": len(j), "not found unadjusted": int((j["raw"].isna() & ~j["rested"]).sum()),
-                                                  "taken out": {w: int(n) for w, n in false["why"].value_counts().items()}, "lows and highs no neighbour knows": ends, "left out": ANOTHERS, "nights": j.astype(object).where(j.notna(), None).to_dict("records")}, why=nu.WHY)
+                                                  "taken out": {w: int(n) for w, n in false["why"].value_counts().items()}, "lows and highs no neighbour knows": ends, "left out": ANOTHERS, "days left out": [[*d, why] for d, why in WRONG_DAYS.items()], "nights": j.astype(object).where(j.notna(), None).to_dict("records")}, why=nu.WHY)
     print(f"[{timedelta(seconds=int(time.time() - t0))}] {len(j)} nights looked at, {len(false)} taken out: {false['why'].value_counts().to_dict()}", flush=True)
     return 0
 
