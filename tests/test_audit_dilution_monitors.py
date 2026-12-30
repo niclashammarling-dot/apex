@@ -56,6 +56,27 @@ def test_no_recent_signals_keeps_the_severity_and_says_so(monkeypatch, tmp_path)
     assert [s for s, _ in out] == ["CRITICAL"] and "not computable" in out[0][1]
 
 
+def test_the_market_wide_decline_reads_each_sectors_newest_level_and_its_peak(monkeypatch, tmp_path):
+    """The question itself, which every test above answers for it. Two of three sectors stand under three quarters of their own peak."""
+    (tmp_path / "data").mkdir()
+    con = sqlite3.connect(tmp_path / "data" / "apex.db")
+    con.execute("CREATE TABLE sector_snapshots (sector TEXT, avg_score REAL, timestamp TEXT)")
+    at = lambda days: (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    con.executemany("INSERT INTO sector_snapshots VALUES (?, ?, ?)", [
+        ("Defense", 0.80, at(30)), ("Defense", 0.20, at(1)), ("Defense", 0.75, at(10)),       # the newest is neither the last written nor the lowest day's
+        ("Energy", 0.70, at(20)), ("Energy", 0.50, at(1)),
+        ("Finance", 0.95, at(90)), ("Finance", 0.60, at(20)), ("Finance", 0.58, at(1))])        # its peak lies outside the sixty days
+    con.commit()
+    monkeypatch.setattr(cs, "REPO", tmp_path)
+    monkeypatch.setattr(cs, "_decline_cache", {})
+    suppress, words = cs._market_wide_decline()
+    assert suppress is True and words.startswith("2/3 sectors") and "Defense, Energy" in words
+    # and it goes over the table a fixed number of times, not once for each of its rows (200 s of the audit, 2026-12-30)
+    plan = " ".join(r[3] for r in con.execute("EXPLAIN QUERY PLAN " + cs._LEVEL_AND_PEAK, ("-60 days",)))
+    con.close()
+    assert "CORRELATED" not in plan and "SCAN" in plan
+
+
 def test_check63_uses_the_same_rule(monkeypatch, tmp_path):
     # CHECK 63 (Healthcare, ISRG/TMO) shares _dilution_monitor since 2026-10-21.
     (tmp_path / "data").mkdir()

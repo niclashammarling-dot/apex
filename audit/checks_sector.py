@@ -591,6 +591,20 @@ def check57():
 DEPRESSED_RATIO   = 0.75
 PEAK_WINDOW_DAYS  = 60
 _decline_cache: dict = {}
+# Each sector's newest level is found once for all sectors (2026-12-30). Asked for again on every row of the table, as it was, it read 58,865
+# rows as many times over: three of the audit's four to five minutes, on each night and before each push that found a sector under its floor.
+_LEVEL_AND_PEAK = """
+    WITH last AS (
+        SELECT sector, MAX(timestamp) AS timestamp FROM sector_snapshots GROUP BY sector
+    ), cur AS (
+        SELECT s.sector, s.avg_score FROM sector_snapshots s JOIN last USING (sector, timestamp)
+    ), pk AS (
+        SELECT sector, MAX(avg_score) AS peak FROM sector_snapshots
+        WHERE timestamp >= date('now', ?) GROUP BY sector
+    )
+    SELECT cur.sector, cur.avg_score, pk.peak
+    FROM cur JOIN pk USING (sector) WHERE pk.peak > 0
+"""
 
 
 def _market_wide_decline() -> tuple[bool, str]:
@@ -601,19 +615,8 @@ def _market_wide_decline() -> tuple[bool, str]:
     result = (False, "no data")
     if db.exists():
         try:
-            conn = sqlite3.connect(db)
-            rows = conn.execute("""
-                WITH cur AS (
-                    SELECT sector, avg_score FROM sector_snapshots s
-                    WHERE timestamp = (SELECT MAX(timestamp) FROM sector_snapshots
-                                       WHERE sector = s.sector)
-                ), pk AS (
-                    SELECT sector, MAX(avg_score) AS peak FROM sector_snapshots
-                    WHERE timestamp >= date('now', ?) GROUP BY sector
-                )
-                SELECT cur.sector, cur.avg_score, pk.peak
-                FROM cur JOIN pk USING (sector) WHERE pk.peak > 0
-            """, (f"-{PEAK_WINDOW_DAYS} days",)).fetchall()
+            conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            rows = conn.execute(_LEVEL_AND_PEAK, (f"-{PEAK_WINDOW_DAYS} days",)).fetchall()
             conn.close()
             depressed = [r[0] for r in rows if r[1] < DEPRESSED_RATIO * r[2]]
             total = len(rows)
