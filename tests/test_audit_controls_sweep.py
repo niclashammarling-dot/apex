@@ -213,12 +213,14 @@ def test_check76_fires_on_an_undocumented_run_parameter(run):
 CFGS = ["data/demo_config.json", "data/live_config.json"]
 
 
-def test_check9_fires_on_a_threshold_in_the_dead_zone(run):
-    # The real values sit on the bounds (demo 0.60, live 0.65, VIX 30 both): any lowering fires.
-    assert [o for o in run("checks_config", 9, CFGS) if o[0] != "INFO"] == []
-    out = run("checks_config", 9, CFGS, {"data/demo_config.json": [('"l3_score_threshold_min": 0.6', '"l3_score_threshold_min": 0.55')],
-                                         "data/live_config.json": [('"l3_score_threshold_min": 0.65', '"l3_score_threshold_min": 0.62')]})
-    assert sorted(s for s, _, _ in out) == ["WARNING", "WARNING"], out
+def test_check9_fires_on_a_value_that_is_not_the_one_its_tests_were_read_at(run):
+    """Demo's fourteen places stand on a plateau the tests read, and the page warned over them by a bound of six from the spring (2026-12-30)."""
+    files = [*CFGS, "audit/PARAMETERS.json"]
+    assert [o for o in run("checks_config", 9, files) if o[0] != "INFO"] == []
+    out = run("checks_config", 9, files, {"data/demo_config.json": [('"l2_risk_max_positions_count": 14', '"l2_risk_max_positions_count": 13')],
+                                          "data/live_config.json": [('"take_profit_pct": 0.06', '"take_profit_pct": 0.07')]})
+    assert [(s, w) for s, w, _ in out] == [("WARNING", "data/demo_config.json:l2_risk_max_positions_count"), ("WARNING", "data/live_config.json:take_profit_pct")], out
+    assert "is 13, and what is known of it was read at 14" in out[0][2]
 
 
 def test_check9_asks_each_changed_value_for_its_reason(tmp_path, monkeypatch):

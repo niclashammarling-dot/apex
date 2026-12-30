@@ -42,27 +42,20 @@ def check4():
 # ── CHECK 9 — Config value drift ─────────────────────────────────────────────
 
 def check9():
-    demo_path = REPO / "data/demo_config.json"
-    live_path = REPO / "data/live_config.json"
-    if not all([require_source(9, "Config value drift", p) for p in (demo_path, live_path)]):
+    """Each value in a book's file is the one its tests were read at (audit/PARAMETERS.json, which the settings page shows as well), and a change of it
+    has said why. Until 2026-12-30 six bounds written by hand in the spring stood here, "in dead zone" and "beyond portfolio capacity" among them, which
+    the tests of December had gone past; the registry was held to the files by a test alone, and that sees what is committed, not what the page saved."""
+    name, registry = "Config value drift", REPO / "audit/PARAMETERS.json"
+    files = {book: REPO / f"data/{book}_config.json" for book in ("demo", "live")}
+    if not all([require_source(9, name, p) for p in (*files.values(), registry)]):
         return
-
-    demo = upgrade_keys(json.loads(demo_path.read_text()))
-    live = upgrade_keys(json.loads(live_path.read_text()))
-
-    checks = [
-        ("l3_score_threshold_min",  demo, "data/demo_config.json", lambda v: v < 0.60, "WARNING", "l3_score_threshold_min < 0.60 — in dead zone (demo floor is 0.60, intentional)"),
-        ("l3_score_threshold_min",  live, "data/live_config.json", lambda v: v < 0.65, "WARNING",  "l3_score_threshold_min < 0.65 on live"),
-        ("l1_eligibility_vix_max",    demo, "data/demo_config.json", lambda v: v < 30,  "WARNING", "l1_eligibility_vix_max < 30 — blocks recovery rallies"),
-        ("l1_eligibility_vix_max",    live, "data/live_config.json", lambda v: v < 30,  "WARNING", "l1_eligibility_vix_max < 30 on live"),
-        ("take_profit_pct",  demo, "data/demo_config.json", lambda v: v > 0.08, "WARNING", "take_profit_pct > 0.08 — most trades won't hit target"),
-        ("l2_risk_max_positions_count",    demo, "data/demo_config.json", lambda v: v > 15,  "WARNING", "l2_risk_max_positions_count > 15 — beyond portfolio capacity"),
-    ]
-    for key, cfg, label, cond, sev, msg in checks:
-        val = cfg.get(key)
-        if val is not None and cond(val):
-            flag(9, "Config value drift", sev, f"{label}:—", f"{msg} (current: {val})")
-
+    known = json.loads(registry.read_text())["parameters"]
+    for book, p in files.items():
+        for key, val in upgrade_keys(json.loads(p.read_text())).items():
+            row = known.get(f"data/{book}_config.json:{key}")
+            if row and row["value"] != val:
+                flag(9, name, "WARNING", f"data/{book}_config.json:{key}", f"{key} is {val!r}, and what is known of it was read at {row['value']!r}: a value no "
+                     "test stands behind, or a registry left behind (audit/PARAMETERS.json)")
     _unsaid_values()
 
 
