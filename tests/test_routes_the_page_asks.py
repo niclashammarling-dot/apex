@@ -224,6 +224,15 @@ def test_the_weekly_bundle_is_shown_or_said_to_be_missing(tmp_path, monkeypatch)
     assert b["present"] is True and (b["items"], b["excepted"], b["generated_at"][:10]) == ([item], [], "2026-12-24")
 
 
+def test_every_setting_is_shown_with_what_is_known_of_its_value():
+    """The settings page said "Above 6: signal quality degrades" over the nine and the fourteen places the tests stand behind (seen 2026-12-30)."""
+    from backend import demo_config, live_config
+    got = sr.get_config_sources()
+    for book, keys in (("demo", demo_config._KEYS), ("live", live_config._KEYS)):
+        assert set(got[book]) <= set(keys) and {"stop_loss_pct", "take_profit_pct", "l2_risk_max_positions_count", "max_hold_days"} <= set(got[book])
+        assert all(r["kind"] in ("measured", "chosen", "structural") and len(r["source"]) > 20 for r in got[book].values())
+
+
 def test_what_has_been_acted_on_since_the_bundle_was_built_is_not_told_as_waiting(tmp_path, monkeypatch):
     """The bundle of 2026-12-24 had one open CRITICAL. It was mended the day after, and on 12-30 the page still said that it had waited seven days."""
     monkeypatch.setattr(sr, "_AUDIT_DIR", tmp_path)

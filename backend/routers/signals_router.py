@@ -1377,6 +1377,20 @@ def get_demo_config_state():
     return {"as_of": datetime.now(UTC).isoformat(), **state()}
 
 
+@router.get("/ops/config-sources")
+def get_config_sources():
+    """What is known of each setting's value, by book: the registry's kind, the value it speaks of and what the tests said (audit/PARAMETERS.json).
+    The settings page shows it at the field. Until 2026-12-30 it warned by bounds written by hand in the spring, "Above 6: signal quality
+    degrades" over the 9 and the 14 places that the tests of December stand behind."""
+    import json
+    rows = json.loads((_AUDIT_DIR / "PARAMETERS.json").read_text(encoding="utf-8"))["parameters"]
+    out: dict[str, dict] = {"demo": {}, "live": {}}
+    for name, r in rows.items():
+        if m := re.fullmatch(r"data/(demo|live)_config\.json:(\w+)", name):
+            out[m[1]][m[2]] = {"kind": r["kind"], "value": r["value"], "source": r["source"]}
+    return out
+
+
 class M4ResetIn(BaseModel):
     book: str
     reason: str

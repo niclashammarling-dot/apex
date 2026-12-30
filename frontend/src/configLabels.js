@@ -6,7 +6,7 @@ export const CONFIG_LABELS = {
   profit_lock_trigger_pct: "Profit-Lock Trigger %",
   profit_lock_trail_pct: "Profit-Lock Trail %", l2_risk_max_positions_count: "Max Positions",
   l2_risk_overflow_step: "Overflow Quant Step", max_position_size: "Max Position Size",
-  max_hold_days: "Time Stop (days)", l1_eligibility_vix_max: "VIX Block Threshold",
+  max_hold_days: "Time Stop (sessions)", l1_eligibility_vix_max: "VIX Block Threshold",
   l1_eligibility_macro_event_days: "CPI/NFP Pre-Event Penalty Window (days)", l2_risk_earnings_days: "Earnings Hard Block (days)",
   l2_risk_earnings_near_days: "Earnings Near-Term Window (days)", l2_risk_earnings_near_penalty: "Earnings Near-Term Penalty",
   l1_eligibility_cooloff_hours: "Gate Cooloff (hours)", l2_risk_sector_cap_max: "Max Sector Exposure",

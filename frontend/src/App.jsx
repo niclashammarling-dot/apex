@@ -441,9 +441,7 @@ function adaptGateRows(rows) {
 
 const SETTINGS_FIELDS = [
   { key: "l3_score_threshold_min",      label: "Fallback Threshold", step: 0.01, min: 0,    max: 1,
-    hint: "Fallback only — applies to sectors with insufficient history for calibration. Dead zone below 0.65.",
-    warnBelow: 0.65, critBelow: 0.60,
-    warnMsg: v => v < 0.60 ? "Critical: in dead zone (< 0.60)" : "Below recommended minimum (0.65)" },
+    hint: "The bar for a sector that has no calibrated one." },
   { key: "l4_sentiment_grok_min",  label: "Sentiment Min",  step: 0.01, min: -1, max: 1,
     hint: "Minimum Grok sentiment score to pass. 0.0 = neutral or better." },
   { key: "l6_review_claude_min", label: "Confidence Min", step: 0.01, min: 0, max: 1,
@@ -451,8 +449,7 @@ const SETTINGS_FIELDS = [
   { key: "l0_portfolio_drawdown_guard_max",     label: "Last Stop, Under Highest",  step: 0.01, min: 0.01, max: 1,
     hint: "The last stop: when closed trades have taken the account this far under the highest it has had, the book buys nothing until somebody lifts it in M4 reset. M4's own halt at 16 % lifts itself after five sessions and does not move the highest (R242)." },
   { key: "take_profit_pct",      label: "Take Profit %",         step: 0.01, min: 0.01, max: 1, nullable: false,
-    hint: "At 15% only 28% of trades hit target — 6–8% hits 55%+",
-    warnAbove: 0.08, warnMsg: () => "Above 8% — most trades won't reach target" },
+    hint: "Sells when the price has risen this share over the entry." },
   { key: "stop_loss_pct",        label: "Stop Loss %",           step: 0.01, min: 0.01, max: 0.5, nullable: false,
     hint: "Hard exit if price falls this % below entry." },
   { key: "profit_lock_trigger_pct", label: "Profit-Lock Trigger %", step: 0.005, min: 0.005, max: 0.5, nullable: true,
@@ -460,17 +457,17 @@ const SETTINGS_FIELDS = [
   { key: "profit_lock_trail_pct",   label: "Profit-Lock Trail %",   step: 0.005, min: 0.005, max: 0.5, nullable: true,
     hint: "Trailing stop distance after profit-lock activates." },
   { key: "l2_risk_max_positions_count",        label: "Max Positions",         step: 1, min: 1, max: 20,
-    hint: "Above 6 dilutes signal quality", warnAbove: 6, warnMsg: () => "Above 6 — signal quality degrades" },
+    hint: "How many names the book holds before it is full." },
   { key: "l2_risk_overflow_step", label: "Overflow Quant Step", step: 0.01, min: 0, max: 0.5,
     hint: "Each position beyond l2_risk_max_positions_count raises the quant threshold by this multiplier." },
   { key: "max_position_size",    label: "Max Position Size",     step: 0.01, min: 0.01, max: 0.5,
     hint: "Maximum fraction of account balance in a single position." },
   { key: "starting_balance",     label: "Starting Balance ($)",  step: 100,  min: 100,  max: 10000000,
     hint: "Account starting balance for position sizing and drawdown calculations." },
-  { key: "max_hold_days",        label: "Time Stop (days)",      step: 1,    min: 1,    max: 90,
-    hint: "Force-exits a position after this many calendar days." },
+  { key: "max_hold_days",        label: "Time Stop (sessions)",  step: 1,    min: 1,    max: 90,
+    hint: "Sells a trade after this many sessions." },
   { key: "l1_eligibility_vix_max",        label: "VIX Block Threshold",   step: 1,    min: 10,   max: 80,
-    hint: "At 25 blocked 52–61% of trading days in 2020/2022", warnBelow: 30, warnMsg: () => "Below 30 — blocks recovery rallies" },
+    hint: "No new purchase while the VIX is at or over this." },
   { key: "l1_eligibility_macro_event_days",    label: "CPI/NFP Pre-Event Penalty Window (days)", step: 1, min: 0, max: 5,
     hint: "CPI and NFP block new entries on the release day only. In the N days before, entries are not blocked: the score takes the pre-event penalty (l1_eligibility_macro_pre_event_penalty) before the score test. FOMC blocks from 2 days before through the decision day. Post-event sessions are never blocked." },
   { key: "l2_risk_earnings_days", label: "Earnings Hard Block (days)", step: 1, min: 0, max: 7,
@@ -478,7 +475,7 @@ const SETTINGS_FIELDS = [
   { key: "l2_risk_earnings_near_days",    label: "Earnings Near-Term Window (days)", step: 1, min: 0, max: 30,
     hint: "Entries within this window (but outside the hard block) pass but receive a score penalty. Range: hard_block+1 to near_days." },
   { key: "l2_risk_earnings_near_penalty", label: "Earnings Near-Term Penalty", step: 0.05, min: 0, max: 0.5,
-    hint: "Score multiplier reduction applied in the near-term window. 0.15 = 15% score reduction before the score test. Neither earnings rule has fired in live: the earnings date never arrives (PRODUCTION_GAP rows 8-9; shadow-mode fix pending)." },
+    hint: "Score multiplier reduction applied in the near-term window. 0.15 = 15% score reduction before the score test. Neither earnings rule has fired in live: the earnings date never arrives (PRODUCTION_GAP rows 8 and 9)." },
   { key: "l1_eligibility_cooloff_hours",   label: "Gate Cooloff (hours)",  step: 1,    min: 0,   max: 24,
     hint: "Prevents gate from re-evaluating same ticker within this many hours." },
   { key: "l2_risk_sector_cap_max",  label: "Max Sector Exposure",   step: 0.05, min: 0.05, max: 1,
@@ -573,7 +570,11 @@ function SectorThresholds({ fallback }) {
 
 // asksWhy: demo runs on its tests' results since 2026-12-28, so a change by hand says why and goes into demo's list with it
 // (backend/demo_list.py). The server refuses one without; here the button waits for it.
-export function SettingsCol({ title, config, accentColor, onSave, locks, asksWhy = false }) {
+const shown = v => Array.isArray(v) ? v.join(", ") || "none" : typeof v === "boolean" ? (v ? "on" : "off") : String(v);
+
+// sources: what is known of each value (audit/PARAMETERS.json by /ops/config-sources). A field says when it holds another value than the one the
+// tests stand behind, and when nobody has tested it; the rest is under the question mark.
+export function SettingsCol({ title, config, accentColor, onSave, locks, sources, asksWhy = false }) {
   const [vals, setVals] = React.useState({});
   const [saved, setSaved] = React.useState(false);
   const [why, setWhy] = React.useState("");
@@ -598,17 +599,14 @@ export function SettingsCol({ title, config, accentColor, onSave, locks, asksWhy
         const val = vals[f.key] ?? "";
         const isEnabled = val !== null && val !== "" && !(f.nullable === true && Number(val) === 0);
         const isNullable = f.nullable === true;
-        const isCrit = f.critBelow != null && Number(val) < f.critBelow;
-        const isWarn = (!isCrit) && (
-          (f.warnBelow != null && Number(val) < f.warnBelow) ||
-          (f.warnAbove != null && Number(val) > f.warnAbove)
-        );
-        const borderColor = isCrit ? "var(--red)" : isWarn ? "#e8a020" : undefined;
+        const known = sources?.[f.key];
+        const other = known?.kind === "measured" && val !== "" && JSON.stringify(vals[f.key]) !== JSON.stringify(known.value);
+        const borderColor = other ? "#e8a020" : undefined;
         return (
           <div className="settings-field" key={f.key}>
             <div className="settings-label">
               {lockLabel(locks, f.key, f.label)}
-              {f.hint && <span style={{ marginLeft: 6, opacity: 0.5, fontSize: 9, fontStyle: "italic" }} title={f.hint}>?</span>}
+              {f.hint && <span style={{ marginLeft: 6, opacity: 0.5, fontSize: 9, fontStyle: "italic" }} title={[f.hint, known?.source].filter(Boolean).join("\n\n")}>?</span>}
             </div>
             {f.kind ? <SettingsChoice field={f} value={vals[f.key]} onChange={v => setVals(p => ({ ...p, [f.key]: v }))} /> : <input
               className="settings-input" type="number"
@@ -627,9 +625,8 @@ export function SettingsCol({ title, config, accentColor, onSave, locks, asksWhy
                 ...(borderColor ? { borderColor, boxShadow: `0 0 0 1px ${borderColor}` } : {}),
               }}
             />}
-            {(isCrit || isWarn) && f.warnMsg && (
-              <div style={{ fontSize: 10, color: borderColor, marginTop: 3, fontWeight: 600 }}>⚠ {f.warnMsg(val)}</div>
-            )}
+            {other && <div style={{ fontSize: 10, color: borderColor, marginTop: 3, fontWeight: 600 }}>⚠ The tests stand behind {shown(known.value)}</div>}
+            {known?.kind === "chosen" && <div style={{ fontSize: 10, color: "var(--text-3)", marginTop: 3 }}>never tested, chosen by hand</div>}
           </div>
         );
       })}
@@ -690,6 +687,8 @@ function TickersTab({ tickers, onAdd, onRemove }) {
 
 function SettingsModal({ settings, tickers, locks, onSave, onTickerAdd, onTickerRemove, onClose }) {
   const [activeTab, setActiveTab] = React.useState("thresholds");
+  const [sources, setSources] = React.useState(null);
+  React.useEffect(() => { fetch("/api/ops/config-sources").then(r => (r.ok ? r.json() : null)).then(setSources).catch(() => {}); }, []);
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" style={{ width: 660 }} onClick={e => e.stopPropagation()}>
@@ -703,8 +702,8 @@ function SettingsModal({ settings, tickers, locks, onSave, onTickerAdd, onTicker
           <>
             <div className="modal-sub" style={{ marginBottom: 16 }}>Changes take effect on the next gate cycle. No restart required.</div>
             <div className="settings-grid">
-              <SettingsCol title="Demo" config={settings?.demo} accentColor="var(--text-2)" locks={locks} asksWhy onSave={vals => onSave("demo", vals)} />
-              <SettingsCol title="Live" config={settings?.live} accentColor="var(--green)"  locks={locks} onSave={vals => onSave("live", vals)} />
+              <SettingsCol title="Demo" config={settings?.demo} accentColor="var(--text-2)" locks={locks} sources={sources?.demo} asksWhy onSave={vals => onSave("demo", vals)} />
+              <SettingsCol title="Live" config={settings?.live} accentColor="var(--green)"  locks={locks} sources={sources?.live} onSave={vals => onSave("live", vals)} />
               <SectorThresholds fallback={settings?.demo?.l3_score_threshold_min} />
             </div>
           </>

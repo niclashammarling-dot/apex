@@ -230,11 +230,11 @@ export default function BacktestPanel({ onResult }) {
             { name: "start_date",        label: "Start",             type: "date" },
             { name: "end_date",          label: "End",               type: "date" },
             { name: "initial_balance",   label: "Balance ($)",       type: "number", placeholder: "10000" },
-            { name: "take_profit_pct",   label: "Take profit",       type: "number", placeholder: own?.fields.take_profit_pct, title: "Exit when price rises this % above entry. 0.06 = +6%. Backtest research: 6–8% hits target 55%+ of trades. Above 8% drops to ~28%." },
+            { name: "take_profit_pct",   label: "Take profit",       type: "number", placeholder: own?.fields.take_profit_pct, title: "Exit when price rises this % above entry. 0.06 = +6%." },
             { name: "stop_loss_pct",     label: "Stop loss",         type: "number", placeholder: own?.fields.stop_loss_pct, title: "Hard exit when price falls this % below entry. 0.05 = -5%. Tighter stops reduce loss size but increase whipsaw exits." },
             { name: "trailing_stop_pct", label: "Trailing stop",     type: "number", placeholder: "off",     title: "Trails the stop up as price rises, locking in gains. 0.05 = stop trails 5% below peak. Leave blank to disable." },
-            { name: "time_stop_days",    label: "Time stop (days)",  type: "number", placeholder: own?.fields.time_stop_days,       title: "Force-exit after this many days regardless of P&L. Prevents capital being stuck in stalled trades." },
-            { name: "l3_score_threshold_min",   label: "Score threshold",   type: "number", placeholder: own?.fields.l3_score_threshold_min || "no bar", title: "Minimum quantitative signal score to enter a trade. Uses per-sector calibrated thresholds by default. Dead zone below 0.65 — the filter has no effect under that value." },
+            { name: "time_stop_days",    label: "Time stop (sessions)",  type: "number", placeholder: own?.fields.time_stop_days,       title: "Force-exit after this many sessions regardless of P&L. Prevents capital being stuck in stalled trades." },
+            { name: "l3_score_threshold_min",   label: "Score threshold",   type: "number", placeholder: own?.fields.l3_score_threshold_min || "no bar", title: "Minimum quantitative signal score to enter a trade. Left empty, each sector's own calibrated bar." },
           ].map(({ name, label, type, placeholder, title }) => (
             <div key={name} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
               <label title={title} style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-3)", letterSpacing: "0.06em", cursor: title ? "help" : "default", borderBottom: title ? "1px dotted var(--t-text-3)" : "none" }}>
