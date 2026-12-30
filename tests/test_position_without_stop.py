@@ -5,7 +5,7 @@ close_position cancels the resting legs and then sells. Twice the sale was refus
 minutes with nothing at the broker to sell them; the first cycle's read was made seconds before and the night's hours after, so nothing said it.
 """
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -86,7 +86,7 @@ def test_a_broker_that_does_not_answer_is_told_as_such_and_never_raises():
 
 
 def _open(ticker):
-    return insert_live_trade({"timestamp": "2026-08-04T17:14:31+00:00", "ticker": ticker, "sector": "RealEstate", "alpaca_order_id": f"ord-{ticker}",
+    return insert_live_trade({"timestamp": (datetime.now(timezone.utc) - timedelta(days=2)).isoformat(), "ticker": ticker, "sector": "RealEstate", "alpaca_order_id": f"ord-{ticker}",
                               "entry_price": 100.0, "qty": 5.0, "notional": 500.0, "tp_price": 106.0, "sl_price": 94.0})
 
 
