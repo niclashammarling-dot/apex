@@ -104,9 +104,11 @@ def sells_the_same_day(proved_only: bool = False):
     `proved_only`: only where the bar proves it, a close at or under the trail. That is the lock at its kindest, since the days
     that dipped and came back are left out.
     Otherwise as the five-minute prices show: on a day that left the trade open, with the chance its close gives; and some
-    of the trades that reach their target were sold on the way there."""
+    of the trades that reach their target were sold on the way there.
+    A rule that keeps a trade (saturday_2026_12.held_until) lies outermost whichever came first: what it keeps is not this sale's to take."""
     from backend.backtest import engine_fast as ef
-    plain = ef._check_exits_fast
+    first = ef._check_exits_fast
+    lay, plain = getattr(first, "lay", None), getattr(first, "under", first)
 
     def record(t: dict, day: str, pnl: float, calendar: bool) -> dict:
         return {"_trade": t, "record": ef.TradeRecord(
@@ -141,11 +143,11 @@ def sells_the_same_day(proved_only: bool = False):
             if over <= 0 if proved_only else _draw(t["ticker"], today_str) < chance_sold(over):
                 closed.append(record(t, today_str, stop * (1 - STOP_SLIP_INTRADAY_PCT) - 1, calendar))
         return closed
-    ef._check_exits_fast = checked
+    ef._check_exits_fast = lay(checked) if lay else checked
     try:
         yield
     finally:
-        ef._check_exits_fast = plain
+        ef._check_exits_fast = first
 
 
 def _model_job(cells: list[tuple[int, int]]) -> list[tuple]:

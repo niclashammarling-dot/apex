@@ -139,10 +139,28 @@ def as_the_form(arm: str, events: dict[str, dict[str, list[str]]], days: list[st
         yield
 
 
+def out_of_the_hold(arm: str, got: dict, events: dict[str, dict[str, list[str]]], days: list[str]) -> int:
+    """Trades of the finished book that something other than the stop loss (or the book's own end) sold before `arm` lets them go. It is
+    read from what the book did, since what lies over the exits is only seen there (the lock's sale on a peak's own day, until 2026-12-30)."""
+    at = {d: k for k, d in enumerate(days)}
+    answers = {t: [at[d] for d in es if d in at] for t, es in events.get(arm if arm in (STAYED, MOVED) else RULED, {}).items()} if arm not in (TODAY, HIS, EVERY) else {}
+    early = 0
+    for (ticker, *_), (bought, sold, why) in zip(got["names"], got["exits"]):
+        if why == "SL" or at[sold] >= len(days) - 1:
+            continue
+        kept = [e for e in answers.get(ticker, ()) if at[bought] < e <= at[sold]]
+        early += arm == EVERY and at[sold] < at[bought] + HOLD or bool(kept) and at[sold] < kept[-1] + HOLD
+    return early
+
+
 def _job(job: tuple[str, int]) -> dict:
     arm, draw = job
-    with as_the_form(arm, _SHARED, [d.isoformat() for d in sa._SHARED["pre"]["trading_days"]]):
-        return ns.as_kept(arm, draw, sa.book(draw, keys=ns.EVERY.get(arm)))
+    days = [d.isoformat() for d in sa._SHARED["pre"]["trading_days"]]
+    with as_the_form(arm, _SHARED, days):
+        got = sa.book(draw, keys=ns.EVERY.get(arm))
+    if early := out_of_the_hold(arm, got, _SHARED, days):
+        raise RuntimeError(f"{arm}, draw {draw}: {early} of {len(got['exits'])} trades were sold out of the hold")
+    return ns.as_kept(arm, draw, got)
 
 
 def the_stored(path: Path, arms: tuple[str, ...], again: list[dict]) -> list[dict]:

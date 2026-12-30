@@ -90,44 +90,50 @@ def held_back(events: dict[str, list[str]], h: int, days: list[str], stop: bool 
 def held_until(until: Callable[[dict, int], int | None], days: list[str], stop: bool = True):
     """engine_fast's exits with a trade kept to the session `until` gives for it and today (places in `days`; None: nothing keeps it), for
     this block: what would have sold it in between sells it at that session's close, and the stop loss alone is in force until then. `stop`
-    False: one the stop loss would have sold goes at the last session's close as the others do."""
+    False: one the stop loss would have sold goes at the last session's close as the others do. It lies outermost: the lock's sale on the
+    day of a peak, which real_book_2026_12.one_run lays over the exits inside this block, goes under it (until 2026-12-30 it lay over it,
+    and sold held trades a per cent under their peaks)."""
     from backend.backtest import engine_fast as ef
-    plain, at = ef._check_exits_fast, {d: k for k, d in enumerate(days)}
+    at = {d: k for k, d in enumerate(days)}
 
-    def checked(open_trades, price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw):
-        k, free, out = at[today_str], [], []
-        for t in open_trades:
-            end = until(t, k)
-            if end is None:
-                free.append(t)
-                continue
-            copy = dict(t)
-            if t.get("due") and not stop:
-                hit = []
-            elif t.get("due"):                                               # its own exit has come: the stop loss alone, from the day after
-                copy.update(tp=FAR, pl_trig=None, pl_trail=None)
-                hit = plain([copy], price_cache, today, today_str, FAR, sl, math.inf, None, None, None, **kw)
-            else:
-                hit = plain([copy], price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw)
-            if hit and hit[0]["record"]["exit_reason"] == "SL" and stop:
-                out.append({"_trade": t, "record": hit[0]["record"]})
-                continue
-            if hit:
-                t["due"] = hit[0]["record"]["exit_reason"]
-            elif "peak_price" in copy:
-                t["peak_price"] = copy["peak_price"]
-            now = price_cache.get((t["ticker"], today_str))
-            if k == end and t.get("due") and now:
-                pnl = now / t["entry_price"] - 1
-                out.append({"_trade": t, "record": ef.TradeRecord(ticker=t["ticker"], sector=t["sector"], entry_date=t["entry_date"], exit_date=today_str, entry_price=t["entry_price"], exit_price=round(now, 4),
-                                                                 shares=t["shares"], amount=t["amount"], pnl=round(t["amount"] * pnl, 2), pnl_pct=round(pnl, 4), outcome="WIN" if pnl >= 0 else "LOSS", exit_reason=t["due"],
-                                                                 signal_score=t["signal_score"], days_held=ef._trading_days_count(t["entry_date"], today_str, kw.get("session_calendar", True)))})
-        return out + (plain(free, price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw) if free else [])
-    ef._check_exits_fast = checked
+    def over(plain):
+        def checked(open_trades, price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw):
+            k, free, out = at[today_str], [], []
+            for t in open_trades:
+                end = until(t, k)
+                if end is None:
+                    free.append(t)
+                    continue
+                copy = dict(t)
+                if t.get("due") and not stop:
+                    hit = []
+                elif t.get("due"):                                               # its own exit has come: the stop loss alone, from the day after
+                    copy.update(tp=FAR, pl_trig=None, pl_trail=None)
+                    hit = plain([copy], price_cache, today, today_str, FAR, sl, math.inf, None, None, None, **kw)
+                else:
+                    hit = plain([copy], price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw)
+                if hit and hit[0]["record"]["exit_reason"] == "SL" and stop:
+                    out.append({"_trade": t, "record": hit[0]["record"]})
+                    continue
+                if hit:
+                    t["due"] = hit[0]["record"]["exit_reason"]
+                elif "peak_price" in copy:
+                    t["peak_price"] = copy["peak_price"]
+                now = price_cache.get((t["ticker"], today_str))
+                if k == end and t.get("due") and now:
+                    pnl = now / t["entry_price"] - 1
+                    out.append({"_trade": t, "record": ef.TradeRecord(ticker=t["ticker"], sector=t["sector"], entry_date=t["entry_date"], exit_date=today_str, entry_price=t["entry_price"], exit_price=round(now, 4),
+                                                                     shares=t["shares"], amount=t["amount"], pnl=round(t["amount"] * pnl, 2), pnl_pct=round(pnl, 4), outcome="WIN" if pnl >= 0 else "LOSS", exit_reason=t["due"],
+                                                                     signal_score=t["signal_score"], days_held=ef._trading_days_count(t["entry_date"], today_str, kw.get("session_calendar", True)))})
+            return out + (plain(free, price_cache, today, today_str, tp, sl, tdays, tsl, trigger, trail, **kw) if free else [])
+        checked.lay, checked.under = over, plain
+        return checked
+    first = ef._check_exits_fast
+    ef._check_exits_fast = over(first)
     try:
         yield
     finally:
-        ef._check_exits_fast = plain
+        ef._check_exits_fast = first
 
 
 def book(draw: int, keys: dict | None = None, scale: dict[str, float] | None = None, sold: set[str] | None = None, reports: tuple[dict[str, list[str]], int] | None = None) -> dict:

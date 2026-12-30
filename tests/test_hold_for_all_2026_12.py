@@ -75,7 +75,7 @@ def test_a_company_that_is_not_fetched_stops_the_run_and_one_without_the_form_ha
 
 def _book(gain=0.0, seed=1):
     x = np.random.default_rng(seed).normal(0.0004, 0.01, len(DAYS) - 1) + gain
-    return {"days": DAYS, "returns": x.tolist(), "trades": 9, "closed_fall": 0.1, "book": pd.DataFrame({"invested": [0.5]}), "log": [("d", "S", 0.02, 9), ("d", "S", -0.08, 11)]}
+    return {"days": DAYS, "returns": x.tolist(), "trades": 9, "closed_fall": 0.1, "book": pd.DataFrame({"invested": [0.5]}), "log": [("d", "S", 0.02, 9), ("d", "S", -0.08, 11)], "names": [], "exits": []}
 
 
 @pytest.fixture
@@ -267,6 +267,21 @@ def test_what_is_put_to_him_counts_the_looks(both, alone, deeper, looks, good):
 @pytest.mark.parametrize("odds, said", [((97, 10, 10), "put to Niclas: a"), ((50, 40, 10), "struck as planned"), ((51, 40, 10), "asked once more")])
 def test_purchases_before_a_report_follow_table_b(odds, said):
     assert said in ha.bought_when(dict(zip("abc", (_pair(o) for o in odds))))
+
+
+def test_a_book_that_sold_a_kept_trade_is_not_stored(world, monkeypatch):
+    """The control is read from the finished book: the fault of 2026-12-30 was in none of the pieces, only in how they lay over each other."""
+    told = {ha.RULED: {"A": [DAYS[5]]}, ha.MOVED: {"A": [DAYS[40]]}}
+
+    def early(arm, *trades):
+        return ha.out_of_the_hold(arm, {"names": [("A", 1.0, 1.0)] * len(trades), "exits": [(DAYS[a], DAYS[b], why) for a, b, why in trades]}, told, DAYS)
+    assert early(ha.RULED, (0, 24, "TSL")) == 1 and early(ha.RULED, (0, 25, "TSL"), (0, 7, "SL"), (0, 4, "TP"), (5, 8, "TP"), (0, 300, "TIME")) == 0
+    assert early(ha.MOVED, (0, 24, "TSL")) == 0 and early(ha.MOVED, (30, 45, "TP")) == 1 and early(next(iter(ha.br.LAST)), (0, 24, "TSL")) == 1
+    assert early(ha.EVERY, (0, 19, "TP"), (0, 20, "TP"), (0, 3, "SL")) == 1 and early(ha.TODAY, (0, 2, "TP")) == 0 and early(ha.HIS, (0, 6, "TP")) == 0
+    out, *_ = world
+    monkeypatch.setattr(ha, "out_of_the_hold", lambda arm, *a: int(arm == ha.RULED))
+    with pytest.raises(RuntimeError, match="1 of 0 trades were sold out of the hold"):
+        _run(out)
 
 
 # ── part 3 ────────────────────────────────────────────────────────────────────

@@ -104,6 +104,30 @@ def test_each_window_is_run_with_its_arms_and_a_control_that_differs_stops_it(tm
         fh.run_all(*a, 1, lambda m: None)
 
 
+@pytest.mark.parametrize("lock_first", [False, True])
+def test_a_held_trade_is_not_the_locks_to_sell_on_the_day_its_peak_is_made(lock_first):
+    """The books lay the lock's sale on the day of the peak over the exits (lock_path_2026_12.sells_the_same_day, inside real_book's one_run),
+    and the hold before it: until 2026-12-30 that sale took held trades at a per cent under each new peak."""
+    from backend.backtest import engine_fast as ef
+    from backend.backtest import lock_path_2026_12 as lp
+    from backend.backtest.exit_rules import Bar
+    price = [100, 104.8, 105, 104, 104] + [103.0] * 25
+    top = [100, 105, 112, 105, 105] + [104.0] * 25                                                  # a peak on the second day that is given back the same day
+    cache = {("A", d): p for d, p in zip(DAYS, price)}
+    bars = {("A", d): Bar(open=p, high=h, low=p - 0.3, close=p) for d, p, h in zip(DAYS, price, top)}
+
+    def sold(events):
+        t = {"ticker": "A", "sector": "S", "entry_date": DAYS[0], "entry_price": 100.0, "peak_price": 100.0, "shares": 1.0, "amount": 100.0, "signal_score": 0.5, "tp": 0.30, "sl": 0.08}
+        lays = [lp.sells_the_same_day(proved_only=True), fh.held_back(events, 20, DAYS)]
+        with lays[0 if lock_first else 1], lays[1 if lock_first else 0]:
+            for k in range(1, len(price)):
+                if got := ef._check_exits_fast([t], cache, date.fromisoformat(DAYS[k]), DAYS[k], 0.30, 0.08, 25, None, 0.04, 0.01, ohlc_cache=bars):
+                    return k, got[0]["record"]["exit_reason"], got[0]["record"]["exit_price"]
+        return None
+    assert sold({}) == (2, "TSL", pytest.approx(110.9, abs=0.2))                                     # not held: the lock sells the peak's own day
+    assert sold({"A": [DAYS[1]]}) == (21, "TSL", 103.0)                                              # held to the 20th session after the answer
+
+
 def test_only_the_reports_a_share_rose_on_hold_it_and_the_better_form_is_the_one_put_to_him(tmp_path, monkeypatch):
     close = pd.DataFrame({"A": [100, 101, 102, 101, 103.0], "B": [100, 99, 98, 99, 98.0]}, index=DAYS[:5])
     assert fh.rose_on({"A": [DAYS[2], DAYS[3]], "B": [DAYS[3], DAYS[4]], "Z": [DAYS[1]]}, close) == {"A": [DAYS[2]], "B": [DAYS[3]], "Z": []}
