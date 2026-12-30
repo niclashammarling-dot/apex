@@ -82,7 +82,9 @@ def test_the_publish_writes_it_from_the_stored_runs_and_the_latches(tmp_path, mo
     monkeypatch.setattr(light, "REPO", tmp_path)
     assert light.read() is None and light.said(None) == "not read"
     publish_state.write_light()
-    assert light.read()["stops"]["what"] == "VTR" and "not green: no finding past its time" in capsys.readouterr().out
+    got = light.read()
+    assert got["stops"]["what"] == "VTR" and got["run"] == "2026-12-30T21:33:00+00:00"            # the vault's morning gate reads run, said and layer
+    assert got["said"].startswith("not green: no finding past its time") and got["said"] in capsys.readouterr().out
     monkeypatch.setattr(bundle, "state_runs", lambda: 1 / 0)
     publish_state.write_light()
     assert light.read() is None and "was not written" in capsys.readouterr().err           # an old light is never shown as tonight's

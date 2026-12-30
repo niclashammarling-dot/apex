@@ -4,7 +4,7 @@ before that: "jag har försökt utforma pyramiden så att varje lager ger grönt
 Green when both hold:
   the layer   no finding of the lowest layer has stood longer than it may: a CRITICAL one day, a WARNING three (_audit_core.MAY_STAND). The day is
               New York's and read by its newest run; a check that did not evaluate counts here whatever layer it stands in. The vault's
-              Vault/scripts/layer_gate.py counts the same for the morning's order, and its tests hold the two together
+              Vault/scripts/layer_gate.py counts the same for the morning's order, reads this light then, and says when the two differ
   the stops   no live position has stood without its stop loss in the last SESSIONS sessions. A day is known by the exit cycle's own latch
               (without_stop:, since 2026-12-30) or by CHECK 92's CRITICAL in any run. A session no run of that day could read is not one of
               the sixty: it neither lights the light nor puts it out
@@ -87,11 +87,12 @@ def light(runs: list[dict], latches: list[str], layer_of: dict[int, str], now: d
     seen = [d for d in closed if d in read]
     left = SESSIONS - len(seen)
     ahead = [d for d in calendar if d not in closed]
-    return {"at": at.isoformat(timespec="seconds"), "green": not late and left <= 0,
-            "layer": {"green": bool(runs) and not late, "standing": stand},
-            "stops": {"green": left <= 0, "last": last, "what": gone[last], "read": min(len(seen), SESSIONS), "of": SESSIONS,
-                      "unread": [d.isoformat() for d in closed if d not in read],
-                      "from": ahead[left - 1].isoformat() if left > 0 else None}}
+    out = {"at": at.isoformat(timespec="seconds"), "run": max(runs, key=_at)["generated_at"] if runs else None, "green": not late and left <= 0,
+           "layer": {"green": bool(runs) and not late, "standing": stand},
+           "stops": {"green": left <= 0, "last": last, "what": gone[last], "read": min(len(seen), SESSIONS), "of": SESSIONS,
+                     "unread": [d.isoformat() for d in closed if d not in read],
+                     "from": ahead[left - 1].isoformat() if left > 0 else None}}
+    return {**out, "said": said(out)}
 
 
 def latches(db: Path) -> list[str]:
