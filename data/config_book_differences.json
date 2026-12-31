@@ -129,13 +129,11 @@
       "risk": "the window it deepened most falls 18.6 against 16.2 %; in three windows of six, 2000 to 2011, the checks were of use",
       "counts": "bought names whose two price checks both said no, on the rows (recorded_only)",
       "out": "L5's own read on 2027-01-15 turning the sign on demo's and live's rows"
-    }
-  },
-  "next": [
-    {
-      "in": "2027-01-04",
-      "key": "names_added_count",
+    },
+    "names_added_count": {
+      "live": 0,
       "demo": 78,
+      "since": "demo 2027-01-04",
       "why": "R233 a (Niclas 2026-12-23: \"Vi lägger till en grupp varje vecka så eventuella fel och missar lättare upptäcks\"): 78 names of the index a week, by one lot over every open sector",
       "test": "raw/notes/2026-12/2026-12-23-apex-s37-which-sector-next-and-twenty-names-on-the-index-preregistration.md § Result of C",
       "commit": "5c81af1",
@@ -144,7 +142,9 @@
       "risk": "one draw in twenty 0.1 % a year behind; the fall about a point deeper",
       "counts": "purchases of the added names: none in ten, and they never come through; beside it their prices, 99 of 100 in the week's polls (price_polls), or the next step is refused",
       "out": "the count set back a step when the prices do not come; or demo's own way out"
-    },
+    }
+  },
+  "next": [
     {
       "in": "2027-01-11",
       "key": "names_added_count",

@@ -3889,14 +3889,14 @@
       "date": "2026-12-23"
     },
     "data/demo_config.json:names_added_count": {
-      "value": 0,
+      "value": 78,
       "kind": "measured",
       "tier": "money",
-      "date": "2026-12-23",
+      "source": "R233 a (Niclas 2026-12-23: \"Vi lägger till en grupp varje vecka så eventuella fel och missar lättare upptäcks\"): 78 names of the index a week, by one lot over every open sector. Odds: 94 of 100 that the whole index beats a hundred names, 88 at an equal swing (79 in the read before it); a step at a time 67, 83 and 91. Risk: one draw in twenty 0.1 % a year behind; the fall about a point deeper. Out by: the count set back a step when the prices do not come; or demo's own way out. Vault raw/notes/2026-12/2026-12-23-apex-s37-which-sector-next-and-twenty-names-on-the-index-preregistration.md § Result of C.",
+      "engine": "the test the source names",
       "commit": "5c81af1",
-      "sample": "the index as it was, 2017 to 2026, two windows: thirty books of 100, 200 and 300 names by chance and ten of the whole index",
-      "engine": "engine_fast through next_sector_2026_12 --width",
-      "source": "Names of the index a book may buy beside our own, by one lot over its open sectors (S37 C, 2026-12-23: 100 names 7.3 % a year, 200 7.7, 300 8.3, the whole index 9.0). 0 in both files, as before the key; how fast demo's list grows is R233."
+      "date": "2027-01-04",
+      "sample": "94 of 100 that the whole index beats a hundred names, 88 at an equal swing (79 in the read before it); a step at a time 67, 83 and 91"
     },
     "data/live_config.json:names_added_count": {
       "value": 0,
