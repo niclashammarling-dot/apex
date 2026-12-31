@@ -45,6 +45,11 @@ def _ask(ticker: str, field: str, whole: Callable[[Any], bool]) -> Any:
     return got if kept is None else kept
 
 
+def _half_came(info: dict | None) -> bool:
+    """Whether the half of `info` that Yahoo refuses came: any one of its figures says so, since a company may lack the others."""
+    return any(k in (info or {}) for k in _HALF)
+
+
 def _analyst_label(mean: float) -> str:
     if mean <= 1.5:
         return "Strong Buy"
@@ -89,8 +94,7 @@ def fetch_market_signals(ticker: str) -> dict:
     try:
         # A company may have no analysts (ERIE, L) or no short interest (VYLR): that is an answer. Until 2026-12-31 a missing count of analysts was
         # read as a refused call, on our own names, which all have one; the index's do not.
-        came = lambda i: any(k in (i or {}) for k in _HALF)
-        info = _ask(ticker, "info", came) or {}
+        info = _ask(ticker, "info", _half_came) or {}
 
         result["company_name"]      = info.get("longName", ticker)
         result["short_pct_float"]   = info.get("shortPercentOfFloat")
@@ -102,7 +106,7 @@ def fetch_market_signals(ticker: str) -> dict:
         if mean is not None:
             result["analyst_mean"]  = mean
             result["analyst_label"] = _analyst_label(mean)
-        result["analyst_count"] = int(info.get("numberOfAnalystOpinions") or 0) if came(info) else None
+        result["analyst_count"] = int(info.get("numberOfAnalystOpinions") or 0) if _half_came(info) else None
 
         if result["price_target_mean"] and result["current_price"]:
             result["upside_pct"] = round(

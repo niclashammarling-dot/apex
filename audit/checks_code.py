@@ -708,8 +708,9 @@ _C74_REVIEWED: dict[str, tuple[str, str, str]] = {
         "are given them as now= and today=; the page's window is asked for as many days as have gone since 2026-11-18 and has no longest, so its three November days stay in it; "
         "re-reviewed 2026-12-28 after the refused call's test: its one grade is dated this moment and read within fourteen days of it; "
         "re-reviewed 2026-12-29 after the stubs moved from yf.download to yahoo_bars.download (the same frames; no date change); "
-        "re-reviewed 2026-12-30 after 03a0f11 asked for the log's line at a second try (no date change)",
-        "2027-06-26", "a2770e0107a9fccf"),
+        "re-reviewed 2026-12-30 after 03a0f11 asked for the log's line at a second try (no date change); "
+        "re-reviewed 2026-12-31 after b19fe61's test of a company without analysts: its tables of grades are empty and it reads no day",
+        "2027-06-26", "0a5b0488afb75d51"),
     "tests/test_demo_exit_catch_up.py": (
         "reviewed 2026-12-10 (T4 of the 12-12 order, apex f978ae7; the file's tests ran green): the trade's timestamp is now minus at most 150 minutes against max_hold_days 25; the dated "
         "bars feed _walk_bars, which reads no clock; re-reviewed 2026-12-29 after the stubs moved from yf.download to yahoo_bars.download (the same frames; no date change)", "2027-06-10", "b4c66610eea37cea"),
