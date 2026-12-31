@@ -214,9 +214,12 @@ def _score_ticker(
 
 def _from_alpaca(names: list[str], otherwise: str) -> dict[str, pd.DataFrame]:
     """The series of `names` from Alpaca in one question, each cut to the length Yahoo gives. A name without the bar of the session that is
-    due is left out, and all of them when the question fails; `otherwise` says in the log what happens to those."""
+    due is left out, and all of them when the question fails; `otherwise` says in the log what happens to those. The day's first poll begins
+    before Alpaca has the session's bar and waits for it: without it the added names had no row at demo's first gate, and one poll in some 27
+    without them is under the 99 in 100 that lets demo's list grow (two_sources.came)."""
     if not names:
         return {}
+    daily_bars.await_first()
     due = daily_bars.newest_due()
     try:
         got = daily_bars.bars(names, due - _CALENDAR_DAYS)

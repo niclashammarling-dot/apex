@@ -165,6 +165,20 @@ def test_the_session_a_last_bar_should_be_of(now, due):
     assert db.newest_due(now) == due
 
 
+@pytest.mark.parametrize("now, waited", [
+    (datetime(2026, 12, 31, 14, 29, 59, tzinfo=UTC), 0),                           # before the open the last finished session is due
+    (datetime(2026, 12, 31, 14, 30, 33, tzinfo=UTC), 42),                          # when the first poll asked on the 31st, and got none
+    (datetime(2026, 12, 31, 14, 31, 15, tzinfo=UTC), 0),
+    (datetime(2026, 12, 31, 14, 45, 33, tzinfo=UTC), 0),
+    (datetime(2026, 12, 25, 14, 30, 33, tzinfo=UTC), 0),                           # Christmas Day
+    (datetime(2027, 7, 1, 13, 30, 33, tzinfo=UTC), 42),                            # summer time
+])
+def test_a_question_in_the_opening_minute_waits_for_the_sessions_bar(monkeypatch, now, waited):
+    slept = []
+    monkeypatch.setattr(db.time, "sleep", slept.append)
+    assert db.await_first(now) == waited and slept == ([waited] if waited else [])
+
+
 @pytest.mark.parametrize("df", [pd.DataFrame(), pd.DataFrame({"Close": [1.0, 2.0]}), pd.DataFrame({"Open": [1.0]}, index=pd.DatetimeIndex(["2026-12-01"]))])
 def test_a_series_without_dates_or_closes_is_left_alone(alpaca, df):
     assert db.whole(df, "AAA").bars is df and alpaca.asked == []

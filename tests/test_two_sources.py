@@ -27,6 +27,7 @@ def _series(t: str, tilt: float = 1.0) -> pd.DataFrame:
 class _Sources:
     def __init__(self):
         self.yahoo, self.alpaca, self.down, self.lacks, self.tilt = [], [], False, set(), {}
+        self.waited = []                                                    # questions already asked at each wait for the session's first bar
 
     def bars(self, names, start, **k):
         self.alpaca.append(sorted(names))
@@ -51,6 +52,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(fetcher_yahoo.yf, "Ticker", T)
     monkeypatch.setattr(daily_bars, "bars", s.bars)
     monkeypatch.setattr(daily_bars, "newest_due", lambda now=None: DUE)
+    monkeypatch.setattr(daily_bars, "await_first", lambda now=None: s.waited.append(len(s.alpaca)) or 0.0)
     monkeypatch.setattr(daily_bars, "last_finished", lambda now=None: DAYS[-2])
     monkeypatch.setattr(ticker_config, "get_sectors", lambda: OURS)
     monkeypatch.setattr(fetcher_yahoo, "polled_sectors", lambda: OURS)
@@ -67,6 +69,7 @@ def test_the_same_bars_stand_nowhere_apart_and_the_row_says_what_came(world):
     assert (got["source"], got["names"], got["scored"], got["added"], got["put_back"], got["lacking"]) == ("yahoo", 20, len(rows), 0, 0, 0)
     assert (got["beside"], got["other_side"], got["price_apart"], got["score_apart"]) == (len(rows), 0, 0.0, 0.0) and "first_same" not in got
     assert world.yahoo == asked and world.alpaca == [sorted([*NAMES, "SPY", "XLK", "XLE"])]                  # nothing more is asked of Yahoo
+    assert world.waited == [0]                                                                               # and Alpaca is asked once its bar is out
     stored = db.get_price_polls()
     assert len(stored) == 1 and stored[0]["at"] == rows[0]["timestamp"] and stored[0]["first_same"] is None and stored[0]["cause"] is None
 

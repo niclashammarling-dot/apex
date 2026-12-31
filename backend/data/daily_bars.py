@@ -33,6 +33,7 @@ COLUMNS = {"o": "Open", "h": "High", "l": "Low", "c": "Close", "v": "Volume"}
 NY = "America/New_York"
 DELAY = timedelta(minutes=16)               # the free plan refuses a question that ends within the last fifteen minutes (observed 2026-09-14)
 OPENS, OVER = clock(9, 30), clock(16, 16)   # New York: a session has a bar from the first, and its whole bar may be asked for from the second
+FIRST_OUT = clock(9, 31, 15)                # New York: the session's bar is out. Asked at 09:30:50 there was none of 107 names (2026-12-29, 30, 31), at 09:31:06 all but one or two (12-24, 28)
 BACK = timedelta(days=10)                   # how far before the first lacking session a question begins, to a session both sources hold
 RETRY_S = 600                               # after a failed question, how long before the next one
 
@@ -126,6 +127,16 @@ def newest_due(now: datetime | None = None) -> date:
     from backend.market_calendar import _nyse_year
     t = (now or datetime.now(UTC)).astimezone(ZoneInfo(NY))
     return t.date() if t.date() in _nyse_year(t.year) and t.time() >= OPENS else last_finished(now)
+
+
+def await_first(now: datetime | None = None) -> float:
+    """Between the open and FIRST_OUT: wait until the session's bar is out. The seconds waited, 0 at any other time."""
+    t = (now or datetime.now(UTC)).astimezone(ZoneInfo(NY))
+    if newest_due(t) != t.date() or t.time() >= FIRST_OUT:
+        return 0.0
+    left = (datetime.combine(t.date(), FIRST_OUT, t.tzinfo) - t).total_seconds()
+    time.sleep(left)
+    return left
 
 
 def forget() -> None:

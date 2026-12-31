@@ -461,6 +461,9 @@ class SimStock:
                 x = pd.DataFrame({f: w[f][y] for f in F}).dropna(subset=["Close"])
                 x.index = x.index.tz_localize(NY).tz_convert("UTC")
                 keep = (x.index >= start) & (x.index <= end)
+                now = t.tz_convert(NY)                                          # the session's bar is out a minute after the open (seen 2026-12-24 to 31)
+                if now.time() < _dt.time(9, 31):
+                    keep &= x.index < now.normalize()
             else:
                 x = pd.DataFrame({f: FIVES[f][y] for f in F}).dropna()          # a bar without a trade is left out, as at Alpaca
                 x.index = x.index.tz_convert("UTC")
