@@ -105,6 +105,7 @@ def test_the_poll_scores_only_the_tradable_tickers(monkeypatch):
 def test_the_settings_list_the_tradable_sectors(monkeypatch):
     from backend.routers import signals_router as sr
     monkeypatch.setattr("backend.ticker_config.get_sectors", lambda: UNIVERSE)
+    monkeypatch.setattr("backend.demo_config.get_demo_exit_config", lambda: demo_cfg(names_added_count=0))
     assert sr._active_sectors() == {"Technology": UNIVERSE["Technology"]}
 
 

@@ -122,9 +122,10 @@ def test_what_waits_in_the_list_today_can_go_in(monkeypatch, tmp_path):
         note.parent.mkdir(parents=True, exist_ok=True)
         note.write_text("x")
     monkeypatch.setattr(da, "VAULT", tmp_path)
+    came = {"may grow": True, "scored": 100, "asked": 100, "sessions": 5}                                  # the week's prices are asked for on the day
     for r in listed["next"]:
         asked = re.search(r"waits for Niclas \(R\d+\)", r["answer"])
-        assert da.refusals(r, demo, demo_config._KEYS, lambda c: True) == ([f"the answer is {r['answer']!r}, not one of sure, probable, his word"] if asked else []), r["key"]
+        assert da.refusals(r, demo, demo_config._KEYS, lambda c: True, lambda: came) == ([f"the answer is {r['answer']!r}, not one of sure, probable, his word"] if asked else []), r["key"]
 
 
 def test_each_number_that_goes_in_takes_its_test_with_it(files):

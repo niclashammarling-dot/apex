@@ -48,7 +48,7 @@ def test_the_new_names_are_in_two_answers_and_never_in_the_one_live_decides_on(w
     assert all(ours[s] <= demo[s] and demo[s] - ours[s] <= set(more[s]) for s in demo) and len(_new(WIDE)) == WIDE
     assert {s: set(c["tickers"]) for s, c in ticker_config.polled_sectors().items()} == demo
     assert {s: set(c["tickers"]) for s, c in ticker_config.tradable_sectors().items()} == ours == _names(_wide(0))
-    assert demo_cfg()[KEY] == live_cfg()[KEY] == 0                                                     # none is added today
+    assert live_cfg()[KEY] == 0 and demo_cfg()[KEY] % 78 == 0                                       # live has none of them; demo a step more a week
 
 
 def test_each_step_holds_the_one_before_it_and_is_a_slice_across_the_sectors():
@@ -173,7 +173,7 @@ def test_the_new_names_are_candidates_in_demo_and_outside_the_universe_in_live(t
         out: list = []
         return {c["ticker"] for c in db.get_l3_score_candidates(threshold=0.6, now=now, stale_out=out, sectors=ticker_config.open_sectors(cfg))}, [(o["ticker"], o["reason"]) for o in out]
     assert ask(demo_cfg(**{KEY: OPEN})) == ({"ROK", "AAPL"}, [])
-    assert ask(live_cfg()) == ({"AAPL"}, [("ROK", "not_in_universe")]) == ask(demo_cfg())
+    assert ask(live_cfg()) == ({"AAPL"}, [("ROK", "not_in_universe")]) == ask(demo_cfg(**{KEY: 0}))
 
 
 def test_the_order_gives_a_new_name_a_place(monkeypatch):

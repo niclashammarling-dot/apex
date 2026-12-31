@@ -74,7 +74,7 @@ def test_a_book_without_a_bar_lists_them_in_the_order_it_asks_the_widened_ones_t
 
 
 def test_without_stored_closes_the_list_says_why_and_still_stands(base, monkeypatch, tmp_path):
-    monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: demo_cfg(l3_score_threshold_on=False))
+    monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: demo_cfg(l3_score_threshold_on=False, names_added_count=0))
     monkeypatch.setattr(entry_order, "CLOSES_PATH", tmp_path / "none.parquet")
     r = name_list.names("demo", NOW)
     assert "no stored closes" in r["cause"] and r["names"] == 5 and r["next"] == []
@@ -82,7 +82,7 @@ def test_without_stored_closes_the_list_says_why_and_still_stands(base, monkeypa
 
 @pytest.mark.parametrize("book", ["demo", "live"])
 def test_what_happened_to_each_name_today(base, monkeypatch, book):
-    monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: demo_cfg())
+    monkeypatch.setattr(demo_config, "get_demo_exit_config", lambda: demo_cfg(names_added_count=0))
     trades = name_list.BOOKS[book][1]
     common = {"sector": "Technology", "timestamp": "2026-12-21T15:00:00+00:00", "outcome": "OPEN"}
     _row(trades, ticker="AAA", **common, **({"action": "BUY", "price": 100.0, "shares": 1.0} if book == "demo" else {"alpaca_order_id": "x", "entry_price": 100.0, "qty": 1}))
