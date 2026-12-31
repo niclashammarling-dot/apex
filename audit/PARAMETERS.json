@@ -7875,13 +7875,6 @@
       "source": "Seconds between two of the calls: a refused name costs demo's first cycle two seconds, and 35 names are asked in about three and a half minutes (2026-12-28).",
       "date": "2026-12-28"
     },
-    "backend/gate/sentiment_answers.py::FIGURES_MISSING_MAX": {
-      "value": 0.1,
-      "kind": "chosen",
-      "tier": "ops",
-      "source": "Share of the newest day's questions without analysts or short interest before CHECK 17 warns: half the share of 2026-12-28 (19 of 93), which the bar at half did not see.",
-      "date": "2026-12-28"
-    },
     "backend/data/yahoo_bars.py::BOUND_S": {
       "value": 30,
       "kind": "chosen",

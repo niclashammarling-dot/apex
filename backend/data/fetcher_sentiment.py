@@ -20,6 +20,7 @@ from loguru import logger
 
 _TRIES  = 3
 _WAIT_S = 1.0
+_HALF   = ("numberOfAnalystOpinions", "shortPercentOfFloat", "sector")     # of the half of `info` that Yahoo refuses: one of them, and it came
 _last_whole: dict[tuple[str, str], Any] = {}      # the server starts anew each session, so nothing here is older than the day
 
 
@@ -66,7 +67,7 @@ def fetch_market_signals(ticker: str) -> dict:
       short_ratio            float | None — days to cover at average volume
       analyst_mean           float | None — 1.0=Strong Buy … 5.0=Sell
       analyst_label          str  | None — human label for analyst_mean
-      analyst_count          int          — number of analyst opinions
+      analyst_count          int  | None — number of analyst opinions; 0 for a company nobody follows, None when Yahoo refused the half that says it
       price_target_mean      float | None — consensus price target
       current_price          float | None — last price
       upside_pct             float | None — (target/current - 1) * 100
@@ -78,7 +79,7 @@ def fetch_market_signals(ticker: str) -> dict:
         "short_ratio":            None,
         "analyst_mean":           None,
         "analyst_label":          None,
-        "analyst_count":          0,
+        "analyst_count":          None,
         "price_target_mean":      None,
         "current_price":          None,
         "upside_pct":             None,
@@ -86,8 +87,10 @@ def fetch_market_signals(ticker: str) -> dict:
     }
 
     try:
-        # The analysts' count comes in the half of the answer that is refused; every name the books buy has one.
-        info = _ask(ticker, "info", lambda i: "numberOfAnalystOpinions" in (i or {})) or {}
+        # A company may have no analysts (ERIE, L) or no short interest (VYLR): that is an answer. Until 2026-12-31 a missing count of analysts was
+        # read as a refused call, on our own names, which all have one; the index's do not.
+        came = lambda i: any(k in (i or {}) for k in _HALF)
+        info = _ask(ticker, "info", came) or {}
 
         result["company_name"]      = info.get("longName", ticker)
         result["short_pct_float"]   = info.get("shortPercentOfFloat")
@@ -99,7 +102,7 @@ def fetch_market_signals(ticker: str) -> dict:
         if mean is not None:
             result["analyst_mean"]  = mean
             result["analyst_label"] = _analyst_label(mean)
-        result["analyst_count"] = int(info.get("numberOfAnalystOpinions", 0) or 0)
+        result["analyst_count"] = int(info.get("numberOfAnalystOpinions") or 0) if came(info) else None
 
         if result["price_target_mean"] and result["current_price"]:
             result["upside_pct"] = round(
@@ -110,8 +113,8 @@ def fetch_market_signals(ticker: str) -> dict:
         logger.warning(f"fetcher_sentiment [{ticker}]: info error — {e}")
 
     try:
-        # The whole history of grades is given, so an empty one is a refused call and not a name without any.
-        upgrades = _ask(ticker, "upgrades_downgrades", lambda u: u is not None and not u.empty)
+        # The whole history of grades is given, so an empty one is a refused call, but for a company without analysts.
+        upgrades = _ask(ticker, "upgrades_downgrades", lambda u: u is not None and (result["analyst_count"] == 0 or not u.empty))
         if upgrades is not None and not upgrades.empty:
             cutoff  = datetime.now() - timedelta(days=14)
             recent  = upgrades[upgrades.index >= cutoff]

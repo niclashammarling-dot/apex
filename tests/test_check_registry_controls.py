@@ -18,6 +18,16 @@ from audit._audit_core import registry_sections
 
 REPO = Path(__file__).resolve().parent.parent
 UNCONTROLLED_BASELINE = 0
+QUIET_FROM = 122         # the first check that must also name a day on which it is silent
+
+
+def _controls(cell: str) -> list[str]:
+    """The test that makes it fire and, behind `quiet:`, the one where it must be silent."""
+    return [p.strip().removeprefix("quiet:").strip() for p in cell.split(";") if p.strip()]
+
+
+def _without_a_quiet_day(rows) -> list[int]:
+    return [int(r[1]) for r in rows if int(r[1]) >= QUIET_FROM and "quiet:" not in r[8]]
 
 
 def _rows():
@@ -44,8 +54,19 @@ def test_every_registry_row_has_the_control_column():
 
 
 def test_named_controls_are_real_test_nodes():
-    broken = [(r[1], r[8]) for r in _rows() if r[8] and not _node_exists(r[8])]
+    broken = [(r[1], c) for r in _rows() for c in _controls(r[8]) if not _node_exists(c)]
     assert not broken, f"control names a test that does not exist: {broken}"
+
+
+def test_a_new_check_names_a_faultless_day_that_looks_like_its_fault():
+    """2026-12-31: four counts had taken a stand-in for what they were to count (a name with a score for one whose prices came, a missing figure for a
+    refused call, two books' rows for one reading of the scores, prices come for names bought). Each had a test that made it fire, and none a test of
+    the day that is unusual and right: a name over RSI 80, a company without analysts, a book that is full. Asked of each new check from 122."""
+    assert _without_a_quiet_day(_rows()) == []
+    fires = "tests/test_check_registry_controls.py::test_named_controls_are_real_test_nodes"
+    row = lambda n, c: registry_cells(f"| {n} | A | 2027-01-04 | why | f | — | — | {c} |")
+    assert _without_a_quiet_day([row(122, fires), row(121, fires), row(123, f"{fires}; quiet: {fires}")]) == [122]
+    assert _controls(f"{fires}; quiet: {fires}x") == [fires, f"{fires}x"]
 
 
 def test_uncontrolled_count_is_pinned_both_ways():

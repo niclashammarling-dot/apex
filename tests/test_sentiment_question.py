@@ -75,14 +75,21 @@ def test_check17_flags_a_source_that_does_not_answer_half_the_time(check17):
 
 
 def test_check17_flags_the_day_yahoo_refused_one_question_in_five(check17):
-    """2026-12-28: 19 of 93 questions lacked analysts and short interest, and a bar at half of them said nothing."""
+    """2026-12-28: 19 of 93 questions lacked analysts and short interest, and a bar at half of them said nothing. One is enough since 2026-12-31."""
     noon = datetime(2026, 12, 30, 17, tzinfo=UTC)
-    def rows(day, lacking):
-        return [_row(1, at=(day + timedelta(minutes=k)).isoformat(), **({"analysts": 0, "short_interest": None} if k < lacking else {})) for k in range(20)]
+    def rows(day, lacking, count=None):
+        return [_row(1, at=(day + timedelta(minutes=k)).isoformat(), **({"analysts": count, "short_interest": None} if k < lacking else {})) for k in range(20)]
     found, _ = check17(rows(noon, 4))
-    assert found == [f"of the last 20 questions to Grok: {name} missing in 4 of 20 questions of 2026-12-30" for name in ("analysts", "short interest")]
-    assert check17(rows(noon, 2)) == ([], [])                                                             # one in ten: a call may be refused three times
+    assert found == ["of the last 20 questions to Grok: Yahoo refused the analysts and the short interest three times in 4 of 20 questions of 2026-12-30 (N1)"]
+    assert len(check17(rows(noon, 1))[0]) == 1
     assert check17(rows(noon - timedelta(days=1), 4) + rows(noon, 0)) == ([], [])                         # one whole day and it is silent again
+
+
+def test_check17_is_silent_on_companies_that_have_no_analysts_and_no_short_interest(check17):
+    """Four questions of twenty on such a company: Yahoo answered, and there was nothing to give (ERIE, L, VYLR; 2026-12-31)."""
+    noon = datetime(2026, 12, 30, 17, tzinfo=UTC)
+    rows = [_row(1, at=(noon + timedelta(minutes=k)).isoformat(), **({"analysts": 0, "short_interest": None} if k < 4 else {})) for k in range(20)]
+    assert check17(rows) == ([], [])
 
 
 def test_check17_asks_for_the_answers_the_gate_acted_on(check17):

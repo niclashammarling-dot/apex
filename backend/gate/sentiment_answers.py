@@ -10,13 +10,11 @@ import statistics
 from collections import Counter
 
 # Source -> has it given this question anything? None for a source that answered and had nothing written.
-SOURCES = {"analysts": lambda r: r["analysts"] > 0, "short interest": lambda r: r["short_interest"] is not None,
+SOURCES = {"analysts": lambda r: bool(r["analysts"]), "short interest": lambda r: r["short_interest"] is not None,
            "Alpaca": lambda r: r["alpaca"] is not None, "Yahoo Finance": lambda r: r["yahoo"] is not None, "Seeking Alpha": lambda r: r["seeking_alpha"] is not None}
 TITLES = {"Alpaca": "alpaca", "Yahoo Finance": "yahoo", "Seeking Alpha": "seeking_alpha"}
 FIRST = "2026-12-28"       # the first session whose questions are kept
 FEWEST = 5                 # questions before a share of them says anything
-FIGURES = ("analysts", "short interest")      # every name the books buy has both, so a question without them is a refused call
-FIGURES_MISSING_MAX = 0.1  # of the newest day's questions: 2026-12-28 lacked them in 19 of 93, and with a call asked three times fewer are expected
 NEVER_A_TITLE = 10         # as many questions in a row without one title from a source that answers: no such market has been seen
 
 
@@ -31,11 +29,11 @@ def faults(rows: list[dict]) -> list[str]:
     if len(rows) < FEWEST:
         return []
     out = [f"{name} gave nothing to {len(rows) - g['answered']} of {len(rows)} questions" for name, g in given(rows).items() if g["answered"] * 2 < len(rows)]
+    # Refused, not lacking: NULL is a call Yahoo refused three times, 0 a company nobody follows (counted alike until 2026-12-31, with one in ten
+    # let be). One is enough: none in 81 since a refused call is asked again (2026-12-28), and without the figures the lock says no to one name in five.
     day = [r for r in rows if r["at"][:10] == rows[-1]["at"][:10]]
-    if len(day) >= FEWEST:
-        lack = {name: sum(not SOURCES[name](r) for r in day) for name in FIGURES}
-        out += [f"{name} missing in {n} of {len(day)} questions of {day[-1]['at'][:10]}" for name, n in lack.items()
-                if FIGURES_MISSING_MAX * len(day) < n <= len(day) / 2]
+    if refused := [r["ticker"] for r in day if r["analysts"] is None]:
+        out.append(f"Yahoo refused the analysts and the short interest three times in {len(refused)} of {len(day)} questions of {day[-1]['at'][:10]} ({', '.join(dict.fromkeys(refused))})")
     return out + [f"{name} answered and had not one title for {len(rows)} questions" for name, col in TITLES.items()
                   if len(rows) >= NEVER_A_TITLE and all(r[col] == 0 for r in rows)]
 

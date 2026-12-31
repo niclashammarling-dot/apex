@@ -280,10 +280,13 @@ def _buys_beside_live(conn, since, live, demo) -> Seen:
     return Seen(max(d - v, 0), 0, f"demo has bought {d}, live {v}")         # its mark after 21 sessions stands in cockpit.SERIES
 
 
-def _added_names_scored(conn, since, live, demo) -> Seen:
+def _added_names_bought(conn, since, live, demo) -> Seen:
+    """The list is longer to be bought from. Until 2026-12-31 the prices were counted here, and names never bought would have read as at work."""
     from backend.data.two_sources import came
-    w = came()
-    return Seen(w["scored"], w["asked"], f"{w['scored']} of {w['asked']} prices of the added names came over {w['sessions']} session(s)")
+    from backend.ticker_config import index_names
+    buys, added, w = _bought(conn, since), {t for names in index_names().values() for t in names}, came()
+    n = sum(t["ticker"] in added for t in buys)
+    return Seen(n, len(buys), f"{n} of {len(buys)} purchases were of added names, {w['scored']} of {w['asked']} of their prices came over {w['sessions']} session(s)")
 
 
 def _held_past_its_exit(conn, since, live, demo) -> Seen:
@@ -305,7 +308,7 @@ COUNTERS = {
     "l1_eligibility_position_open_count": Counter(_once_more, by=42),
     "l3_score_threshold_on": Counter(_under_the_old_bar, by=10),
     "l5_positioning_leading_price": Counter(_both_price_checks_no, by=10),
-    "names_added_count": Counter(_added_names_scored, by=1),
+    "names_added_count": Counter(_added_names_bought, by=10),                                      # two in five in the rehearsal of 12-31: none in ten, 1 case in 165
     HOLD: Counter(_held_past_its_exit, by=21),                                                    # the tests held 844 of 5,912, one in seven
 }
 

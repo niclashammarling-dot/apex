@@ -79,7 +79,7 @@ def test_the_analysts_and_what_is_left_when_yahoo_is_silent(monkeypatch):
     monkeypatch.setattr(fetcher_sentiment, "_last_whole", {})
     monkeypatch.setattr(fetcher_sentiment.yf, "Ticker", lambda t: Silent())
     r = fetcher_sentiment.fetch_market_signals("DIS")
-    assert r["analyst_mean"] is None and r["analyst_count"] == 0 and r["company_name"] == "DIS"
+    assert r["analyst_mean"] is None and r["analyst_count"] is None and r["company_name"] == "DIS"
 
 
 def test_a_refused_call_is_asked_again_and_the_days_last_whole_answer_stands_in(monkeypatch):
@@ -122,8 +122,29 @@ def test_a_refused_call_is_asked_again_and_the_days_last_whole_answer_stands_in(
     said.clear()
     answers[:] = [{"longName": "Visa"}] * 3                                       # a name with no whole answer today: what came is used, and the log says so
     r = fetcher_sentiment.fetch_market_signals("V")
-    assert (r["company_name"], r["analyst_count"], r["short_pct_float"]) == ("Visa", 0, None)
+    assert (r["company_name"], r["analyst_count"], r["short_pct_float"]) == ("Visa", None, None)          # None: refused
     assert "none to use instead" in said[0]
+
+
+def test_a_company_without_analysts_or_short_interest_is_an_answer_and_no_refused_call(monkeypatch):
+    """2026-12-31: Yahoo's whole answer for ERIE and L holds no analysts and for VYLR no short interest. The first two were asked for three times
+    and written down as refused. Our own 93 names have both, the index's 402 do not."""
+    asked, said = [], []
+    whole = {"ERIE": {"sector": "Financial Services", "shortPercentOfFloat": 0.04}, "VYLR": {"sector": "Basic Materials", "numberOfAnalystOpinions": 9}}
+
+    class Yahoo:
+        def __init__(self, t): self.t = t
+        info = property(lambda self: (asked.append(self.t), whole[self.t])[1])
+        upgrades_downgrades = property(lambda self: (asked.append(self.t), pd.DataFrame())[1])
+    monkeypatch.setattr(fetcher_sentiment.yf, "Ticker", Yahoo)
+    monkeypatch.setattr(fetcher_sentiment, "_WAIT_S", 0)
+    monkeypatch.setattr(fetcher_sentiment, "_last_whole", {})
+    monkeypatch.setattr(fetcher_sentiment.logger, "warning", said.append)
+    r = fetcher_sentiment.fetch_market_signals("ERIE")
+    assert (r["analyst_count"], r["short_pct_float"], asked, said) == (0, 0.04, ["ERIE", "ERIE"], [])
+    asked.clear()
+    r = fetcher_sentiment.fetch_market_signals("VYLR")
+    assert (r["analyst_count"], r["short_pct_float"]) == (9, None) and len(asked) == 4      # it has analysts, so no grades at all is a refused call
 
 
 # ── the evening's put/call collection ────────────────────────────────────────

@@ -267,7 +267,7 @@ def _keep(ticker: str, question: str, signals: dict, news: dict, grok: dict | No
         from backend.db import insert_sentiment_answer
         insert_sentiment_answer({
             "at": datetime.now(timezone.utc).isoformat(), "ticker": ticker, "form": FORM, "question": question,
-            "analysts": signals.get("analyst_count") or 0, "short_interest": signals.get("short_pct_float"),
+            "analysts": signals.get("analyst_count"), "short_interest": signals.get("short_pct_float"),
             **{feed: None if titles is None else len(titles) for feed, titles in news.items()},
             **{k: grok.get(k) for k in ("score", "conviction", "sentiment", "summary")}, "key_themes": json.dumps(grok.get("key_themes") or []),
             **(grok.get("reply") or {})})

@@ -222,6 +222,7 @@ def test_the_other_counts_read_the_rows_they_name(book, monkeypatch):
     monkeypatch.setattr("backend.db.get_ticker_thresholds", lambda: {"Energy": 0.6})
     monkeypatch.setattr("backend.demo_config.get_demo_exit_config", lambda: {"l3_score_threshold_min": 0.6})
     monkeypatch.setattr("backend.data.two_sources.came", lambda: {"scored": 99, "asked": 100, "sessions": 5})
+    monkeypatch.setattr("backend.ticker_config.index_names", lambda: {"Energy": ["BBB", "CCC"]})
     book.add()
     book.add(ticker="BBB", added_to=1, timestamp="2026-12-29T15:00:00+00:00")
     book.conn.execute("INSERT INTO live_trades (timestamp) VALUES ('2026-12-29T15:00:00+00:00')")
@@ -238,7 +239,20 @@ def test_the_other_counts_read_the_rows_they_name(book, monkeypatch):
         "l1_eligibility_market_trend_size": "1 purchases at half size on 1 days with SPY under its average",
         "l1_eligibility_position_open_count": "1 bought once more in 6 sessions",
         "l3_score_threshold_on": "1 of 2 purchases from under the old bar",
-        "names_added_count": "99 of 100 prices of the added names came over 5 session(s)"}
+        "names_added_count": "1 of 2 purchases were of added names, 99 of 100 of their prices came over 5 session(s)"}
+
+
+def test_names_whose_prices_come_and_that_are_never_bought_have_not_acted(book, monkeypatch):
+    """Until 2026-12-31 the prices were what was counted: a longer list that never led to a purchase would have read as at work."""
+    monkeypatch.setattr("backend.data.two_sources.came", lambda: {"scored": 100, "asked": 100, "sessions": 5})
+    monkeypatch.setattr("backend.ticker_config.index_names", lambda: {"Energy": ["CCC"]})
+    for k in range(9):
+        book.add(timestamp=f"2026-12-29T15:0{k}:00+00:00")
+    assert seen(book, "names_added_count", 0, 78)["never"] is False                                    # nine purchases say nothing yet
+    book.add(timestamp="2026-12-29T15:30:00+00:00")
+    assert seen(book, "names_added_count", 0, 78)["never"] is True
+    book.add(ticker="CCC", timestamp="2026-12-29T15:40:00+00:00")
+    assert seen(book, "names_added_count", 0, 78)["never"] is False
 
 
 def test_a_change_by_hand_says_nothing_to_count_and_is_left_alone(book):
