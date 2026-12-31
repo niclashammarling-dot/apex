@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-31T11:02:30+00:00",
+ "generated_at": "2026-12-31T21:35:16+00:00",
  "host_commit": "2836a34",
  "findings": [
   [
@@ -14,7 +14,7 @@
    "Two schedulers on one book (off-phase gate cycles)",
    "INFO",
    "data/apex.db:live_gate_history",
-   "examined over the last 3 days: live 36 pair(s), 36 from gate_cycles, 0 between stamped row starts, 0 off-phase; demo 38 pair(s), 38 from gate_cycles, 0 between stamped row starts, 0 off-phase"
+   "examined over the last 3 days: live 54 pair(s), 54 from gate_cycles, 0 between stamped row starts, 0 off-phase; demo 57 pair(s), 57 from gate_cycles, 0 between stamped row starts, 0 off-phase"
   ],
   [
    84,
@@ -28,14 +28,14 @@
    "signal age at gate time",
    "INFO",
    "data/apex.db:gate_cycles",
-   "2026-12-30: live: 382 rows checked; demo: 0 rows checked; cycles 39, 0 with stale refusals (0 ticker-cycles)"
+   "2026-12-31: live: 148 rows checked; demo: 0 rows checked; cycles 39, 0 with stale refusals (0 ticker-cycles)"
   ],
   [
    87,
    "signal age at gate time",
    "INFO",
    "backend/gate/freshness.py:ENFORCE_BAR_DATE",
-   "2026-12-30 bar_date observed, not enforced (dropped 2026-10-18; entries on a non-session bar warn): live: 0 of 382 in-session rows on a non-session bar; demo: 0 of 0 in-session rows on a non-session bar"
+   "2026-12-31 bar_date observed, not enforced (dropped 2026-10-18; entries on a non-session bar warn): live: 0 of 148 in-session rows on a non-session bar; demo: 0 of 0 in-session rows on a non-session bar"
   ],
   [
    88,
@@ -98,7 +98,7 @@
    "Gate cycle raised",
    "INFO",
    "data/apex.db:gate_cycles",
-   "39 scheduler cycle(s) since 2026-12-30, 0 raised, 0 unfinished"
+   "78 scheduler cycle(s) since 2026-12-30, 0 raised, 0 unfinished"
   ],
   [
    112,
@@ -112,14 +112,14 @@
    "Posterior history provenance and gap count",
    "INFO",
    "data/apex.db:sector_posterior_history",
-   "13 of 148 NYSE sessions since 2026-05-29 have no posterior row (9%, within the 10% line); none in the trailing 3. Most recent gaps: 2026-07-29, 2026-07-31, 2026-08-03, 2026-08-05, 2026-08-20, 2026-08-21, 2026-08-26, 2026-08-27. Standing level, not an event \u2014 the July\u2013August holes are unadjudicable (no written_at, logs rotated)."
+   "13 of 149 NYSE sessions since 2026-05-29 have no posterior row (9%, within the 10% line); none in the trailing 3. Most recent gaps: 2026-07-29, 2026-07-31, 2026-08-03, 2026-08-05, 2026-08-20, 2026-08-21, 2026-08-26, 2026-08-27. Standing level, not an event \u2014 the July\u2013August holes are unadjudicable (no written_at, logs rotated)."
   ],
   [
    78,
    "PCR history gap count",
    "INFO",
    "data/apex.db:lock4_pcr_history",
-   "45 of 154 NYSE sessions since 2026-05-21 have no yfinance PCR rows (29%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level: no book reads a ticker's own history today; it is kept for a lock that would."
+   "45 of 155 NYSE sessions since 2026-05-21 have no yfinance PCR rows (29%, above the 10% line); none in the trailing 3. Most recent gaps: 2026-09-01, 2026-09-02, 2026-09-03, 2026-09-10, 2026-09-14, 2026-09-16, 2026-09-17, 2026-09-21. Standing level: no book reads a ticker's own history today; it is kept for a lock that would."
   ],
   [
    89,
@@ -153,15 +153,15 @@
    95,
    "database backup age",
    "INFO",
-   "data/backups/auto/apex_auto_2026-12-30.db",
-   "newest backup apex_auto_2026-12-30.db (155 MB, integrity ok), 14 kept"
+   "data/backups/auto/apex_auto_2026-12-31.db",
+   "newest backup apex_auto_2026-12-31.db (156 MB, integrity ok), 14 kept"
   ],
   [
    95,
    "database backup age",
    "INFO",
    "/mnt/c/Users/Nix/apex-offhost/apex_latest.json",
-   "off-host copy apex_auto_2026-12-30.db copied 2026-12-30T13:15 (155 MB); this reads the local sync folder, not Drive: a file here does not prove the upload"
+   "off-host copy apex_auto_2026-12-31.db copied 2026-12-31T13:15 (156 MB); this reads the local sync folder, not Drive: a file here does not prove the upload"
   ],
   [
    99,
@@ -175,14 +175,14 @@
    "every finished session is in the day's series",
    "INFO",
    "backend/data/two_sources.py",
-   "two sources since 2026-12-24: the first fourteen the same but for one in 75 of 75 polls, 16 of 8223 names on the other side of their bar; within R235's limits"
+   "two sources since 2026-12-24: the first fourteen the same but for one in 100 of 100 polls, 27 of 10548 names on the other side of their bar; within R235's limits"
   ],
   [
    114,
    "every finished session is in the day's series",
    "INFO",
    "backend/data/daily_bars.py:whole",
-   "2026-12-30: 26 polls; Yahoo's series held every finished session"
+   "2026-12-31: 26 polls; Yahoo's series held every finished session"
   ],
   [
    118,
@@ -196,7 +196,7 @@
    "a held company's report is known",
    "INFO",
    "backend/data/company_reports.py:ask",
-   "2026-12-30: 14 of 14 names asked, 0 trade(s) held by a report"
+   "2026-12-31: 14 of 14 names asked, 0 trade(s) held by a report"
   ],
   [
    36,
@@ -210,21 +210,7 @@
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:demo_gate_history",
-   "demo (PCR mode by ticker-day: per_ticker_p25 25, pooled_scalar 23): 48 ticker-days, 140 rows since 2026-12-01; first evaluation of each day passed: put_call_ratio 21/48 (44%); relative_strength 31/48 (65%); unusual_calls 11/48 (23%); volume_accumulation 21/48 (44%). PCR per-ticker P25: gate 21/48 (44%), universe 616/2138 (29%) below the same estimator (lock4_pcr_history)"
-  ],
-  [
-   65,
-   "posterior saturation monitor",
-   "WARNING",
-   "data/regime_signal_trace.jsonl",
-   "Energy: ceiling pin, session 2 \u2014 pre_clamp=0.9775 > 0.95 on 2026-12-29, aggregate=0.4897, allocation=0.1757 (the layer decides in live). prior=0.8641 \u00d7 combined LR 6.84 (dominant lr_ticker=2.4). No term reached LR_WARN_CEIL 10.0: the lift is the product, not one formula. After a pinned session the prior decays only to 0.8641, so combined LR 2.99 re-saturates \u2014 a pin this long is carrying yesterday's evidence forward, and the slow-moving terms (ticker recovery status, 30-day IPO share) are being counted again. CVX is over live's bar (0.6410 against 0.6076), so the level can let a purchase through."
-  ],
-  [
-   65,
-   "posterior saturation monitor",
-   "WARNING",
-   "data/regime_signal_trace.jsonl",
-   "Energy: conviction/momentum divergence \u2014 pre_clamp=0.9775 > 0.9 while aggregate=0.4897, allocation=0.1757 (the layer decides in live) on 2026-12-29 and the ceiling clamp is binding. Maximum conviction on decaying momentum; rotation candidate. Sector allocation cancels out of per-position sizing (_compute_bayesian_multipliers divides by the level ticker_allocations multiplies back) and survives only in sector_caps._bayesian_weight, which is a ratio to the top sector \u2014 so read live exposure from open positions in this sector before treating this as a capital problem. CVX is over live's bar (0.6410 against 0.6076), so the level can let a purchase through."
+   "demo (PCR mode by ticker-day: per_ticker_p25 25, pooled_scalar 23): 48 ticker-days, 140 rows since 2026-12-01; first evaluation of each day passed: put_call_ratio 21/48 (44%); relative_strength 31/48 (65%); unusual_calls 11/48 (23%); volume_accumulation 21/48 (44%). PCR per-ticker P25: gate 21/48 (44%), universe 654/2240 (29%) below the same estimator (lock4_pcr_history)"
   ],
   [
    103,
@@ -301,7 +287,7 @@
    "Handled exceptions against their register",
    "INFO",
    "exception_census",
-   "24836 expected handled exception(s) since 2026-12-25 across 9 registered site(s)"
+   "25644 expected handled exception(s) since 2026-12-25 across 9 registered site(s)"
   ],
   [
    109,
@@ -334,12 +320,6 @@
    "read closed: demo's leading mode is pooled_scalar, so no per_ticker_p25 rows arrive. Final numbers: Session coverage since build (cycles written / expected at 20m): 12-23 20/20, 12-24 11/11, 12-28 20/20, 12-29 20/20, 12-30 20/20; trailing-3 mean 100%. baseline (0.85, demo since 2026-05-21): 92/229 PCR passes = 40.2% of ticker-days (rows 234/1049). per_ticker_p25: 37/150 = 24.7% [18.5%, 32.1%] of ticker-days, first evaluation of each day (rows 60/1056). Composition of passes \u2014 blocked-under-0.85 names: 16% of passes vs 21% of evaluations (baseline 0% by construction); open-under-0.85 names: 46% of passes vs 48% of evaluations (baseline 78% of passes)."
   ],
   [
-   97,
-   "Demo exit checks kept up",
-   "audit/checks_gate.py",
-   "too early in the session for the exit-check horizon"
-  ],
-  [
    55,
    "IPO sentiment consecutive-zero",
    "backend/regime/regime_bayes.py:IPO_LR_NEUTRAL",
@@ -355,19 +335,25 @@
    63,
    "Healthcare composite dilution monitor",
    "data/apex.db:sector_snapshots",
-   "Healthcare avg_score=0.4668 (at 2026-12-30T20:45:44.193319+00:00) below 0.55, and 0.4265 without ISRG/TMO: the breach does not come from the additions (they move it +0.0403); removing them would not clear it"
+   "Healthcare avg_score=0.3834 (at 2026-12-31T20:45:46.204658+00:00) below 0.55, and 0.3402 without ISRG/TMO: the breach does not come from the additions (they move it +0.0432); removing them would not clear it"
   ],
   [
    67,
    "Industrials composite dilution monitor",
    "data/apex.db:sector_snapshots",
-   "Industrials avg_score=0.4068 (at 2026-12-30T20:45:44.193319+00:00) below 0.48, and 0.4361 without ETN/PWR/TT: the breach does not come from the additions (they move it -0.0293); removing them would not clear it"
+   "Industrials avg_score=0.3012 (at 2026-12-31T20:45:46.204658+00:00) below 0.48, and 0.3329 without ETN/PWR/TT: the breach does not come from the additions (they move it -0.0317); removing them would not clear it"
+  ],
+  [
+   68,
+   "Defense composite dilution monitor",
+   "data/apex.db:sector_snapshots",
+   "Defense avg_score=0.5117 (at 2026-12-31T20:45:46.204658+00:00) below 0.6, and 0.5101 without AXON/HWM: the breach does not come from the additions (they move it +0.0016); removing them would not clear it"
   ],
   [
    69,
    "Technology composite dilution monitor",
    "data/apex.db:sector_snapshots",
-   "Technology avg_score=0.4406 (at 2026-12-30T20:45:44.193319+00:00) below 0.51, and 0.4139 without ANET: the breach does not come from the additions (they move it +0.0267); removing them would not clear it"
+   "Technology avg_score=0.4327 (at 2026-12-31T20:45:46.204658+00:00) below 0.51, and 0.4065 without ANET: the breach does not come from the additions (they move it +0.0262); removing them would not clear it"
   ]
  ],
  "evaluated": [
@@ -482,12 +468,12 @@
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok via smtp.gmail.com",
-  "checked_at": "2026-12-31T11:02:31+00:00"
+  "checked_at": "2026-12-31T21:35:17+00:00"
  },
  "clock": {
-  "ahead": 0.97,
+  "ahead": 0.01,
   "against": "the broker's",
-  "checked_at": "2026-12-31T11:02:31+00:00"
+  "checked_at": "2026-12-31T21:35:18+00:00"
  },
- "run": "midday"
+ "run": "evening"
 }
