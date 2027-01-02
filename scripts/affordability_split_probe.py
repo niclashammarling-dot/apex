@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT))
 STOCKHOLM = ZoneInfo("Europe/Stockholm")
 STOP = "FILTERED_L1_ELIGIBILITY_NOTIONAL_TOO_SMALL"
 MATCH_S = 2.0
+DEMO_BALANCE_FROM = "2026-12-28"      # demo's starting balance went from 2000 to 10000 dollars (apex 9387b54): no earlier day is replayed on today's
 LOG_LINE = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) .*Live gate \[([A-Z.\-]+)\]: notional_too_small "
                       r"before the chain \(largest notional \$([0-9.]+), price ([0-9.]+)\)")
 
@@ -88,6 +89,11 @@ def classify(stop: dict, logged: dict, equity: dict[str, float], max_position_si
         cause = "cash_deployed"
     return {**stop, "cause": cause, "notional": notional, "price": price,
             "equity_cap": None if eq is None else round(max_position_size * eq, 2)}
+
+
+def demo_since(since: str) -> str:
+    """The first day demo's cash can be replayed from with the starting balance its file has today."""
+    return max(since, DEMO_BALANCE_FROM)
 
 
 def demo_low(conn: sqlite3.Connection, start: float, since: str) -> tuple[float, str] | None:
@@ -147,6 +153,7 @@ def main(argv=None) -> int:
     from backend import wallet
     demo = json.loads((ROOT / "data" / "demo_config.json").read_text())
     since = min((r["day"] for r in out), default="2026-10-12")
+    since = demo_since(since)
     low = demo_low(conn, float(demo["starting_balance"]), since)
     if low is None:
         print("demo: no entry or exit since", since)

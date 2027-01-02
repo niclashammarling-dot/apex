@@ -93,7 +93,7 @@ def test_main_end_to_end_on_fixture(tmp_path, capsys):
     assert "ticker-days 3: " in out
     assert "cash_deployed 1" in out and "account_size 1" in out and "execution 1" in out
     assert "smallest logged largest-notional above the floor: $971.20" in out
-    assert "demo: no entry or exit since 2026-10-15" in out
+    assert "demo: no entry or exit since 2026-12-28" in out          # not from 10-15: demo_since
 
 
 def test_demo_low_replays_cash_over_entries_and_exits():
@@ -111,3 +111,9 @@ def test_demo_low_replays_cash_over_entries_and_exits():
 def demo_low_rounded(conn):
     cash, t = p.demo_low(conn, 2000.0, "2026-10-12")
     return round(cash, 2), t
+
+
+def test_demo_is_not_replayed_on_a_balance_it_did_not_have():
+    # 2027-01-02: October to December read on the 10000 dollars of 12-28 gave a low of 1393; on the 2000 demo had, it was 406
+    assert p.demo_since("2026-10-12") == "2026-12-28"
+    assert p.demo_since("2027-02-01") == "2027-02-01"
