@@ -796,10 +796,9 @@
       "value": 0.0002,
       "kind": "measured",
       "tier": "money",
-      "source": "Measured 2026-10-17 on 44 filled sell-stop legs of the Alpaca paper account (2026-07-07..10-16): fill vs the engine's modelled price (stop, or the open on a gap through it). Intraday n 37 median -0.02 % mean +0.05 %; gap at the open n 7 median -0.50 % mean -0.13 %. Median, adverse side. Niclas 10-17: 'stop slip, modellera den från mätningen'; fees ignored.",
+      "source": "Measured 2026-10-17 on 44 filled sell-stop legs of the Alpaca paper account (2026-07-07..10-16): fill vs the engine's modelled price (stop, or the open on a gap through it). Intraday n 37 median -0.02 % mean +0.05 %; gap at the open n 7 median -0.50 % mean -0.13 %. Median, adverse side. Niclas 10-17: 'stop slip, modellera den från mätningen'; fees ignored. Measured every night since by CHECK 93, which warns at a drift (2027-01-01: within the day n 61, median 0.02 %; gaps n 10, 0.15 %), so it has no review date of its own (2027-01-02).",
       "engine": "engine_fast + engine (exit_rules.check_intraday_stop)",
       "date": "2026-10-17",
-      "review": "INDEX \"APEX money parameter reviews (R132)\"",
       "commit": "58916ea",
       "sample": "44 filled Alpaca paper sell-stop legs 2026-07-07..2026-10-16 (37 intraday, 7 gap at the open)"
     },
@@ -807,10 +806,9 @@
       "value": 0.005,
       "kind": "measured",
       "tier": "money",
-      "source": "Measured 2026-10-17 on 44 filled sell-stop legs of the Alpaca paper account (2026-07-07..10-16): fill vs the engine's modelled price (stop, or the open on a gap through it). Intraday n 37 median -0.02 % mean +0.05 %; gap at the open n 7 median -0.50 % mean -0.13 %. Median, adverse side. Niclas 10-17: 'stop slip, modellera den från mätningen'; fees ignored.",
+      "source": "Measured 2026-10-17 on 44 filled sell-stop legs of the Alpaca paper account (2026-07-07..10-16): fill vs the engine's modelled price (stop, or the open on a gap through it). Intraday n 37 median -0.02 % mean +0.05 %; gap at the open n 7 median -0.50 % mean -0.13 %. Median, adverse side. Niclas 10-17: 'stop slip, modellera den från mätningen'; fees ignored. Measured every night since by CHECK 93, which warns at a drift (2027-01-01: within the day n 61, median 0.02 %; gaps n 10, 0.15 %), so it has no review date of its own (2027-01-02).",
       "engine": "engine_fast + engine (exit_rules.check_intraday_stop)",
       "date": "2026-10-17",
-      "review": "INDEX \"APEX money parameter reviews (R132)\"",
       "commit": "58916ea",
       "sample": "44 filled Alpaca paper sell-stop legs 2026-07-07..2026-10-16 (37 intraday, 7 gap at the open)"
     },
