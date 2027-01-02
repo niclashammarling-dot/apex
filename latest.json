@@ -1,20 +1,20 @@
 {
- "generated_at": "2027-01-01T11:02:18+00:00",
- "host_commit": "e6898e3",
+ "generated_at": "2027-01-02T11:02:13+00:00",
+ "host_commit": "2548c17",
  "findings": [
   [
    83,
    "Two schedulers on one book (off-phase gate cycles)",
    "INFO",
    "data/apex.db:live_gate_history",
-   "examined over the last 3 days: live 36 pair(s), 36 from gate_cycles, 0 between stamped row starts, 0 off-phase; demo 38 pair(s), 38 from gate_cycles, 0 between stamped row starts, 0 off-phase"
+   "examined over the last 3 days: live 18 pair(s), 18 from gate_cycles, 0 between stamped row starts, 0 off-phase; demo 19 pair(s), 19 from gate_cycles, 0 between stamped row starts, 0 off-phase"
   ],
   [
    84,
    "L6 REVIEW judges the position count again",
    "INFO",
    "backend/gate/l6_review.py",
-   "since 2026-12-30: live 0 judged, 0 approval(s) name the count; demo 0 judged, 0 approval(s) name the count"
+   "since 2026-12-31: live 0 judged, 0 approval(s) name the count; demo 0 judged, 0 approval(s) name the count"
   ],
   [
    87,
@@ -91,7 +91,7 @@
    "Gate cycle raised",
    "INFO",
    "data/apex.db:gate_cycles",
-   "39 scheduler cycle(s) since 2026-12-31, 0 raised, 0 unfinished"
+   "0 scheduler cycle(s) since 2027-01-01, 0 raised, 0 unfinished"
   ],
   [
    112,
@@ -161,7 +161,7 @@
    "earnings rule has its date",
    "INFO",
    "data/apex.db:live_gate_history",
-   "39 ticker-days (411 rows) since 2026-12-22: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
+   "39 ticker-days (411 rows) since 2026-12-23: no_data 0% of ticker-days (0% of rows), days_to_earnings filled 0%; shadow read since 2026-11-16: 0 of 20 distinct ticker-reports, 0 candidate-days"
   ],
   [
    114,
@@ -196,14 +196,14 @@
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:live_gate_history",
-   "live (PCR mode by ticker-day: pooled_scalar 54): 54 ticker-days, 455 rows since 2026-12-02; first evaluation of each day passed: put_call_ratio 27/54 (50%); relative_strength 35/54 (65%); unusual_calls 16/54 (30%); volume_accumulation 42/54 (78%)"
+   "live (PCR mode by ticker-day: pooled_scalar 54): 54 ticker-days, 455 rows since 2026-12-03; first evaluation of each day passed: put_call_ratio 27/54 (50%); relative_strength 35/54 (65%); unusual_calls 16/54 (30%); volume_accumulation 42/54 (78%)"
   ],
   [
    36,
    "L5 POSITIONING sub-check pass rates",
    "INFO",
    "data/apex.db:demo_gate_history",
-   "demo (PCR mode by ticker-day: per_ticker_p25 21, pooled_scalar 23): 44 ticker-days, 134 rows since 2026-12-02; first evaluation of each day passed: put_call_ratio 20/44 (45%); relative_strength 27/44 (61%); unusual_calls 8/44 (18%); volume_accumulation 19/44 (43%). PCR per-ticker P25: gate 20/44 (45%), universe 618/2138 (29%) below the same estimator (lock4_pcr_history)"
+   "demo (PCR mode by ticker-day: per_ticker_p25 21, pooled_scalar 23): 44 ticker-days, 134 rows since 2026-12-03; first evaluation of each day passed: put_call_ratio 20/44 (45%); relative_strength 27/44 (61%); unusual_calls 8/44 (18%); volume_accumulation 19/44 (43%). PCR per-ticker P25: gate 20/44 (45%), universe 584/2036 (29%) below the same estimator (lock4_pcr_history)"
   ],
   [
    103,
@@ -280,7 +280,7 @@
    "Handled exceptions against their register",
    "INFO",
    "exception_census",
-   "25736 expected handled exception(s) since 2026-12-26 across 9 registered site(s)"
+   "25736 expected handled exception(s) since 2026-12-27 across 9 registered site(s)"
   ],
   [
    109,
@@ -310,7 +310,7 @@
    113,
    "Shared canon of the three books",
    "data/apex.db:gate_cycles",
-   "the books have not asked about one name on one reading of the scores since 2026-12-25"
+   "the books have not asked about one name on one reading of the scores since 2026-12-26"
   ],
   [
    80,
@@ -328,7 +328,7 @@
    35,
    "PCR collection freshness",
    "audit/checks_data.py:_nyse_sessions",
-   "2027-01-01 is not an NYSE session"
+   "2027-01-02 is not an NYSE session"
   ],
   [
    55,
@@ -479,12 +479,12 @@
  "alert_channel": {
   "ok": true,
   "detail": "SMTP login ok via smtp.gmail.com",
-  "checked_at": "2027-01-01T11:02:19+00:00"
+  "checked_at": "2027-01-02T11:02:13+00:00"
  },
  "clock": {
-  "ahead": 0.32,
+  "ahead": 0.23,
   "against": "the broker's",
-  "checked_at": "2027-01-01T11:02:19+00:00"
+  "checked_at": "2027-01-02T11:02:14+00:00"
  },
  "run": "midday"
 }
